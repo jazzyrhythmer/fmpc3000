@@ -27,20 +27,21 @@ static int32_t cv_wx, cv_wy;     /* a window (cv_begin_win): where cv_px's corne
 typedef struct {
     const char *name;          /* MENU > COLOR's value */
     uint16_t bg, ink;
+    uint16_t acc;              /* the accent: the playhead only (FMPC-1 Plan 2 R6; = ink but in BLUE) */
 } theme_t;
 static const theme_t THEMES[] = {
-    {"RED", RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a)},          /* 0 MD RED (default) */
-    {"RED INV", RGB(0x17, 0x06, 0x05), RGB(0xf0, 0x53, 0x2f)},      /* 1 RED ON BLACK */
-    {"BLUE", RGB(0x24, 0x45, 0xc8), RGB(0xea, 0xf1, 0xff)},         /* 2 WHITE ON BLUE */
-    {"GREEN", RGB(0xa3, 0xbf, 0x3c), RGB(0x1c, 0x2a, 0x08)},        /* 3 BLACK ON GREEN */
-    {"BLUE INV", RGB(0xf4, 0xf8, 0xff), RGB(0x24, 0x45, 0xc8)},     /* 4 BLUE ON WHITE */
-    {"GREEN INV", RGB(0x0c, 0x12, 0x04), RGB(0xb4, 0xd0, 0x44)},    /* 5 GREEN ON BLACK */
+    {"RED", RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a), RGB(0x38, 0x10, 0x0a)}, /* 0 MD RED (default) */
+    {"RED INV", RGB(0x17, 0x06, 0x05), RGB(0xf0, 0x53, 0x2f), RGB(0xf0, 0x53, 0x2f)}, /* 1 RED ON BLACK */
+    {"BLUE", RGB(0x1d, 0x3f, 0xb8), RGB(0xff, 0xff, 0xff), RGB(0xff, 0xd8, 0x4a)}, /* 2 WHITE ON MPC BLUE */
+    {"GREEN", RGB(0xa3, 0xbf, 0x3c), RGB(0x1c, 0x2a, 0x08), RGB(0x1c, 0x2a, 0x08)}, /* 3 BLACK ON GREEN */
+    {"BLUE INV", RGB(0xf4, 0xf8, 0xff), RGB(0x24, 0x45, 0xc8), RGB(0x24, 0x45, 0xc8)}, /* 4 BLUE ON WHITE */
+    {"GREEN INV", RGB(0x0c, 0x12, 0x04), RGB(0xb4, 0xd0, 0x44), RGB(0xb4, 0xd0, 0x44)}, /* 5 GREEN ON BLACK */
 };
 #define NTHEMES (sizeof(THEMES) / sizeof(THEMES[0]))
 #define THEME_TAG 0x10u
 _Static_assert(NTHEMES <= 16u, "the theme index is 4 bits (THEME_TAG | index)");
 static const uint8_t THEME_ORDER[NTHEMES] = {0, 1, 2, 4, 3, 5};   /* RED RED INV BLUE BLUE INV GREEN GREEN INV */
-static uint16_t C_BG, C_INK;
+static uint16_t C_BG, C_INK, C_ACC;
 
 static uint32_t theme_index(uint32_t stored)
 {
@@ -68,6 +69,7 @@ static void theme_set(uint32_t stored)
     const theme_t *t = &THEMES[theme_index(stored)];
     C_BG = t->bg;
     C_INK = t->ink;
+    C_ACC = t->acc;
 }
 
 static inline uint16_t swap16(uint32_t c) { return (uint16_t)(((c >> 8) & 0xFFu) | ((c & 0xFFu) << 8)); }
@@ -201,21 +203,26 @@ static int md_glyph(const md_font_t *f, uint32_t ch, uint32_t *gi)
 }
 
 /* 1-bit text: font pixels as sc x sc blocks of colour c (the background is left as it is); returns the pen x after
- * the string (each glyph advances its width + 1, times sc) */
+ * the string (each glyph advances its width + 1, times sc). F3 at an even sc draws as MD_T3 at sc / 2, the thin
+ * font (FMPC-1 Plan 2 R6), centred in F3's cell: the advance and md_text_w as F3's, no layout moves */
 static int32_t md_text(int32_t x, int32_t y, const md_font_t *f, uint32_t sc, const char *s, uint16_t c)
 {
+    const md_font_t *g = f == &MD_F3 && !(sc & 1u) ? &MD_T3 : f;   /* (T3 has F3's first .. last) */
+    uint32_t gs = g == f ? sc : sc / 2u;
     for (; *s; s++) {
         uint32_t gi, w, r, k;
+        int32_t ox;
         if (!md_glyph(f, (uint8_t)*s, &gi))
             continue;
-        w = f->w[gi];
-        for (r = 0; r < f->h; r++) {
-            uint32_t bits = f->rows[gi * f->h + r];
+        w = g->w[gi];
+        ox = (int32_t)((f->w[gi] * sc - w * gs) / 2u / gs * gs);
+        for (r = 0; r < g->h; r++) {
+            uint32_t bits = g->rows[gi * g->h + r];
             for (k = 0; k < w; k++)
                 if (bits >> (w - 1u - k) & 1u)
-                    cv_rect(x + (int32_t)(k * sc), y + (int32_t)(r * sc), (int32_t)sc, (int32_t)sc, c);
+                    cv_rect(x + ox + (int32_t)(k * gs), y + (int32_t)(r * gs), (int32_t)gs, (int32_t)gs, c);
         }
-        x += (int32_t)((w + 1u) * sc);
+        x += (int32_t)((f->w[gi] + 1u) * sc);
     }
     return x;
 }
@@ -391,9 +398,10 @@ static void cv_button(int32_t x, int32_t y, int32_t w, const char *s, int on, ui
 }
 
 /* the first n of 16 trigs: 10x10 boxes on a 14 px pitch, +2 px per beat; a trig (bit i of on16) solid when accented
- * (acc16), else outline + dither; no trig an outline; the playhead (step 0..15) an outline 2 px out; a 2x2 beat dot
- * under steps 1, 5, 9, 13 */
-static void cv_trigs(int32_t x0, int32_t y, uint32_t n, uint32_t on16, uint32_t acc16, uint32_t step, uint16_t ink)
+ * (acc16), else outline + dither; no trig an outline; the playhead (step 0..15) an outline 2 px out in phc (the
+ * theme's accent, Plan 2 R6); a 2x2 beat dot under steps 1, 5, 9, 13 */
+static void cv_trigs(int32_t x0, int32_t y, uint32_t n, uint32_t on16, uint32_t acc16, uint32_t step, uint16_t ink,
+                     uint16_t phc)
 {
     int32_t i;
     for (i = 0; i < (int32_t)n && i < 16; i++) {
@@ -406,7 +414,7 @@ static void cv_trigs(int32_t x0, int32_t y, uint32_t n, uint32_t on16, uint32_t 
                 cv_dither(bx + 1, y + 1, 8, 8, ink);
         }
         if ((uint32_t)i == step)
-            cv_frame(bx - 2, y - 2, 14, 14, ink);
+            cv_frame(bx - 2, y - 2, 14, 14, phc);
         if (i % 4 == 0)
             cv_rect(bx + 4, y + 14, 2, 2, ink);
     }

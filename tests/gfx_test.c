@@ -16,11 +16,11 @@ static int check(const char *what, int ok)
 #define INK 0xFFFFu
 static uint16_t px(int32_t x, int32_t y) { return swap16(cv_px[(uint32_t)y * cv_w + (uint32_t)x]); }
 
-/* the w x 5 pattern (rows '#'/'.') at x, y drawn at scale sc: every font pixel an sc x sc block */
-static int pattern_at(int32_t x, int32_t y, uint32_t sc, const char *const rows[5])
+/* the w x nr pattern (rows '#'/'.') at x, y drawn at scale sc: every font pixel an sc x sc block */
+static int pattern_n(int32_t x, int32_t y, uint32_t sc, const char *const *rows, int32_t nr)
 {
     int32_t r, c, i, j, w = (int32_t)strlen(rows[0]);
-    for (r = 0; r < 5; r++)
+    for (r = 0; r < nr; r++)
         for (c = 0; c < w; c++)
             for (j = 0; j < (int32_t)sc; j++)
                 for (i = 0; i < (int32_t)sc; i++)
@@ -31,15 +31,23 @@ static int pattern_at(int32_t x, int32_t y, uint32_t sc, const char *const rows[
 
 static void test_md_text(void)
 {
-    static const char *const A[5] = {"###", "#.#", "###", "#.#", "#.#"};
-    static const char *const Q[5] = {"###", "..#", ".##", "...", ".#."};
+    /* F3 at 2x draws as the thin T3 at 1x (FMPC-1 Plan 2 R6): its A and ? */
+    static const char *const A[9] = {".###.", "#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#", "#...#"};
+    static const char *const Q[9] = {".###.", "#...#", "....#", "...#.", "..#..", "..#..", ".....", ".....", "..#.."};
+    static const char *const A1[5] = {"###", "#.#", "###", "#.#", "#.#"};
     int32_t end;
     uint16_t keep[16 * 16];
     cv_begin(16, 16, BG);
     end = md_text(0, 0, &MD_F3, 2, "A", INK);
-    check("md_text: 'A' at 2x is the MD 3x5 A, each font pixel a 2x2 block", pattern_at(0, 0, 2, A));
+    check("md_text: 'A' at 2x is the thin 5x9 A at 1x (R6), in F3's 6x10 cell", pattern_n(0, 0, 1, A, 9) &&
+          pattern_n(5, 0, 1, (const char *const[]){".", ".", ".", ".", ".", ".", ".", ".", ".", "."}, 10));
+    cv_begin(16, 16, BG);
+    md_text(0, 0, &MD_F3, 1, "A", INK);
+    check("md_text: 'A' at 1x is the MD 3x5 A", pattern_n(0, 0, 1, A1, 5));
+    cv_begin(16, 16, BG);
+    md_text(0, 0, &MD_F3, 2, "A", INK);
     check("md_text: the pen after 'A' at 2x is 8", end == 8);
-    check("md_text: only ink pixels are written (the A's holes keep the background)", px(2, 2) == BG && px(3, 7) == BG);
+    check("md_text: only ink pixels are written (the A's holes keep the background)", px(2, 2) == BG && px(0, 0) == BG);
     check("md_text_w: ':' is 1 px wide (2 at 2x)", md_text_w(&MD_F3, 2, ":") == 2);
     cv_begin(16, 16, BG);
     check("md_text: ':' at 2x advances 4", md_text(0, 0, &MD_F3, 2, ":", INK) == 4);
@@ -51,7 +59,7 @@ static void test_md_text(void)
     check("md_text: lower case draws as caps", !memcmp(keep, cv_px, sizeof keep));
     cv_begin(16, 16, BG);
     md_text(0, 0, &MD_F3, 2, "\x01", INK);
-    check("md_text: a glyph the font lacks draws as '?'", pattern_at(0, 0, 2, Q));
+    check("md_text: a glyph the font lacks draws as '?'", pattern_n(0, 0, 1, Q, 9));
     {
         const char *ch;
         int own = 1;
@@ -59,7 +67,7 @@ static void test_md_text(void)
             char s[2] = {*ch, 0};
             cv_begin(16, 16, BG);
             md_text(0, 0, &MD_F3, 2, s, INK);
-            own &= !pattern_at(0, 0, 2, Q);
+            own &= !pattern_n(0, 0, 1, Q, 9);
         }
         check("md_text: $ @ ^ { } ~ have glyphs of their own", own);
     }
@@ -112,7 +120,7 @@ static void test_primitives(void)
           px(30, 49) == INK && px(30, 50) == INK && px(30, 48) == BG && px(10, 20) == BG);
     cv_begin(80, 30, BG);
     check("tab: width = text + 6, 13 px tall ink box", cv_tab(0, 0, "AB", INK, BG) == 20 && px(0, 0) == INK &&
-          px(19, 12) == INK && px(20, 0) == BG && px(3, 2) == BG);
+          px(19, 12) == INK && px(20, 0) == BG && px(4, 2) == BG);   /* (the thin A's top: R6) */
     cv_begin(80, 30, BG);
     k = cv_keycap(0, 0, "OCT", "OK", INK);
     check("keycap: a 1 px box round the key, the action 4 px after it",
@@ -125,7 +133,7 @@ static void test_primitives(void)
     ok = 1;
     for (k = 0; k < 16; k++) {
         cv_begin(240, 20, BG);
-        cv_trigs(0, 2, 16, 0xFFFFu, 0xFFFFu, (uint32_t)k, INK);
+        cv_trigs(0, 2, 16, 0xFFFFu, 0xFFFFu, (uint32_t)k, INK, INK);
         for (i = 0; i < 15; i++) {
             int32_t bx = i * 14 + (i / 4) * 2, nx = (i + 1) * 14 + ((i + 1) / 4) * 2, x, clear = 0;
             for (x = bx + 10; x < nx; x++)
@@ -135,7 +143,7 @@ static void test_primitives(void)
     }
     check("trigs: every gap between neighbours keeps >= 2 clear columns, playhead included", ok);
     cv_begin(240, 20, BG);
-    cv_trigs(0, 2, 16, 1u | 1u << 4, 1u | 1u << 4, 99, INK);
+    cv_trigs(0, 2, 16, 1u | 1u << 4, 1u | 1u << 4, 99, INK, INK);
     check("trigs: box 4 starts at x 58 (+2 per beat); trig = solid 10x10, empty = outline",
           ink_in(58, 2, 10, 10) == 100 && ink_in(0, 2, 10, 10) == 100 && ink_in(14, 2, 10, 10) == 36);
     check("trigs: beat dots under steps 1 and 5", ink_in(4, 16, 2, 2) == 4 && ink_in(62, 16, 2, 2) == 4 &&
@@ -152,8 +160,9 @@ static void test_theme_index(void)
     check("theme_index: old GREEN AMBER CYAN RED MONO -> BLACK ON GREEN, MD RED, WHITE ON BLUE, MD RED, RED ON BLACK; "
           "THEME_TAG | i -> i; anything else -> MD RED", ok);
     theme_set(THEME_TAG | 2u);
-    check("theme_set: C_BG / C_INK are the theme's (WHITE ON BLUE)", C_BG == THEMES[2].bg && C_INK == THEMES[2].ink &&
-          C_BG == RGB(0x24, 0x45, 0xc8) && C_INK == RGB(0xea, 0xf1, 0xff));
+    check("theme_set: C_BG / C_INK / C_ACC are the theme's (WHITE ON MPC BLUE, the yellow accent: R6)",
+          C_BG == THEMES[2].bg && C_INK == THEMES[2].ink && C_ACC == THEMES[2].acc && C_BG == RGB(0x1d, 0x3f, 0xb8) &&
+          C_INK == RGB(0xff, 0xff, 0xff) && C_ACC == RGB(0xff, 0xd8, 0x4a));
     check("themes: MD RED #e0472b / #38100a", THEMES[0].bg == RGB(0xe0, 0x47, 0x2b) && THEMES[0].ink == RGB(0x38, 0x10, 0x0a));
     theme_set(THEME_TAG | 0u);
 }

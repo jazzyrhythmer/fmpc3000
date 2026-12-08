@@ -765,7 +765,7 @@ static void step_bar(int32_t x, int32_t y, int32_t w, int32_t h, const step_t *s
         cv_rect(x + r * tick, y - 4, tick > 2 ? tick - 1 : 1, 2, C_INK);
 }
 
-/* PATTERN page: 4 rows of 16 steps over LEN; accent tall, playhead white */
+/* PATTERN page: 4 rows of 16 steps over LEN; accent tall, the playhead a bar under it in C_ACC */
 static void graph_steps(const track_t *t, uint16_t c)
 {
     uint32_t i, len = view_len(t);
@@ -778,7 +778,7 @@ static void graph_steps(const track_t *t, uint16_t c)
         else
             cv_rect(x, y + 13, 2, 1, C_INK);
         if (song.playing && i == view_idx(t))
-            cv_rect(x - 1, y + 16, 4, 3, C_INK);
+            cv_rect(x - 1, y + 16, 4, 3, C_ACC);
     }
 }
 
@@ -838,7 +838,7 @@ static void graph_grid(const track_t *t, uint16_t c)
         else
             cv_rect(x, y + 38, 11, 2, C_INK);        /* empty: a 2 px baseline */
         if (song.playing && si == view_idx(t))
-            cv_rect(x, y + 46, 11, 3, C_INK);
+            cv_rect(x, y + 46, 11, 3, C_ACC);
         if (st->on && chop_track(t)) {                /* PLAY CHOP: its chop's number under it, 1x (Plan 2 Task 3) */
             fmt_int(b, (int32_t)((uint32_t)(int32_t)st->nt & 15u) + 1);
             md_text(x + (11 - md_text_w(&MD_F3, 1, b)) / 2, y + 41, &MD_F3, 1, b, C_INK);
@@ -1281,7 +1281,7 @@ static void mix_row(uint32_t c, uint32_t bank, uint32_t ph)
             cv_rect(x, 10, 6, 1, C_INK);
         }
         if (k + 1u == ph)
-            cv_rect(x, 12, 6, 2, C_INK);
+            cv_rect(x, 12, 6, 2, C_ACC);
     }
     if (mute) {
         md_text(MX_LX + 2, 2, &MD_F3, 2, "MUTE", C_INK);
@@ -2554,7 +2554,7 @@ static void draw_foot(void)
         cv_rect(0, 0, 1, H_TRIG, C_INK);
         cv_rect(239, 0, 1, H_TRIG, C_INK);
         cv_hdot(1, 238, 0, C_INK);
-        cv_trigs(6, 5, n, on, acc, ph, C_INK);
+        cv_trigs(6, 5, n, on, acc, ph, C_INK, C_ACC);
         cv_lock_marks(6, 5, n, lmask, C_INK);
         cv_blit(0, Y_TRIG);
     }

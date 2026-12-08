@@ -4,6 +4,7 @@
 # Drum machine fork: 2026 DEADACTIVE
 """The Machinedrum-style pixel fonts (assets/fonts/md_font.txt) as C tables (run by tools/build.py):
   MD_F3   the MD's square 3x5 caps (drawn at 2x: 6x10), digits, signs
+  MD_T3   F3 redrawn thin (FMPC-1 Plan 2 R6): 1 px strokes, 9 rows; md_text draws it for F3 at an even scale
   MD_BIG  the MD's tempo digits, 5x8 with 2 px strokes
   MD_ICON 5x5 state glyphs (play, stop, record on / armed, USB)
 md_font_t: per glyph a width (0: none) and h rows of bits (bit w-1-c = column c).
@@ -21,7 +22,7 @@ def md_fonts(path):
         if not line.strip() or line.startswith("# "):
             continue
         parts = line.split()
-        if len(parts) == 2 and parts[0] in ("F3", "BIG", "ICON"):
+        if len(parts) == 2 and parts[0] in ("F3", "T3", "BIG", "ICON"):
             key = " " if parts[1] == "space" else parts[1]
             assert len(key) == 1, line
             cur = fonts.setdefault(parts[0], {}).setdefault(ord(key), [])
@@ -33,8 +34,11 @@ def md_fonts(path):
 
 def md_lines(path):
     """the MD fonts as md_font_t tables: per glyph a width (0 = none) and h rows of bits (bit w-1-c = column c)"""
-    lines = []
-    for name, glyphs in md_fonts(path).items():
+    lines, fonts = [], md_fonts(path)
+    f3, t3 = fonts["F3"], fonts["T3"]                 # T3 stands in for F3 glyph for glyph, inside F3's cell at 2x
+    assert set(t3) == set(f3), "T3: F3's glyphs"
+    assert all(len(t3[c][0]) <= 2 * len(f3[c][0]) for c in f3), "T3: 2x F3's width at most"
+    for name, glyphs in fonts.items():
         h = len(next(iter(glyphs.values())))
         first, last = min(glyphs), max(glyphs)
         ws, rows = [], []

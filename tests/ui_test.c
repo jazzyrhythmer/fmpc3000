@@ -3457,9 +3457,9 @@ static void test_backlight_menu(void)
     ui_frame();
 }
 
-/* the start screen (main.c fm1_main, spec 2026-10-19-md-ui §9a): the VU galley mark (the user's pick, C3-4) still on
- * its downbeat frame, the frame; two tones only, in the stored theme. Its first frame (main.c's) has no title yet: the
- * main loop animates it in (test_boot_anim) */
+/* the start screen (main.c fm1_main, spec 2026-10-19-md-ui §9a): the FMPC3000 16-pad logo (user 2026-12-08) still on
+ * its frame 0 (no pad hit on it: no accent), the frame; two tones only, in the stored theme. Its first frame
+ * (main.c's) has no title yet: the main loop animates it in (test_boot_anim) */
 static void test_boot_title(void)
 {
     uint32_t t, i, ok = 1;
@@ -3478,11 +3478,25 @@ static void test_boot_title(void)
     theme_set(THEME_TAG | 2u);
     memset(fb, 0, sizeof fb);
     draw_boot_title();
-    check("boot: the downbeat bar full (52 px over the line, 52 under), solid", fb_count(48, 40, 12, 52, C_INK) == 624u &&
-          fb_count(48, 97, 12, 52, C_INK) == 624u);
-    check("boot: a dithered bar beside it (+ its peak dot), the dotted centre line between",
-          fb_count(66, 60, 12, 32, C_INK) > 30u && fb_count(66, 60, 12, 32, C_INK) <= 12u * 32u / 2u + 24u &&
-          fb[94u * 240u + 48u] == C_INK && fb[94u * 240u + 49u] == C_BG);
+    shot("build/ui_shots/boot/logo_boot_0.ppm");
+    for (ok = 1, i = 0; i < 16u; i++) {              /* pad i (MPC pad i + 1): x 63 + 30 col, y 37 + 30 (3 - row) */
+        uint32_t x = 63u + i % 4u * 30u, y = 37u + (3u - i / 4u) * 30u;
+        ok &= fb_count(x + 2u, y, 20, 1, C_INK) == 20u && fb_count(x, y + 2u, 1, 20, C_INK) == 20u &&
+              fb[y * 240u + x] == C_BG && fb[y * 240u + x + 1u] == C_BG && fb[(y + 1u) * 240u + x + 1u] == C_INK &&
+              fb_count(x + 24u, y, 6, 24, C_INK) == 0u;
+    }
+    check("boot: the FMPC3000 16-pad logo: 4 x 4 pads of 24 px, 6 px gaps, centred (x 63..176, rows 37..150), "
+          "1 px outlines, the corners cut", ok && fb_count(48, 34, 15, 120, C_INK) == 0u &&
+          fb_count(177, 34, 15, 120, C_INK) == 0u);
+    check("boot: frame 0 (the still): the top row's kick, snare and hat just played (solid), the row under fading "
+          "(dither), the rest outlines",
+          fb_count(65, 39, 20, 20, C_INK) == 400u && fb_count(95, 39, 20, 20, C_INK) == 400u &&
+          fb_count(125, 39, 20, 20, C_INK) == 400u && fb_count(155, 39, 20, 20, C_INK) == 0u &&
+          fb_count(65, 69, 20, 20, C_INK) == 200u && fb_count(95, 69, 20, 20, C_INK) == 0u &&
+          fb_count(125, 69, 20, 20, C_INK) == 200u && fb_count(155, 69, 20, 20, C_INK) == 200u &&
+          fb_count(65, 99, 20, 20, C_INK) + fb_count(95, 99, 20, 20, C_INK) + fb_count(125, 99, 20, 20, C_INK) +
+          fb_count(155, 99, 20, 20, C_INK) + fb_count(65, 129, 20, 20, C_INK) + fb_count(95, 129, 20, 20, C_INK) +
+          fb_count(125, 129, 20, 20, C_INK) + fb_count(155, 129, 20, 20, C_INK) == 0u);
     check("boot: the first frame: no title yet, the 1 px frame", fb_count(1, 154, 238, 70, C_INK) == 0u &&
           fb[0] == C_INK && fb[239u * 240u + 120u] == C_INK);
     check("boot: FMPC3000 (4x), BOOT_BY and FMPC3000 INIT (2x) inside the frame (1 px each side, 2 px clear)",
@@ -3491,6 +3505,58 @@ static void test_boot_title(void)
     printf("  (boot widths: FMPC3000 %d px at 4x, %s %d px, FMPC3000 INIT %d px, of 240)\n",
            (int)md_text_w(&MD_F3, 4, BOOT_TITLE), BOOT_BY, (int)md_text_w(&MD_F3, 2, BOOT_BY),
            (int)md_text_w(&MD_F3, 2, "FMPC3000 INIT"));
+    boot_anim.on = 0;
+    theme_set(settings.palette);
+}
+
+/* user 2026-12-08: the FMPC3000 16-pad logo (gfx.c cv_pads) plays a 16-step beat, a step a frame, pure arithmetic on
+ * the frame: every frame differs from the one before, the bar repeats (frame 16 = frame 0), the same frame draws the
+ * same; three tones (BG, INK, the accent on the pads hit); half size inside ABOUT's logo-only redraw (rows 17..77,
+ * x 82..157) */
+static void test_logo_pads(void)
+{
+    static uint16_t fr[17][240 * 124];
+    uint32_t f, i, ok = 1, stray = 0, acc = 0, x0 = 240, x1 = 0, y0 = 124, y1 = 0;
+    uint16_t a[240 * 240];
+    theme_set(THEME_TAG | 2u);
+    for (f = 0; f <= 16u; f++) {
+        cv_begin(240, 124, C_BG);
+        cv_pads(48, 2, f, 0);
+        memcpy(fr[f], cv_px, sizeof fr[f]);
+        for (i = 0; i < 240u * 124u; i++) {
+            stray += cv_px[i] != swap16(C_BG) && cv_px[i] != swap16(C_INK) && cv_px[i] != swap16(C_ACC);
+            acc += cv_px[i] == swap16(C_ACC);
+        }
+        cv_begin(240, 124, C_BG);
+        cv_pads(48, 2, f, 0);
+        ok &= !memcmp(fr[f], cv_px, sizeof fr[f]);
+    }
+    for (f = 1; f < 16u; f++)
+        ok &= memcmp(fr[f], fr[f - 1u], sizeof fr[f]) != 0;
+    check("logo: every frame of the bar differs from the one before, the same frame draws the same, frame 16 = frame 0",
+          ok && memcmp(fr[15], fr[0], sizeof fr[0]) && !memcmp(fr[16], fr[0], sizeof fr[0]));
+    check("logo: ink, ground and the accent (the pads hit) only", stray == 0u && acc > 0u);
+    for (f = 0; f < 16u; f++) {                      /* half size where ABOUT draws it */
+        uint32_t x, y;
+        cv_begin(240, 124, C_BG);
+        cv_pads(84, 18, f, 1);
+        for (y = 0; y < 124u; y++)
+            for (x = 0; x < 240u; x++)
+                if (cv_px[y * 240u + x] != swap16(C_BG)) {
+                    x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1;
+                    y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+                }
+    }
+    check("logo: half size (12 px pads, 3 px gaps) inside ABOUT's logo redraw, rows 17..77, x 82..157",
+          x0 >= 82u && x1 <= 157u && y0 >= 17u && y1 <= 77u && x1 - x0 + 1u == 57u && y1 - y0 + 1u == 57u);
+    printf("  (ABOUT logo: x %u..%u, rows %u..%u, %u px of the 76 x 61 = 4636 px redrawn)\n", (unsigned)x0,
+           (unsigned)x1, (unsigned)y0, (unsigned)y1, (unsigned)((x1 - x0 + 1u) * (y1 - y0 + 1u)));
+    memset(fb, 0, sizeof fb);
+    draw_boot_title();
+    memcpy(a, fb, sizeof a);
+    memset(fb, 0, sizeof fb);
+    draw_boot_title();
+    check("boot: the frame-0 still is stable (drawn twice, the same)", !memcmp(a, fb, sizeof a));
     boot_anim.on = 0;
     theme_set(settings.palette);
 }
@@ -3541,6 +3607,16 @@ static uint32_t ba_audio(int anim, int32_t *l, int32_t *r, uint32_t nblk)   /* n
     song.playing = 0;
     return frames;
 }
+static int ba_logo_is(uint32_t f)                     /* the screen's logo (x 62..177, rows 36..151) = its frame f */
+{
+    uint32_t x, y, ok = 1;
+    cv_begin_win(62, 36, 116, 116, 0, C_BG);
+    cv_pads(48, 34, f, 0);
+    for (y = 0; y < 116u; y++)
+        for (x = 0; x < 116u; x++)
+            ok &= fb[(36u + y) * 240u + 62u + x] == swap16(cv_px[y * 116u + x]);
+    return (int)ok;
+}
 static void test_boot_anim(void)
 {
     static int32_t l0[80 * CTL], r0[80 * CTL], l1[80 * CTL], r1[80 * CTL];
@@ -3553,27 +3629,34 @@ static void test_boot_anim(void)
     draw_boot_title();
     check("boot anim: armed by the start screen, not started before the main loop", boot_anim.on && !boot_anim.started);
     ui_frame();                                      /* t 0: F */
-    check("boot anim: 0 ms: the first letter only, no playhead, no byline, the mark kept",
+    check("boot anim: 0 ms: the first letter only, no playhead, no byline, the pads on frame 0",
           ba_ink(tx, 156, w1, 20) > 0u && ba_ink(tx + w1 + 4u, 156, tw - w1 - 4u, 20) == 0u &&
-          fb_count(1, 178, 238, 8, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u && fb_count(48, 40, 12, 52, C_INK) == 624u);
+          fb_count(1, 178, 238, 8, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u && ba_logo_is(0));
     shot("build/ui_shots/boot/0_early.ppm");
     fm1_ms = 10250u;
     ui_frame();                                      /* 250 ms: FMPC3 */
     nf = (uint32_t)md_text_w(&MD_F3, 4, "FMPC3");
-    check("boot anim: 250 ms: five letters, from the left",
-          ba_ink(tx, 156, nf, 20) > 0u && ba_ink(tx + nf + 4u, 156, tw - nf - 4u, 20) == 0u);
+    check("boot anim: 250 ms: five letters, from the left, the pads a step a letter (frame 4)",
+          ba_ink(tx, 156, nf, 20) > 0u && ba_ink(tx + nf + 4u, 156, tw - nf - 4u, 20) == 0u && ba_logo_is(4) &&
+          !ba_logo_is(0));
     fm1_ms = 10580u;
     ui_frame();                                      /* 580 ms: the whole title, the sweep halfway */
     check("boot anim: 580 ms: the title whole, the playhead sweeping (accent, under it), no byline yet",
           ba_ink(tx + tw - 8u, 156, 8, 20) > 0u && fb_count(tx, 180, 8, 3, C_ACC) == 24u &&
-          fb_count(tx + tw - 8u, 180, 8, 3, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u);
+          fb_count(tx + tw - 8u, 180, 8, 3, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u && ba_logo_is(9));
     shot("build/ui_shots/boot/1_mid.ppm");
+    shot("build/ui_shots/boot/logo_boot_mid.ppm");
     fm1_ms = 10800u;
     ui_frame();                                      /* 800 ms: the playhead across, the byline */
     check("boot anim: 800 ms: the playhead the title's width, BY JAZZY RHYTHMER under it, still running",
           fb_count(tx, 180, tw, 3, C_ACC) == tw * 3u && fb_count(1, 178, 238, 8, C_ACC) == tw * 3u &&
           ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
     shot("build/ui_shots/boot/2_final.ppm");
+    fm1_ms = 10980u;
+    ui_frame();                                      /* 980 ms: the bar played, the pads back on frame 0's look */
+    check("boot anim: 980 ms: the pads played one bar and rest on frame 16 (= frame 0, the still), the byline kept",
+          ba_logo_is(16) && ba_logo_is(0) && ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
+    shot("build/ui_shots/boot/logo_boot_final.ppm");
     fm1_ms = 11000u;
     ui_frame();                                      /* 1 s: the normal screen */
     memcpy(norm, fb, sizeof norm);
@@ -4671,7 +4754,7 @@ static void test_screens(void)
         for (y = 0; y < 60u; y++)
             for (x = 0; x < 80u; x++)
                 d += fb[(18u + y) * 240u + 80u + x] != a[y * 80u + x];
-        check("ABOUT: the VU mark on top (half size), moving", n0 > 300u && d > 20u);
+        check("ABOUT: the 16-pad logo on top (half size), moving", n0 > 300u && d > 20u);
     }
     turn(EN_SELECT, 12);                             /* the credits scrolled: the middle, the end */
     snap_page("91_about_2");
@@ -7435,6 +7518,7 @@ static void test_about_moves_only_the_logo(void)
     ui_frame();
     px = host_blit_px;
     check("ABOUT: a logo frame sends the logo, not the whole screen", ui.menu == 2 && px > 0u && px < 240u * 70u);
+    shot("build/ui_shots/boot/logo_about.ppm");
     check("ABOUT: the credits stay", fb_lit(80, 230) > 300);
     press(B_OCTDN);
     ui_frame();
@@ -10177,6 +10261,7 @@ int main(void)
     test_backlight_beats_everywhere();
     test_backlight_menu();
     test_boot_title();
+    test_logo_pads();
     test_boot_anim();
     test_theme_list();
     test_theme_stored();

@@ -184,7 +184,6 @@ static const char *const USBAUD_NAME[UA_COUNT] = {"2 CH", "10 CH MIX", "10 CH FX
 #endif
 static void draw_menu(void)
 {
-    static int16_t pk[8];                           /* ABOUT: the logo's peak dots */
     static uint32_t pf;                             /* the logo's frame shown */
     uint32_t i, pass, fr = fm1_ms / 66u,
                       sig = ui.menu * 7u + ui.menu_sel * 131u + settings.palette * 1009u + settings.lowcut * 7919u +
@@ -203,7 +202,7 @@ static void draw_menu(void)
             pf = fr;
             cv_begin_at(76, 61, 17, C_BG);
             cv_oy = -17;
-            cv_vu(2, 18, fr, 1, pk);
+            cv_pads(2, 18, fr, 1);
             cv_blit(82, 17);
         }
         return;
@@ -219,14 +218,8 @@ static void draw_menu(void)
         cv_rect(239, (int32_t)y0, 1, (int32_t)h, C_INK);
         cv_rect(0, 239, 240, 1, C_INK);
         if (ui.menu == 2) {                         /* ABOUT: the logo, the credits (scrolled) */
-            if (pass == 0u && fr != pf) {           /* (the peaks step once a frame, not once a band) */
-                pf = fr;
-                cv_vu(84, 18, fr, 1, pk);
-            } else {
-                int16_t keep[8];
-                memcpy(keep, pk, sizeof keep);
-                cv_vu(84, 18, fr, 1, keep);
-            }
+            pf = fr;
+            cv_pads(84, 18, fr, 1);
             draw_about();
         } else {                                    /* MENU: a window, the cursor an inverted bar */
             cv_popup(6, 30, 228, 184, "MENU", C_INK, C_BG);
@@ -280,10 +273,11 @@ static void menu_close(void)
 
 static uint8_t persist_init;                        /* project.c: this boot erased Hortator's data (data_area_init) */
 /* the start screen (main.c fm1_main, right after lcd_init; spec 2026-10-19-md-ui §9a), animated (user 2026-12-08):
- * the VU mark still on its downbeat frame, FMPC3000 under it in MD_F3 at 4x, a letter every 60 ms from the left, then
- * the accent playhead sweeps under it, then BOOT_BY pops in; FMPC3000 INIT at the bottom when this boot re-initialised
- * the data area (once: the next boot finds nothing to erase); in the stored theme (BLUE by default: white ink, the
- * yellow accent on the playhead only). main.c draws its first frame (the mark, no title) before the engine starts;
+ * the FMPC3000 16-pad logo (gfx.c cv_pads) still on its frame 0, FMPC3000 under it in MD_F3 at 4x, a letter every
+ * 60 ms from the left while the pads play a step a letter (one bar: from 960 ms on frame 16, frame 0's look), then the
+ * accent playhead sweeps under it, then BOOT_BY pops in; FMPC3000 INIT at the bottom when this boot re-initialised the
+ * data area (once: the next boot finds nothing to erase); in the stored theme (BLUE by default: white ink, the yellow
+ * accent on the playhead and the pads hit). main.c draws its first frame (the logo, no title) before the engine starts;
  * the main loop's ui_draw draws the rest frame by frame from fm1_ms (boot_anim_draw), never waiting: the audio runs
  * from then on. Any key or button skips to the normal screen (boot_anim_input). */
 #define BOOT_TITLE "FMPC3000"
@@ -308,7 +302,7 @@ static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
         } else {
             cv_begin_at(240, 120, pass * 120u, C_BG);
             cv_oy = -(int32_t)(pass * 120u);         /* (drawn in screen rows) */
-            cv_vu(48, 34, 0, 0, 0);
+            cv_pads(48, 34, 0, 0);
         }
         for (i = 0; i < n && BOOT_TITLE[i]; i++) {   /* letter by letter, where the whole title puts it */
             char c[2] = {BOOT_TITLE[i], 0};
@@ -327,6 +321,12 @@ static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
         cv_blit(0, part ? 0u : pass * 120u);
     }
 }
+static void boot_logo(uint32_t f)                   /* the logo alone (x 62..177, rows 36..151): its frame f */
+{
+    cv_begin_win(62, 36, 116, 116, 0, C_BG);
+    cv_pads(48, 34, f, 0);
+    cv_blit(0, 0);
+}
 static void draw_boot_title(void)                   /* main.c: the first frame; the animation armed */
 {
     boot_screen(0, 0, 0, 0);
@@ -343,7 +343,7 @@ static void boot_anim_end(void)                     /* the normal screen, drawn 
  * moves is drawn, and only when its state moved on */
 static int boot_anim_draw(void)
 {
-    uint32_t t, n, bar, by, sig, tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE);
+    uint32_t t, n, bar, by, pf, sig, tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE);
     if (!boot_anim.on)
         return 0;
     if (!boot_anim.started) {
@@ -358,8 +358,11 @@ static int boot_anim_draw(void)
     n = t / BOOT_LETTER_MS + 1u;
     bar = t < BOOT_SWEEP_MS ? 0u : t >= BOOT_BY_MS - 20u ? tw : (t - BOOT_SWEEP_MS) * tw / (BOOT_BY_MS - 20u - BOOT_SWEEP_MS);
     by = t >= BOOT_BY_MS;
-    sig = (n > 8u ? 8u : n) | bar << 4 | by << 12;
-    if (!boot_anim.drawn || sig != boot_anim.sig)
+    pf = t / BOOT_LETTER_MS < 16u ? t / BOOT_LETTER_MS : 16u;   /* the pads: a step a letter, one bar */
+    sig = (n > 8u ? 8u : n) | bar << 4 | by << 12 | pf << 13;
+    if (boot_anim.drawn && (sig ^ boot_anim.sig) >> 13)
+        boot_logo(pf);
+    if (!boot_anim.drawn || (sig ^ boot_anim.sig) & 0x1FFFu)
         boot_screen(n, bar, (int)by, boot_anim.drawn);   /* (the first: the whole screen, main.c's black fill
                                                          * over it) */
     boot_anim.drawn = 1;

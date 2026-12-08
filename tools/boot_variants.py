@@ -12,7 +12,7 @@ emboldened. Screens 11-20 use one gothic or horror face each (FONTS: SIL OFL 1.1
 Google Fonts into build/fonts-cache on first use) and do not care whether the word reads. Every
 screen uses the screen's seven levels only: 0 black, 1..5 the five steps of the old COLOR
 palettes (gfx.c before the Machinedrum-style redesign), 6 white. A study only: the firmware's
-start screen is the VU logo (gfx.c cv_vu). OUTDIR gets vNN.png
+start screen is the FMPC3000 16-pad logo (gfx.c cv_pads). OUTDIR gets vNN.png
 (the level 0..6 per pixel, 8-bit grey) and a preview vNN_<palette>.png per palette, through RGB565.
 """
 import sys

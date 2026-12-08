@@ -425,38 +425,40 @@ static void cv_lock_marks(int32_t x0, int32_t y, uint32_t n, uint32_t mask16, ui
             cv_rect(x0 + i * 14 + (i / 4) * 2, y + 12, 10, 1, ink);
 }
 
-/* the logo (spec 2026-10-19-md-ui §9a; the user's pick, C3-4 "VU"): 8 bars mirrored round a dotted centre line, every
- * fourth solid, the rest dithered, moving like a level meter. 144 x 120 at ox, oy (half: 72 x 60). Frame f (15 fps):
- * the downbeat bars full every 8th frame, the others a pseudo-random 30..90 % (a new value every 2 frames); a 2 px
- * peak dot over and under each bar holds, then falls 1.5 px a frame (peaks: 8 half-pixel values the caller keeps; 0:
- * none, the dots on the bars) */
-static void cv_vu(int32_t ox, int32_t oy, uint32_t f, uint32_t half, int16_t *peaks)
+/* the logo (spec 2026-10-19-md-ui §9a; user 2026-12-08: the FMPC3000 16-pad logo): an MPC's 4 x 4 pads, 24 px with
+ * 6 px gaps (114 px) centred in 144 x 120 at ox, oy (half: 12 px, 3 px gaps, in 72 x 60), each a 1 px ink outline with
+ * cut corners, played as a 16-step beat, a step a frame (15 fps): a column a sound (kick, snare, hat, perc), a row a
+ * beat (bottom row: beat 1, MPC pads 1..4; the kick on pads 1/5/9/13). A pad hit on the frame is filled in the accent,
+ * then solid ink, then ink dither for two frames, then the outline again. Pure arithmetic on f; frame 0 is step 13
+ * (the boot still: the top row just played, the row under it fading) */
+static void cv_pads(int32_t ox, int32_t oy, uint32_t f, uint32_t half)
 {
-    static const uint8_t BASE[8] = {52, 24, 40, 16, 52, 24, 40, 16};
-    int32_t s = half ? 2 : 1, i;
-    cv_hdot(ox, ox + 143 / s, oy + 60 / s, C_INK);
-    for (i = 0; i < 8; i++) {
-        uint32_t n = ((f / 2u) * 9u + (uint32_t)i) * 1103515245u + 12345u, r = (n >> 16) & 0x7FFFu;
-        int32_t lvl = f % 8u == 0u && i % 4 == 0 ? BASE[i] : BASE[i] * (300 + (int32_t)(600u * r / 32767u)) / 1000;
-        int32_t x = ox + i * 18 / s, w = 12 / s, top, bot, ph;
-        lvl /= s;
-        top = oy + 58 / s - lvl;
-        bot = oy + 63 / s;
-        if (i % 4 == 0) {
-            cv_rect(x, top, w, lvl, C_INK);
-            cv_rect(x, bot, w, lvl, C_INK);
-        } else {
-            cv_dither(x, top, w, lvl, C_INK);
-            cv_dither(x, bot, w, lvl, C_INK);
+    static const uint16_t PAT[4] = {0x1511u, 0x9090u, 0x5555u, 0x4848u};   /* each sound's steps (bit n: step n) */
+    int32_t s = half ? 2 : 1, w = 24 / s, d = 30 / s, c = 2 / s, x0 = ox + 15 / s, y0 = oy + 3 / s;
+    uint32_t st = (f + 13u) & 15u, p, k;
+    for (p = 0; p < 16u; p++) {
+        int32_t x = x0 + (int32_t)(p % 4u) * d, y = y0 + (int32_t)(3u - p / 4u) * d;
+        cv_rect(x + c, y, w - 2 * c, 1, C_INK);
+        cv_rect(x + c, y + w - 1, w - 2 * c, 1, C_INK);
+        cv_rect(x, y + c, 1, w - 2 * c, C_INK);
+        cv_rect(x + w - 1, y + c, 1, w - 2 * c, C_INK);
+        if (c > 1) {                                  /* (full size: the corners cut 2 px, a pixel on the diagonal) */
+            cv_pset(x + 1, y + 1, C_INK);
+            cv_pset(x + w - 2, y + 1, C_INK);
+            cv_pset(x + 1, y + w - 2, C_INK);
+            cv_pset(x + w - 2, y + w - 2, C_INK);
         }
-        ph = lvl;
-        if (peaks) {                                  /* the peak: held at the level, falling 1.5 px a frame */
-            int32_t p2 = peaks[i] - 3;
-            peaks[i] = (int16_t)(p2 < lvl * 2 ? lvl * 2 : p2);
-            ph = peaks[i] / 2;
+        for (k = 0; k < 4u; k++) {                    /* frames since its sound last hit it (in its own beat's row) */
+            uint32_t t = (st - k) & 15u;
+            if (t / 4u == p / 4u && (PAT[p % 4u] >> t & 1u))
+                break;
         }
-        cv_rect(x, oy + 58 / s - ph - 4 / s, w, 2 / s, C_INK);
-        cv_rect(x, bot + ph + 2 / s, w, 2 / s, C_INK);
+        if (k == 0u)
+            cv_rect(x + 2, y + 2, w - 4, w - 4, C_ACC);
+        else if (k == 1u)
+            cv_rect(x + 2, y + 2, w - 4, w - 4, C_INK);
+        else if (k < 4u)
+            cv_dither(x + 2, y + 2, w - 4, w - 4, C_INK);
     }
 }
 

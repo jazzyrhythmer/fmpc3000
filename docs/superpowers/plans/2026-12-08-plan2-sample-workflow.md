@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Turn the stripped FMPC-1 into the 4-slot sample-chop instrument: 4 slots (44/48/16/68K), easy slot selection, per-step chop editing, Skiff PERFORM FX and the blue MPC skin.
+**Goal:** Turn the stripped FMPC-1 into the 4-slot sample-chop instrument: 4 slots (44/48/16/68K), easy slot selection, per-step chop editing, Skiff PERFORM FX, per-track nudge, on-device slice trim and the blue MPC skin.
 
 **Architecture:** Smallest diffs on Hortator's existing structure (user direction 2026-12-08). Reuse existing screens, popups, lists, knobs and hold patterns. No new pages or subsystems except a PHASER effect and a font.
 
@@ -16,7 +16,7 @@
 - Never touch `firmware/loader/`, `tools/frozen_base.txt`, `storage.c`, or flash `0xE0000..` / `0xFC000..`.
 - Slots: USR1 44K `0xA0000`, USR2 48K `0xC8000`, USR3 16K `0xAB000`, USR4 68K `0xAF000`. Each slot sits inside one region.
 - Keep structure: every change reuses an existing function, page, popup or table. If a step seems to need a new screen, stop and report.
-- Testing (user direction): each task builds and runs only its own focused tests (seconds to minutes). The full `sh tests/run_drum_tests.sh` runs once, after Task 5.
+- Testing (user direction): each task builds and runs only its own focused tests (seconds to minutes). The full `sh tests/run_drum_tests.sh` runs once, after Task 7.
 - Node is not installed and must not be installed. JS checks use `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`, as Plan 1 Task 6 did.
 
 ## Rulings (scope cuts for "keep it small")
@@ -26,6 +26,8 @@
 - R3. The SOUND page keeps its 4-knob pages. The first page becomes `SET  SLOT  PLAY  CUT` and the rest keep their order. The existing graph gets chop-boundary ticks; it does not get a new raw-waveform renderer.
 - R4. The SLOTS overview (EDIT hold) reuses `graph_slots` / `GR_SLOTS`, the 4-row list template.
 - R5. PERFORM ids grow. `midi_learn.c`'s `PF_T1`/`PF_N` static asserts are updated, which is fine because MIDI LEARN maps were already reset by Plan 1.
+- R7. Track nudge (user request 2026-12-08) = one per-track parameter `SHIFT` in the same units as the step NUDGE (MICRO, % of a step). It is added to every step's own nudge when the step fires, and the sum is clamped to the existing nudge range. It lives on an existing TRACK/SEQ settings page next to LEN or swing, so no new page is needed.
+- R8. On-device slice adjust (user request 2026-12-08) = a per-chop START/END trim in 1/128 of the chop. It uses the slot's existing SEEK decoder-state table, so there are no ADPCM glitches and no re-encode. The trims are stored in the slot header's 32 spare bytes (header 480 B, data at +512): 16 × {start u8, end u8}, with 0/0 meaning untouched. They travel with the sample, and the web editor reads and writes them. Edits are live in RAM and are written to flash only on an explicit WRITE, while stopped, through the same sector read-modify-write path as `eds_rename`. Moving a boundary into the neighbouring chop and adding or deleting chops stay in the web editor.
 - R6. Skin = colours + an accent colour + a new thin font drawn inside the old 6×10 cell with the same advance, so no layout moves. Boxed fields and soft-key tab restyling are dropped.
 
 ## Review Focus
@@ -111,7 +113,44 @@
   - Update the static asserts, names and LEDs.
 - [ ] Run focused tests. Commit: `PERFORM: Skiff VINYL GATE DUB FLANGER, new PHASER, throws on white keys`.
 
-### Task 5: Blue skin and font
+### Task 5: Track nudge
+
+**Files:** `firmware/src/seq.c` (MICRO step nudge ~650, `step_fire`), `params.c` / `core.h` (track params), `pages.c` (the track/sequence settings page that holds LEN or swing), project save/load (`project.c`), `web/editor` Patterns tab if it lists track settings.
+
+**Interfaces:** Produces the per-track parameter `SHIFT`, range = the step NUDGE range, default 0. Effective nudge = clamp(step nudge + SHIFT).
+
+- [ ] Tests (`tests/drum_test.c` / seq test): with SHIFT +25 on T2 and step nudge 0, T2's hit lands 25% of a step late while T1 is unchanged. SHIFT +40 plus step nudge +30 clamps to the maximum. SHIFT −50 on step 1 of the pattern plays correctly at loop wrap (an early hit of the first step comes from the previous bar, the same as an existing negative step nudge). SHIFT survives project save/load. The default is 0, and the renders of projects without SHIFT are unchanged.
+- [ ] Implement. The knob sits on the existing page. LFO/lock/MIDI LEARN reach it only if that comes free with the param table.
+- [ ] Run focused tests. Commit: `Sequencer: per-track SHIFT nudge`.
+
+### Task 6: Slice trim on the device
+
+**Files:** `firmware/src/eng_sample.c` (header `rsv`/spare bytes after the zones, `smp_user_scan`, the RAM trim table next to `usr_zone`), `dm_sample.c` (START/END → combine with chop trim; seek table ~150-200), `editor_sample.c` (`eds_rename`'s read-modify-write → shared `eds_hdr_write`; SMP_INFO / a small editor command to read and write trims if the web editor needs them), `ui_input.c` / `ui_draw.c` (SLOTS overview from Task 2: a CHOP EDIT sub-mode), `web/editor/sample.mjs` / `tab_samples.mjs` (keep the trims on upload and rename).
+
+**Interfaces:**
+- Produces `smp_trim_t { uint8_t s, e; } usr_trim[4][16]`.
+- Effective chop span = zone range trimmed by `s`/128 at the front and `e`/128 at the back. The track START/END then apply inside that span, and the decoder state comes from the SEEK table at the rounded 1/128 position.
+- `slot_trim_write(k)` persists the trims.
+
+**UI (in the SLOTS overview):**
+- Pick a slot with the white keys, then press EDIT again to enter CHOP EDIT.
+- Black keys or SELECT pick a chop, and it auditions on each change.
+- K1 = START, K2 = END, K3 = AUDITION LOOP on/off.
+- The graph highlights the chop with the trimmed part dimmed.
+- SAVE = WRITE (stopped only; otherwise `STOP FIRST`). EDIT backs out, and the RAM edits stay until a power cycle or a revert.
+
+- [ ] Tests:
+  - A trim of start 32/128 on chop 3 makes the hit start a quarter in (render matches a track START of 32 on an untrimmed chop).
+  - A trim and track START combine.
+  - A slot with no SEEK table refuses start trims (END only) and says so.
+  - WRITE while playing refuses and leaves the flash unchanged.
+  - WRITE while stopped changes only the header sector, the data CRC still checks, and after rescan the trims come back.
+  - A Hortator/old header (spare bytes 0xFF) reads as untouched.
+  - An upload from the web editor keeps the trims at 0.
+- [ ] Implement.
+- [ ] Run focused tests. Commit: `Samples: per-chop slice trim on the device`.
+
+### Task 7: Blue skin and font
 
 **Files:** `firmware/src/gfx.c:31-71` (`THEMES`, `theme_set`, add `C_ACC`), playhead sites (`ui_draw.c` `graph_grid` ~691, mixer ~998, `gfx.c` `cv_trigs` 396), `assets/fonts/md_font.txt`, `tools/gen_font.py` (only if a new glyph height needs it), `ui_draw.c:619` stale comment.
 

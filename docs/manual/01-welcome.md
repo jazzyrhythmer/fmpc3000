@@ -1,13 +1,13 @@
 # Welcome
-<!--blurb: What Hortator is, what you need, and how this manual is organised.-->
+<!--blurb: What FMPC3000 is, what you need, and how this manual is organised.-->
 
-## What Hortator is
+## What FMPC3000 is
 
-Hortator is drum-machine firmware for the **M-VAVE FM-1**. It turns the FM-1 into a self-contained groovebox: eight drum tracks, a step sequencer, a Grids pattern generator, a ducking compressor, two LFOs per track, per-track effects, live performance effects, USB audio and MIDI, all on the FM-1's own keys, knobs and screen, and, from 1.0.0, a browser editor over USB for sound, projects, patterns and your own samples. This manual is for version **1.0.1**.
+FMPC3000 is sample-chop firmware for the **M-VAVE FM-1**, a fork of Hortator 1.0.1 (drum-machine firmware by DEADACTIVE). It turns the FM-1 into a self-contained groovebox: eight tracks that play your own samples, a step sequencer, a Grids pattern generator, a ducking compressor, two LFOs per track, per-track effects, live performance effects, USB audio and MIDI, all on the FM-1's own keys, knobs and screen, and, from 1.0.0, a browser editor over USB for sound, projects, patterns and your own samples. This manual is for FMPC3000 version **0.1.0**.
 
-It is built by DEADACTIVE on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita. On a Roman galley the *hortator* beat the drum that kept the rowers in time; Felucca is a Nile sailing boat; this is its drummer.
+Hortator is built by DEADACTIVE on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita. On a Roman galley the *hortator* beat the drum that kept the rowers in time; Felucca is a Nile sailing boat; this is its drummer.
 
-> **Install at your own risk.** Hortator is independent firmware and untested on most hardware; the author accepts no responsibility if your FM-1 is damaged or misbehaves. M-VAVE's own updater takes you back to the official firmware (see Install, update and recovery).
+> **Install at your own risk.** FMPC3000 is independent firmware and untested on most hardware; the author accepts no responsibility if your FM-1 is damaged or misbehaves. M-VAVE's own updater takes you back to the official firmware (see Install, update and recovery).
 
 ## What you need
 

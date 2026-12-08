@@ -379,10 +379,10 @@ export function classifyPort(name = "") {
 export function checkInfo(info) {
   if (!info) return { ok: false, why: "noeditor",
     message: "This FM-1 does not answer the editor: it runs Felucca, the stock firmware or a Hortator " +
-      "(or it is busy updating). Install FMPC-1 to use the editor." };
-  if (info.rc || info.magic !== PROTO.magic) return { ok: false, why: "magic", message: "Not an FMPC-1 editor device." };
+      "(or it is busy updating). Install FMPC3000 to use the editor." };
+  if (info.rc || info.magic !== PROTO.magic) return { ok: false, why: "magic", message: "Not an FMPC3000 editor device." };
   if (info.major > PROTO.major) return { ok: false, why: "newer",
-    message: `This FM-1 runs a newer FMPC-1 (editor protocol ${info.major}): use the editor from its release.` };
+    message: `This FM-1 runs a newer FMPC3000 (editor protocol ${info.major}): use the editor from its release.` };
   if (info.major < PROTO.major) return { ok: false, why: "older", message: "Update this FM-1 to use the editor." };
   return { ok: true };
 }
@@ -621,7 +621,7 @@ function checkEnvelope(f, format) {
   if (!f || typeof f !== "object" || f.format !== format) throw new FileError("format", `Not a ${format} file.`);
   if (!Number.isInteger(f.version) || f.version < 1) throw new FileError("format", "No file version.");
   if (f.version > FILE_VERSION) throw new FileError("newer", "This file was made by a newer editor.");
-  if (f.version < FILE_VERSION) throw new FileError("hortator", "A Hortator file: the FMPC-1 does not read Hortator's projects or presets.");
+  if (f.version < FILE_VERSION) throw new FileError("hortator", "A Hortator file: FMPC3000 does not read Hortator's projects or presets.");
 }
 const SLOT_NAMES = ["A", "B", "C", "D"];
 const objOut = (b, seq) => (b ? { size: b.length, crc32: crcHex(crc32(b)), ...(seq !== undefined ? { seq } : {}), data: toBase64(b) } : null);
@@ -654,7 +654,7 @@ function readProjectBody(f, what) {
   if (!o || !o.record) throw new FileError("damaged", `${what}: no project record.`);
   const objs = { record: objIn(o.record, what), locks: objIn(o.locks, what), vars: objIn(o.variations, what) };
   const p = decodeProject(objs.record);
-  if (!p.ok) throw new FileError(p.full ? "damaged" : "unknown", `${what}: not an FMPC-1 project record (${p.format}).`);
+  if (!p.ok) throw new FileError(p.full ? "damaged" : "unknown", `${what}: not an FMPC3000 project record (${p.format}).`);
   return { slot: SLOT_NAMES.indexOf(f.slot), ...objs, summary: summarize(objs) };
 }
 export function readProjectFile(f) {

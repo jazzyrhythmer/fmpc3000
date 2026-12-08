@@ -271,7 +271,7 @@ static void edb_begin(const uint8_t *a, uint32_t n)
     if (m != PROJ_MAGIC || edb.size[0] != sizeof(project_t) ||
         (edb.size[1] && edb.size[1] != sizeof(lk_bank_t)) ||
         (edb.size[2] && (edb.size[2] < ED_SZ_VARS_MIN || edb.size[2] > VAR_BYTES)))
-        EDB_NO(ED_RESTORE, ED_E_REFUSED, ED_D_BAD_OBJECT, "NOT AN FMPC-1 OBJECT");
+        EDB_NO(ED_RESTORE, ED_E_REFUSED, ED_D_BAD_OBJECT, "NOT AN FMPC3000 OBJECT");
     cue_cancel();
     c = var_who[var_play ^ 1u];                     /* the park: another slot's unsaved variations are kept */
     if (edb.size[ED_PART_VARS] && c && c - 1u != s && ((var_dirty >> (c - 1u)) & 1u)) {

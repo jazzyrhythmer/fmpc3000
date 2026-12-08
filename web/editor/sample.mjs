@@ -278,7 +278,7 @@ export function backupBytes(header, data) {
 }
 const date = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const backupName = (slot, name) =>
-  `hortator-sample-${SLOT_NAMES[slot]}-${String(name || "SAMPLE").replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "") || "SAMPLE"}-${date()}.fsmp`;
+  `fmpc3000-sample-${SLOT_NAMES[slot]}-${String(name || "SAMPLE").replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "") || "SAMPLE"}-${date()}.fsmp`;
 const kib = (n) => `${Math.round(n / 1024)} KiB`;
 /** a backup file checked for slot: { header (480 B; 512 with the cuts made on the FM-1: SMP_END carries them back),
  * data, info (parseHeader) }; SampleError with the reason */

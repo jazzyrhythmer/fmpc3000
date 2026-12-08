@@ -13,7 +13,7 @@ export function headerModel(s) {
     loaded: st.slot === i, queued: st.qslot === i, text: n + (st.dirty >> i & 1 ? "*" : "") }));
   const status = s.asleep ? ASLEEP_MSG : s.busy ? BUSY_MSG : st.flags & SF.RESTORING ? "RESTORING" : st.flags & SF.SONG ? "SONG" : "";
   return {
-    device: "FMPC-1", port: s.port?.name || "", firmware: (info.firmware || "") + (info.ble ? " BT" : ""),
+    device: "FMPC3000", port: s.port?.name || "", firmware: (info.firmware || "") + (info.ble ? " BT" : ""),
     play: st.playing ? "PLAY" : "STOP", playing: !!st.playing,
     slot: st.slot === NONE || st.slot === undefined ? "KIT" : SLOTS[st.slot] + (st.dirty >> st.slot & 1 ? "*" : ""),
     variation: st.var === undefined ? "" : `VAR ${st.var + 1}`,

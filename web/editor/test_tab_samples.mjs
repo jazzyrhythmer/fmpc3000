@@ -73,7 +73,7 @@ export async function runSamplesTests(log = console.log) {
   const sp = await sm.slotPreview(1);
   ok(eqb(sp.pcm, S.adpcmDecode(enc.data, enc.n)) && Math.abs(sp.hz - 44100) < 1, "the slot's sample previewed (after READ)");
   const bk = await sm.backup(1);
-  ok(eqb(bk.bytes, S.backupBytes(enc.header, enc.data)) && /^hortator-sample-SAMPLE2-DEEP-KIC-/.test(bk.name), "backup: the raw slot to a .fsmp file");
+  ok(eqb(bk.bytes, S.backupBytes(enc.header, enc.data)) && /^fmpc3000-sample-SAMPLE2-DEEP-KIC-/.test(bk.name), "backup: the raw slot to a .fsmp file");
   await sm.restore(3, bk.bytes);
   ok(eqb(m.smp.flash[3].subarray(0, 512 + enc.data.length), bk.bytes.map((b, i) => (i >= 480 && i < 512 ? 255 : b))) && sm.slots[3].valid
     && sm.slots[3].name === "DEEP KIC", "restore: the file into SAMPLE4");
@@ -208,7 +208,7 @@ export async function runSamplesTests(log = console.log) {
     await until(() => !s2.state.playing);
     const pend = sm2.setFile(1);
     const pf = S.parseBackup(pend.bytes, 1);
-    ok(pf.info.nz === 16 && /^hortator-sample-SAMPLE2-/.test(pend.name), "the set as edited saved as a file (it restores like a backup)");
+    ok(pf.info.nz === 16 && /^fmpc3000-sample-SAMPLE2-/.test(pend.name), "the set as edited saved as a file (it restores like a backup)");
     let pr = sm2.writeSet(1);
     await until(() => m2.smp.up && m2.smp.up.next >= 256);
     m2.play();

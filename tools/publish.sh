@@ -6,12 +6,12 @@
 # 1. builds TAG exactly, in its own checkout (build/publish/src, a git worktree): the simulator (tools/build_sim.sh)
 #    and the firmware package with the site (DRUM_PACKAGE=1 ./build.sh); needs what BUILDING.md lists (Docker on)
 # 2. pushes main and TAG to REMOTE (default: origin, github.com/DeadActive/hortator)
-# 3. a GitHub release "Hortator <version>" on TAG: hortator-<version>.fwsc, LICENSE, LICENSING.md, LICENSES.zip and
+# 3. a GitHub release "FMPC3000 <version>" on TAG: fmpc3000-<version>.fwsc, LICENSE, LICENSING.md, LICENSES.zip and
 #    the notes of CHANGELOG.md (a release already there: its files replaced)
 # 4. GitHub Pages: that build's site (landing page + simulator, web installer, editor) as the next commit of the
 #    gh-pages branch (Pages turned on from it the first time)
 # BLE=1: two versions in one release (2026-10-09): the Bluetooth build too (FELUCCA_BLE=1, every BLE gate), as
-#    hortator-<version>-bluetooth.fwsc in the release and a choice in the web installer. Off until Bluetooth part 2
+#    fmpc3000-<version>-bluetooth.fwsc in the release and a choice in the web installer. Off until Bluetooth part 2
 #    (the user: the first two-version release is part 2's).
 # Needs gh, logged in.
 set -e
@@ -52,8 +52,8 @@ grep -q 'id="editor-src"' "$S/build/site/webapp/editor/index.html" 2>/dev/null |
 
 mkdir -p "$D/files"
 rm -f "$D"/files/*
-cp "$PKG" "$D/files/hortator-$V.fwsc"
-if [ "$BLE" = 1 ]; then cp "$PKGB" "$D/files/hortator-$V-bluetooth.fwsc"; fi
+cp "$PKG" "$D/files/fmpc3000-$V.fwsc"
+if [ "$BLE" = 1 ]; then cp "$PKGB" "$D/files/fmpc3000-$V-bluetooth.fwsc"; fi
 cp "$S/LICENSE" "$S/LICENSING.md" "$D/files/"
 (cd "$S/build/site/firmware" && zip -qr "$D/files/LICENSES.zip" LICENSES)
 python3 - "$V" "$REPO" "$S/CHANGELOG.md" "$BLE" > "$D/notes.md" <<'PY'
@@ -74,7 +74,7 @@ print(f"Install: https://{owner.lower()}.github.io/{name}/webapp/installer/ (Chr
       "holds JieLi SDK files under Apache-2.0: see LICENSING.md and LICENSES.zip below.")
 if ble == "1":
     print()
-    print(f"Two versions: hortator-{v}.fwsc, and hortator-{v}-bluetooth.fwsc, the same Hortator with Bluetooth MIDI "
+    print(f"Two versions: fmpc3000-{v}.fwsc, and fmpc3000-{v}-bluetooth.fwsc, the same FMPC3000 with Bluetooth MIDI "
           "(experimental; off at every power-on). The web installer offers both.")
 PY
 
@@ -83,13 +83,13 @@ echo "publish: $TAG ($SHA) to $REPO"
 git push "$REMOTE" main "refs/tags/$TAG"
 
 # 3. the release
-set -- "$D/files/hortator-$V.fwsc" "$D/files/LICENSE" "$D/files/LICENSING.md" "$D/files/LICENSES.zip"
-if [ "$BLE" = 1 ]; then set -- "$@" "$D/files/hortator-$V-bluetooth.fwsc"; fi
+set -- "$D/files/fmpc3000-$V.fwsc" "$D/files/LICENSE" "$D/files/LICENSING.md" "$D/files/LICENSES.zip"
+if [ "$BLE" = 1 ]; then set -- "$@" "$D/files/fmpc3000-$V-bluetooth.fwsc"; fi
 if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
     gh release upload "$TAG" "$@" -R "$REPO" --clobber
-    gh release edit "$TAG" -R "$REPO" --title "Hortator $V" --notes-file "$D/notes.md"
+    gh release edit "$TAG" -R "$REPO" --title "FMPC3000 $V" --notes-file "$D/notes.md"
 else
-    gh release create "$TAG" "$@" -R "$REPO" --title "Hortator $V" --notes-file "$D/notes.md" --verify-tag
+    gh release create "$TAG" "$@" -R "$REPO" --title "FMPC3000 $V" --notes-file "$D/notes.md" --verify-tag
 fi
 
 # 4. the site: the next commit of gh-pages
@@ -103,7 +103,7 @@ git -C "$W" rm -rqf --ignore-unmatch .
 cp -R "$S/build/site/." "$W/"
 touch "$W/.nojekyll"                                  # served as they are
 git -C "$W" add -A
-git -C "$W" commit -qm "Hortator $V ($SHA): landing page, installer, editor" || echo "publish: the site is unchanged"
+git -C "$W" commit -qm "FMPC3000 $V ($SHA): landing page, installer, editor" || echo "publish: the site is unchanged"
 git -C "$W" push -q "$REMOTE" HEAD:refs/heads/gh-pages
 gh api "repos/$REPO/pages" >/dev/null 2>&1 ||                 # (a first gh-pages push can turn Pages on itself)
     gh api -X POST "repos/$REPO/pages" -f "source[branch]=gh-pages" -f "source[path]=/" >/dev/null 2>&1 ||

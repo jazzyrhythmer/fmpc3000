@@ -1,5 +1,5 @@
 # Web simulator
-<!--blurb: Playing Hortator in the browser: mouse, touch and computer keyboard.-->
+<!--blurb: Playing FMPC3000 in the browser: mouse, touch and computer keyboard.-->
 
 ## What it is
 

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 # Drum machine fork: 2026 DEADACTIVE
-"""Hortator's user sample slots (SAMPLE1..SAMPLE4) from the command line, over USB-MIDI. The web editor's Samples tab
+"""FMPC3000's user sample slots (SAMPLE1..SAMPLE4) from the command line, over USB-MIDI. The web editor's Samples tab
 does the same with a waveform, trim and preview; this is for scripts.
 
   fm1_sample_upload.py info
@@ -99,7 +99,7 @@ class Link:
         outs = [n for n in mido.get_output_names() if PORT.search(n) and not re.search(r"update", n, re.I)]
         ins = [n for n in mido.get_input_names() if PORT.search(n) and not re.search(r"update", n, re.I)]
         if not outs or not ins:
-            sys.exit("no FM-1 MIDI port: connect the FM-1 (running Hortator 1.0.0 or later) by USB")
+            sys.exit("no FM-1 MIDI port: connect the FM-1 (running FMPC3000) by USB")
         self.o = mido.open_output(outs[0])
         self.i = mido.open_input(ins[0])
         r = self.req(INFO, [], 1.0)
@@ -107,9 +107,9 @@ class Link:
         fw, k = rstr(r, k)
         caps = r[k + 2] | r[k + 3] << 7
         if magic != "HORTATOR":
-            sys.exit("not a Hortator FM-1")
+            sys.exit("not an FMPC3000 FM-1")
         if not caps & CAP_SAMPLES:
-            sys.exit(f"this FM-1 runs Hortator {fw}: update it to use the sample slots")
+            sys.exit(f"this FM-1 runs {fw}: update it to FMPC3000 to use the sample slots")
 
     def req(self, cmd, args, timeout=2.0, tries=3):
         """one request (its tries keep the seq: the FM-1 answers a repeated write once); the reply's fields after rc"""
@@ -241,6 +241,6 @@ if __name__ == "__main__":
     try:
         main()
     except TimeoutError as e:
-        sys.exit(f"{e}: is Hortator running, and no other app using its MIDI port?")
+        sys.exit(f"{e}: is FMPC3000 running, and no other app using its MIDI port?")
     except RuntimeError as e:
         sys.exit(str(e))

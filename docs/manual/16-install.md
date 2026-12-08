@@ -1,12 +1,12 @@
 # Install, update and recovery
-<!--blurb: Installing Hortator, the two versions, safe start, going back to stock, and Mac recovery.-->
+<!--blurb: Installing FMPC3000, the two versions, safe start, going back to stock, and Mac recovery.-->
 
 ## Install
 
 1. Open the [web installer](https://deadactive.github.io/hortator/webapp/installer/) in **Chrome or Edge** on a computer.
 2. Connect the FM-1 straight to the computer with a USB **data** cable. No probe or Transporter is needed.
 3. Press **Install** and keep the cable in until it says *Done*. The FM-1 restarts with the new firmware.
-4. **After installing FMPC-1:** the first start re-initialises the data area (`FMPC-1 INIT`), so Hortator's projects and settings are gone. Run HARDWARE CALIBRATION again (MENU, or hold OCT- and OCT+ at power-on) and redo MIDI LEARN; those two were saved under Hortator and are not read. Then load your samples from the web editor. The USB name stays **Hortator** for now, and ABOUT keeps its credits line `HORTATOR BY DEADACTIVE`.
+4. **After installing FMPC3000:** the first start re-initialises the data area (`FMPC3000 INIT`), so Hortator's projects and settings are gone. Run HARDWARE CALIBRATION again (MENU, or hold OCT- and OCT+ at power-on) and redo MIDI LEARN; those two were saved under Hortator and are not read. Then load your samples from the web editor. The USB name stays **Hortator** for now, and ABOUT keeps its credits line `HORTATOR BY DEADACTIVE`.
 
 The site also carries the **web editor** (see Web editor): a firmware update always comes first, so while the installer runs the editor goes quiet and connects again afterwards.
 
@@ -16,8 +16,8 @@ Before installing: keep M-VAVE's official updater and stock firmware at hand, no
 
 | Version | File | Notes |
 | --- | --- | --- |
-| **Plain** (default) | `hortator-X.Y.Z.fwsc` | everything except Bluetooth; never enables the radio |
-| **Bluetooth** (experimental) | `hortator-X.Y.Z-bluetooth.fwsc` | adds Bluetooth MIDI, FM-Link, SMC-Mixer; no USB AUDIO 10 CH |
+| **Plain** (default) | `fmpc3000-X.Y.Z.fwsc` | everything except Bluetooth; never enables the radio |
+| **Bluetooth** (experimental) | `fmpc3000-X.Y.Z-bluetooth.fwsc` | adds Bluetooth MIDI, FM-Link, SMC-Mixer; no USB AUDIO 10 CH |
 
 The installer offers both with the plain one selected. Releases are on [GitHub](https://github.com/DeadActive/hortator/releases) with `LICENSE`, `LICENSING.md` and `LICENSES.zip`; the changelog says what changed in each.
 
@@ -65,7 +65,7 @@ If the FM-1 stops answering both the installer and M-UPGRADE, a Mac can put the 
 1. Put the FM-1 in boot mode: hold [[OCT-]] and [[OCT+]] together; a countdown starts after 2 s and the screen shows `UBOOT` at 5 s. (Alternatives: SysEx `F0 22 24 35 7D F7`, or two crashes within 30 s of start.)
 2. Run `tools/rescue/fm1_uboot.py` with `sudo`. It needs `libusb`, `pyusb`, the flash helper `wl82loader.bin` from jl-uboot-tool and M-VAVE's stock `FM-1.fwsc` V15 (its SHA-256 must begin `db1642b2`; the tool refuses any other).
 3. The tool backs up the whole flash, does a dry-run restore, then a restore with `--write`. It writes only 0x4000 to 0x93000 and never touches the boot area, the chip key or the data area (settings, presets, samples).
-4. Install Hortator again from the web installer.
+4. Install FMPC3000 again from the web installer.
 
 If the FM-1 reaches neither normal mode nor `WL80UBOOT`, only the FM-1 Transporter (an RP2040 board) can recover it.
 
@@ -78,4 +78,4 @@ If the FM-1 reaches neither normal mode nor `WL80UBOOT`, only the FM-1 Transport
 
 ## Licence and credits
 
-Code: GPL-3.0-only. Assets and third-party material: `LICENSING.md`. Hortator is by DEADACTIVE, built on Felucca by Leo Kuroshita (Hügelton Instruments). Credits: Grids, Streams and Plaits by Emilie Gillet (Mutable Instruments), DaisySP by Electrosmith, Terminus font by Dimitar Toshkov Zhekov, samples from Versilian Studios (VSCO-2 CE and VCSL, CC0) and the Hügelton Sample Pack, the JieLi AC79 SDK format, jl-uboot-tool by Andrey Grigoryev, and research from Joe Landers' Machinedrum emulator (measurements only). MENU, ABOUT scrolls the full credits. M-VAVE and FM-1 are trademarks of their owners; Hortator is independent firmware, not affiliated with or supported by them. Machinedrum is a trademark of Elektron; Hortator is not affiliated with Elektron.
+Code: GPL-3.0-only. Assets and third-party material: `LICENSING.md`. FMPC3000 is a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (Hügelton Instruments). Credits: Grids, Streams and Plaits by Emilie Gillet (Mutable Instruments), DaisySP by Electrosmith, Terminus font by Dimitar Toshkov Zhekov, samples from Versilian Studios (VSCO-2 CE and VCSL, CC0) and the Hügelton Sample Pack, the JieLi AC79 SDK format, jl-uboot-tool by Andrey Grigoryev, and research from Joe Landers' Machinedrum emulator (measurements only). MENU, ABOUT scrolls the full credits. M-VAVE and FM-1 are trademarks of their owners; Hortator is independent firmware, not affiliated with or supported by them. Machinedrum is a trademark of Elektron; Hortator is not affiliated with Elektron.

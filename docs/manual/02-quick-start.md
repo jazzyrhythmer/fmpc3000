@@ -3,7 +3,7 @@
 
 ## Before you start
 
-Install Hortator (see Install, update and recovery) or open the web simulator. At power-on you see the start screen (the HortatoR logo collapsing into a scan line), then the **TRACKS** page. If a project was saved before, the last one saved loads (`LOADED` in the top bar, stopped).
+Install FMPC3000 (see Install, update and recovery) or open the web simulator. At power-on you see the start screen (FMPC3000 under the VU mark), then the **TRACKS** page. If a project was saved before, the last one saved loads (`LOADED` in the top bar, stopped).
 
 You do not need to remember button names yet: every section of the screen is reached by one button, and **HOME** always takes you back.
 

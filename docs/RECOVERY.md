@@ -2,7 +2,7 @@
 
 Use this when the web installer and M-VAVE's updater no longer reach the FM-1. That happens when the firmware on
 it starts but its update entry does not answer. The guide puts M-VAVE's stock firmware back through the chip's
-built-in boot mode, from a Mac, with the usual USB cable. Then install Hortator again from the web installer.
+built-in boot mode, from a Mac, with the usual USB cable. Then install FMPC3000 again from the web installer.
 
 How it works: the FM-1's chip (JieLi WL82) has a USB boot mode in its mask ROM, which no firmware can erase.
 `tools/rescue/fm1_uboot.py` talks to that boot mode. It loads a small flash helper into RAM, backs up the
@@ -61,7 +61,7 @@ changes nothing on the Mac except the backup file.
 
 Use one of these:
 
-- **Hortator or Felucca is running.** Hold **OCT−** and **OCT+** together. A countdown appears after 2 s, and
+- **FMPC3000, Hortator or Felucca is running.** Hold **OCT−** and **OCT+** together. A countdown appears after 2 s, and
   letting go cancels it. At 5 s the screen shows `UBOOT` and the FM-1 enters boot mode.
 - **From the computer.** Send the SysEx message `F0 22 24 35 7D F7` to the FM-1's MIDI port. It works the same
   way on stock V15 and on Felucca-based firmware.
@@ -142,10 +142,10 @@ done: stock V15 app written and verified. Unplug USB or power-cycle the FM-1.
   still not stock, so running it again is safe. The same goes for a broken-off run, for example a pulled
   cable.
 
-## 5. Start the FM-1 and reinstall Hortator
+## 5. Start the FM-1 and reinstall FMPC3000
 
 1. Unplug USB or switch the FM-1 off and on. It starts the stock M-VAVE firmware.
-2. Install Hortator from the web installer as usual: <https://deadactive.github.io/hortator/>.
+2. Install FMPC3000 from the web installer as usual: <https://deadactive.github.io/hortator/>.
 
 The data area above `0x93000` (settings, presets, user samples) was not touched: it is as it was in your
 backup.

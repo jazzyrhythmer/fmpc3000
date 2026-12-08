@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # Drum machine fork: 2026 DEADACTIVE
-"""Build the Hortator manual: docs/manual/*.md -> docs/manual/index.html (one self-contained page).
+"""Build the FMPC3000 manual: docs/manual/*.md -> docs/manual/index.html (one self-contained page).
 
   tools/build_manual.py [OUT.html]
 
@@ -124,8 +124,8 @@ TEMPLATE = r"""<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hortator Manual</title>
-<meta name="description" content="The complete manual for Hortator, drum-machine firmware for the M-VAVE FM-1.">
+<title>FMPC3000 Manual</title>
+<meta name="description" content="The complete manual for FMPC3000, sample-chop firmware for the M-VAVE FM-1.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -241,7 +241,7 @@ mark { background:var(--w); color:var(--k); padding:0 2px; }
 <body>
 <header class="top">
   <button class="btn" id="menu" aria-label="Sections">MENU</button>
-  <a class="brand silk" href="#">HORTATOR<span>MANUAL</span></a>
+  <a class="brand silk" href="#">FMPC3000<span>MANUAL</span></a>
   <input id="q" type="search" placeholder="Search the manual ( / )" autocomplete="off" aria-label="Search the manual">
   <span class="nav-links"><a href="../">Play</a><a href="../webapp/editor/">Editor</a><a href="../webapp/installer/">Install</a></span>
 </header>
@@ -252,8 +252,8 @@ mark { background:var(--w); color:var(--k); padding:0 2px; }
 <div class="foot-band" aria-hidden="true"></div>
 <footer class="foot">
   <div>
-    <p class="silk foot-mark">HORTATOR</p>
-    <p>The hortator kept a galley's rowers in time. This one keeps eight tracks.</p>
+    <p class="silk foot-mark">FMPC3000</p>
+    <p>A fork of Hortator by DEADACTIVE. Eight tracks, your own samples.</p>
   </div>
   <nav class="foot-nav" aria-label="Around the site">
     <a href="../">Play it in the browser</a>
@@ -263,7 +263,7 @@ mark { background:var(--w); color:var(--k); padding:0 2px; }
   </nav>
   <div>
     <p>By DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0, no warranty.</p>
-    <p>Drum algorithms (Plaits, stmlib), GRIDS and the compressor (Streams): Emilie Gillet, <a href="https://github.com/pichenettes/eurorack" target="_blank" rel="noopener">Mutable Instruments</a>. SKIN and RESON: <a href="https://github.com/electro-smith/DaisySP" target="_blank" rel="noopener">DaisySP</a>. Samples: Versilian Studios VSCO-2 CE and VCSL (CC0 1.0). Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Machinedrum is a trademark of Elektron; M-VAVE and FM-1 are trademarks of their owners; Hortator is not affiliated with either.</p>
+    <p>Drum algorithms (Plaits, stmlib), GRIDS and the compressor (Streams): Emilie Gillet, <a href="https://github.com/pichenettes/eurorack" target="_blank" rel="noopener">Mutable Instruments</a>. SKIN and RESON: <a href="https://github.com/electro-smith/DaisySP" target="_blank" rel="noopener">DaisySP</a>. Samples: Versilian Studios VSCO-2 CE and VCSL (CC0 1.0). Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Machinedrum is a trademark of Elektron; M-VAVE and FM-1 are trademarks of their owners; FMPC3000 is not affiliated with either.</p>
   </div>
 </footer>
 <script>
@@ -310,12 +310,12 @@ function showSearch(query) {
   side.querySelectorAll('a.on').forEach(a => a.classList.remove('on'));
 }
 function cover() {
-  main.innerHTML = `<div class="cover"><h1>Hortator manual</h1>
-    <p class="lead">Everything the drum-machine firmware for the M-VAVE FM-1 does, section by section. Version ${esc(VERSION)}.</p>
+  main.innerHTML = `<div class="cover"><h1>FMPC3000 manual</h1>
+    <p class="lead">Everything the sample-chop firmware for the M-VAVE FM-1 does, section by section. Version ${esc(VERSION)}.</p>
     <p>New here? Start with <a href="#quick-start">Quick start</a>. Looking for one thing? Type in the search box, or press <kbd>/</kbd>.</p>
     <div class="grid">${SECTIONS.map(s => `<a href="#${s.id}"><b>${esc(s.title)}</b><small>${esc(s.blurb)}</small></a>`).join('')}</div></div>`;
   side.querySelectorAll('a.on').forEach(a => a.classList.remove('on'));
-  document.title = 'Hortator Manual';
+  document.title = 'FMPC3000 Manual';
 }
 function showSection(id, sub, hl) {
   const s = secById[id];
@@ -326,7 +326,7 @@ function showSection(id, sub, hl) {
     `${n ? `<a href="#${n.id}"><small>Next</small>${esc(n.title)} →</a>` : '<span></span>'}</div>`;
   side.querySelectorAll('a.sec').forEach(a => a.classList.toggle('on', a.dataset.id === id));
   side.querySelectorAll('a.sub').forEach(a => a.classList.toggle('show', a.dataset.id === id));
-  document.title = s.title + ' · Hortator Manual';
+  document.title = s.title + ' · FMPC3000 Manual';
   const target = sub && document.getElementById(id + '/' + sub);
   if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
   if (hl) { // highlight the searched words in the section

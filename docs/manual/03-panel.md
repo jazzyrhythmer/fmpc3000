@@ -51,7 +51,7 @@ On HOME, EDIT, FX and LFO the selected track's key (a white key F3 to F4) is lit
 
 ## Screens and the top bar
 
-The default colour is **BLUE**: white text on a blue ground, with the playhead (the step strip, the STEP, PATTERN and TRACKS grids) in yellow. The font is Hortator's. Other colours are in MENU, COLOR.
+The default colour is **BLUE**: white text on a blue ground, with the playhead (the step strip, the STEP, PATTERN and TRACKS grids) in yellow. The font is Hortator's (FMPC3000 keeps it). Other colours are in MENU, COLOR.
 
 The screen has an inverted **top bar** (title, track T1 to T8, tempo icon, messages such as `T3 DECAY 64`, `REC ALL`, `LOCK STEP 5`, `LOADED`, `BT CONNECTED`), a compact **knob row** with round dials and their values, the **graph area** (scope, sound graph, piano roll...), a **trig strip** of steps and a **breadcrumb** such as `T1>SAMPLE1>SOUND`.
 

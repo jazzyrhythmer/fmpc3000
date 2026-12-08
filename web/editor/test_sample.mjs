@@ -190,7 +190,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     ok(/CRC/i.test(err(flip)) && /not a sample/i.test(err(mag)) && /size/i.test(err(file.subarray(0, file.length - 1)))
       && /Too big for SAMPLE2/.test(err(bigFile, 1)) && /Too big for SAMPLE1/.test(err(bigFile, 0)) && err(bigFile, 3) === "" && /cannot be written safely/.test(err(S.backupBytes(hdr2, planted)))
       && /not a sample/i.test(err(new Uint8Array(100))), "backup file: refused when damaged, not a sample, the wrong size, too big for the slot, or holding a loader window");
-    ok(/^hortator-sample-SAMPLE2-KICK-01-\d{4}-\d\d-\d\d\.fsmp$/.test(S.backupName(1, "KICK 01")), "backup file name");
+    ok(/^fmpc3000-sample-SAMPLE2-KICK-01-\d{4}-\d\d-\d\d\.fsmp$/.test(S.backupName(1, "KICK 01")), "backup file name");
   }
 
   /* ---- a file's own rate (WAV / AIFF headers), so decoding keeps it */

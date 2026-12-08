@@ -38,13 +38,13 @@ built in the cloud:
 1. builds exactly the tag in its own checkout (`build/publish/src`): the simulator (`tools/build_sim.sh`, Docker) and
    the package with the site (`DRUM_PACKAGE=1 ./build.sh`);
 2. pushes `main` and the tag to `origin`;
-3. makes the GitHub release "Hortator X.Y.Z": `hortator-X.Y.Z.fwsc`, `LICENSE`, `LICENSING.md`, `LICENSES.zip`, the
+3. makes the GitHub release "FMPC3000 X.Y.Z": `fmpc3000-X.Y.Z.fwsc`, `LICENSE`, `LICENSING.md`, `LICENSES.zip`, the
    version's notes from `CHANGELOG.md` (run again: the files are replaced);
 4. puts that build's site (landing page with the simulator, the web installer, the editor) on the `gh-pages` branch:
    GitHub Pages, https://deadactive.github.io/hortator/.
 
 `BLE=1 tools/publish.sh …` publishes two versions: the same build with Bluetooth MIDI too (`FELUCCA_BLE=1`, every
-Bluetooth gate), as `hortator-X.Y.Z-bluetooth.fwsc` in the release and a choice in the web installer (the plain
+Bluetooth gate), as `fmpc3000-X.Y.Z-bluetooth.fwsc` in the release and a choice in the web installer (the plain
 version is the default). The Bluetooth package now carries parts 2, 3 and 5 (the Bluetooth page and MIDI in, MIDI
 out, the SMC-Mixer DAW mode; part 4, MIDI learn, is not in it); the first two-version release (`BLE=1`) is the one
 that brings them.

@@ -4,7 +4,7 @@
 # Drum machine fork: 2026 DEADACTIVE
 """Make the site (GitHub Pages):
 
-  index.html                  the Hortator landing page with the simulator, when tools/build_sim.sh has built
+  index.html                  the FMPC3000 landing page with the simulator, when tools/build_sim.sh has built
                               build/sim (docs/SIMULATOR.md; + its scripts, fm1sim.wasm, the reel, version.json,
                               source.tar.gz); a redirect to the installer otherwise
   firmware/felucca-VER.fwsc   the package (+ LICENSE, LICENSING.md, LICENSES/: the package holds
@@ -12,7 +12,7 @@
   firmware/felucca-VER-ble.fwsc  with a second package (the Bluetooth build, FELUCCA_BLE=1): the installer offers
                               both, the plain one first (2026-10-09)
   webapp/installer/index.html index_pkg.html with fm1pkg.js, fm1ota.js, sim/counter.js and the metadata inlined
-  webapp/editor/index.html    editor.html (Hortator's editor) in one file: its modules (editor/*.mjs but the tests)
+  webapp/editor/index.html    editor.html (FMPC3000's editor) in one file: its modules (editor/*.mjs but the tests)
                               and device_data.json (for ?mock) inlined, the typeface embedded, sim/counter.js's
                               visit count; nothing else is fetched, so a saved copy works offline
   manual/index.html           the manual (docs/manual/*.md, built by tools/build_manual.py; search is in the page)
@@ -176,9 +176,9 @@ def main(pkg, version, out, ble_pkg=None):
     landing = sim_page(out)
     if not landing:
         (out / "index.html").write_text(
-            '<!doctype html><meta charset="utf-8"><title>Hortator</title>'
+            '<!doctype html><meta charset="utf-8"><title>FMPC3000</title>'
             '<meta http-equiv="refresh" content="0; url=webapp/installer/">'
-            '<a href="webapp/installer/">Hortator installer</a>\n', encoding="utf-8")
+            '<a href="webapp/installer/">FMPC3000 installer</a>\n', encoding="utf-8")
     print(f"site: {out}: {landing or 'index.html (redirect)'}, webapp/installer ({len(html)} B), webapp/editor, "
           f"firmware/{name} ({len(raw)} B, {product})" + (f" + {ble_name}" if ble_pkg is not None else ""))
 

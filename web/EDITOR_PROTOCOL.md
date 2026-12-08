@@ -1,9 +1,9 @@
 # Hortator editor protocol 1 (SysEx over USB MIDI)
 
-FMPC-1 is a sample-chop fork of DEADACTIVE's Hortator, itself a drum-machine fork of Felucca for the FM-1 (fork: 2026
+FMPC3000 is a sample-chop fork of DEADACTIVE's Hortator, itself a drum-machine fork of Felucca for the FM-1 (fork: 2026
 DEADACTIVE). It keeps Hortator's editor protocol 1 (INFO's magic stays `"HORTATOR"`); the presets, models and
 Hortator's file formats are gone, and their commands answer rc 7. This document specifies how the web editor
-(`webapp/editor`, sources `web/editor/`) talks to an FMPC-1 (0.1.0 or later; a Hortator 1.0.x answers the same protocol). The protocol's shape — framing, 14-bit values, 7-bit groups, one request at a time, WATCH keep-alive and
+(`webapp/editor`, sources `web/editor/`) talks to an FMPC3000 (0.1.0 or later; a Hortator 1.0.x answers the same protocol). The protocol's shape — framing, 14-bit values, 7-bit groups, one request at a time, WATCH keep-alive and
 pushes, the backup LIST / GET shape and the result codes — follows **upstream Felucca's editor protocol**
 (hugelton/Felucca 5d9694d, `web/EDITOR_PROTOCOL.md`, `firmware/src/editor.c`; GPL-3.0-only, © Leo Kuroshita /
 Hügelton Instruments). Hortator protocol 1 is not compatible with upstream's: its own header, command table and data
@@ -110,18 +110,18 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
 - INFO's request and its first four reply fields (magic, firmware, major, minor) never change in any protocol
   version. `firmware` is the version as `VERSION.txt` holds it, without the `DRUM-` prefix.
 - **caps** (u14): 0x01 LIVE (PAGES DESC GET SET TEXT DUMP SELECT WATCH; pushes CHANGED STATE), 0x02 PRESETS (NAMES
-  PRESET_LOAD; never set in FMPC-1), 0x04 PATTERNS (STEPS_GET STEPS_SET LOCKS_GET LOCK_EDIT CUE SAVE; pushes STEPS_CHANGED LOCKS_CHANGED),
+  PRESET_LOAD; never set in FMPC3000), 0x04 PATTERNS (STEPS_GET STEPS_SET LOCKS_GET LOCK_EDIT CUE SAVE; pushes STEPS_CHANGED LOCKS_CHANGED),
   0x08 BACKUP (BACKUP_LIST BACKUP_GET), 0x10 RESTORE, 0x20 NUDGE (minor 1: STEPS_GET's reply ends with each step's
-  NUDGE, STEPS_SET may carry it; §2.4), 0x40 UPR2 (minor 2: Hortator's user presets; never set in FMPC-1, which has no
+  NUDGE, STEPS_SET may carry it; §2.4), 0x40 UPR2 (minor 2: Hortator's user presets; never set in FMPC3000, which has no
   presets and answers backup object 0 rc 7; §2.3), 0x80 SAMPLES (minor 3: SMP_INFO ..
-  SMP_RENAME, the user sample slots; §2.7). FMPC-1 answers minor 3, caps 0xBD (LIVE, PATTERNS, BACKUP, RESTORE, NUDGE,
+  SMP_RENAME, the user sample slots; §2.7). FMPC3000 answers minor 3, caps 0xBD (LIVE, PATTERNS, BACKUP, RESTORE, NUDGE,
   SAMPLES; no PRESETS, no UPR2). Hortator 1.0.0 answered all eight (0xFF), earlier builds minor 0, 1 and 2. The page
   hides what a missing bit covers (no NUDGE: it never sends the field and shows no NUDGE; no SAMPLES: the Samples tab
   says to update the FM-1).
 - **minor** grows with additions an older page can ignore (commands, push types, flag bits, fields appended at a
   reply's end, optional fields at a request's end). A **major** change breaks the page: it refuses another major (§7).
   Minor 1 (NUDGE): an older page reads STEPS_GET's 64 steps and stops there; its STEPS_SET without the field leaves
-  each written step's NUDGE as the device has it (§2.4), so it never clears one by accident. Minor 2 (UPR2): Hortator's user presets; not in FMPC-1.
+  each written step's NUDGE as the device has it (§2.4), so it never clears one by accident. Minor 2 (UPR2): Hortator's user presets; not in FMPC3000.
   Minor 3 (SAMPLES): new commands only; an older page never sends them, an older device answers them rc 1 detail 43.
 - INFO also clears the device's memory of the last (cmd, seq) (§4 rule 3): every connection starts with INFO.
 
@@ -174,9 +174,9 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
   values, then all gcount globals. No texts: GET them.
 - **SELECT** selects a track as the track keys do: there is one selection (the device's). A STATE push follows.
 
-### 2.3 Presets: NAMES, PRESET_LOAD (not in FMPC-1)
+### 2.3 Presets: NAMES, PRESET_LOAD (not in FMPC3000)
 
-- FMPC-1 has one model (SAMPL) and no presets. **NAMES** and **PRESET_LOAD** keep their ids (9, 10) and answer
+- FMPC3000 has one model (SAMPL) and no presets. **NAMES** and **PRESET_LOAD** keep their ids (9, 10) and answer
   rc 7 UNSUPPORTED detail 46 "NOT SUPPORTED", whatever their length; nothing changes. INFO never sets the PRESETS
   (0x02) or UPR2 (0x40) bits and reports nmodels 1, nfact / nuser / nbanks 0. SET of MODEL accepts only 0 (SAMPL);
   any other value: rc 1 detail 45. Backup object 0 and RESTORE kind 0 (Hortator's user presets): rc 7 detail 46
@@ -240,16 +240,16 @@ Objects, read from flash — never RAM: a backup is what the device loads after 
 
 | obj | Object | Size | Format (little endian; §6) |
 | --- | --- | --- | --- |
-| 0 | (Hortator's user presets: not an FMPC-1 object; BACKUP_GET rc 7 detail 46) | | |
+| 0 | (Hortator's user presets: not an FMPC3000 object; BACKUP_GET rc 7 detail 46) | | |
 | 1–4 | project record A–D | 3,840 ("FMP1", §6) | `project_t` |
 | 5–8 | lock bank A–D | 3,208 | "LKB1" `lk_bank_t` |
 | 9–12 | variations A–D | 8 + used: 22..3,584 | "VAR1" `var_bank_t` |
 
-- **BACKUP_LIST** gives the 12 objects 1..12 (FMPC-1: no object 0): present (0: no record in that slot, a lock bank /
+- **BACKUP_LIST** gives the 12 objects 1..12 (FMPC3000: no object 0): present (0: no record in that slot, a lock bank /
   variations not linked (the record's lk_n / var_len 0)), size, crc (zlib CRC-32 of the bytes: the storage header's), seq (the
   storage sequence of the copy read), flags 0x01 UNSAVED (the slot has changes in RAM that flash
   lacks: the page says "A has unsaved changes — SAVE on the FM-1 to include them"), 0x02 LOST (the record links an
-  object no flash copy holds), 0x04 OLD (never set in FMPC-1: no older format). A lock bank
+  object no flash copy holds), 0x04 OLD (never set in FMPC3000: no older format). A lock bank
   and variations are the copies the record links (either A/B copy), as the device loads them.
 - **BACKUP_GET** reads 256 bytes (the last piece: what is left) at `offset` (a multiple of 256, below size) of an
   object whose seq came from BACKUP_LIST. rc 5 detail 33: it changed since (another seq: a SAVE in between): LIST
@@ -267,10 +267,10 @@ One restore at a time: **BEGIN → DATA … → COMMIT** (or ABORT). The transpo
 | 2 COMMIT | — | kind u7, slot u7, state |
 | 3 ABORT | — | — |
 
-- **BEGIN**: kind 0 (FMPC-1: no presets): rc 7 detail 46, nothing changes (playing or not; a restore running goes
+- **BEGIN**: kind 0 (FMPC3000: no presets): rc 7 detail 46, nothing changes (playing or not; a restore running goes
   on). Playing: rc 3 detail 42, nothing changes. Project: part 0 = 3,840 with magic "FMP1"; part 1 = 0 or 3,208;
   part 2 = 0 or 22..3,584. Any other magic or size (Hortator's "FDR?" records included) or a wrong part size: rc 2
-  detail 24 "NOT AN FMPC-1 OBJECT". A project with a variations part while the park buffer holds
+  detail 24 "NOT AN FMPC3000 OBJECT". A project with a variations part while the park buffer holds
   another slot c's unsaved variations: rc 2 detail 8 + c "SAVE c FIRST" (as the cue keys). A BEGIN while a restore
   runs drops that one first.
 - From BEGIN to its end the device is **RESTORING** (state flag 0x01): it shows "RESTORING", refuses its own PLAY
@@ -439,14 +439,14 @@ projects, the variations or the lock banks.
 | 4 | FLASH | a flash write failed ("SAVE ERROR"); what flash held before is still whole |
 | 5 | STALE | it changed: 32 CUE FIRST (STEPS_SET off the playing variation), 33 the object changed (BACKUP_GET), 34 out of order (RESTORE DATA) |
 | 6 | BUSY | RESTORING (detail 40); the upgrade command arrived at a RESTORE COMMIT or a sample upload (detail 0 "UPDATE": the restore / upload dropped) |
-| 7 | UNSUPPORTED | (FMPC-1) a Hortator command or object this firmware does not have: NAMES, PRESET_LOAD, backup object 0, RESTORE kind 0 (detail 46 "NOT SUPPORTED"); nothing changes |
+| 7 | UNSUPPORTED | (FMPC3000) a Hortator command or object this firmware does not have: NAMES, PRESET_LOAD, backup object 0, RESTORE kind 0 (detail 46 "NOT SUPPORTED"); nothing changes |
 
 | detail | Message (the device's) | detail | Message |
 | --- | --- | --- | --- |
 | 1 | VARIATIONS FULL (cue) | 21 | VARIATIONS FULL (SAVE) |
 | 2 | STOP SONG TO CUE; STOP TO EDIT (STEPS_SET) | 22 | SAVE TO A SLOT FIRST (nothing loaded) |
 | 3 | SAVE TO A SLOT FIRST | 23 | UPDATE THE FM-1 FIRST (a newer record) |
-| 4 | SLOT c EMPTY (cue) | 24 | NOT AN FMPC-1 OBJECT |
+| 4 | SLOT c EMPTY (cue) | 24 | NOT AN FMPC3000 OBJECT |
 | 8..11 | SAVE c FIRST (c = detail − 8) | 25 | CRC MISMATCH |
 | 16 | SLOT c EMPTY (steps / locks) | 26 | INVALID DATA |
 | 17 | (Hortator's: EMPTY SLOT, a user preset) | 27 | INCOMPLETE |
@@ -469,10 +469,10 @@ JSON, UTF-8, one envelope:
 ```
 
 Readers ignore unknown keys; another `format` is refused ("Not a hortator-project file."); a higher `version` is
-refused ("This file was made by a newer editor."). FMPC-1 writes version 3; an older
-version (Hortator's files, with presets and "FDR?" records) is refused ("A Hortator file: the FMPC-1 does not read
+refused ("This file was made by a newer editor."). FMPC3000 writes version 3; an older
+version (Hortator's files, with presets and "FDR?" records) is refused ("A Hortator file: FMPC3000 does not read
 Hortator's projects or presets."), not converted. `summary` is informational: readers recompute it from the objects.
-File names: `hortator-project-<A..D>-<date>.json`, `hortator-backup-<date>.json`
+File names: `fmpc3000-project-<A..D>-<date>.json`, `fmpc3000-backup-<date>.json`
 (`<date>` = YYYY-MM-DD).
 
 **hortator-project** — the device's objects byte for byte, plus a readable summary:
@@ -496,7 +496,7 @@ File names: `hortator-project-<A..D>-<date>.json`, `hortator-backup-<date>.json`
 ```
 
 **Sample backups** (minor 3) are not JSON: the raw slot, byte for byte as SMP_READ gives it — the 512-byte header
-block, then the data (512 + len bytes) — named `hortator-sample-<SAMPLE1..4>-<name>-<date>.fsmp`. The page restores
+block, then the data (512 + len bytes) — named `fmpc3000-sample-<SAMPLE1..4>-<name>-<date>.fsmp`. The page restores
 one into any slot after checking it: magic "FSMP", version 1, 1..16 zones, file size = 512 + the header's data
 length, the CRC-32 of the data = the header's, the data length ≤ that slot's `max` (else "Too big for SAMPLE2 (48 KiB)"),
 every zone inside the data; it sends the header's bytes 0..479 as SMP_END's header, unchanged. Before sending any
@@ -555,7 +555,7 @@ or cancelled write leaves the slot empty (the page keeps the set to write again 
 Little endian; the firmware's structs (`project.c`, `lockbank.c`, `varpack.c`), checked against the
 firmware through `tests/editor_ids.c` → `device_data.json` → `test_editor.mjs`.
 
-- **Project record "FMP1"** (3,840; the layout of Hortator 1.0.1's "FDRG", which FMPC-1 does not read): magic u32 0x31504D46 @0; size u32 = 3840 @4; g 41 × i16 @8 (G_BPM..G_RTYPE); sel
+- **Project record "FMP1"** (3,840; the layout of Hortator 1.0.1's "FDRG", which FMPC3000 does not read): magic u32 0x31504D46 @0; size u32 = 3840 @4; g 41 × i16 @8 (G_BPM..G_RTYPE); sel
   u8 @90; rsv[3] @91 (rsv[0] = G_DMODE); 8 tracks × 394 B @94, each: p 69 × i16 (P_MODEL..P_LS4DEPTH), then 64 steps
   × 4 B {flags (bit 0 on, 1 acc, 2 slide, 3 tie, 4..5 ratch), cond u8, nt i8 (NOTE − C4), micro i8 (NUDGE, −50..+50)};
   lk_n u16 @3246; lk_link u32 @3248 (FNV-1a of the 3,208-byte lock bank, | 1); var_link u32 @3252 (FNV-1a of the
@@ -585,12 +585,12 @@ firmware through `tests/editor_ids.c` → `device_data.json` → `test_editor.mj
    ("Hortator", "Felucca", "FM-1"; not Bluetooth ports): send INFO, one port at a time.
 3. Never asked: a port in update mode ("Felucca Update" — the loader): "The FM-1 is in update mode". Other gear: nothing
    is sent unless the user clicks **Search other MIDI ports**, which sends INFO (only) to every other port too. With
-   no port to ask: "No Hortator FM-1 found", the installer link and that search button.
+   no port to ask: "No FMPC3000 found", the installer link and that search button.
 4. INFO unanswered after its tries: **upstream Felucca** (its editor takes only `7D 46 4C` frames and drops this one),
    **the stock firmware**, **a Hortator before 1.0.0** (no editor), or a device busy updating — "This FM-1 does not
-   answer the editor … Install Hortator 1.0.0 or later" with the installer link. Only INFO frames reached it.
-5. INFO answered with another magic, or rc ≠ 0: "Not a Hortator editor device".
-6. INFO `major` > 1: **a newer Hortator** — "use the editor from its release" with the release link; `major` < 1:
+   answer the editor … Install FMPC3000 to use the editor" with the installer link. Only INFO frames reached it.
+5. INFO answered with another magic, or rc ≠ 0: "Not an FMPC3000 editor device".
+6. INFO `major` > 1: **a newer FMPC3000** — "use the editor from its release" with the release link; `major` < 1:
    "Update this FM-1". The same major with any minor: connected; `caps` decides what is shown.
 7. Connected: WATCH 1, PAGES, DUMP; the state block from INFO. USB only: Bluetooth is not an editor link.
 

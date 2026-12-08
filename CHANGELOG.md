@@ -1,11 +1,18 @@
 # Changelog
 
-What changed in each version of Hortator, the drum firmware for the M-VAVE FM-1, newest first. Changes that are not
+What changed in each version of FMPC3000, sample-chop firmware for the M-VAVE FM-1, and before it of Hortator, the
+drum firmware it forks, newest first. Changes that are not
 released yet are listed under Unreleased.
 
 ## Unreleased
 
-FMPC-1 (a fork of Hortator 1.0.1): the entries below this section are Hortator's history.
+FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries below this section are Hortator's history.
+
+- **Name: FMPC3000.** The start screen (`FMPC3000`, and `FMPC3000 INIT` on the first boot), ABOUT, the web editor, the
+  installer, the landing page, the manual and the release files (`fmpc3000-X.Y.Z.fwsc`) say FMPC3000. The editor's
+  downloads are `fmpc3000-project-…`, `fmpc3000-backup-…` and `fmpc3000-sample-…` (their contents, and the files
+  of earlier builds, are unchanged and still read). The USB name and the Bluetooth name are unchanged for now
+  (USB: Hortator / Hortator 8ch; Bluetooth: Felucca FM-1), and ABOUT keeps the credit `HORTATOR BY DEADACTIVE`.
 
 - **Sample workflow**: four user samples, SAMPLE1 to SAMPLE4 (44, 48, 16 and 68 KiB), uploaded from the web editor. The default kit is T1..T4 on SAMPLE1..SAMPLE4 and T5..T8 on SAMPLE4.
   - SOUND page 1 is the SAMPLE page (SMPL CHOP PLAY CUT) with the sample's waveform and chop ticks. The PRESETS knob picks the track's sample; holding EDIT shows the SAMPLES list (name, chops, seconds, tracks); the selected sample's key again opens CHOP EDIT.

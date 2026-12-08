@@ -3458,7 +3458,7 @@ static void test_backlight_menu(void)
 }
 
 /* the start screen (main.c fm1_main, spec 2026-10-19-md-ui §9a): the VU galley mark (the user's pick, C3-4) still on
- * its downbeat frame, FMPC-1 under it, the frame; two tones only, in the stored theme */
+ * its downbeat frame, FMPC3000 under it, the frame; two tones only, in the stored theme */
 static void test_boot_title(void)
 {
     uint32_t t, i, ok = 1;
@@ -3482,8 +3482,12 @@ static void test_boot_title(void)
     check("boot: a dithered bar beside it (+ its peak dot), the dotted centre line between",
           fb_count(66, 60, 12, 32, C_INK) > 30u && fb_count(66, 60, 12, 32, C_INK) <= 12u * 32u / 2u + 24u &&
           fb[94u * 240u + 48u] == C_INK && fb[94u * 240u + 49u] == C_BG);
-    check("boot: FMPC-1 under the mark, the 1 px frame", fb_count(80, 168, 80, 10, C_INK) > 100u &&
+    check("boot: FMPC3000 under the mark, the 1 px frame", fb_count(80, 168, 80, 10, C_INK) > 100u &&
           fb[0] == C_INK && fb[239u * 240u + 120u] == C_INK);
+    check("boot: FMPC3000 and FMPC3000 INIT inside the frame (1 px each side, 2 px clear)",
+          md_text_w(&MD_F3, 2, "FMPC3000") <= 234 && md_text_w(&MD_F3, 2, "FMPC3000 INIT") <= 234);
+    printf("  (boot title widths: FMPC3000 %d px, FMPC3000 INIT %d px of 240)\n", (int)md_text_w(&MD_F3, 2, "FMPC3000"),
+           (int)md_text_w(&MD_F3, 2, "FMPC3000 INIT"));
     theme_set(settings.palette);
 }
 
@@ -7385,7 +7389,7 @@ static void test_about_credits_scroll(void)
     uint16_t logo[60 * 76], snap[240 * 162];
     about_open();
     check("ABOUT: the first credit at the top (6, 78), the fork's under it",
-          about_text_at("FMPC-1", &x, &y) && x == 6u && y == AB_T_Y0 &&
+          about_text_at("FMPC3000", &x, &y) && x == 6u && y == AB_T_Y0 &&
           about_text_at(FELUCCA_VERSION, &x, &y) && y == AB_T_Y0 + 14u &&
           about_text_at("FORK: DEADACTIVE", &x, &y) && y == AB_T_Y0 + 28u);
     check("ABOUT: the last credit not yet shown", !about_text_at("GPL-3.0, NO WARRANTY", &x, &y));
@@ -7398,7 +7402,7 @@ static void test_about_credits_scroll(void)
     host_blit_px = 0;
     turn(EN_SELECT, 1);
     ui_frame();
-    check("ABOUT: SELECT one detent: the credits one row up", !about_text_at("FMPC-1", &x, &y) &&
+    check("ABOUT: SELECT one detent: the credits one row up", !about_text_at("FMPC3000", &x, &y) &&
           about_text_at(FELUCCA_VERSION, &x, &y) && y == AB_T_Y0 &&
           about_text_at("FORK: DEADACTIVE", &x, &y) && y == AB_T_Y0 + 14u && host_blit_px > 0u);
     for (k = 0, y = 0; y < 60u; y++)
@@ -7411,11 +7415,11 @@ static void test_about_credits_scroll(void)
           !about_text_at("FORK: DEADACTIVE", &x, &y) && !about_text_at(FELUCCA_VERSION, &x, &y));
     turn(EN_SELECT, -3);
     ui_frame();
-    check("ABOUT: three detents back: the top again", about_text_at("FMPC-1", &x, &y) &&
+    check("ABOUT: three detents back: the top again", about_text_at("FMPC3000", &x, &y) &&
           y == AB_T_Y0);
     turn(EN_SELECT, -2);
     ui_frame();
-    check("ABOUT: SELECT back at the top: it stays", about_text_at("FMPC-1", &x, &y) && y == AB_T_Y0);
+    check("ABOUT: SELECT back at the top: it stays", about_text_at("FMPC3000", &x, &y) && y == AB_T_Y0);
     for (pos = 0; pos < 80u; pos++) {                  /* every position, row by row, to the end */
         okl &= about_layout_ok();
         for (i = 0; i < sizeof WHO / sizeof WHO[0]; i++)
@@ -7458,7 +7462,7 @@ static void test_about_credits_scroll(void)
     release_all();
     ui_frame();
     check("ABOUT reopened: the credits from the top", ui.menu == 2u &&
-          about_text_at("FMPC-1", &x, &y) && y == AB_T_Y0);
+          about_text_at("FMPC3000", &x, &y) && y == AB_T_Y0);
     press(B_OCTDN);
     ui_frame();
     release_all();

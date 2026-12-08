@@ -1,8 +1,8 @@
-# FMPC-1
+# FMPC3000
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-**Sample-chop firmware for the M-VAVE FM-1** (0.1.0), a fork of [Hortator](https://github.com/DeadActive/hortator) 1.0.1 by DEADACTIVE: eight tracks that play only your own samples, loaded from the web editor and chopped on the keys. It has no built-in sounds. The text below is Hortator's and is being reduced to FMPC-1 step by step; where it names drum models, presets, ACID or SLIDE, those are gone. Eight tracks of drums, a step sequencer, Grids, a pumping
+**Sample-chop firmware for the M-VAVE FM-1** (0.1.0), a fork of [Hortator](https://github.com/DeadActive/hortator) 1.0.1 by DEADACTIVE: eight tracks that play only your own samples, loaded from the web editor and chopped on the keys. It has no built-in sounds. The text below is Hortator's and is being reduced to FMPC3000 step by step; where it names drum models, presets, ACID or SLIDE, those are gone. Eight tracks of drums, a step sequencer, Grids, a pumping
 compressor, LFOs, resonators and live effects, all on the FM-1's own keys, knobs and screen. By DEADACTIVE, built
 on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita.
 
@@ -17,7 +17,7 @@ is its drummer.
 - **Edit it from your browser** (from 1.0.0): <https://deadactive.github.io/hortator/webapp/editor/>, over USB
   ([below](#web-editor)).
 
-**Install at your own risk.** Hortator is untested on most hardware. The author
+**Install at your own risk.** FMPC3000 is untested on most hardware. The author
 accepts no responsibility if your FM-1 is damaged or misbehaves. M-VAVE's own updater takes you back to the official
 firmware ([below](#back-to-the-official-firmware)).
 
@@ -581,8 +581,8 @@ first: while the installer runs, the editor goes quiet. One browser tab runs the
 
 ## Bluetooth MIDI
 
-A second version of each release, **Hortator + Bluetooth MIDI** (experimental): the installer offers it next to the
-plain one, and the release has it as `hortator-X.Y.Z-bluetooth.fwsc`. Everything above works the same in it, except
+A second version of each release, **FMPC3000 + Bluetooth MIDI** (experimental): the installer offers it next to the
+plain one, and the release has it as `fmpc3000-X.Y.Z-bluetooth.fwsc`. Everything above works the same in it, except
 what is listed under [What it leaves out](#what-it-leaves-out).
 Bluetooth is **off at every power-on**, unless you set AUTOSTART ON (below); it runs only after you turn it on, until
 the FM-1 is switched off.
@@ -724,7 +724,7 @@ last BPM; CLK LINK with no other FM-1 plays as INT. It works with FM-1s running 
 
 The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Only presses act.
 
-| Control | Hortator |
+| Control | FMPC3000 |
 | --- | --- |
 | Fader 1–8 | track 1–8 LEVEL, with pickup (below); recorded as motion for the selected track while it is armed and playing |
 | Master fader | nothing |
@@ -753,7 +753,7 @@ FM-1's keys as live record does. While a dialog or NAME is on the screen, the mi
   is dimmed on HOME and TRACKS, as a muted one; the mutes are unchanged. The FM-1's own solo is on the MUTE screen
   ([mutes](#mutes)); solo clears by itself when the SMC-Mixer disconnects and when MODE leaves SMC DAW (every track audible again; nothing
   is cut). Solo is not saved: INIT and a power-on clear it too.
-- **Leaving SMC DAW** (MODE MIDI or FM-LINK while connected): Hortator turns the mixer's LEDs off once and sends it nothing
+- **Leaving SMC DAW** (MODE MIDI or FM-LINK while connected): FMPC3000 turns the mixer's LEDs off once and sends it nothing
   more.
 
 ## Install
@@ -761,9 +761,9 @@ FM-1's keys as live record does. While a dialog or NAME is on the screen, the mi
 1. Open the [installer](https://deadactive.github.io/hortator/webapp/installer/) in Chrome or Edge on a computer.
 2. Connect the FM-1 straight to the computer with a USB data cable. No probe or Transporter is needed.
 3. Press Install and keep the cable in until it says Done. The FM-1 restarts with the new firmware.
-4. After installing FMPC-1, recalibrate the panel (MENU, HARDWARE CALIBRATION) and redo MIDI LEARN: the first start re-initialises the data area and neither is read from Hortator. The USB name stays "Hortator", and ABOUT keeps `HORTATOR BY DEADACTIVE`.
+4. After installing FMPC3000, recalibrate the panel (MENU, HARDWARE CALIBRATION) and redo MIDI LEARN: the first start re-initialises the data area and neither is read from Hortator. The USB name stays "Hortator", and ABOUT keeps `HORTATOR BY DEADACTIVE`.
 
-Releases are also on [GitHub](https://github.com/DeadActive/hortator/releases) as `hortator-<version>.fwsc`, with
+Releases are also on [GitHub](https://github.com/DeadActive/hortator/releases) as `fmpc3000-<version>.fwsc`, with
 what changed in each ([CHANGELOG.md](CHANGELOG.md)). `tools/fm1_install.py` installs a package from a terminal.
 
 The site counts visits and finished installs with [GoatCounter](https://www.goatcounter.com) (site code
@@ -825,14 +825,14 @@ If it does not start at all and never reaches boot mode, recovering it needs a
 - Boot screen study: UnifrakturMaguntia and UnifrakturCook by j. 'mach' wust and Peter Wiegel, SIL OFL 1.1.
 - Research: the MD voices were measured from Joe Landers' Machinedrum emulator, a fork of
   [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects (the DSP56300 project); measurements
-  only, no code or data from it. Machinedrum is a trademark of Elektron. Hortator is not affiliated with Elektron,
+  only, no code or data from it. Machinedrum is a trademark of Elektron. FMPC3000 is not affiliated with Elektron,
   Joe Landers or The Usual Suspects.
 
 ## Licence
 
 Code: [GPL-3.0-only](LICENSE). Assets and third-party material: [LICENSING.md](LICENSING.md).
 
-M-VAVE and FM-1 are trademarks of their respective owners. Hortator is independent firmware that runs on FM-1
+M-VAVE and FM-1 are trademarks of their respective owners. FMPC3000 is independent firmware that runs on FM-1
 hardware; it is not affiliated with, endorsed by or supported by them. The plain version never enables the
 hardware's Bluetooth / Wi-Fi radio; the Bluetooth version turns on Bluetooth only when you set BLUETOOTH ON (or
 AUTOSTART ON: then 5 s after each power-on).

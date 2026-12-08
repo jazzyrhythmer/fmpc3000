@@ -3,7 +3,7 @@
 
 ## Overview
 
-Each release has a second version, **Hortator + Bluetooth MIDI** (experimental). The installer offers it next to the plain one; the release has it as `hortator-X.Y.Z-bluetooth.fwsc`. Everything in the manual works the same in it, except what is listed under *What it leaves out*. Bluetooth is **off at every power-on** unless you set AUTOSTART ON; it runs only after you turn it on, until the FM-1 is switched off. The plain version never enables the radio.
+Each release has a second version, **FMPC3000 + Bluetooth MIDI** (experimental). The installer offers it next to the plain one; the release has it as `fmpc3000-X.Y.Z-bluetooth.fwsc`. Everything in the manual works the same in it, except what is listed under *What it leaves out*. Bluetooth is **off at every power-on** unless you set AUTOSTART ON; it runs only after you turn it on, until the FM-1 is switched off. The plain version never enables the radio.
 
 ### What Bluetooth adds
 
@@ -91,7 +91,7 @@ No clock pulses: the two FM-1s measure the difference between their clocks and s
 
 The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Only presses act.
 
-| Control | Hortator |
+| Control | FMPC3000 |
 | --- | --- |
 | Fader 1-8 | track 1-8 LEVEL, with pickup; recorded as motion for the selected track while armed and playing |
 | Master fader | nothing |
@@ -111,4 +111,4 @@ The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Onl
 - **LEDs:** MUTE n lit = muted (or waiting for the next bar), SOLO n = soloed, REC n = armed, SELECT n = selected, PLAY = playing, STOP = stopped, REC = any track armed. They are sent again on every connection.
 - **Fader pickup:** a fader does nothing until it reaches its track's level (within 2, or passing it); until then the mixer blinks its LED. On every connection, and whenever a track's LEVEL changes some other way (knob, LOAD, INIT, LEVEL motion), that fader has to be picked up again.
 - **Solo:** while any track is soloed, only the soloed tracks are heard; several can be soloed. A silenced track is dimmed on HOME and TRACKS; the mutes are unchanged. Solo clears itself when the SMC-Mixer disconnects and when MODE leaves SMC DAW (nothing is cut). Solo is not saved: INIT and a power-on clear it too. It is the same solo as the MUTE screen's (hold GLO, black keys).
-- **Leaving SMC DAW** while connected: Hortator turns the mixer's LEDs off once and sends it nothing more.
+- **Leaving SMC DAW** while connected: FMPC3000 turns the mixer's LEDs off once and sends it nothing more.

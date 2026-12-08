@@ -19,7 +19,7 @@ Per-track extras on the SOUND pages:
 
 ## Samples
 
-FMPC-1 has **no built-in sounds**: every track plays SAMPL, your own samples. There are **four samples**, SAMPLE1 to SAMPLE4, loaded from the web editor (its Samples tab; see the Web editor section). Their room, at the 22.05 kHz the editor uses by default:
+FMPC3000 has **no built-in sounds**: every track plays SAMPL, your own samples. There are **four samples**, SAMPLE1 to SAMPLE4, loaded from the web editor (its Samples tab; see the Web editor section). Their room, at the 22.05 kHz the editor uses by default:
 
 | Sample | Room | About |
 | --- | --- | --- |

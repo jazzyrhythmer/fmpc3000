@@ -86,7 +86,7 @@ static void usb_mode_service(void)
  * width (a credit's further lines indented); SELECT scrolls them a row a detent (ui.about_top), clamped at both ends;
  * a thumb at the right shows where. LICENSING.md and README's Credits say the same in full. */
 static const char *const AB[] = {
-    "FMPC-1", FELUCCA_VERSION, "FORK: DEADACTIVE", "HORTATOR BY DEADACTIVE",
+    "FMPC3000", FELUCCA_VERSION, "FORK: DEADACTIVE", "HORTATOR BY DEADACTIVE",
     "FELUCCA: LEO KUROSHITA, H\xDCGELTON INSTRUMENTS", "GITHUB.COM/HUGELTON/FELUCCA",
     "MUTABLE INSTRUMENTS, EMILIE GILLET: PLAITS + STMLIB (DRUM ALGORITHMS, MIT), GRIDS (PATTERN ENGINE, GPL-3.0+), "
     "STREAMS (COMPRESSOR, MIT)",
@@ -280,7 +280,7 @@ static void menu_close(void)
 
 static uint8_t persist_init;                        /* project.c: this boot erased Hortator's data (data_area_init) */
 /* the start screen (main.c fm1_main, right after lcd_init; spec 2026-10-19-md-ui §9a): the VU mark still on its
- * downbeat frame, FMPC-1 under it, in the stored theme; FMPC-1 INIT below when this boot re-initialised the data
+ * downbeat frame, FMPC3000 under it, in the stored theme; FMPC3000 INIT below when this boot re-initialised the data
  * area (once: the next boot finds nothing to erase); two bands of 120 rows (the canvas holds 124) */
 static void draw_boot_title(void)
 {
@@ -289,9 +289,9 @@ static void draw_boot_title(void)
         cv_begin_at(240, 120, pass * 120u, C_BG);
         cv_oy = -(int32_t)(pass * 120u);             /* (drawn in screen rows) */
         cv_vu(48, 34, 0, 0, 0);
-        md_text(120 - md_text_w(&MD_F3, 2, "FMPC-1") / 2, 168, &MD_F3, 2, "FMPC-1", C_INK);
+        md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000") / 2, 168, &MD_F3, 2, "FMPC3000", C_INK);
         if (persist_init)
-            md_text(120 - md_text_w(&MD_F3, 2, "FMPC-1 INIT") / 2, 196, &MD_F3, 2, "FMPC-1 INIT", C_INK);
+            md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000 INIT") / 2, 196, &MD_F3, 2, "FMPC3000 INIT", C_INK);
         cv_frame(0, 0, 240, 240, C_INK);
         cv_oy = 0;
         cv_blit(0, pass * 120u);

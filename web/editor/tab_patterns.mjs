@@ -99,13 +99,13 @@ export function fileProjects(f) {
     return SLOTS.flatMap((n, s) => (b.projects[s] ? [one(`project ${n}`, b.projects[s])] : []));
   }
   if (f && f.format === "hortator-project") { const p = readProjectFile(f); return [one(`project ${SLOTS[p.slot] ?? "?"}`, p)]; }
-  throw new FileError("format", "Not a hortator-project or hortator-backup file.");
+  throw new FileError("format", "Not a project or backup file from this editor.");
 }
 /** variation v of a file's project: { rows[8] { steps, timing, used }, locks[8] (its LOCKs), motion (MOTION events,
  * not copied: LOCK_EDIT writes LOCKs only) } */
 export function fileVariation(objs, v) {
   const p = decodeProject(objs.record);
-  if (!p.full) throw new Error(`The file's project is not an FMPC-1 project (${p.format}).`);
+  if (!p.full) throw new Error(`The file's project is not an FMPC3000 project (${p.format}).`);
   let rows;
   if (!v) rows = p.tracks.map((t) => ({ steps: t.steps, timing: LAYOUT.timing.map((id) => t.p[id]), used: 1 }));
   else {
@@ -698,7 +698,7 @@ export function mountPatterns(el, ctx) {
   };
   const doCopy = async () => {
     const st = s.state, ff = fromFile(), p = ff ? fileProject() : null, to = Number(cg("tv").value);
-    if (ff && !p) { m.say("Choose a hortator-project or hortator-backup file first."); return; }
+    if (ff && !p) { m.say("Choose a project or backup file first."); return; }
     const from = ff ? { file: p.objs, name: `${srcFile.name} ${p.label}`, var: Number(cg("ffv").value) }
       : { slot: Number(cg("fs").value), var: Number(cg("fv").value) };
     const locks = (ff || from.slot !== st.slot) && cg("lk").checked;

@@ -50,7 +50,7 @@ export async function runProjectsTests(log = console.log) {
   /* a project file: flash's bytes, byte for byte, through JSON */
   const bk = await pm.backupProject(0);
   const back = P.readProjectFile(json(bk.file));
-  ok(bk.file.format === "hortator-project" && bk.name.startsWith("hortator-project-A-") && bk.file.firmware === "1.0.0"
+  ok(bk.file.format === "hortator-project" && bk.name.startsWith("fmpc3000-project-A-") && bk.file.firmware === "1.0.0"
     && bk.file.slot === "A" && sameObjs(back, flash(0)) && back.vars && back.locks, "project file round trip: byte-exact, A's three objects");
 
   /* restore into its own slot: flash equals the file byte for byte */
@@ -120,7 +120,7 @@ export async function runProjectsTests(log = console.log) {
   /* back up everything / restore everything */
   const all = await pm.backupAll();
   const file = json(all.file), rb = P.readBackupFile(file);
-  ok(file.format === "hortator-backup" && file.version === P.FILE_VERSION && all.name.startsWith("hortator-backup-") && !("presets" in file)
+  ok(file.format === "hortator-backup" && file.version === P.FILE_VERSION && all.name.startsWith("fmpc3000-backup-") && !("presets" in file)
     && [0, 1, 2, 3].every((k) => sameObjs(rb.projects[k], flash(k))) && all.unsaved.join() === "A", "back up all: A–D, byte-exact, no presets; unsaved listed");
   const before = [0, 1, 2, 3].map(flash);
   await pm.copySlot(2, 0); // A replaced by C

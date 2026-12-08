@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
 # BLE MIDI: 2026 DEADACTIVE (felucca-ble ble-kit's, unchanged but for this docstring's menu)
-"""Log the FM-1's USB serial console (Hortator: always on) with timestamps, across reboots: the port goes
+"""Log the FM-1's USB serial console (FMPC3000: always on) with timestamps, across reboots: the port goes
 away when the FM-1 resets and comes back, the logger waits for it. On every (re)connect it sends `crash`, `ble` and
 `fml` (the crash record and the Bluetooth state right after a reset, before AUTOSTART starts Bluetooth again), then
 the poll commands (--poll, default `ble`) every PERIOD seconds while connected. Needs pyserial (pip install pyserial).

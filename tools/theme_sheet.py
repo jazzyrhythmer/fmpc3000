@@ -22,13 +22,13 @@ def main(root):
         rows.append(f"<tr><th>{html.escape(page)}</th>{cells}</tr>")
     head = "".join(f"<th>{n}</th>" for _, n in THEMES)
     (root / "index.html").write_text(f"""<!doctype html>
-<meta charset="utf-8"><title>Hortator screens by theme</title>
+<meta charset="utf-8"><title>FMPC3000 screens by theme</title>
 <style>
 body {{ background:#1d1d1d; color:#ddd; font:14px system-ui; margin:16px; }}
 table {{ border-collapse:collapse; }} th, td {{ padding:6px; vertical-align:top; }}
 th {{ text-align:left; font-weight:600; }} img {{ width:480px; height:480px; image-rendering:pixelated; display:block; }}
 </style>
-<h1>Hortator screens by theme</h1>
+<h1>FMPC3000 screens by theme</h1>
 <table><tr><th></th>{head}</tr>
 {chr(10).join(rows)}
 </table>

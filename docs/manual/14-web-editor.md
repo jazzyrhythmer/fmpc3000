@@ -3,16 +3,16 @@
 
 ## What it is
 
-The Hortator editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the four samples. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
+The FMPC3000 editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the four samples. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
 
 Open it at <https://deadactive.github.io/hortator/webapp/editor/> (the site's "Editor" link). Nothing is installed.
 
 ## Open it and connect
 
-1. Connect the FM-1 to the computer with its USB cable. USB only: Bluetooth is not an editor link. The Bluetooth version of Hortator has the editor over USB like the plain one.
+1. Connect the FM-1 to the computer with its USB cable. USB only: Bluetooth is not an editor link. The Bluetooth version of FMPC3000 has the editor over USB like the plain one.
 2. Use **Chrome, Edge or Opera** (computer or Android). **Firefox** asks for a site permission first. **Safari** has no Web MIDI and cannot run the editor.
 3. Click **Connect**. The browser asks for MIDI access **with SysEx**: allow it.
-4. The page asks each port named Hortator, Felucca or FM-1 who it is, and connects to the first that answers as a Hortator. This works even when the computer still shows the FM-1 under an old name such as "Felucca" or "FM-1". Nothing is sent before you click Connect, and other MIDI gear receives nothing unless you click Search other MIDI ports.
+4. The page asks each port named Hortator, Felucca or FM-1 who it is, and connects to the first that answers as an FMPC3000. This works even when the computer still shows the FM-1 under an old name such as "Felucca" or "FM-1". Nothing is sent before you click Connect, and other MIDI gear receives nothing unless you click Search other MIDI ports.
 5. If nothing answered, the page says so and offers **Search other MIDI ports**, which asks every other port the same question. An FM-1 that does not answer (stock firmware, Felucca or a Hortator before 1.0.0) gets a link to the installer.
 
 While connected, the **header bar** stays on top: the FM-1 and its firmware and port, PLAY or STOP, the four project slots A to D (`*` unsaved changes, a dashed box a queued slot, a dim one an empty slot), the variation (`VAR 3`, with an arrow to the queued slot or variation), a status (RESTORING, SONG, or busy), and the eight track buttons 1 to 8. A track button selects that track on the page and on the FM-1; selecting on the FM-1 moves it in the page too.
@@ -41,10 +41,10 @@ The Sound tab shows **the selected track's pages** (SOUND, LAYER, FILTER, FX, IN
 
 Four cards, **A to D**, show what is **saved in the FM-1's flash**: the name, the variations in use, the number of locks, the size, and a status (saved, unsaved changes or empty). The loaded slot says "loaded".
 
-- **Back up** (on a card) saves one project, with its locks and variations, to a `hortator-project-A-<date>.json` file.
+- **Back up** (on a card) saves one project, with its locks and variations, to a `fmpc3000-project-A-<date>.json` file.
 - **Restore here...** reads a project file into that slot (it asks first and says what it replaces). A project file can come from another FM-1.
 - **Copy to...** copies a saved project to another slot.
-- **Back up all** saves everything the FM-1 loads after a power cycle: the four projects, in a `hortator-backup-<date>.json` file. **Restore all...** puts it back, replacing the projects (it says which and asks first).
+- **Back up all** saves everything the FM-1 loads after a power cycle: the four projects, in a `fmpc3000-backup-<date>.json` file. **Restore all...** puts it back, replacing the projects (it says which and asks first).
 - **Read again** reads the cards from the FM-1. **Abort** stops a running restore until it commits.
 
 A backup holds **what is saved**, not what is only in the FM-1's memory. A card marked "unsaved changes" tells you to **SAVE on the FM-1 first** (or use Save on FM-1 in the Patterns tab).
@@ -114,10 +114,10 @@ The cuts show on the waveform: click to add one, drag to move it, double-click t
 | --- | --- |
 | "This browser has no Web MIDI" | Use Chrome, Edge or Opera (desktop or Android) or Firefox. Safari cannot. |
 | "MIDI access was refused" | Allow MIDI **with SysEx** for the page in the browser's site settings, then Connect again. |
-| "No Hortator FM-1 found" | Plug in the FM-1 by USB (Bluetooth is not an editor link), close other programs that hold its MIDI port, Connect again. If it shows under another name, click **Search other MIDI ports**. |
-| "This FM-1 does not answer the editor" | It runs the stock firmware, Felucca or a Hortator before 1.0.0, or it is updating. Install 1.0.0 or later from the installer link. |
+| "No FMPC3000 found" | Plug in the FM-1 by USB (Bluetooth is not an editor link), close other programs that hold its MIDI port, Connect again. If it shows under another name, click **Search other MIDI ports**. |
+| "This FM-1 does not answer the editor" | It runs the stock firmware, Felucca or a Hortator, or it is updating. Install FMPC3000 from the installer link. |
 | "The FM-1 is in update mode" | Finish the update in the installer, then connect again. |
-| "...runs a newer Hortator" | Use the editor from that firmware's release. |
+| "...runs a newer FMPC3000" | Use the editor from that firmware's release. |
 | "The editor is open in another tab" | Use it there, or click **Use here**. |
 | A tab is missing | The firmware lacks that feature; update the FM-1. |
 | A write is refused | Stop the FM-1 first; read the message under the buttons. |

@@ -55,7 +55,7 @@ Build options (environment, `0` or `1`; defaults in `firmware/src/felucca.c`):
 
 ## Samples
 
-FMPC-1 has no built-in samples: the four user sample slots are loaded from the web editor,
+FMPC3000 has no built-in samples: the four user sample slots are loaded from the web editor,
 so the build needs no sample assets.
 
 ## Tests

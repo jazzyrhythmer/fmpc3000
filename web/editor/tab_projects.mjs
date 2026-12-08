@@ -19,7 +19,7 @@ const PIECE = LIMITS.piece;
 const pieces = (n) => Math.ceil(n / PIECE);
 const magicOf = (b) => (b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24) >>> 0;
 const date = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-export const fileName = { project: (slot) => `hortator-project-${SLOTS[slot]}-${date()}.json`, backup: () => `hortator-backup-${date()}.json` };
+export const fileName = { project: (slot) => `fmpc3000-project-${SLOTS[slot]}-${date()}.json`, backup: () => `fmpc3000-backup-${date()}.json` };
 const objs3 = (s) => [OBJ.PROJECT + s, OBJ.LOCKS + s, OBJ.VARS + s];
 
 class Cancelled extends Error { constructor() { super("Cancelled."); this.cancelled = true; } }
@@ -435,7 +435,7 @@ export function mountProjects(el, ctx) {
   const clockOk = () => clockGuard(m.s, chooser(ctx), (t) => ctx.toast?.(t)); // playing, SYNC out on: stop first?
   const fileOf = async (want) => {
     const j = await pickJson();
-    if (j && want === "hortator-project" && j.format === "hortator-backup") throw new FileError("format", "This is a hortator-backup file: use Restore all….");
+    if (j && want === "hortator-project" && j.format === "hortator-backup") throw new FileError("format", "This is a backup file (all projects): use Restore all….");
     return j;
   };
   const act = async (a, slot, val) => {

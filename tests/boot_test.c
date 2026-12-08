@@ -1316,7 +1316,7 @@ static void fresh_flash(void)                        /* a device with nothing sa
  * Hortator 1.0.1's (44c9ad4) host flash 0x97000..0xFFFFF after it saved projects A and D (each with a variation and
  * its lock bank), a user preset, a MIDI LEARN map and its settings (COLOR GREEN): everything in its "FELU" commit
  * records. Booted after the update (a reset: .noinit holds Hortator's settings, GREEN): its projects, variations and
- * settings are not read, its records in the data area are erased once (FMPC-1 INIT on the boot screen), the next boot
+ * settings are not read, its records in the data area are erased once (FMPC3000 INIT on the boot screen), the next boot
  * writes nothing; MIDI LEARN's sectors (0xDC000..0xDDFFF) and the settings' (0xFC000..0xFDFFF) are not touched */
 static uint32_t rd32(uint32_t off) { uint32_t v; memcpy(&v, hflash + off, 4); return v; }
 static uint32_t boot_inits;                          /* boots that erased a data-area sector (the re-initialisation) */
@@ -1371,7 +1371,7 @@ static int hortator_flash(void)
           settings.zoom == 0u && settings.accel == 1u && settings.lowcut == 0u && !lastp.set && !ui.confirm);
     ok = persist_init == 1u && boot_ink_rows(190, 210) > 0u;   /* (main.c: the start screen after settings_init) */
     hortator_power_on();
-    check("Hortator flash: FMPC-1 INIT on the first boot's start screen only",
+    check("Hortator flash: FMPC3000 INIT on the first boot's start screen only",
           ok && persist_init == 0u && boot_ink_rows(190, 210) == 0u);
     check("second boot: no re-init, no loop", boot_inits == 1u && host_nflog == 0u);
     check("MIDI LEARN map area untouched by init", st_crc32(hflash + 0xDC000u, 0x2000u) == crc_dc000);

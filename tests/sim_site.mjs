@@ -23,7 +23,7 @@ const CHANGES = [
   ['let lang = (navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";', 'const lang = "en";'],
   ['  $("lang").textContent = t("other");\n', ''],
   ['$("lang").addEventListener("click", () => { lang = lang === "ja" ? "en" : "ja"; applyLang(); });\n', ''],
-  ['say(`Felucca ${meta.version}`);', 'say(`Hortator ${meta.version}`);'],
+  ['say(`Felucca ${meta.version}`);', 'say(`FMPC3000 ${meta.version}`);'],
   // the install count (2026-10-22): one GoatCounter event after Done, never awaited (web/sim/counter.js)
   ['if (k === "done") { $("bar").value = 100; sayK("done"); }',
     'if (k === "done") { $("bar").value = 100; sayK("done"); countInstall(meta.version); }'],
@@ -64,10 +64,10 @@ test('installer: English only, every message the logic can show is still there',
   for (const [, k] of NOW.matchAll(/data-t="(\w+)"/g)) assert.equal(typeof now.en[k], 'string', `data-t ${k}`);
 });
 
-test('installer: named Hortator, no language switch, /*LIB*/ and /*META*/ kept for make_site.py', () => {
+test('installer: named FMPC3000, no language switch, /*LIB*/ and /*META*/ kept for make_site.py', () => {
   assert.match(NOW, /<html lang="en">/);
-  assert.match(NOW.match(/<title>(.*)<\/title>/)[1], /Hortator/);
-  assert.match(NOW.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1], /Hortator/);
+  assert.match(NOW.match(/<title>(.*)<\/title>/)[1], /FMPC3000/);
+  assert.match(NOW.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)[1], /FMPC3000/);
   assert.doesNotMatch(NOW, /FM-1 Drums|FM-1 DRUMS/, 'the old name is gone');
   assert.doesNotMatch(NOW, /id="lang"/);
   assert.equal(NOW.split('/*LIB*/').length, 2);
@@ -97,7 +97,7 @@ test('landing: hero (with the device and the #play end), features, install; inst
   assert.match(LANDING, /href="webapp\/installer\/"/);
   assert.match(LANDING, /href="#play"/);
   assert.match(LANDING, /href="source\.tar\.gz"/);
-  assert.match(LANDING.match(/<title>(.*)<\/title>/)[1], /FMPC-1/);
+  assert.match(LANDING.match(/<title>(.*)<\/title>/)[1], /FMPC3000/);
   assert.doesNotMatch(LANDING, /FM-1 Drums|FM-1 DRUMS/, 'the old name is gone');
   assert.match(LANDING, /galley/, 'the name\'s origin is told');
   assert.match(LANDING, /id="device"/, 'the simulator is on the page');
@@ -214,7 +214,7 @@ test('Controls opens its help over the hero stage, next to the button (not below
 
 test('footer: the name and its origin, the ways around the page, the credits and the licence', () => {
   const foot = LANDING.slice(LANDING.indexOf('<footer'), LANDING.indexOf('</footer>'));
-  assert.match(foot, /FMPC-1/);
+  assert.match(foot, /FMPC3000/);
   for (const href of ['#play', 'webapp/installer/', '#install', 'source.tar.gz']) assert.ok(foot.includes(`href="${href}"`), href);
   for (const credit of ['Felucca', 'Leo Kuroshita', 'DEADACTIVE', 'Terminus', 'CC0', 'GPL-3.0', 'not affiliated',
                         'Mutable Instruments', 'Emilie Gillet', 'DaisySP', 'Electrosmith', 'Joe Landers', 'Gearmulator',
@@ -249,7 +249,7 @@ test('make_site: the front page is the landing page with the simulator beside it
   execFileSync(py, ['-c', 'import sys; sys.path.insert(0, "web"); import make_site; make_site.main(*sys.argv[1:])',
     'build/sim/package.fwsc', 'drum-0.0.0+test', out], { stdio: 'pipe' });
   const front = readFileSync(`${out}/index.html`, 'utf8');
-  assert.match(front, /FMPC-1/, 'the landing page, not the old redirect');
+  assert.match(front, /FMPC3000/, 'the landing page, not the old redirect');
   assert.match(front, /app\.js\?v=[0-9a-f]+/, 'the stamped build');
   for (const f of ['fm1sim.wasm', 'app.js', 'worklet.js', 'reel.bin.gz', 'reel.json', 'version.json', 'source.tar.gz'])
     assert.ok(existsSync(`${out}/${f}`), f);
@@ -257,7 +257,7 @@ test('make_site: the front page is the landing page with the simulator beside it
     'terminus.woff', 'terminus-license.txt'])        // the pieces, the screens' clips, the typeface and its licence
     assert.ok(existsSync(`${out}/${f}`), `${f} is published`);
   for (const f of ['reel.bin', 'features.bin', 'reel.hash', 'package.fwsc']) assert.ok(!existsSync(`${out}/${f}`), `${f} is not published`);
-  assert.match(readFileSync(`${out}/webapp/installer/index.html`, 'utf8'), /Install Hortator/);
+  assert.match(readFileSync(`${out}/webapp/installer/index.html`, 'utf8'), /Install FMPC3000/);
   rmSync(out, { recursive: true, force: true });
 });
 

@@ -20,7 +20,7 @@
 | MIDI notes play nothing | Check GLO CH (10 by default) and ROUT (NOTE needs the track's NOTE to match; SEL plays the selected track; TRACK uses channels 1 to 8). |
 | The FM-1 follows no tempo | GLO CLK is INT; set USB, TRS or BLE to follow a clock. |
 | A project says `LOAD FAILED` at power-on | The last-saved slot is empty or unreadable: YES forgets it. Projects saved by 1.0.0 or later look empty on 0.26.0 and older. |
-| Hortator is unstable or crashes | Use a safe start (hold [[SEQ]] while powering on), then install the plain version or go back to stock. |
+| FMPC3000 is unstable or crashes | Use a safe start (hold [[SEQ]] while powering on), then install the plain version or go back to stock. |
 | The FM-1 will not answer the installer | Try a safe start. If both the installer and M-UPGRADE fail, see *Install, update and recovery*. |
 
 ## Screen messages
@@ -47,5 +47,5 @@
 ## Known issues
 
 - The Bluetooth version is experimental; while Bluetooth is on the audio has less headroom, and a saved but absent device can make the sound stutter.
-- Hortator is beta software and untested on most hardware.
+- FMPC3000 is beta software and untested on most hardware.
 - 10 CH USB audio may not work on Windows.

@@ -59,7 +59,7 @@ The licence texts in `LICENSES/` travel with every published package (`web/make_
 The MD bank's voices (TRX, EFM) were tuned against measurements of Joe Landers' Machinedrum emulator, a fork of
 [Gearmulator](https://github.com/dsp56300/gearmulator) by The Usual Suspects (the DSP56300 project). Only
 measurements were taken (renders, analysed by ear and by tools); no code, firmware or data from the emulator or the
-Machinedrum is in this tree or in the firmware. Machinedrum is a trademark of Elektron. Hortator is not affiliated
+Machinedrum is in this tree or in the firmware. Machinedrum is a trademark of Elektron. FMPC3000 (like Hortator) is not affiliated
 with, endorsed by or supported by Elektron, Joe Landers or The Usual Suspects.
 
 ## Services used by the site

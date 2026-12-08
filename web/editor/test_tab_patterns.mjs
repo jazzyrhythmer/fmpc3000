@@ -240,7 +240,7 @@ export async function runPatternTests(log = console.log) {
     try { fileProjects({ format: "hortator-presets", version: 1, slots: [] }); } catch (e) { bad = e; }
     let hbad = null;
     try { fileProjects({ ...json(backup), version: 2 }); } catch (e) { hbad = e; }
-    ok(bad instanceof P.FileError && /hortator-project or hortator-backup/.test(bad.message) && hbad instanceof P.FileError
+    ok(bad instanceof P.FileError && /Not a project or backup file/.test(bad.message) && hbad instanceof P.FileError
       && hbad.why === "hortator", "file: a presets file, or a Hortator backup, is not a copy source");
     const bLocks = m.slots[1].locks.filter((e) => e.kind === LK.LOCK).map((e) => J([e.track, e.step, e.param, e.value])).sort();
     const aMotion = m.slots[0].locks.filter((e) => e.kind === LK.MOTION).length, bMotion = fileVariation(B.objs, 0).motion;

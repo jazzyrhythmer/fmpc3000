@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Drum machine fork: 2026 DEADACTIVE
-     The FMPC-1 editor: an FMPC-1 FM-1 over USB MIDI (web/EDITOR_PROTOCOL.md, Hortator editor protocol 1). Its
+     The FMPC3000 editor: an FMPC3000 FM-1 over USB MIDI (web/EDITOR_PROTOCOL.md, Hortator editor protocol 1). Its
      protocol shape, request queue and port handling follow upstream Felucca's editor (hugelton/Felucca 5d9694d,
      GPL-3.0-only, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments); this page replaces it.
      Sources: editor/*.mjs (app.mjs is the shell; one module per tab). ?mock runs it against a simulated FM-1. -->
@@ -9,8 +9,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>FMPC-1 Editor</title>
-<meta name="description" content="Edit an FMPC-1 from the browser over USB MIDI: live sound, projects, patterns and samples.">
+<title>FMPC3000 Editor</title>
+<meta name="description" content="Edit an FMPC3000 from the browser over USB MIDI: live sound, projects, patterns and samples.">
 <style>
   /* The landing page's screen palette and typeface (web/sim/sim.css): five greys of one colour, white as accent. */
   @font-face { font-family: "Hortator Terminus"; src: url("../../terminus.woff") format("woff"), url("../build/sim/terminus.woff") format("woff");
@@ -130,13 +130,13 @@
 </head>
 <body>
 <header class="top wrap">
-  <a class="silk" href="../../">FMPC-1</a>
+  <a class="silk" href="../../">FMPC3000</a>
   <nav><a href="../../">Home</a><a href="../installer/">Install</a></nav>
 </header>
 <main class="wrap">
   <section id="start">
     <h1>Edit your FM-1 from the browser.</h1>
-    <p class="lead">Live sound on every page, projects, patterns and your own samples, over USB MIDI. For an FM-1 running FMPC-1.</p>
+    <p class="lead">Live sound on every page, projects, patterns and your own samples, over USB MIDI. For an FM-1 running FMPC3000.</p>
     <button type="button" id="connect" class="cta">Connect</button><span id="mode"></span>
     <div id="msg" role="status" hidden></div>
     <div id="taken" role="status" hidden><p></p><button type="button" id="usehere" class="cta ghost">Use here</button></div>
@@ -157,7 +157,7 @@
 <div id="toast" role="status" hidden></div>
 <dialog id="choose" aria-label="Question"><p></p><div class="acts"></div></dialog>
 <footer class="foot wrap">
-  <p>FMPC-1, sample-chop firmware for the M-VAVE FM-1, a fork of Hortator by DEADACTIVE. GPL-3.0.</p>
+  <p>FMPC3000, sample-chop firmware for the M-VAVE FM-1, a fork of Hortator by DEADACTIVE. GPL-3.0.</p>
   <p>The editor's protocol shape follows Felucca's editor by Leo Kuroshita (Hügelton Instruments), GPL-3.0.</p>
 </footer>
 <script type="module" src="editor/app.mjs"></script>

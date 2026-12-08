@@ -87,7 +87,8 @@ awk '/static const int8_t FM1_KEYMAP/,/^};/' "$ROOT/firmware/hal/fm1_input.h" > 
 grep -q FM1_KEYMAP "$GEN/sim_keymap.h" || { echo "build_sim: FM1_KEYMAP not found in firmware/hal/fm1_input.h" >&2; exit 1; }
 
 # 2. host test: the sim core in plain cc, same sources (run from the source root: it reads felucca.c)
-CFLAGS=(-O2 -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined -I"$GEN" -I"$ROOT/firmware/src" -I"$ROOT/tests")
+# (-U_FORTIFY_SOURCE: the host headers erase __attribute__, which glibc's fortified stdio needs; gcc on Linux turns it on)
+CFLAGS=(-O2 -U_FORTIFY_SOURCE -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined -I"$GEN" -I"$ROOT/firmware/src" -I"$ROOT/tests")
 cc "${CFLAGS[@]}" "${DEFS[@]}" -o "$OUT/host/sim_test" "$ROOT/tests/sim_test.c" -lm
 TEST_BIN=$PWD/$OUT/host/sim_test
 (cd "$ROOT" && "$TEST_BIN")

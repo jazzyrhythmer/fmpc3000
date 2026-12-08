@@ -87,12 +87,14 @@ static void test_families(void)
     press(B_SCL);                                    /* KEYS off again */
     ui_frame();
     release_all();
+    press(B_EDIT);                                   /* (EDIT: SOUND on its release, Plan 2 R4) */
+    ui_frame();
+    release_all();
+    ui_frame();
     press(B_EDIT);
     ui_frame();
     release_all();
-    press(B_EDIT);
     ui_frame();
-    release_all();
     check("EDIT again: the second SOUND page", ui.page == page_first(FAM_SND) + 1u && str_eq(cur_page()->title, "SOUND"));
     {
         uint32_t i, ok = 1;
@@ -111,6 +113,7 @@ static void edit_next(void)
     press(B_EDIT);
     ui_frame();
     release_all();
+    ui_frame();                                      /* (EDIT: SOUND on its release, Plan 2 R4) */
 }
 
 static void test_sound_pages(void)
@@ -121,32 +124,34 @@ static void test_sound_pages(void)
     edit_next();
     pg = cur_page();
     n = fam_pages(FAM_SND, &k);
-    check("EDIT page 1 (SAMPL): TUNE DECAY TONE DRIVE (no MODEL); 5 pages",
-          n == 5u && k == 1u && page_id(pg, 0) == P_E0 && page_id(pg, 1) == P_E1 && page_id(pg, 3) == P_E3);
+    check("EDIT page 1 (SAMPL): the SAMPLE page SET SLOT PLAY CUT (Plan 2 R3); 5 pages",
+          n == 5u && k == 1u && page_id(pg, 0) == P_E4 && page_id(pg, 1) == P_E5 && page_id(pg, 2) == P_SPLAY &&
+          page_id(pg, 3) == P_SCUT);
     snap_page("engines/zz_smpl_edit_1");
     edit_next();
     pg = cur_page();
-    check("EDIT page 2: SET SLOT START END",
-          page_id(pg, 0) == P_E4 && page_id(pg, 1) == P_E5 && page_id(pg, 2) == P_E6 && page_id(pg, 3) == P_E7);
+    check("EDIT page 2: TUNE DECAY TONE DRIVE",
+          page_id(pg, 0) == P_E0 && page_id(pg, 1) == P_E1 && page_id(pg, 2) == P_E2 && page_id(pg, 3) == P_E3);
     snap_page("engines/zz_smpl_edit_2");
     edit_next();
     pg = cur_page();
-    check("EDIT page 3: LVL PAN NOTE CHOKE",
-          page_id(pg, 0) == P_LEVEL && page_id(pg, 1) == P_PAN && page_id(pg, 2) == P_NOTE && page_id(pg, 3) == P_CHOKE);
+    check("EDIT page 3: START END LVL PAN",
+          page_id(pg, 0) == P_E6 && page_id(pg, 1) == P_E7 && page_id(pg, 2) == P_LEVEL && page_id(pg, 3) == P_PAN);
     snap_page("engines/zz_smpl_edit_3");
     edit_next();
     pg = cur_page();
     n = fam_pages(FAM_SND, &k);
-    check("EDIT page 4: PRIO PLAY CUT, nothing else (no MUTE)", page_id(pg, 0) == P_PRIO && page_id(pg, 1) == P_SPLAY &&
-                                                               page_id(pg, 2) == P_SCUT && page_id(pg, 3) == 0xFFu &&
-                                                               k == 4u && n == 5u);
+    check("EDIT page 4: NOTE CHOKE PRIO, nothing else (no MUTE)", page_id(pg, 0) == P_NOTE && page_id(pg, 1) == P_CHOKE &&
+                                                                 page_id(pg, 2) == P_PRIO && page_id(pg, 3) == 0xFFu &&
+                                                                 k == 4u && n == 5u);
     edit_next();
     edit_next();
     n = fam_pages(FAM_SND, &k);
     check("EDIT again: back to page 1", k == 1u);
+    edit_next();
     turn(EN_K1, 1);
     ui_frame();
-    check("EDIT page 1: KNOB 1 is TUNE (the model stays SAMPL)", trk[0].p[P_E0] == 1 && trk[0].p[P_MODEL] == DM_SMPL);
+    check("EDIT page 2: KNOB 1 is TUNE (the model stays SAMPL)", trk[0].p[P_E0] == 1 && trk[0].p[P_MODEL] == DM_SMPL);
 }
 
 static void test_track_select(void)
@@ -202,7 +207,7 @@ static void test_select_pages(void)
     ui_frame();
     turn(EN_PRESET, -3);
     ui_frame();
-    check("PRESETS: nothing (the page, the BPM, the track and the engine stay; FMPC-1: no presets)",
+    check("PRESETS: the slot only (the page, the BPM, the track and the engine stay; Plan 2: the slot)",
           ui.page == k && song.g[G_BPM] == bpm && song.sel == 0 && (uint32_t)TSEL->p[P_MODEL] == m0);
     tap(B_SEQ);
     tap(B_FX);
@@ -931,6 +936,15 @@ static void tap(uint32_t b)
     press(b);
     ui_frame();
     release_all();
+    ui_frame();
+}
+/* SOUND page n (0: the SAMPLE page SET SLOT PLAY CUT, 1: TUNE DECAY TONE DRIVE, ...; Plan 2 R3) */
+static void open_snd_page(uint32_t n)
+{
+    tap(B_EDIT);
+    ui.page = (uint8_t)(page_first(FAM_SND) + n);
+    ui.fam_last[FAM_SND] = ui.page;
+    ui.force = 1;
     ui_frame();
 }
 
@@ -3714,6 +3728,7 @@ static void test_topbar(void)
 static void test_crumb(void)
 {
     ui_host_init();
+    TSEL->p[P_E4] = 3;                               /* (an empty slot: USR4, the name as short as before Plan 2) */
     tap(B_EDIT);
     ui.force = 1;
     ui_frame();
@@ -3837,7 +3852,7 @@ static void test_graph_model_name(void)
 {
     uint32_t x, y, y0 = 999, y1 = 0, x0 = 999;
     ui_host_init();
-    tap(B_EDIT);
+    open_snd_page(1);                                /* (the engine view: SOUND 2/5; 1/5 the SAMPLE page) */
     ui.force = 1;
     ui_frame();
     for (y = Y_GRAPH + G_OY; y < Y_GRAPH + G_OY + 30u; y++)
@@ -5645,7 +5660,7 @@ static void test_motion_recording(void)
     check("MOTION: TRACKS' LEVEL records", motion_count(0) >= 3u);
     for (i = 0; mo.b.count < LK_MAX; i++)             /* the store full with tracks 2 and 3's */
         motion_add(1u + i / 512u, i % 64u, P_E0 + (i / 64u) % 8u, 1);
-    tap(B_EDIT);
+    open_snd_page(1);
     turn(EN_K4, -4);                                  /* the model's 3rd knob: a new place (E1's is taken) */
     ui_frame();
     check("MOTION FULL: said when a turn finds no free place", str_eq(ui.msg, "MOTION FULL") && !mo.full);
@@ -7016,8 +7031,8 @@ static void test_prio_sound_list(void)
     uint32_t n, pi;
     ui_host_init();
     n = snd_list(TSEL, ids);
-    check("PRIO: SAMPL's SOUND list: CHOKE, PRIO, then PLAY CUT, then its ATK SUS REL LOOP page",
-          n == SND_N && ids[11] == P_CHOKE && ids[12] == P_PRIO && ids[13] == P_SPLAY && ids[16] == P_SATK);
+    check("PRIO: SAMPL's SOUND list: SET SLOT PLAY CUT first (Plan 2 R3), NOTE CHOKE PRIO, then its ATK SUS REL LOOP page",
+          n == SND_N && ids[2] == P_SPLAY && ids[13] == P_CHOKE && ids[14] == P_PRIO && ids[16] == P_SATK);
     old_set_model(TSEL, DM_CYMB);
     for (pi = 0; pi < n && ids[pi] != P_PRIO; pi++)
         ;
@@ -7105,29 +7120,6 @@ static void test_edit_hold_in_learn(void)
           cur_page()->fam == FAM_SND && ui.page == k + 1u);
     ml_toggle();
     tap(B_EDIT);
-}
-
-/* FMPC-1 (Plan 1 Task 3): no presets. EDIT held is the press's tap alone (no list over the page); PRESETS turns
- * nothing (Plan 3 gives both their jobs: PRESETS the slot, EDIT held the SLOTS overview) */
-static int overlay_open(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.tools; }
-static void test_presets_gone(void)
-{
-    int16_t p0[P_COUNT];
-    uint32_t k, m0;
-    ui_host_init();
-    tap(B_EDIT);
-    k = ui.page;
-    hold(B_EDIT);
-    check("EDIT held: no preset list (the press a tap: the next SOUND page, nothing over it)",
-          !overlay_open() && !ui.home && cur_page()->fam == FAM_SND && ui.page == k + 1u);
-    memcpy(p0, TSEL->p, sizeof p0);
-    m0 = TSEL->model;
-    turn(EN_PRESET, 3);
-    ui_frame();
-    turn(EN_PRESET, -5);
-    ui_frame();
-    check("PRESETS turn: sound unchanged (until Plan 3)", !memcmp(p0, TSEL->p, sizeof p0) && TSEL->model == m0 &&
-          ui.page == k + 1u && !overlay_open());
 }
 
 /* the md-ui final review's deferred minors (2026-10-19) */
@@ -7463,7 +7455,7 @@ static void test_engine_number(void)
 {
     ui_host_init();
     song.sel = 0;
-    tap(B_EDIT);
+    open_snd_page(1);
     TSEL->p[P_CHOKE] = 2;
     TSEL->p[P_LLEVEL] = 100;
     ui.force = 1;
@@ -7532,7 +7524,7 @@ static void test_vg_layout(void)
     ui_host_init();
     fx_slots_default();                              /* (no built-in samples: SAMPL plays the fixture's USR1) */
     song.sel = 0;
-    tap(B_EDIT);
+    open_snd_page(1);
     for (i = 0; i < NMODELS; i++) {
         uint32_t mi = MODEL_LIST[i], xn = 0, yn = 0, xx = 0, yy = 0, xv = 0, yv = 0, xc = 0, yc = 0, xl = 0, yl = 0;
         uint32_t lit, cols = 0, x, y, sp = 0, lx = 0, ly = 0;
@@ -7596,7 +7588,7 @@ static void test_vg_deterministic(void)
         ui_host_init();
         fx_slots_default();
         song.sel = 0;
-        tap(B_EDIT);
+        open_snd_page(1);
         old_set_model(TSEL, M[i]);
         vg.sig = 0;
         engine_view_ready();
@@ -7644,7 +7636,7 @@ static void test_vg_state_untouched(void)
         uint32_t mi = M[i / 2u];
         ui_host_init();
         song.sel = 0;
-        tap(B_EDIT);
+        open_snd_page(1);
         for (k = 1; k < 3u; k++)
             old_set_model(&trk[k], k == 1u ? DM_CYMB : mi);
         old_set_model(TSEL, mi);
@@ -7689,7 +7681,7 @@ static uint32_t vg_audio_run(int draw, uint32_t *rendered)
     memset(trk[7].step, 0, sizeof trk[7].step);
     trk[7].p[P_MUTE] = 1;
     song.sel = 7;
-    tap(B_EDIT);
+    open_snd_page(1);
     vg.sig = 0;
     w0 = vg.work;
     transport_req = 1;
@@ -7728,7 +7720,7 @@ static void test_vg_budget(void)
     uint64_t i0, d, ins_max = 0, frame_max = 0;
     ui_host_init();
     song.sel = 0;
-    tap(B_EDIT);
+    open_snd_page(1);
     host_smpl_long(TSEL);                            /* (a long voice: USR1's chop 1 looping) */
     engine_view_ready();
     TSEL->p[P_E0] = (int16_t)(TSEL->p[P_E0] + 1);   /* another TUNE: a new render (as long), the old graph shown */
@@ -7781,6 +7773,264 @@ static void test_vg_budget(void)
            (unsigned long long)frame_max, (double)frame_max * 6.86e-6);
     check("rendered hit: a frame's share of any model's render under 3 ms on the FM-1 (~437000 host instructions)",
           frame_max < 437000u);
+}
+
+/* ------------------------------------------------- Plan 2 Task 2: slot selection (R2 R3 R4) --- */
+/* PRESETS steps the selected track's slot (P_E4: SET) 0..3, no wrap, empty slots included, previews its current chop and
+ * says the slot (draw_msg: name, chops, seconds, its overview); EDIT held (TL_HOLD_MS) shows the SLOTS list in the graph
+ * band (graph_slots: a row a slot, the tracks using it) while held: a white key 1..4 the slot, a black key previews a
+ * chop; the first SOUND page is the SAMPLE page: SET SLOT PLAY CUT over the slot's info and overview waveform */
+static int overlay_open(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.tools; }
+static int trk_sounds(uint32_t k)                     /* track k has a voice sounding */
+{
+    uint32_t i;
+    for (i = 0; i < NDV; i++)
+        if (trk[k].v[i].active)
+            return 1;
+    return 0;
+}
+static void quiet_all(void)                           /* every voice ended (the fixture's chops are short) */
+{
+    uint32_t i;
+    for (i = 0; i < 400u; i++)
+        render_mix(0, 0, CTL);
+}
+static void edit_hold_frames(uint32_t n)              /* EDIT held n frames (pressed before) */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        fm1_in.buttons |= 1u << panel.btn[B_EDIT];
+        ui_frame();
+    }
+}
+static void edit_hold_ms(uint32_t ms)                 /* EDIT pressed and held ms (1 ms a pass), then a frame */
+{
+    uint32_t i;
+    press(B_EDIT);
+    for (i = 0; i < ms; i++)
+        ui_input();
+    edit_hold_frames(1);
+}
+static void slot_preset_ready(uint32_t set)           /* the kit on the fixture's slots, T1 selected on SET set */
+{
+    ui_host_init();
+    fx_slots_default();
+    song.sel = 0;
+    TSEL->p[P_E4] = (int16_t)set;
+    quiet_all();
+    ui_frame();
+}
+
+static void test_slot_presets(void)
+{
+    slot_preset_ready(0);
+    turn(EN_PRESET, 1);
+    ui_frame();
+    check("PRESETS +1: T1 from USR1 to USR2", TSEL->p[P_E4] == 1);
+    check("PRESETS: a popup with the slot's name and its chops (2 BASS 8 CHOPS)",
+          ui.msg_t && strstr(ui.msg, "BASS") && strstr(ui.msg, "8 CHOPS") && ui.msg_slot == 2u);
+    check("PRESETS: the track's current chop previewed (a voice on T1)", trk_sounds(0));
+    ui.force = 1;
+    ui_frame();
+    snap_page("fixes/slot_popup");
+    TSEL->p[P_E4] = 3;
+    turn(EN_PRESET, 1);
+    ui_frame();
+    check("PRESETS +1 on USR4: stays USR4 (no wrap)", TSEL->p[P_E4] == 3);
+    turn(EN_PRESET, -1);
+    ui_frame();
+    turn(EN_PRESET, -1);
+    ui_frame();
+    turn(EN_PRESET, -1);
+    ui_frame();
+    turn(EN_PRESET, -1);
+    ui_frame();
+    check("PRESETS -1 down to USR1, stays there", TSEL->p[P_E4] == 0);
+}
+
+static void test_slot_empty(void)
+{
+    uint32_t x, y, lit = 0;
+    slot_preset_ready(2);                             /* USR3 DRUMS; USR4 empty in the fixture */
+    turn(EN_PRESET, 1);
+    ui_frame();
+    check("PRESETS onto an empty slot: USR4, the popup says EMPTY", TSEL->p[P_E4] == 3 && ui.msg_t &&
+          strstr(ui.msg, "EMPTY") && !trk_sounds(0));
+    ui.force = 1;
+    ui_frame();
+    snap_page("fixes/slot_popup_empty");
+    for (x = 0; x < 45u; x++)
+        ui_frame();
+    tap(B_EDIT);                                      /* the SAMPLE page over the empty slot */
+    ui.force = 1;
+    ui_frame();
+    snap_page("fixes/slot_page_empty");
+    for (y = Y_GRAPH + 2u; y < Y_GRAPH + H_GRAPH - 2u; y++)
+        for (x = SW_X; x < SW_X + SW_W; x++)
+            lit += fb[y * 240u + x] == C_INK;
+    check("SAMPLE page, an empty slot: EMPTY on the left, no wave on the right", graph_has_text("EMPTY") && lit == 0u);
+    song.sel = 1;                                     /* (T2: USR2's row inverted, USR4's plain) */
+    edit_hold_ms(600);
+    check("SLOTS with an empty slot: drawn, EMPTY in its row", ui.slots && graph_has_text("EMPTY"));
+    release_all();
+    ui_frame();
+}
+
+static void test_slot_edit_hold(void)
+{
+    uint32_t k;
+    slot_preset_ready(0);
+    tap(B_EDIT);
+    k = ui.page;
+    check("EDIT tap: the SOUND pages as before", !ui.home && cur_page()->fam == FAM_SND && !ui.slots);
+    edit_hold_ms(600);
+    check("EDIT held 600 ms: the SLOTS list (4 rows: the slots' names, the tracks using each)",
+          ui.slots && !overlay_open() && graph_has_text("BASS") && graph_has_text("DRUMS") && graph_has_text("T2") &&
+          graph_has_text("T3-8"));
+    snap_page("fixes/slots_list");
+    keys(1u << STEP_KEY[2]);                          /* white key 3 */
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    check("SLOTS: white key 3 sets the selected track to USR3", TSEL->p[P_E4] == 2 && ui.slots);
+    quiet_all();
+    check("(every voice ended)", !trk_sounds(0));
+    keys(1u << 3);                                    /* the second black key: chop 2 */
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    check("SLOTS: a black key previews a chop (T1 sounds; its chop the current one)", trk_sounds(0) && TSEL->key_nt == 1);
+    release_all();
+    ui_frame();
+    check("EDIT let go: the list gone, the page as it was (no tap)", !ui.slots && ui.page == k);
+    tap(B_EDIT);
+    check("EDIT tap again: the next SOUND page", ui.page == k + 1u && !ui.slots);
+}
+
+static void test_slot_sound_page(void)
+{
+    const page_t *pg;
+    ui_host_init();
+    fx_slots_default();
+    song.sel = 0;
+    tap(B_EDIT);
+    pg = cur_page();
+    check("SOUND page 1 (the SAMPLE page): SET SLOT PLAY CUT", page_id(pg, 0) == P_E4 && page_id(pg, 1) == P_E5 &&
+          page_id(pg, 2) == P_SPLAY && page_id(pg, 3) == P_SCUT && col_has(0, "SET") && col_has(1, "SLOT") &&
+          col_has(2, "PLAY") && col_has(3, "CUT"));
+    TSEL->key_nt = 4;
+    ui.force = 1;
+    ui_frame();
+    snap_page("engines/zz_smpl_sample_page");
+    check("SAMPLE page: the slot's number and name, its chops, CHOP 05 (the current chop)",
+          graph_has_text("1 CHORDS") && graph_has_text("8 CHOPS") && graph_has_text("CHOP 05"));
+}
+
+static void test_slot_names(void)
+{
+    char nm[12];
+    ui_host_init();
+    fx_slots_default();
+    song.sel = 1;
+    trk[7].p[P_E4] = 3;
+    open_tracks();
+    ui.force = 1;
+    ui_frame();
+    snap_page("fixes/slot_names_tracks");
+    check("TRACKS: T1's row shows its slot's uploaded name (CHORDS)", str_eq(trk_name(&trk[0]), "CHORDS") &&
+          graph_has_text("CHORDS"));
+    check("an empty slot's name: USR4", str_eq(trk_name(&trk[7]), "USR4"));
+    snprintf(nm, sizeof nm, "%s", trk_name(&trk[2]));
+    check("USR3's: DRUMS", str_eq(nm, "DRUMS"));
+}
+
+/* the slot overview: min / max per column over the slot's whole data (each zone its own stream from 0 / 0), as a
+ * reference decode here; chop i's span starts at its zone's tick */
+static void ref_peaks(uint32_t k, uint8_t *pk)
+{
+    static int32_t rmn[SW_W], rmx[SW_W];
+    const smp_user_hdr_t *h = (const smp_user_hdr_t *)SMP_USER_XIP(k);
+    const uint8_t *d = SMP_USER_XIP(k) + SMP_USER_DATA;
+    uint32_t z, j, tl = 0, c;
+    memset(rmn, 0, sizeof rmn);
+    memset(rmx, 0, sizeof rmx);
+    for (z = 0; z < h->nz; z++)
+        tl = h->zone[z].off * 2u + h->zone[z].n > tl ? h->zone[z].off * 2u + h->zone[z].n : tl;
+    for (z = 0; z < h->nz; z++) {
+        int32_t p = 0, x = 0;
+        for (j = 0; j < h->zone[z].n; j++) {
+            uint32_t pos = h->zone[z].off * 2u + j, b = d[pos >> 1], code = (pos & 1u) ? b >> 4 : b & 15u;
+            int32_t st = IMA_STEP[x], vd = st >> 3;
+            if (code & 4u) vd += st;
+            if (code & 2u) vd += st >> 1;
+            if (code & 1u) vd += st >> 2;
+            p += (code & 8u) ? -vd : vd;
+            p = p < -32768 ? -32768 : p > 32767 ? 32767 : p;
+            x += IMA_IDX[code & 7u];
+            x = x < 0 ? 0 : x > 88 ? 88 : x;
+            c = (uint32_t)((uint64_t)pos * SW_W / tl);
+            rmn[c] = p < rmn[c] ? p : rmn[c];
+            rmx[c] = p > rmx[c] ? p : rmx[c];
+        }
+    }
+    for (c = 0; c < SW_W; c++)
+        pk[c] = (uint8_t)(((rmx[c] * 15 + 16384) >> 15) << 4 | ((-rmn[c] * 15 + 16384) >> 15));
+}
+static void test_slot_peaks(void)
+{
+    static uint8_t ref[SW_W];
+    const uint8_t *pk;
+    uint32_t c, ok = 1, flat = 1, i, k, x, y, x0 = 0, xt;
+    uint32_t s, e, tl;
+    slot_preset_ready(2);
+    for (i = 0; i < 8u; i++)
+        ui_frame();                                   /* (the main loop's: one slot a pass) */
+    for (k = 0; k < 3u; k++) {
+        pk = slot_peaks(k);
+        ref_peaks(k, ref);
+        if (!pk) {
+            ok = 0;
+            printf("      USR%u: no peaks\n", k + 1u);
+            continue;
+        }
+        for (c = 0; c < SW_W; c++) {
+            int dx = (pk[c] >> 4) - (ref[c] >> 4), dn = (pk[c] & 15) - (ref[c] & 15);
+            if (dx < -1 || dx > 1 || dn < -1 || dn > 1) {
+                if (ok)
+                    printf("      USR%u column %u: %02x, the reference %02x\n", k + 1u, c, pk[c], ref[c]);
+                ok = 0;
+            }
+            flat &= pk[c] == pk[0];
+        }
+    }
+    check("slot peaks: USR1..3 worked out in the main loop, as a reference decode (max / min within 1)", ok);
+    check("slot peaks: not flat", !flat);
+    check("slot peaks: none for the empty USR4", slot_peaks(3) == 0);
+    tl = slot_tl_len(2);
+    check("chop 5 of USR3: zone 5 of the slot's timeline", slot_chop_bounds(2, 5, &s, &e) &&
+          s == usr_zone[2][5].off * 2u && e == s + usr_zone[2][5].n && tl == usr_zone[2][15].off * 2u + usr_zone[2][15].n);
+    tap(B_EDIT);
+    TSEL->p[P_SPLAY] = 1;
+    TSEL->key_nt = 5;
+    quiet_all();
+    ui.force = 1;
+    ui_frame();
+    snap_page("engines/zz_smpl_sample_chop6");
+    xt = SW_X + (uint32_t)((uint64_t)s * SW_W / tl);
+    y = Y_GRAPH + G_OY + SW_CY - SW_A - 1u;           /* a row in the highlight, over the wave */
+    for (x = SW_X; x < SW_X + SW_W && !x0; x++)
+        if (fb[y * 240u + x] == C_INK)
+            x0 = x;
+    check("SAMPLE page: chop 6 (key_nt 5) highlighted from zone 5's tick", x0 == xt &&
+          fb[(Y_GRAPH + G_OY + SW_CY - SW_A - 4u) * 240u + xt] == C_INK);
+    slot_preview(5);                                  /* chop 6 sounding: the playhead in its span */
+    render_mix(0, 0, 4u * CTL);
+    i = (uint32_t)slot_playhead(TSEL);
+    check("SAMPLE page: the playhead inside chop 6 while it plays", trk_sounds(0) && i > s && i < e);
+    slot_peaks_invalidate(2);
+    check("slot peaks: invalidated, none until the main loop works them out again", slot_peaks(2) == 0);
+    ui_frame();
+    check("slot peaks: .. and back", slot_peaks(2) != 0);
 }
 
 /* ------------------------------------------------- fixes 2026-10-21 (fix-keys: items 1 2 5 7 9) --- */
@@ -8311,7 +8561,7 @@ static void test_env_while_step_held(void)
     const page_t *pg;
     int16_t *vp;
     ui_host_init();
-    tap(B_EDIT);
+    open_snd_page(1);                                /* (TUNE DECAY TONE DRIVE) */
     song.sel = 0;
     memset(trk[0].step, 0, sizeof trk[0].step);
     env_tap();
@@ -8506,7 +8756,7 @@ static void test_lock_clear_page(void)
     uint32_t ok;
     int16_t v;
     lock_fresh();
-    tap(B_EDIT);
+    open_snd_page(1);                                /* (E1: TUNE DECAY TONE DRIVE) */
     two_locks();
     grid_down(WHITE[4]);
     grid_wait(350);
@@ -8643,7 +8893,7 @@ static void test_env_any_tick_phase(void)
     uint32_t ph, ok = 1, n = 0;
     int16_t v;
     ui_host_init();
-    tap(B_EDIT);
+    open_snd_page(1);                                /* (E1: TUNE DECAY TONE DRIVE) */
     for (ph = 0; ph < 8u; ph++) {
         uint32_t was = ui.env;
         host_ticks = (host_ticks & ~7u) + ph;
@@ -9015,7 +9265,12 @@ int main(void)
     test_fix_popup_holds_graph();
     test_home_lev_meter();
     test_edit_hold_in_learn();
-    test_presets_gone();
+    test_slot_presets();
+    test_slot_empty();
+    test_slot_edit_hold();
+    test_slot_sound_page();
+    test_slot_names();
+    test_slot_peaks();
     test_popups_keep_their_margins();
     test_song_rules_under_the_bar();
     test_about_moves_only_the_logo();

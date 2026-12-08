@@ -215,9 +215,9 @@ const q = (cmd, args) => m.request(cmd, args);
   }
   const t0 = q(CMD.DUMP, { track: NONE });
   ok(pages.length > 20 && pages.filter((p) => /^DEST \d$/.test(p.title)).length === 4 && !pages.some((p) => ["PROJECT", "COPY", "TOOLS", "MOTION", "SONG", "STEP", "TRACKS"].includes(p.title))
-    && pages[0].title === "SOUND" && same(pages[0].ids, [1, 2, 3, 4]) && !pages.some((p) => p.scope === 0 && p.ids.includes(P.ID.MODEL))
+    && pages[0].title === "SOUND" && same(pages[0].ids, ["E4", "E5", "SPLAY", "SCUT"].map((n) => data.P.indexOf(n))) && !pages.some((p) => p.scope === 0 && p.ids.includes(P.ID.MODEL))
     && pages.some((p) => p.title === "DLY" && p.ids[0] === data.G.indexOf("DMODE")),
-  "PAGES: paged, DEST x 4, no slot / motion / song / tools pages, SOUND list from TUNE (no MODEL knob), DLY MODE");
+  "PAGES: paged, DEST x 4, no slot / motion / song / tools pages, SOUND list from the SAMPLE page SET SLOT PLAY CUT (no MODEL knob), DLY MODE");
   ok(t0.p.length === 82 && t0.g.length === 42 && t0.p[0] === data.consts.DM_SMPL && t0.model === data.consts.DM_SMPL && t0.preset === U14_NONE && t0.edited === 0,
     "DUMP: 82 parameters, 42 globals, SAMPL, no preset (U14_NONE), not edited");
   const names = [];

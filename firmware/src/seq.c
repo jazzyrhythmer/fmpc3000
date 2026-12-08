@@ -402,10 +402,20 @@ static __attribute__((noinline)) void keys_on(uint32_t key)
     kz.trk = song.sel;
 }
 
+/* main -> ISR: a preview of the selected track (ui_input.c slot_preview: PRESETS, the SLOTS list), note prev_nt from C4
+ * (PLAY CHOP: the chop); it becomes the track's current note (key_nt) */
+static volatile uint8_t prev_req;
+static volatile int8_t prev_nt;
+
 static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, i, key;
     kb_prev = cur;
+    if (prev_req) {
+        prev_req = 0;
+        drum_play(TSEL, 100u, prev_nt);
+        TSEL->key_nt = prev_nt;
+    }
     for (key = 0; key < 27u; key++) {                     /* PERFORM (perform.c): a key pressed with FX held is the layer's
                                                      * until let go: its effect, no note, no MIDI, nothing recorded */
         uint32_t bit = 1u << key;

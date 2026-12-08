@@ -238,6 +238,113 @@ static void smp_slots_sync(void)
     }
 }
 
+/* ---- a slot's overview (Plan 2 R3 / R4: the SAMPLE page, the SLOTS list, the PRESETS popup; Task 6's CHOP EDIT).
+ * The slot's timeline: its data in samples, zone z from off * 2 to off * 2 + n (each zone its own stream from predictor
+ * 0 / index 0), slot_tl_len samples in all (0: an empty slot). Its peaks: SW_W columns over the timeline, each a byte,
+ * the column's max level << 4 | its min's (0..15 of full scale each); worked out in the main loop (slot_peaks_poll: one
+ * slot a pass, after a scan moved smp_user_gen, or slot_peaks_invalidate), read from flash like smp_seek_fill. In the
+ * Bluetooth build's RAM-code spare as usr_seek (not zeroed: sp_ok says what holds) */
+#define SW_W 136u
+static int32_t smp_nib(const uint8_t *d, uint32_t pos, int32_t *p, int32_t *x);   /* (the LOOP's, below) */
+#if defined(FELUCCA_BLE) && FELUCCA_BLE
+static uint8_t sp_pk[SMP_USER_SLOTS][SW_W] __attribute__((section(".ram_bss"), aligned(4)));
+#else
+static uint8_t sp_pk[SMP_USER_SLOTS][SW_W];
+#endif
+static uint8_t sp_ok;                               /* bit k: sp_pk[k] holds slot k's (for sp_gen) */
+static uint32_t sp_gen;
+static uint32_t slot_tl_len(uint32_t k)             /* slot k's timeline, samples (0: empty) */
+{
+    uint32_t i, e, tl = 0;
+    for (i = 0; k < SMP_USER_SLOTS && i < usr_nz[k]; i++) {
+        e = usr_zone[k][i].off * 2u + usr_zone[k][i].n;
+        tl = e > tl ? e : tl;
+    }
+    return tl;
+}
+/* chop i of slot k (its SLOT list's: PLAY CHOP's chop i) on the timeline: [*s, *e); 0 none. Task 6 redefines it (the
+ * device's cuts) */
+static int slot_chop_bounds(uint32_t k, uint32_t i, uint32_t *s, uint32_t *e)
+{
+    const smp_zone_t *z;
+    if (k >= SMP_USER_SLOTS || i >= smp_slot_count(k) || sl_z[k][i] >= usr_nz[k])
+        return 0;
+    z = &usr_zone[k][sl_z[k][i]];
+    *s = z->off * 2u;
+    *e = *s + z->n;
+    return 1;
+}
+static void slot_peaks_invalidate(uint32_t k) { sp_ok &= (uint8_t)~(1u << (k & 3u)); }
+static uint32_t sp_lv(int32_t v) { return (uint32_t)((v * 15 + 16384) >> 15); }   /* 0..32767 -> 0..15 */
+static void slot_peaks_make(uint32_t k)             /* slot k's columns (each zone decoded once; a zone sharing an
+                                                     * earlier one's data skipped) */
+{
+    int16_t mn[SW_W], mx[SW_W];
+    uint32_t tl = slot_tl_len(k), z, j, y, c;
+    const uint8_t *d = smp_slot_base(k);
+    memset(mn, 0, sizeof mn);
+    memset(mx, 0, sizeof mx);
+    for (z = 0; tl && z < usr_nz[k]; z++) {
+        const smp_zone_t *a = &usr_zone[k][z];
+        int32_t p = 0, x = 0;
+        uint32_t pos = a->off * 2u;
+        for (y = 0; y < z && !smp_same(&usr_zone[k][y], a); y++)
+            ;
+        if (y < z)
+            continue;
+        for (j = 0; j < a->n; j++, pos++) {
+            int32_t v = smp_nib(d, pos, &p, &x);
+            c = (uint32_t)(((uint64_t)pos * SW_W) / tl);
+            if (v < mn[c])
+                mn[c] = (int16_t)v;
+            if (v > mx[c])
+                mx[c] = (int16_t)v;
+        }
+    }
+    for (c = 0; c < SW_W; c++)
+        sp_pk[k][c] = (uint8_t)(sp_lv(mx[c]) << 4 | sp_lv(-(int32_t)mn[c] > 32767 ? 32767 : -(int32_t)mn[c]));
+}
+/* main loop (ui_input, after smp_slots_sync): a slot whose peaks do not hold, one a pass */
+static void slot_peaks_poll(void)
+{
+    uint32_t k;
+    if (sp_gen != smp_user_gen) {
+        sp_gen = smp_user_gen;
+        sp_ok = 0;
+    }
+    for (k = 0; k < SMP_USER_SLOTS; k++)
+        if (!((sp_ok >> k) & 1u) && usr_nz[k]) {
+            slot_peaks_make(k);
+            sp_ok |= (uint8_t)(1u << k);
+            return;
+        }
+}
+/* slot k's columns (SW_W bytes), 0 when they do not hold (an empty slot, not worked out yet) */
+static const uint8_t *slot_peaks(uint32_t k)
+{
+    return k < SMP_USER_SLOTS && usr_nz[k] && sp_gen == smp_user_gen && ((sp_ok >> k) & 1u) ? sp_pk[k] : 0;
+}
+/* slot k's uploaded name (the header's 8 characters) into b (9 B), USR1..4 when it has none or is empty */
+static const char *slot_name(uint32_t k, char *b)
+{
+    const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(k & 3u);
+    uint32_t i, n = 0;
+    if (usr_nz[k & 3u])
+        for (; n < 8u && h->name[n] > ' ' - 1 && (uint8_t)h->name[n] < 127u; n++)
+            b[n] = h->name[n];
+    while (n && b[n - 1u] == ' ')
+        n--;
+    if (!n) {
+        str_cpy(b, SMP_ALL_NAMES[k & 3u], 9);
+        return b;
+    }
+    b[n] = 0;
+    for (i = 0; i < n; i++)
+        if (b[i] >= 'a' && b[i] <= 'z')
+            b[i] = (char)(b[i] - 32);
+    return b;
+}
+
 /* zone zi from START st to END en (0..127; en < st: st), pitched off16 + tune * 16 (1/16 semitones) */
 static void smp_go(dvoice_t *v, uint32_t zi, int32_t off16, int32_t tune, uint32_t st, uint32_t en)
 {

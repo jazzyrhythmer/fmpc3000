@@ -818,11 +818,118 @@ static void mute_ups(void)                             /* SOLO MOMENTARY: a solo
             if ((ups >> CUE_BK[k]) & 1u)
                 track_solo_set(k, 0u);
 }
+/* ---- the slot (Plan 2 R2 R3 R4): PRESETS steps the selected track's SET (P_E4) through USR1..4 (no wrap, an empty slot
+ * too) and says it (a popup: draw_msg's slot row); EDIT held TL_HOLD_MS (the SEQ hold's timing), or EDIT + a key: the
+ * SLOTS list in the graph band while held (ui_draw.c graph_slots): white keys 1..4 the slot, a black key previews chop
+ * 1..11 (F#3 up); the keys pressed with EDIT are the list's until let go (seq.c keyboard_block, mute_mask), as SEQ's.
+ * An EDIT tap opens SOUND on its release; in MIDI LEARN, step record, the PERFORM layer or the cue map EDIT is the
+ * plain button it was (SOUND on the press). A slot picked previews the track's current chop (seq.c prev_req) */
+static void slot_preview(int32_t nt)
+{
+    prev_nt = (int8_t)clamp(nt, NT_MIN, NT_MAX);
+    prev_req = 1;
+}
+static int32_t slot_cur_nt(const track_t *t) { return t->p[P_SPLAY] == 1 ? (int32_t)((uint32_t)(int32_t)t->key_nt & 15u) : t->key_nt; }
+static void slot_say(uint32_t k)                       /* "2 BASS  8 CHOPS", "4 EMPTY" (draw_msg adds its row) */
+{
+    char m[24], nm[9];
+    uint32_t n = smp_slot_count(k), l;
+    m[0] = (char)('1' + k);
+    m[1] = ' ';
+    m[2] = 0;
+    if (!n) {
+        str_cpy(m + 2, "EMPTY", sizeof m - 2u);
+    } else {
+        str_cpy(m + 2, slot_name(k, nm), sizeof m - 2u);
+        l = str_len(m);
+        m[l] = ' ';
+        m[l + 1u] = ' ';
+        fmt_int(m + l + 2u, (int32_t)n);
+        l = str_len(m);
+        str_cpy(m + l, n == 1u ? " CHOP" : " CHOPS", sizeof m - l);
+    }
+    ui_message(m);
+    ui.msg_slot = (uint8_t)(k + 1u);
+}
+static void slot_set(uint32_t k)                       /* the selected track on slot k (as SET's knob), said, previewed */
+{
+    track_t *t = TSEL;
+    k &= 3u;
+    if (t->p[P_E4] != (int16_t)k) {
+        t->p[P_E4] = (int16_t)k;
+        fm1_irq_off();
+        smp_set_moved(t, P_E4);                     /* (smp_conv.c: SLOT kept inside the set's samples) */
+        fm1_irq_on();
+        motion_capture(t, P_E4);
+        if (smp_slot_count(k))
+            slot_preview(slot_cur_nt(t));
+    }
+    slot_say(k);
+}
+static void slot_step(int32_t d) { slot_set((uint32_t)clamp(TSEL->p[P_E4] + d, 0, SMP_USER_SLOTS - 1)); }
+
+static int slots_dead(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.tools; }
+static int slots_plain(void) { return ui.ml.on || ui.srec || ui.layer || ui.fx_t0 || ui.cue_map; }
+static int slots_owns_keys(void)                       /* EDIT held (GLO not): the keys pressed now are the list's */
+{
+    return ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u) && !((fm1_in.buttons >> panel.btn[B_GLO]) & 1u) &&
+           !(ui.edit_t0 & (TL_DEAD | TL_PLAIN)) && !slots_dead() && !slots_plain();
+}
+static void slots_keys(uint32_t hits)                  /* white key n: slot n (1..4); the j-th black key: chop j */
+{
+    uint32_t key, n, j = 0;
+    for (n = 0; n < SMP_USER_SLOTS; n++)
+        if ((hits >> STEP_KEY[n]) & 1u)
+            slot_set(n);
+    for (key = 0; key < 27u; key++) {
+        for (n = 0; n < 16u && STEP_KEY[n] != key; n++)
+            ;
+        if (n < 16u)
+            continue;
+        if ((hits >> key) & 1u)
+            slot_preview((int32_t)j);
+        j++;
+    }
+}
+static void slots_input(uint32_t now, uint32_t notes)
+{
+    uint32_t bit = 1u << panel.btn[B_EDIT], *t0 = &ui.edit_t0, hits = 0;
+    if (kb_mute_hit && slots_owns_keys()) {
+        fm1_irq_off();
+        hits = kb_mute_hit;
+        kb_mute_hit = 0;
+        fm1_irq_on();
+    }
+    if (fm1_in.buttons & bit) {
+        if (!*t0) {
+            *t0 = (now & ~15u) | TL_DOWN;
+            if (slots_dead())
+                *t0 |= TL_DEAD;
+            else if (slots_plain())
+                *t0 |= TL_PLAIN;                    /* (ui_input's button loop opens SOUND on the press) */
+        }
+        if (!(*t0 & (TL_OPEN | TL_DEAD | TL_PLAIN)) &&
+            (notes || hits || now - (*t0 & ~15u) >= TL_HOLD_MS * 1000u * FM1_TICKS_PER_US)) {
+            *t0 |= TL_OPEN;                         /* the SLOTS list */
+            ui.slots = 1;
+            grid_drop_holds();                      /* a grid key held edits nothing under it */
+        }
+        if (hits && (*t0 & TL_OPEN))
+            slots_keys(hits);
+    } else if (*t0) {
+        if (!(*t0 & (TL_OPEN | TL_DEAD | TL_PLAIN)) && !slots_dead())
+            open_family(cur_fam() == FAM_LAY ? FAM_LAY : FAM_SND);   /* a tap: SOUND (in the layer: its pages) */
+        *t0 = 0;
+        ui.slots = 0;
+    }
+    mute_mask = (mute_mask & ~bit) | (!(*t0 & (TL_DEAD | TL_PLAIN)) && !slots_dead() && !slots_plain() ? bit : 0u);
+}
+
 static int cue_owns_keys(void);
 static void glo_input(uint32_t now, uint32_t notes)
 {
     uint32_t bit = 1u << panel.btn[B_GLO], *t0 = &ui.glo_t0, hits = 0;
-    if (kb_mute_hit && !cue_owns_keys() && !tools_owns_keys()) {   /* (SAVE held: the cue map's, cue_input; SEQ
+    if (kb_mute_hit && !cue_owns_keys() && !tools_owns_keys() && !slots_owns_keys()) {   /* (SAVE held: the cue map's, cue_input; SEQ
                                                          * held: the TOOLS screen's, tools_input) */
         fm1_irq_off();
         hits = kb_mute_hit;
@@ -1173,6 +1280,7 @@ static void ui_input(void)
     uint32_t pressed, notes, now, id, b, k, fam;
     smp_slots_sync();                                   /* dm_sample.c: a user slot changed (an upload): its lists,
                                                          * START states (the main loop's) */
+    slot_peaks_poll();                                  /* .. its overview (one slot a pass) */
     keys_chop_say();                                    /* KEYS on a CHOP track: CHOP 5/12 */
     pressed = fm1_input_edges(0);
     notes = fm1_input_note_edges();
@@ -1200,6 +1308,9 @@ static void ui_input(void)
     tools_input(now, notes);                            /* SEQ: tap / hold, the TOOLS screen (ui_tools.c) */
     if (tools_owns_keys())
         notes = 0;                                      /* (the screen's keys: no step, no select, no record) */
+    slots_input(now, notes);                            /* EDIT: tap / hold, the SLOTS list */
+    if (slots_owns_keys())
+        notes = 0;                                      /* (the list's keys: no step, no select, no record) */
     rec_fill(now);                                      /* REC held off SEQ: FILL */
     fx_layer(now, home == BT_TAP);                      /* PERFORM: FX tap / hold, the PAGE screen */
     if (acc_oct && (ui.mute || ui.tools || ui.layer || fx_knobs))
@@ -1400,8 +1511,9 @@ static void ui_input(void)
         default: {
             uint32_t f;
             for (f = FAM_HOME + 1u; f < FAM_COUNT; f++)
-                if (FAM_BTN[f] == b && f != FAM_LAY && b != B_FX && b != B_GLO && b != B_SAVE && b != B_SEQ)
-                                                        /* (FX, GLO, SAVE, SEQ: on the release) */
+                if (FAM_BTN[f] == b && f != FAM_LAY && b != B_FX && b != B_GLO && b != B_SAVE && b != B_SEQ &&
+                    (b != B_EDIT || (ui.edit_t0 & TL_PLAIN)))   /* (FX, GLO, SAVE, SEQ, EDIT: on the release;
+                                                        * EDIT plain: here) */
                     open_family(f == FAM_SND && cur_fam() == FAM_LAY ? FAM_LAY : f);   /* in the layer: its pages */
             break;
         }
@@ -1450,7 +1562,8 @@ static void ui_input(void)
         for (k = 0; k < 8u; k++)
             if (((notes >> CUE_BK[k]) & 1u) && !ui_locked())
                 (void)cue_var(k);
-    (void)panel_enc(EN_PRESET);                         /* PRESETS: nothing in FMPC-1 Plan 1 (Plan 3: the slot) */
+    if ((s = panel_enc(EN_PRESET)) != 0 && !fx_knobs && !ui.layer)
+        slot_step(s > 0 ? 1 : -1);                      /* PRESETS: the selected track's slot (Plan 2 R4) */
     if ((s = panel_enc(EN_ALGO)) != 0 && (fx_knobs || ui.layer)) {
         /* PERFORM up: no track change under it (item 7; the turn dropped) */
     } else if (s) {

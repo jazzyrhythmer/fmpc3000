@@ -277,8 +277,8 @@ static void t_pages(void)
                 ok &= s < 4u && ids[0] == LS_ID[s][0] && ids[1] == LS_ID[s][1] && ids[2] == LS_ID[s][2] &&
                       ids[3] == ED_U14_NONE && graph == GR_LDEST && scope == 0u;
             }
-            if (!strcmp(title, "SOUND") && !sound++)
-                ok &= ids[0] == P_E0 && ids[1] == P_E1 && ids[2] == P_E2 && ids[3] == P_E3 && graph == GR_MODEL;
+            if (!strcmp(title, "SOUND") && !sound++)     /* (SAMPL: the SAMPLE page first, Plan 2 R3) */
+                ok &= ids[0] == P_E4 && ids[1] == P_E5 && ids[2] == P_SPLAY && ids[3] == P_SCUT && graph == GR_MODEL;
             if (graph == GR_GRIDS && ids[1] == G_GLEN1 && ids[2] == G_GLEN2 && ids[3] == G_GLEN3)
                 grids_len = 1;
             banned |= !strcmp(title, "PROJECT") || !strcmp(title, "TOOLS") || !strcmp(title, "MOTION") ||
@@ -291,7 +291,7 @@ static void t_pages(void)
             break;
         first += n;
     }
-    check("PAGES: the device's pages for the selected track, cut to fit 400 B and read on from `first`; SOUND = E0.. "
+    check("PAGES: the device's pages for the selected track, cut to fit 400 B and read on from `first`; SOUND = SET SLOT PLAY CUT "
           "(no MODEL), DEST 1..4 = the LFO slots, GRIDS in EUCLID = LEN K / S / H; no PROJECT / TOOLS / MOTION / SONG / STEP",
           ok && seen == total && total > 20u && dest == 4u && sound >= 2u && grids_len && !banned && first > 0u);
 }

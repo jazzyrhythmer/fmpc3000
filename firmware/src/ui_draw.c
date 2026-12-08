@@ -417,9 +417,14 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     draw_column_m(c, label, val, unit, st, ratio, -1);
 }
 
-/* a track's name on the mixer, the MUTE screen and the breadcrumb (FMPC-1, until Plan 3's: the model's was): its SET's
- * slot name */
-static const char *trk_name(const track_t *t) { return SMP_ALL_NAMES[(uint32_t)t->p[P_E4] % SMP_NALL]; }
+/* a track's name on the mixer, the MUTE screen and the breadcrumb (Plan 2 R2): its SET's slot's uploaded name (8
+ * characters at most), USR1..4 when it has none (dm_sample.c slot_name) */
+static const char *trk_name(const track_t *t)
+{
+    static char nm[SMP_USER_SLOTS][9];
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL;
+    return slot_name(k, nm[k]);
+}
 
 static uint32_t steps_hash(const track_t *t)
 {
@@ -564,6 +569,133 @@ static void graph_wave(const track_t *t)
     for (x = 0; x < 136u; x++)
         if (vg.cmx[x] || vg.cmn[x])
             cv_rect(100 + (int32_t)x, VG_CY - vg.cmx[x], 1, vg.cmx[x] - vg.cmn[x] + 1, C_INK);
+}
+
+/* ---- the slot overview (Plan 2 R3 / R4; dm_sample.c slot_peaks): one widget for the SAMPLE page's band (large), the
+ * SLOTS list's rows and the PRESETS popup (small), Task 6's CHOP EDIT. Slot k in the box x, y, w x h (ink on bg): chop
+ * starts as 1 px ticks along the top (4 px tall in a box 40+ px tall, else 1), under them chop hl's span inverted (-1
+ * none), each column's min .. max solid about the centre line (the slot's SW_W columns merged into w), the playhead (a
+ * timeline position, -1 none) a 1 px line. An empty slot draws nothing; peaks not worked out yet: the centre line */
+#define SW_X 100u                                       /* the SAMPLE page's: x 100..235, centre y 58, +- 28 (as the */
+#define SW_CY 58u                                       /* rendered hit's), the ticks 4 rows from 23 */
+#define SW_A 28u
+static void draw_slot_wave(uint32_t k, int32_t x, int32_t y, int32_t w, int32_t h, int32_t hl, int32_t ph, uint16_t ink,
+                           uint16_t bg)
+{
+    const uint8_t *pk = slot_peaks(k);
+    uint32_t tl = slot_tl_len(k), i, s, e, c, c0, c1;
+    int32_t big = h >= 40, tk = big ? 4 : 1, gap = big ? 1 : 0, m = big ? 2 : 1, hy = y + tk + gap, hh = h - tk - gap;
+    int32_t a = (hh - 2 * m - 1) / 2, cy = hy + m + a, x0 = -1, x1 = -1, px;
+    if (!tl || w <= 0 || a < 1)
+        return;
+    for (i = 0; slot_chop_bounds(k, i, &s, &e); i++) {
+        cv_rect(x + (int32_t)((uint64_t)s * (uint32_t)w / tl), y, 1, tk, ink);
+        if ((int32_t)i == hl) {
+            x0 = x + (int32_t)((uint64_t)s * (uint32_t)w / tl);
+            x1 = x + (int32_t)((uint64_t)e * (uint32_t)w / tl);
+            x1 = x1 > x0 ? x1 : x0 + 1;
+            cv_rect(x0, hy, x1 - x0, hh, ink);
+        }
+    }
+    if (!pk) {
+        cv_hdot(x, x + w - 1, cy, ink);
+        return;
+    }
+    for (px = 0; px < w; px++) {
+        uint32_t hi = 0, lo = 0;
+        uint16_t pen = x + px >= x0 && x + px < x1 ? bg : ink;
+        c0 = (uint32_t)px * SW_W / (uint32_t)w;
+        c1 = (uint32_t)(px + 1) * SW_W / (uint32_t)w;
+        for (c = c0; c < (c1 > c0 ? c1 : c0 + 1u) && c < SW_W; c++) {
+            hi = (uint32_t)(pk[c] >> 4) > hi ? (uint32_t)(pk[c] >> 4) : hi;
+            lo = (uint32_t)(pk[c] & 15u) > lo ? (uint32_t)(pk[c] & 15u) : lo;
+        }
+        cv_rect(x + px, cy - (int32_t)hi * a / 15, 1, (int32_t)hi * a / 15 + (int32_t)lo * a / 15 + 1, pen);
+    }
+    if (ph >= 0 && (uint32_t)ph < tl) {
+        px = x + (int32_t)((uint64_t)(uint32_t)ph * (uint32_t)w / tl);
+        cv_rect(px, hy, 1, hh, px >= x0 && px < x1 ? bg : ink);
+    }
+}
+/* the chop the SAMPLE page highlights on t: PLAY CHOP the last played / held (key_nt), KEY its SLOT's sample */
+static int32_t slot_hl(const track_t *t)
+{
+    return t->p[P_SPLAY] == 1 ? (int32_t)((uint32_t)(int32_t)t->key_nt & 15u)
+                              : smp_slot_of((uint32_t)t->p[P_E4] % SMP_NALL, t->p[P_E5]);
+}
+/* t's newest voice sounding on its slot: its timeline position (-1 none); read as it is (a frame's picture) */
+static int32_t slot_playhead(const track_t *t)
+{
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, i, age = 0;
+    int32_t ph = -1;
+    for (i = 0; i < NDV; i++) {
+        const dvoice_t *v = &t->v[i];
+        uint32_t zi = (uint32_t)v->sv.s[4];
+        if (v->active && (zi & 0x8000u) && ((zi >> 5) & 3u) == k && (zi & 31u) < usr_nz[k] && v->age >= age) {
+            age = v->age;
+            ph = (int32_t)(usr_zone[k][zi & 31u].off * 2u + v->sv.ph[0]);
+        }
+    }
+    return ph;
+}
+/* "1.62 S" (tl samples at hz) into b (12 B) */
+static void slot_secs(char *b, uint32_t tl, uint32_t hz)
+{
+    uint32_t cs = hz ? (uint32_t)((uint64_t)tl * 100u / hz) : 0u, n;
+    fmt_int(b, (int32_t)(cs / 100u));
+    n = str_len(b);
+    b[n] = '.';
+    b[n + 1u] = (char)('0' + cs / 10u % 10u);
+    b[n + 2u] = (char)('0' + cs % 10u);
+    str_cpy(b + n + 3u, " S", 3);
+}
+static uint32_t slot_hz(uint32_t k) { return usr_nz[k] ? (uint32_t)(((uint64_t)usr_zone[k][0].rate * 44100u) >> 16) : 0u; }
+/* the SAMPLE page (SOUND 1/5 of a SAMPL track, Plan 2 R3): left the slot's number and name, its chops, length, rate and
+ * the current chop (EMPTY: an empty slot); right the slot's overview, the current chop highlighted, the playhead */
+static void graph_sample(const track_t *t)
+{
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, n = smp_slot_count(k), tl = slot_tl_len(k);
+    char b[16], nm[9], f[16];
+    int32_t hl = slot_hl(t);
+    b[0] = (char)('1' + k);
+    b[1] = ' ';
+    str_cpy(b + 2, slot_name(k, nm), sizeof b - 2u);
+    md_fit(f, b, sizeof f, 94);
+    md_text(4, 4, &MD_F3, 2, f, C_INK);
+    if (!n || !tl) {
+        md_text(4, 20, &MD_F3, 2, "EMPTY", C_INK);
+        return;
+    }
+    fmt_int(b, (int32_t)n);
+    str_cpy(b + str_len(b), n == 1u ? " CHOP" : " CHOPS", 8);
+    md_text(4, 20, &MD_F3, 2, b, C_INK);
+    slot_secs(b, tl, slot_hz(k));
+    md_text(4, 34, &MD_F3, 2, b, C_INK);
+    fmt_int(b, (int32_t)slot_hz(k));
+    str_cpy(b + str_len(b), " HZ", 4);
+    md_text(4, 48, &MD_F3, 2, b, C_INK);
+    if (t->p[P_SPLAY] == 1) {
+        str_cpy(b, "CHOP ", sizeof b);
+        b[5] = (char)('0' + (hl + 1) / 10);
+        b[6] = (char)('0' + (hl + 1) % 10);
+        b[7] = 0;
+    } else {
+        str_cpy(b, "KEY ", sizeof b);
+        smp_slot_text(k, t->p[P_E5], b + 4);
+    }
+    md_text(4, 62, &MD_F3, 2, b, C_INK);
+    draw_slot_wave(k, SW_X, SW_CY - SW_A - 7, SW_W, 2 * SW_A + 10, hl, slot_playhead(t), C_INK, C_BG);
+}
+static int sample_page(const page_t *pg)              /* the SAMPLE page shows (SOUND 1/5 on a SAMPL track) */
+{
+    return !ui.home && pg->graph == GR_MODEL && pg->id[0] == SND_SLOT && (uint32_t)TSEL->p[P_MODEL] % NMODELS == DM_SMPL;
+}
+static uint32_t sample_sig(const track_t *t, uint32_t w)   /* what the overview shows (the playhead's column of w) */
+{
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, tl = slot_tl_len(k);
+    int32_t ph = slot_playhead(t);
+    return (smp_user_gen * 31u + (slot_peaks(k) != 0) * 7u + (uint32_t)(slot_hl(t) + 1) * 977u) * 16777619u ^
+           (ph >= 0 && tl ? (uint32_t)((uint64_t)(uint32_t)ph * w / tl) + 1u : 0u) * 2654435761u;
 }
 
 /* the selected track's model: left, the name in F3 4x (5 glyphs, 76 px,
@@ -923,9 +1055,72 @@ static uint32_t slots_dirty(void)                   /* bit per slot: unsaved edi
         m |= (uint32_t)slot_dirty(i) << i;
     return m;
 }
+/* the tracks on slot k ("T1 T5", a run of 3+ "T3-8") into b (16 B) */
+static void slot_trks(uint32_t k, char *b)
+{
+    uint32_t i = 0, j, n = 0;
+    b[0] = 0;
+    while (i < NTRK) {
+        if ((uint32_t)trk[i].p[P_E4] % SMP_NALL != k) {
+            i++;
+            continue;
+        }
+        for (j = i; j + 1u < NTRK && (uint32_t)trk[j + 1u].p[P_E4] % SMP_NALL == k; j++)
+            ;
+        if (n && n < 14u)
+            b[n++] = ' ';
+        if (n + 4u < 16u) {
+            b[n++] = 'T';
+            b[n++] = (char)('1' + i);
+            if (j >= i + 2u) {
+                b[n++] = '-';
+                b[n++] = (char)('1' + j);
+            } else if (j == i + 1u) {
+                b[n++] = ' ';
+                b[n++] = 'T';
+                b[n++] = (char)('1' + j);
+            }
+        }
+        b[n] = 0;
+        i = j + 1u;
+    }
+}
+/* the SLOTS list (EDIT held, Plan 2 R4; the PROJECTS list's rows): a row a slot, the selected track's inverted: number
+ * and name, chops, seconds, the overview small, the tracks on it; an empty slot EMPTY */
+static void slot_row(uint32_t k, int32_t y, int sel)
+{
+    uint16_t pen = sel ? C_BG : C_INK, bg = sel ? C_INK : C_BG;
+    uint32_t n = smp_slot_count(k), tl = slot_tl_len(k);
+    char b[16], nm[9], f[16];
+    if (sel)
+        cv_rect(2, y - 2, 236, 14, C_INK);
+    b[0] = (char)('1' + k);
+    b[1] = ' ';
+    str_cpy(b + 2, n ? slot_name(k, nm) : "EMPTY", sizeof b - 2u);
+    md_fit(f, b, sizeof f, 76);
+    md_text(6, y, &MD_F3, 2, f, pen);
+    if (n && tl) {
+        fmt_int(b, (int32_t)n);
+        md_text(104 - md_text_w(&MD_F3, 2, b), y, &MD_F3, 2, b, pen);
+        slot_secs(b, tl, slot_hz(k));
+        b[str_len(b) - 2u] = 0;                         /* ("1.62": the row is narrow) */
+        md_text(144 - md_text_w(&MD_F3, 2, b), y, &MD_F3, 2, b, pen);
+        draw_slot_wave(k, 148, y - 1, 40, 12, -1, -1, pen, bg);
+    }
+    slot_trks(k, b);
+    md_fit(f, b, sizeof f, 44);
+    md_text(234 - md_text_w(&MD_F3, 2, f), y, &MD_F3, 2, f, pen);
+}
 static void graph_slots(void)
 {
     uint32_t i, dirty = slots_dirty();
+    if (ui.slots) {
+        cv_tab(2, 2, "SLOTS", C_INK, C_BG);
+        for (i = 0; i < SMP_USER_SLOTS; i++)
+            slot_row(i, 22 + (int32_t)i * 16, (uint32_t)TSEL->p[P_E4] % SMP_NALL == i);
+        md_text(6, 92, &MD_F3, 2, "KEYS 1-4 SLOT, BLACK: CHOP", C_INK);
+        return;
+    }
     char nb[NAME_LEN + 1u], f[NAME_LEN + 1u], row[NAME_LEN + 5u];
     cv_tab(2, 2, "PROJECTS", C_INK, C_BG);
     for (i = 0; i < 4u; i++) {
@@ -978,22 +1173,23 @@ static void mix_row(uint32_t c, uint32_t bank, uint32_t ph)
     const track_t *t = &trk[c];
     uint32_t sel = c == song.sel, lvl = (uint32_t)t->p[P_LEVEL] & 127u, mute = !lvl || trk_silent(t);
     uint32_t arm = (song.rec >> c) & 1u, len = view_len(t), k;
-    const char *mn = trk_name(t);
+    char mn[9];
     uint16_t pen = sel ? C_BG : C_INK;
     char b[2] = {(char)('1' + c), 0};
     int32_t lw;
+    md_fit(mn, trk_name(t), sizeof mn, 46);       /* (the slot's name: 6 glyphs before the steps) */
     cv_rect(0, 0, 1, MX_RH, C_INK);
     cv_rect(239, 0, 1, MX_RH, C_INK);
-    if (sel)                                      /* the cursor: number + model inverted */
-        cv_rect(2, 0, 20 + md_text_w(&MD_F3, 2, mn), 13, C_INK);
-    md_text(4, 2, &MD_F3, 2, b, pen);
+    if (sel)                                      /* the cursor: number + name inverted */
+        cv_rect(1, 0, 15 + md_text_w(&MD_F3, 2, mn), 13, C_INK);
+    md_text(3, 2, &MD_F3, 2, b, pen);
     if (arm) {                                    /* REC armed: playing a solid dot, stopped an outline */
         if (song.playing)
-            cv_rect(12, 5, 4, 4, pen);
+            cv_rect(10, 5, 3, 4, pen);
         else
-            cv_frame(12, 5, 4, 4, pen);
+            cv_frame(10, 5, 3, 4, pen);
     }
-    md_text(18, 2, &MD_F3, 2, mn, pen);
+    md_text(14, 2, &MD_F3, 2, mn, pen);
     for (k = 0; k < 16u; k++) {                   /* the bank's steps: an accent tall, a step short, dithered
                                                    * when muted; none a baseline; the playhead underlined */
         uint32_t si = bank * 16u + k;
@@ -1586,7 +1782,16 @@ static uint32_t graph_signature(void)
         h = str_hash(str_hash(str_hash(h ^ 0x5555u, ui.focus_v), ui.focus_l), ui.focus_u);
     if (ui.home)
         return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
-    h ^= (uint32_t)pg->graph * 131u + song.sel * 7777u + ui.bank * 104729u;
+    h ^= (uint32_t)pg->graph * 131u + song.sel * 7777u + ui.bank * 104729u + ui.slots * 0x27D4EB2Du;
+    if (ui.slots) {                                   /* the SLOTS list: the slots, the tracks on them */
+        for (i = 0; i < NTRK; i++)
+            h = (h ^ (uint32_t)trk[i].p[P_E4]) * 16777619u;
+        for (i = 0; i < SMP_USER_SLOTS; i++)
+            h = (h ^ (slot_peaks(i) != 0) << i) * 16777619u;
+        h ^= smp_user_gen * 0x9E3779B1u;
+    }
+    if (sample_page(pg))                              /* the SAMPLE page: the slot, its overview, the chop, playhead */
+        h ^= sample_sig(t, SW_W);
     for (i = 0; i < P_COUNT; i++)
         h = (h ^ (uint32_t)t->p[i]) * 16777619u;
     h ^= (uint32_t)song.g[G_SLOT] * 13u;
@@ -1744,7 +1949,7 @@ static void draw_mute(void)
         int32_t bx = (int32_t)MU_BX(k), by = (int32_t)(MU_BY(k) - MU_Y);
         uint32_t wait = (song.mute_q >> k) & 1u;
         int on = !trk[k].p[P_MUTE] ^ (wait && blink);
-        const char *mn = trk_name(&trk[k]);
+        char mn[9];
         uint16_t pen = on ? C_BG : C_INK;
         int hushed = on && song.solo && !((song.solo >> k) & 1u);   /* (another track's SOLO) */
         if (on)
@@ -1756,6 +1961,7 @@ static void draw_mute(void)
         b[0] = (char)('1' + k);
         b[1] = 0;
         md_text(bx + ((int32_t)MU_BW - md_text_w(&MD_F3, 2, b)) / 2, by + 6, &MD_F3, 2, b, pen);
+        md_fit(mn, trk_name(&trk[k]), sizeof mn, (int32_t)MU_BW - 4);
         md_text(bx + ((int32_t)MU_BW - md_text_w(&MD_F3, 2, mn)) / 2, by + 22, &MD_F3, 2, mn, pen);
         if ((song.solo >> k) & 1u)
             md_text(bx + 4, by + 6, &MD_F3, 2, "S", pen);
@@ -1969,9 +2175,12 @@ static uint32_t graph_paint(int whole)
     uint16_t c = C_INK;
     uint32_t top = 0;
     cv_oy = G_OY;
-    switch (pg->graph) {
+    switch (ui.slots ? (uint32_t)GR_SLOTS : (uint32_t)pg->graph) {   /* (EDIT held: the SLOTS list over any page) */
     case GR_MODEL:
-        graph_model(t, c);
+        if (sample_page(pg))
+            graph_sample(t);                          /* SOUND 1/5: the SAMPLE page */
+        else
+            graph_model(t, c);
         top = 1;                                      /* (the band above too: blank since the preset's line went) */
         break;
     case GR_STEPS:
@@ -2043,7 +2252,7 @@ static void draw_graph(void)
     const page_t *pg = cur_page();
     uint32_t sig, i, n, top;
     int whole;
-    if (!ui.home && !ui.layer && pg->graph == GR_MODEL) {
+    if (!ui.home && !ui.layer && pg->graph == GR_MODEL && !sample_page(pg)) {
         vg_step(TSEL);                                /* the engine view's rendered hit: a frame's share (under a popup
                                                        * too: MODEL's message) */
         if (vg.ok != vg.shown && vg.okm == (uint32_t)TSEL->p[P_MODEL] % NMODELS && vg_model(vg.okm))
@@ -2295,27 +2504,47 @@ static void draw_foot(void)
  * the message over TEMPO, as a full repaint). Gone (or narrower), what it covered draws again (ui_draw: the damage) */
 #define MSG_Y 106
 #define MSG_H 31                                        /* (30 + the shadow's row) */
+#define MSG_SH 47                                       /* PRESETS' slot popup: its row under the text */
 static struct {
-    int16_t x, w;                /* the message's popup on the screen */
+    int16_t x, w, h;             /* the message's popup on the screen (h with the shadow's row) */
 } msgp;
+static uint32_t msg_slot_k(void)                     /* the message is a slot's with its row: slot k + 1, else 0 */
+{
+    return ui.msg_slot && smp_slot_count(ui.msg_slot - 1u) && slot_tl_len(ui.msg_slot - 1u) ? ui.msg_slot : 0u;
+}
 static int32_t msg_w(void)
 {
     int32_t w = md_text_w(&MD_F3, 2, ui.msg) + 24;
+    if (msg_slot_k() && w < 200)
+        w = 200;
     return w > 236 ? 236 : w;
+}
+static int32_t msg_h(void) { return msg_slot_k() ? MSG_SH : MSG_H; }
+static uint32_t msg_sig_of(void)                      /* the message's text (a slot's: its row as it can be drawn) */
+{
+    uint32_t k = msg_slot_k();
+    return str_hash(7u, ui.msg) ^ (k ? (uint32_t)(slot_peaks(k - 1u) != 0) * 0x5BD1E995u + k * 0x27D4EB2Du : 0u);
 }
 static void draw_msg(int again)
 {
-    uint32_t sig = ui.msg_t ? str_hash(7u, ui.msg) : 0u;
-    int32_t w = msg_w(), h = 30;
-    if (!sig || (!again && !ui.force && sig == ui.msg_sig && !rg_meets(120 - w / 2, MSG_Y, w, MSG_H)))
+    uint32_t k = msg_slot_k(), sig = ui.msg_t ? msg_sig_of() : 0u;
+    int32_t w = msg_w(), h = msg_h() - 1;
+    if (!sig || (!again && !ui.force && sig == ui.msg_sig && !rg_meets(120 - w / 2, MSG_Y, w, h + 1)))
         return;
     ui.msg_sig = sig;
     cv_begin((uint32_t)w, (uint32_t)h + 1u, C_BG);
     cv_popup(0, 0, w, h, "", C_INK, C_BG);
     md_text(12, 10, &MD_F3, 2, ui.msg, C_INK);
+    if (k) {                                          /* the slot's row: its length, its overview */
+        char b[12];
+        slot_secs(b, slot_tl_len(k - 1u), slot_hz(k - 1u));
+        md_text(12, 27, &MD_F3, 2, b, C_INK);
+        draw_slot_wave(k - 1u, 72, 24, w - 84, 16, -1, -1, C_INK, C_BG);
+    }
     cv_blit((uint32_t)(120 - w / 2), MSG_Y);
     msgp.x = (int16_t)(120 - w / 2);
     msgp.w = (int16_t)w;
+    msgp.h = (int16_t)(h + 1);
 }
 
 /* a popup's title tab where cv_popup puts it (6 px over the box at x, y, w wide), as its own canvas: the box's canvas
@@ -2761,9 +2990,9 @@ __attribute__((always_inline)) static inline void ui_draw(void)
                                                        * there again); another message: the graph as it is now round it
                                                        * (thaw), the old one's place damage (it may be narrower) */
     rg.nex = 0;
-    rg.thaw = ui.msg_t && ui.msg_sig && str_hash(7u, ui.msg) != ui.msg_sig;   /* (another message) */
+    rg.thaw = ui.msg_t && ui.msg_sig && msg_sig_of() != ui.msg_sig;   /* (another message) */
     if (!ui.msg_t && ui.msg_sig) {
-        rg_damage(msgp.x, MSG_Y, msgp.w, MSG_H);
+        rg_damage(msgp.x, MSG_Y, msgp.w, msgp.h ? msgp.h : MSG_H);
         ui.msg_sig = 0;
     }
     if (!ui.bpm_t && ui.tempo_sig) {
@@ -2771,13 +3000,13 @@ __attribute__((always_inline)) static inline void ui_draw(void)
         ui.tempo_sig = 0;
     }
     if (rg.thaw)
-        rg_damage(msgp.x, MSG_Y, msgp.w, MSG_H);
+        rg_damage(msgp.x, MSG_Y, msgp.w, msgp.h ? msgp.h : MSG_H);
     rg.thaw = rg.dmg.w != 0;                          /* (a popup came and went, another one still up: the graph as it
                                                        * is now round it, as the full repaint once did) */
     if (ui.force)
         rg.dmg.w = 0, rg.thaw = 0;
     if (ui.msg_t)                                     /* the popups up: no window covers them */
-        rg_keep(120 - msg_w() / 2, MSG_Y, msg_w(), MSG_H);
+        rg_keep(120 - msg_w() / 2, MSG_Y, msg_w(), msg_h());
     if (ui.bpm_t) {                                   /* (TEMPO: its box, its tab) */
         rg_keep(30, 76, 180, 91);
         rg_keep(120 - (md_text_w(&MD_F3, 2, "TEMPO") + 12) / 2, 70, md_text_w(&MD_F3, 2, "TEMPO") + 12, 6);

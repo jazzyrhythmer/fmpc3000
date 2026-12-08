@@ -286,9 +286,11 @@ static void t_knobs(void)
     ui_host_init();
     host_smpl_old(TSEL);
     n = snd_list(TSEL, ids);
-    check("SAMPLE's sound list: 5 pages, the fifth ATK SUS REL LOOP (the fourth PRIO PLAY CUT; no MODEL)",
+    check("SAMPLE's sound list: 5 pages, the first SET SLOT PLAY CUT (Plan 2 R3), the fourth NOTE CHOKE PRIO, the fifth "
+          "ATK SUS REL LOOP (no MODEL)",
           n == 20u && ids[16] == P_SATK && ids[17] == P_SSUS && ids[18] == P_SREL && ids[19] == P_SLOOP &&
-              ids[11] == P_CHOKE && ids[12] == P_PRIO && ids[13] == P_SPLAY && ids[14] == P_SCUT && ids[15] == 0xFFu);
+              ids[0] == P_E4 && ids[1] == P_E5 && ids[2] == P_SPLAY && ids[3] == P_SCUT && ids[13] == P_CHOKE &&
+              ids[14] == P_PRIO && ids[15] == 0xFFu);
     {
         uint32_t pos, np = fam_pages(FAM_SND, &pos), i5 = page_first(FAM_SND) + 4u;
         check("SOUND has 5 pages on a SAMPLE track, the fifth shown", np == 5u && !page_hidden(i5) &&
@@ -647,8 +649,9 @@ static void t_play(void)
     check("PLAY reads KEY / CHOP", ok && !strcmp(b, "KEY"));
     host_smpl_old(TSEL);
     snd_list(TSEL, ids);
-    check("PLAY on SOUND 4/5 (PRIO PLAY CUT; no MODEL: CHOKE on 3/5)", ids[11] == P_CHOKE && ids[12] == P_PRIO &&
-                                                                     ids[13] == P_SPLAY && ids[14] == P_SCUT);
+    check("PLAY on SOUND 1/5 (SET SLOT PLAY CUT, Plan 2 R3; CHOKE PRIO on 4/5)", ids[13] == P_CHOKE &&
+                                                                     ids[14] == P_PRIO && ids[2] == P_SPLAY &&
+                                                                     ids[3] == P_SCUT);
     check("PLAY: LOCK / MOTION, MIDI LEARN take it", motion_param(P_SPLAY) && ml_param_ok(P_SPLAY));
     enc_set(0, pc, zlen, 3, 1);
     /* KEY: the selected SLOT's sample, chromatic from its root */
@@ -769,7 +772,7 @@ static void t_loopi_one_cut(void)
                                                                   ml_param_ok(P_SCUT));
     host_smpl_old(TSEL);
     snd_list(TSEL, ids);
-    check("SOUND 4/5: PRIO PLAY CUT", ids[13] == P_SPLAY && ids[14] == P_SCUT);
+    check("SOUND 1/5: SET SLOT PLAY CUT (Plan 2 R3)", ids[2] == P_SPLAY && ids[3] == P_SCUT);
     make_sig(40000, 0);
     enc_slot(0, sig, 40000);
     /* LOOPI: no release, the gate's end does nothing; ATK then the full level (SUS 0) */

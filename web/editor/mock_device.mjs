@@ -628,12 +628,12 @@ export class MockDevice {
   pages() {
     const out = [], d = this.d, t = this.tracks[this.sel], P = this.P;
     const snd = [];
-    for (let k = 0; k < 8; k++) { const l = d.models[t.p[P.MODEL]].edit[k].label; if (k < 4 || (l && l[0] !== "-")) snd.push(P.E0 + k); }
-    snd.push(P.LEVEL, P.PAN, P.NOTE, P.CHOKE, P.PRIO);
-    if (t.p[P.MODEL] === d.consts.DM_SMPL) { // pages.c snd_list: SAMPLE's PLAY; ATK SUS REL LOOP, a page of their own
-      snd.push(P.SPLAY, P.SCUT);
-      while (snd.length < 16) snd.push(undefined);
-      snd.push(P.SATK, P.SSUS, P.SREL, P.SLOOP);
+    if (t.p[P.MODEL] === d.consts.DM_SMPL) { // pages.c snd_list: the SAMPLE page SET SLOT PLAY CUT first, ATK SUS REL LOOP a page of their own
+      snd.push(P.E4, P.E5, P.SPLAY, P.SCUT, P.E0, P.E1, P.E2, P.E3, P.E6, P.E7, P.LEVEL, P.PAN, P.NOTE, P.CHOKE, P.PRIO, undefined,
+        P.SATK, P.SSUS, P.SREL, P.SLOOP);
+    } else {
+      for (let k = 0; k < 8; k++) { const l = d.models[t.p[P.MODEL]].edit[k].label; if (k < 4 || (l && l[0] !== "-")) snd.push(P.E0 + k); }
+      snd.push(P.LEVEL, P.PAN, P.NOTE, P.CHOKE, P.PRIO);
     }
     for (const pg of d.pages) {
       if (pg.scope > d.sc.GLOBAL || [d.gr.SLOTS, d.gr.MOTION, d.gr.SONG].includes(pg.graph)) continue;

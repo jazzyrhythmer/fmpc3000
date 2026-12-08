@@ -358,6 +358,11 @@ static void lock_turn_partial(void)
     press(B_EDIT);
     frame();
     release_all();
+    frame();                                          /* (EDIT: SOUND on its release, Plan 2 R4) */
+    press(B_EDIT);                                    /* page 2 (TUNE DECAY ..): page 1 is SLOT, */
+    frame();                                          /* whose turn redraws the SAMPLE band */
+    release_all();
+    frame();
     press(B_ENV);                                     /* STEPS */
     frame();
     release_all();

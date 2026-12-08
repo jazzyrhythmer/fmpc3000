@@ -19,7 +19,8 @@ typedef struct {
 
 static const page_t PAGES[] = {
     /* EDIT: the selected track's sound list (snd_list), 4 a page; a page past its end is not shown */
-    {"SOUND", FAM_SND, SC_TRACK, GR_MODEL, {SND_SLOT + 0, SND_SLOT + 1, SND_SLOT + 2, SND_SLOT + 3}},
+    {"SOUND", FAM_SND, SC_TRACK, GR_MODEL, {SND_SLOT + 0, SND_SLOT + 1, SND_SLOT + 2, SND_SLOT + 3}},   /* SAMPLE: the
+                                                     * SAMPLE page (SET SLOT PLAY CUT; ui_draw.c graph_sample) */
     {"SOUND", FAM_SND, SC_TRACK, GR_MODEL, {SND_SLOT + 4, SND_SLOT + 5, SND_SLOT + 6, SND_SLOT + 7}},
     {"SOUND", FAM_SND, SC_TRACK, GR_MODEL, {SND_SLOT + 8, SND_SLOT + 9, SND_SLOT + 10, SND_SLOT + 11}},
     {"SOUND", FAM_SND, SC_TRACK, GR_MODEL, {SND_SLOT + 12, SND_SLOT + 13, SND_SLOT + 14, SND_SLOT + 15}},
@@ -72,12 +73,21 @@ static const page_t PAGES[] = {
 static const uint8_t FAM_BTN[FAM_COUNT] = {B_HOME, B_EDIT, B_EDIT, B_FX, B_SEQ, B_GLO, B_SAVE, B_ARP, B_LFO, B_HOME};
 
 /* the EDIT list of track t (FMPC-1: no MODEL, the page starts at TUNE): the model's TUNE DECAY TONE and 4th knob, its
- * extra knobs, then LVL PAN NOTE CHOKE PRIO; the SAMPLE model's then PLAY CUT (SOUND 4/5: PRIO PLAY CUT), and ATK SUS
- * REL LOOP on a page of their own (the 5th: 0xFF, an empty column, up to it); returns how many (SND_N at most) */
+ * extra knobs, then LVL PAN NOTE CHOKE PRIO. The SAMPLE model's (Plan 2 R3): SOUND 1/5 the SAMPLE page SET SLOT PLAY
+ * CUT, then the others in their order (TUNE DECAY TONE DRIVE, START END LVL PAN, NOTE CHOKE PRIO -), and ATK SUS REL
+ * LOOP on a page of their own (the 5th); returns how many (SND_N at most) */
 static uint32_t snd_list(const track_t *t, uint8_t *ids)
 {
     const dmodel_t *m = &DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS];
     uint32_t n = 0, k;
+    if ((uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL) {
+        static const uint8_t SMPL_IDS[SND_N] = {P_E4, P_E5, P_SPLAY, P_SCUT, P_E0, P_E1, P_E2, P_E3, P_E6, P_E7,
+                                                 P_LEVEL, P_PAN, P_NOTE, P_CHOKE, P_PRIO, 0xFFu, P_SATK, P_SSUS, P_SREL,
+                                                 P_SLOOP};
+        for (n = 0; n < SND_N; n++)
+            ids[n] = SMPL_IDS[n];
+        return n;
+    }
     for (k = 0; k < 8u; k++)
         if (k < 4u || (m->edit[k].label && m->edit[k].label[0] != '-'))
             ids[n++] = (uint8_t)(P_E0 + k);
@@ -86,14 +96,6 @@ static uint32_t snd_list(const track_t *t, uint8_t *ids)
     ids[n++] = P_NOTE;
     ids[n++] = P_CHOKE;
     ids[n++] = P_PRIO;
-    if ((uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL) {
-        ids[n++] = P_SPLAY;                         /* (SOUND 4/5: PRIO PLAY CUT) */
-        ids[n++] = P_SCUT;
-        while (n < 16u)
-            ids[n++] = 0xFFu;
-        for (k = 0; k < 4u; k++)
-            ids[n++] = (uint8_t)(P_SATK + k);
-    }
     return n;
 }
 

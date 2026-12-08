@@ -325,24 +325,25 @@ export function explain(e, label, commit) {
 /* -------------------------------------------------------------------- the view --- */
 const CSS = `
 .prj-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
-.prj-btn, .prj-card select { background: var(--k); color: var(--c5); border: 2px solid var(--c2); border-radius: 0; padding: 0 8px; cursor: pointer; }
-.prj-btn:hover:not(:disabled), .prj-card select:hover:not(:disabled) { border-color: var(--w); color: var(--w); }
-.prj-btn:disabled, .prj-card select:disabled { opacity: .4; cursor: default; }
+.prj-btn { background: transparent; color: var(--w); border: 1px solid var(--edge); cursor: pointer; font: 10px/1.3 var(--mono); letter-spacing: .5px; text-transform: uppercase; padding: 8px 12px; min-height: 34px; border-radius: 0; }
+.prj-card select { cursor: pointer; }
+.prj-btn:hover:not(:disabled) { background: #c7c7c7; border-color: #c7c7c7; color: #111; }
+.prj-btn:disabled, .prj-card select:disabled { opacity: .45; border-style: dashed; cursor: default; }
 .prj-btn.main { background: var(--w); border-color: var(--w); color: var(--k); }
-.prj-btn.main:hover:not(:disabled) { background: var(--k); color: var(--w); }
-.prj-note { color: var(--c3); margin: 8px 0 0; max-width: 90ch; }
-.prj-msg { margin: 16px 0 0; padding: 8px; border: 2px solid var(--c2); color: var(--c5); max-width: 90ch; }
-.prj-msg.err { border-color: var(--w); color: var(--w); }
+.prj-btn.main:hover:not(:disabled) { background: var(--fm-yellow); border-color: var(--fm-yellow); color: var(--k); }
+.prj-note { color: var(--c3); margin: 8px 0 0; max-width: 90ch; font-size: 13px; line-height: 1.7; }
+.prj-msg { margin: 16px 0 0; padding: 12px 16px; border: 1px solid var(--line); border-left: 3px solid var(--c3); background: var(--jr-panel); color: var(--c5); max-width: 90ch; font-size: 13px; }
+.prj-msg.err { border-left-color: var(--jr-err); color: var(--w); }
 .prj-run { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 16px 0 0; }
-.prj-run .bar { flex: 1 1 200px; height: 12px; border: 2px solid var(--c2); max-width: 400px; }
-.prj-run .bar i { display: block; height: 100%; background: var(--w); width: 0; }
-.prj-run .cnt { color: var(--c3); }
+.prj-run .bar { flex: 1 1 200px; height: 6px; background: var(--c1); max-width: 400px; }
+.prj-run .bar i { display: block; height: 100%; background: var(--fm-yellow); width: 0; }
+.prj-run .cnt { color: var(--c3); font: 11px var(--mono); }
 .prj-grid { margin-top: 24px; }
 .prj-card h4 { display: flex; justify-content: space-between; gap: 8px; }
-.prj-card .st.uns { background: var(--w); color: var(--k); padding: 0 4px; }
-.prj-card .body { padding: 8px; }
-.prj-card dl { display: grid; grid-template-columns: auto 1fr; gap: 0 16px; margin: 0; }
-.prj-card dt { color: var(--c3); }
+.prj-card .st.uns { background: var(--fm-yellow); color: var(--k); padding: 0 6px; }
+.prj-card .body { padding: 12px; }
+.prj-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; font: 11px/1.6 var(--mono); }
+.prj-card dt { color: var(--c3); text-transform: uppercase; font-size: 9px; letter-spacing: 1px; }
 .prj-card dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .prj-card .empty { color: var(--c3); margin: 0; }
 `;
@@ -403,7 +404,7 @@ export function mountProjects(el, ctx) {
       <button type="button" class="prj-btn" data-a="restore-all">Restore all…</button>
       <button type="button" class="prj-btn" data-a="reload">Read again</button></div>
     <p class="prj-note">A backup holds what the FM-1 loads after a power cycle: the projects with their lock banks and variations
-      (the sample slots are on the Samples tab). Restores and copies need the FM-1 stopped.</p>
+      (the four samples are on the Samples tab). Restores and copies need the FM-1 stopped.</p>
     <div class="prj-run" hidden><span class="what"></span><span class="bar"><i></i></span><span class="cnt"></span>
       <button type="button" class="prj-btn" data-a="abort">Abort</button></div>
     <div class="prj-msg" role="status" hidden></div>

@@ -23,6 +23,7 @@ MARKS = ("<!--BRAND:CSS-->", "<!--BRAND:HEADER-->", "<!--BRAND:FOOTER-->")
 def mark_svg(size=24, cls="jr-mark"):
     """the FMPC3000 mark (web/site/fmpc3000-mark.svg) inline, decorative"""
     svg = (SITE / "fmpc3000-mark.svg").read_text(encoding="utf-8").strip()
+    svg = svg.replace(' xmlns="http://www.w3.org/2000/svg"', "")  # (inline in HTML it needs none; the editor's test allows no bare URL)
     return svg.replace("<svg ", f'<svg class="{cls}" width="{size}" height="{size}" aria-hidden="true" focusable="false" ', 1)
 
 

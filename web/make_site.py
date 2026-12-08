@@ -115,6 +115,7 @@ def editor_html():
     face = f'src: url("data:font/woff;base64,{base64.b64encode(font).decode()}") format("woff");' if font else "src: local(\"Terminus\");"
     html = EDITOR_FONT.sub(lambda _: face, html)
     counter = strip_module((HERE / "sim" / "counter.js").read_text(encoding="utf-8"))
+    html = brand.apply(html, "../../", "editor", "editor.html")
     return html.replace("</body>", f'<script type="module">\n{counter}\nloadPageCounter();\n</script>\n</body>')
 
 

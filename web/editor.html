@@ -11,145 +11,193 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FMPC3000 Editor</title>
 <meta name="description" content="Edit an FMPC3000 from the browser over USB MIDI: live sound, projects, patterns and samples.">
+<!--BRAND:CSS-->
 <style>
-  /* The landing page's screen palette and typeface (web/sim/sim.css): five greys of one colour, white as accent. */
+  /* The editor in the site's look (web/brand.css, inlined by web/make_site.py): the landing page's tokens, Arial and
+     the system monospace. The pixel typeface (Terminus, embedded by make_site) is kept for the one thing that stands
+     for the FM-1's own screen: the device readout in the header bar. The tab modules' styles use the --k..--w greys
+     below (and the waveform canvas reads them), so they follow these values. */
   @font-face { font-family: "Hortator Terminus"; src: url("../../terminus.woff") format("woff"), url("../build/sim/terminus.woff") format("woff");
     font-display: swap; }
   :root {
-    --k: #000000; --c1: #282828; --c2: #505050; --c3: #828282; --c4: #bababa; --c5: #e2e2e2; --w: #ffffff;
-    --mono: "Hortator Terminus", ui-monospace, monospace;
-    color-scheme: dark;
+    --k: #0c0d0d; --c1: #24241f; --c2: #55554c; --c3: #9a9a91; --c4: #b8b8af; --c5: #e5e5da; --w: #ededdf;
+    --mono: var(--jr-mono); --pixel: "Hortator Terminus", var(--jr-mono);
+    --edge: var(--jr-edge); --line: var(--jr-line);
   }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html, body { margin: 0; }
-  body { background: var(--k); color: var(--c5); font: 16px/24px var(--mono); -webkit-font-smoothing: none; min-height: 100vh;
-    display: flex; flex-direction: column; }
-  ::selection { background: var(--w); color: var(--k); }
-  a { color: var(--w); }
-  button, select { font: inherit; }
-  .silk { letter-spacing: 0.25em; color: var(--w); text-decoration: none; }
-  .wrap { width: min(100% - 32px, 1200px); margin: 0 auto; }
-  .top { display: flex; justify-content: space-between; align-items: center; padding: 16px 0; }
-  .top nav { display: flex; gap: 16px; }
-  .top nav a { text-decoration: none; padding: 0 8px; border: 2px solid var(--w); }
-  .top nav a:hover { background: var(--w); color: var(--k); }
-  main { flex: 1; }
-  h1 { font: 48px/48px var(--mono); margin: 48px 0 16px; color: var(--w); text-transform: uppercase; max-width: 22ch; }
-  .lead { color: var(--c4); max-width: 60ch; margin: 0 0 32px; }
-  .fine { color: var(--c3); max-width: 70ch; }
-  .cta { display: inline-block; text-decoration: none; padding: 8px 20px; border: 2px solid var(--w); background: var(--w);
-    color: var(--k); cursor: pointer; }
-  .cta:hover { background: var(--k); color: var(--w); }
-  .cta.ghost { background: transparent; color: var(--w); }
-  .cta.ghost:hover { background: var(--w); color: var(--k); }
+  body { display: flex; flex-direction: column; font-size: 14px; }
+  body > footer, body > .jr-credits { width: 100%; } /* (a flex item with auto margins would shrink to its text) */
+  .jr-site-header { position: relative; }        /* the compact bar: it scrolls away, the device bar below stays */
+  @media (min-width: 761px) { .jr-site-header { padding-top: 8px; padding-bottom: 8px; } }
+  main { flex: 1; width: 100%; }
+  .ed-wrap { max-width: 1420px; margin: 0 auto; padding: 0 5%; }
+  .cta { display: inline-flex; align-items: center; justify-content: space-between; gap: 24px; font: 10px/1.3 var(--jr-mono);
+    letter-spacing: .6px; text-transform: uppercase; padding: 14px 18px; min-height: 44px; border: 1px solid var(--jr-paper);
+    background: var(--jr-paper); color: var(--jr-ink); text-decoration: none; cursor: pointer; border-radius: 0; }
+  .cta:hover { background: var(--fm-yellow); border-color: var(--fm-yellow); }
+  .cta.ghost { background: transparent; color: var(--jr-paper); border-color: var(--jr-edge); }
+  .cta.ghost:hover { background: #c7c7c7; border-color: #c7c7c7; color: #111; }
   .cta:disabled { opacity: .5; cursor: wait; }
-  .cta:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px dashed var(--w); outline-offset: 2px; }
-  #mode { color: var(--c3); margin-left: 16px; }
-  #msg { margin: 24px 0; padding: 16px; border: 2px solid var(--c2); max-width: 70ch; }
-  #msg p { margin: 0 0 12px; color: var(--w); }
+
+  /* the connect state */
+  #start { padding-bottom: 40px; }
+  #start h1 { font: 900 clamp(44px, 6.6vw, 104px)/.95 var(--jr-sans); letter-spacing: -.05em; color: var(--jr-paper);
+    margin: 30px 0 26px; max-width: 13ch; }
+  .ed-intro { display: grid; grid-template-columns: 1.05fr 1fr; gap: 70px; align-items: start; padding-bottom: 40px;
+    border-bottom: 1px solid #3c3c37; }
+  .lead { font-size: 18px; line-height: 1.7; color: var(--jr-text); max-width: 600px; margin: 0 0 26px; }
+  .lead strong { color: var(--jr-paper); display: inline-block; border-bottom: 3px solid var(--fm-yellow); padding-bottom: 3px; margin-bottom: 6px; }
+  .connect-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+  #connect { min-width: 220px; }
+  #mode { font: 10px/1.5 var(--jr-mono); letter-spacing: .6px; text-transform: uppercase; color: var(--fm-yellow); }
+  .fine { color: var(--jr-dim); font-size: 13px; line-height: 1.75; max-width: 70ch; margin: 0; }
+  .ed-facts { border-top: 1px solid var(--jr-line); }
+  .ed-facts > div { display: grid; grid-template-columns: 110px 1fr; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--jr-soft); }
+  .ed-facts b { font: 400 10px/1.6 var(--jr-mono); letter-spacing: 1px; color: var(--jr-paper); }
+  .ed-facts span { font-size: 13px; color: var(--jr-body); }
+  #msg, #taken, #midi-check { margin: 24px 0 0; max-width: 880px; }
+  #msg, #taken { border: 1px solid var(--jr-line); border-left: 3px solid var(--jr-muted); background: var(--jr-panel); padding: 16px 20px; }
+  #taken { border-left-color: var(--fm-yellow); }
+  #msg p, #taken p { margin: 0 0 12px; color: var(--jr-paper); }
   #msg p:last-child { margin: 0; }
-  #midi-check { margin: 24px 0; padding: 16px; border: 2px dashed var(--c3); max-width: 70ch; color: var(--c4); }
-  #midi-check.is-warn { border: 2px solid var(--w); }
-  #midi-check p { margin: 0 0 12px; } #midi-check p:last-child { margin: 0; }
-  .midi-title { color: var(--w); text-transform: uppercase; } .midi-fine { color: var(--c3); }
-  .midi-steps { margin: 0 0 12px; padding-left: 24px; } .midi-link code { overflow-wrap: anywhere; color: var(--w); }
-  .midi-copy { background: var(--k); color: var(--w); border: 2px solid var(--w); cursor: pointer; margin-left: 8px; }
-  #taken { margin: 24px 0; padding: 16px; border: 2px solid var(--w); max-width: 70ch; }
-  #taken p { margin: 0 0 12px; color: var(--w); }
+  #msg .cta, #taken .cta { margin: 4px 8px 0 0; }
+  .ed-tabs-pre { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid #45453e; margin-top: 8px; }
+  .ed-tabs-pre > div { padding: 26px 20px 24px 0; }
+  .ed-tabs-pre b { display: block; font: 400 34px/1.15 var(--jr-sans); letter-spacing: -1.5px; color: var(--jr-paper); }
+  .ed-tabs-pre small { display: block; font: 9px/1.6 var(--jr-mono); letter-spacing: 1.2px; color: #9a9a91; text-transform: uppercase; margin-top: 4px; }
 
-  /* the header bar */
-  .hb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 8px 0; border-bottom: 2px solid var(--c1);
-    position: sticky; top: 0; background: var(--k); z-index: 3; }
-  .hb-fw { color: var(--c3); }
-  .hb-play { padding: 0 8px; border: 2px solid var(--c2); color: var(--c4); }
-  .hb-play.on { background: var(--w); border-color: var(--w); color: var(--k); }
+  /* the device bar: the FM-1's state, in its own blue and pixel type */
+  #app { padding-top: 18px; }
+  .hb { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 10px 14px; position: sticky; top: 0; z-index: 30;
+    background: var(--fm-blue); border: 1px solid var(--fm-blue-line); outline: 1px solid #13297a; outline-offset: 3px;
+    color: #fff; font: 16px/24px var(--pixel); -webkit-font-smoothing: none; margin: 0 0 4px; }
+  .hb .silk { letter-spacing: .2em; color: #fff; }
+  .hb-fw { color: #c9d3ff; }
+  .hb-play { padding: 0 8px; border: 2px solid #8ea0ec; color: #dfe5ff; }
+  .hb-play.on { background: var(--fm-yellow); border-color: var(--fm-yellow); color: #0b1232; }
   .hb-slots { display: flex; gap: 4px; }
-  .hb-slots .sl { min-width: 32px; text-align: center; border: 2px solid var(--c1); color: var(--c4); }
-  .hb-slots .sl.empty { color: var(--c2); }
-  .hb-slots .sl.on { border-color: var(--w); color: var(--w); }
-  .hb-slots .sl.q { border-style: dashed; }
-  .hb-var { color: var(--c4); }
-  .hb-status { color: var(--c3); }
-  .hb-status.alert { background: var(--w); color: var(--k); padding: 0 8px; }
-  .hb-re { background: var(--k); color: var(--w); border: 2px solid var(--w); cursor: pointer; padding: 0 8px; }
-  .hb-re:hover { background: var(--w); color: var(--k); }
+  .hb-slots .sl { min-width: 32px; text-align: center; border: 2px solid #4f68cf; color: #dfe5ff; }
+  .hb-slots .sl.empty { color: #9fb0f0; border-style: dotted; }
+  .hb-slots .sl.on { border-color: #fff; background: #fff; color: #0b1232; }
+  .hb-slots .sl.q { border-style: dashed; border-color: var(--fm-yellow); }
+  .hb-var { color: #fff; }
+  .hb-status { color: #dfe5ff; }
+  .hb-status.alert { background: var(--fm-yellow); color: #0b1232; padding: 0 8px; }
+  .hb-re { background: transparent; color: #fff; border: 2px solid #fff; cursor: pointer; padding: 0 8px; font: inherit; }
+  .hb-re:hover { background: #fff; color: #0b1232; }
   .hb-tracks { display: flex; gap: 4px; margin-left: auto; }
-  .trk { width: 32px; height: 32px; border: 2px solid var(--c2); background: var(--k); color: var(--c4); cursor: pointer; padding: 0; }
-  .trk:hover { border-color: var(--w); color: var(--w); }
-  .trk.on { background: var(--w); border-color: var(--w); color: var(--k); }
-  .trk:disabled { opacity: .4; cursor: default; }
+  .trk { width: 32px; height: 32px; border: 2px solid #4f68cf; background: transparent; color: #dfe5ff; cursor: pointer; padding: 0; font: inherit; }
+  .trk:hover { border-color: #fff; color: #fff; }
+  .trk.on { background: #fff; border-color: #fff; color: #0b1232; }
+  .trk:disabled { opacity: .45; cursor: default; }
+  .hb :focus-visible { outline: 2px solid var(--fm-yellow); outline-offset: 2px; }
 
-  /* tabs */
-  #tabs { display: flex; gap: 0; margin: 16px 0; border-bottom: 2px solid var(--c1); overflow-x: auto; }
-  #tabs button { background: none; border: 0; color: var(--c3); padding: 8px 16px; cursor: pointer; text-transform: uppercase;
-    letter-spacing: .1em; }
-  #tabs button:hover { color: var(--w); }
-  #tabs button[aria-selected="true"] { background: var(--w); color: var(--k); }
+  /* tabs: the site's section nav, larger */
+  #tabs { display: flex; gap: 28px; margin: 22px 0 8px; border-bottom: 1px solid var(--jr-line); overflow-x: auto; scrollbar-width: none; }
+  #tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--jr-muted); padding: 14px 0 12px; cursor: pointer;
+    font: 11px/1.2 var(--jr-mono); text-transform: uppercase; letter-spacing: 1.4px; white-space: nowrap; margin-bottom: -1px; }
+  #tabs button:hover { color: var(--jr-paper); }
+  #tabs button[aria-selected="true"] { color: var(--jr-paper); border-bottom-color: var(--fm-yellow); }
+  .panel { padding-bottom: 30px; }
   .placeholder { color: var(--c3); }
 
-  /* the Sound tab */
-  .snd-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
-  .snd-head h2 { font: 32px/32px var(--mono); margin: 0; color: var(--w); text-transform: uppercase; }
-  .snd-sub { color: var(--c4); }
-  .snd-load { color: var(--c3); }
-  .snd-sec { font: 16px/24px var(--mono); color: var(--c3); margin: 32px 0 8px; text-transform: uppercase; letter-spacing: .1em; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 16px; }
-  .page { border: 2px solid var(--c1); }
-  .page h4 { margin: 0; padding: 0 8px; background: var(--c1); color: var(--c5); font: inherit; letter-spacing: .1em; }
-  .knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 8px; }
-  .knob { display: flex; flex-direction: column; min-width: 0; }
-  .knob .lbl { color: var(--c3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* panel heads and cards, shared by the tabs (snd-*, .page, .grid) */
+  .snd-head { display: flex; align-items: baseline; gap: 8px 18px; flex-wrap: wrap; margin: 26px 0 6px; }
+  .snd-head h2, .pt-head h2 { font: 500 clamp(30px, 3.2vw, 44px)/1.1 var(--jr-sans) !important; letter-spacing: -1.6px; margin: 0; color: var(--jr-paper);
+    text-transform: none !important; }
+  .snd-sub { font: 10px/1.5 var(--jr-mono); letter-spacing: 1px; text-transform: uppercase; color: var(--jr-dim); }
+  .snd-load { color: var(--c3); font: 11px var(--jr-mono); }
+  .snd-sec { display: flex; align-items: center; gap: 10px; font: 10px/1.4 var(--jr-mono); color: #aaa99c; margin: 34px 0 12px;
+    text-transform: uppercase; letter-spacing: 1.4px; }
+  .snd-sec:before { content: ""; width: 5px; height: 5px; background: currentColor; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+  .page { border: 1px solid var(--jr-line); background: transparent; min-width: 0; }
+  .page h4 { margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--jr-soft); background: transparent; color: var(--jr-paper);
+    font: 10px/1.4 var(--jr-mono); letter-spacing: 1.2px; text-transform: uppercase; }
+  .knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 12px; }
+  .knob { display: flex; flex-direction: column; min-width: 0; font: 11px/1.5 var(--jr-mono); }
+  .knob .lbl { color: var(--jr-dim); font-size: 9px; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .knob output { white-space: nowrap; overflow: hidden; }
-  .knob output b { font-weight: normal; color: var(--w); }
-  .knob output small { font-size: inherit; color: var(--c2); margin-left: 4px; }
+  .knob output b { font-weight: normal; color: var(--jr-paper); }
+  .knob output small { font-size: inherit; color: var(--c3); margin-left: 4px; }
   .knob.flash output b { animation: touch .4s steps(2); }
-  @keyframes touch { from { background: var(--w); color: var(--k); } }
+  @keyframes touch { from { background: var(--fm-yellow); color: var(--jr-ink); } }
   .knob.ro output b { color: var(--c4); }
-  .knob input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 4px 0 0; background: none;
-    cursor: pointer; }
-  .knob input[type=range]::-webkit-slider-runnable-track { height: 4px; background: var(--c2); }
-  .knob input[type=range]::-moz-range-track { height: 4px; background: var(--c2); }
-  .knob input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 16px; margin-top: -6px; background: var(--w); border: 0; border-radius: 0; }
-  .knob input[type=range]::-moz-range-thumb { width: 8px; height: 16px; background: var(--w); border: 0; border-radius: 0; }
-  .knob select { width: 100%; margin-top: 4px; background: var(--k); color: var(--c5); border: 2px solid var(--c2); border-radius: 0; padding: 0 2px; }
+  input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; margin: 4px 0 0; background: none; cursor: pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--c2); }
+  input[type=range]::-moz-range-track { height: 2px; background: var(--c2); }
+  input[type=range]::-moz-range-progress { height: 2px; background: var(--jr-paper); }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 18px; margin-top: -8px; background: var(--jr-paper); border: 0; border-radius: 0; }
+  input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var(--jr-paper); border: 0; border-radius: 0; }
+  input[type=range]:hover::-webkit-slider-thumb, input[type=range]:focus-visible::-webkit-slider-thumb { background: var(--fm-yellow); }
+  input[type=range]:hover::-moz-range-thumb, input[type=range]:focus-visible::-moz-range-thumb { background: var(--fm-yellow); }
+  input[type=range]:disabled { cursor: default; opacity: .5; }
+  select, input[type=text], input[type=number] { background: var(--k); color: var(--jr-paper); border: 1px solid var(--jr-edge); border-radius: 0;
+    font: 11px/1.4 var(--jr-mono) !important; padding: 6px 8px !important; min-height: 32px; }
+  select:hover:not(:disabled), input[type=text]:hover, input[type=number]:hover { border-color: var(--jr-paper); }
+  input[type=checkbox] { accent-color: var(--fm-yellow); width: 15px; height: 15px; vertical-align: -2px; }
+  .knob select { width: 100%; margin-top: 4px; }
 
-  #choose { background: var(--k); color: var(--c5); border: 2px solid var(--w); padding: 16px; max-width: min(90vw, 60ch); }
-  #choose::backdrop { background: rgba(0, 0, 0, .7); }
-  #choose p { margin: 0 0 16px; color: var(--w); }
+  #choose { background: var(--jr-panel); color: var(--jr-text); border: 1px solid var(--jr-line); border-top: 3px solid var(--fm-yellow);
+    padding: 22px; max-width: min(90vw, 60ch); }
+  #choose::backdrop { background: rgba(6, 6, 6, .75); }
+  #choose p { margin: 0 0 18px; color: var(--jr-paper); font-size: 15px; line-height: 1.6; }
   #choose .acts { display: flex; flex-wrap: wrap; gap: 8px; }
-  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--w); color: var(--k);
-    padding: 8px 16px; max-width: min(90vw, 60ch); z-index: 5; }
-  #mockbar { position: fixed; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
-    padding: 8px; border: 2px dashed var(--c2); background: var(--k); z-index: 4; max-width: calc(100vw - 32px); }
-  #mockbar span { color: var(--c3); }
-  #mockbar button { background: var(--k); color: var(--c5); border: 2px solid var(--c2); cursor: pointer; }
-  #mockbar button:hover { border-color: var(--w); color: var(--w); }
-  .foot { color: var(--c3); padding: 64px 0 24px; }
-  .foot p { margin: 0 0 8px; max-width: 90ch; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--jr-paper); color: var(--jr-ink);
+    padding: 12px 18px; max-width: min(90vw, 64ch); z-index: 50; font: 11px/1.5 var(--jr-mono); letter-spacing: .3px;
+    border-left: 4px solid var(--fm-yellow); box-shadow: 0 10px 30px #00000066; }
+  #mockbar { position: fixed; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    padding: 10px; border: 1px dashed var(--fm-yellow); background: #0c0d0df2; z-index: 40; max-width: calc(100vw - 32px);
+    font: 10px var(--jr-mono); text-transform: uppercase; letter-spacing: .6px; }
+  #mockbar span { color: var(--fm-yellow); margin-right: 4px; }
+  #mockbar button { background: transparent; color: var(--jr-paper); border: 1px solid var(--jr-edge); cursor: pointer; padding: 7px 9px;
+    font: inherit; text-transform: uppercase; }
+  #mockbar button:hover { background: #c7c7c7; color: #111; }
+  @media (max-width: 900px) { .ed-intro { grid-template-columns: 1fr; gap: 30px; } }
   @media (max-width: 760px) {
-    h1 { font-size: 32px; line-height: 32px; }
-    .hb-tracks { margin-left: 0; }
-    #mockbar { position: static; margin: 16px; }
+    #start h1 { font-size: 12.4vw; }
+    .lead { font-size: 16px; }
+    #connect { width: 100%; }
+    .ed-tabs-pre { grid-template-columns: 1fr 1fr; }
+    .ed-tabs-pre b { font-size: 28px; }
+    .hb { font-size: 16px; padding: 8px 10px; gap: 6px 12px; }
+    .hb-tracks { margin-left: 0; width: 100%; justify-content: space-between; }
+    .trk { width: calc((100% - 28px) / 8); }
+    #tabs { gap: 20px; }
+    .knobs { gap: 10px; padding: 10px; }
+    #mockbar { position: static; margin: 16px 5%; }
   }
 </style>
 </head>
 <body>
-<header class="top wrap">
-  <a class="silk" href="../../">FMPC3000</a>
-  <nav><a href="../../">Home</a><a href="../installer/">Install</a></nav>
-</header>
-<main class="wrap">
+<a class="jr-skip" href="#main">Skip to content</a>
+<!--BRAND:HEADER-->
+<main id="main" class="ed-wrap" tabindex="-1">
   <section id="start">
+    <div class="jr-topline"><span>FMPC3000 / WEB EDITOR / USB MIDI</span><span class="jr-status"><i aria-hidden="true"></i>FOR AN FM-1 RUNNING FMPC3000</span></div>
     <h1>Edit your FM-1 from the browser.</h1>
-    <p class="lead">Live sound on every page, projects, patterns and your own samples, over USB MIDI. For an FM-1 running FMPC3000.</p>
-    <button type="button" id="connect" class="cta">Connect</button><span id="mode"></span>
-    <div id="midi-check" role="status" aria-live="polite" hidden></div>
-    <div id="msg" role="status" hidden></div>
-    <div id="taken" role="status" hidden><p></p><button type="button" id="usehere" class="cta ghost">Use here</button></div>
-    <p class="fine">Chrome, Edge or Opera (desktop or Android); Firefox asks for a site permission first; Safari has no
-      Web MIDI. The browser asks for MIDI with SysEx. Nothing is sent before you click Connect, and only to ports named
-      like an FM-1 ("FMPC3000", "Hortator", "Felucca", "FM-1"), only to ask who they are; other MIDI gear gets nothing.</p>
+    <div class="ed-intro">
+      <div>
+        <p class="lead"><strong>LIVE, OVER USB.</strong><br>Live sound on every page, projects, patterns and your own samples, over USB MIDI. For an FM-1 running FMPC3000.</p>
+        <div class="connect-row"><button type="button" id="connect" class="cta">Connect <span aria-hidden="true">→</span></button><span id="mode"></span></div>
+        <div id="midi-check" role="status" aria-live="polite" hidden></div>
+        <div id="msg" role="status" hidden></div>
+        <div id="taken" role="status" hidden><p></p><button type="button" id="usehere" class="cta ghost">Use here</button></div>
+      </div>
+      <div>
+        <div class="ed-facts">
+          <div><b>BROWSERS</b><span>Chrome, Edge or Opera (desktop or Android); Firefox asks for a site permission first; Safari has no Web MIDI.</span></div>
+          <div><b>PERMISSION</b><span>The browser asks for MIDI with SysEx.</span></div>
+          <div><b>WHAT IS SENT</b><span>Nothing before you click Connect, and only to ports named like an FM-1 ("FMPC3000", "Hortator", "Felucca", "FM-1"), only to ask who they are; other MIDI gear gets nothing.</span></div>
+          <div><b>NO FM-1?</b><span><a href="?mock">Try the editor against a simulated one</a>.</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="ed-tabs-pre" aria-label="The editor's tabs">
+      <div><b>Sound</b><small>Every page of the track, live</small></div>
+      <div><b>Patterns</b><small>Steps, chops, locks, variations</small></div>
+      <div><b>Projects</b><small>Slots A–D, backups, restore</small></div>
+      <div><b>Samples</b><small>SAMPLE1–4 and their chops</small></div>
+    </div>
   </section>
   <section id="app" hidden>
     <div id="hb" class="hb"></div>
@@ -163,10 +211,11 @@
   <button type="button" data-a="update">Update traffic</button></div>
 <div id="toast" role="status" hidden></div>
 <dialog id="choose" aria-label="Question"><p></p><div class="acts"></div></dialog>
-<footer class="foot wrap">
+<div class="jr-credits">
   <p>FMPC3000, sample-chop firmware for the M-VAVE FM-1, a fork of Hortator by DEADACTIVE. GPL-3.0.</p>
   <p>The editor's protocol shape follows Felucca's editor by Leo Kuroshita (Hügelton Instruments), GPL-3.0.</p>
-</footer>
+</div>
+<!--BRAND:FOOTER-->
 <script type="module" src="editor/app.mjs"></script>
 </body>
 </html>

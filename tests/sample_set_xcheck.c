@@ -38,7 +38,7 @@ int main(int argc, char **argv)
         put(0);
         return 2;
     }
-    cnt = smp_slot_count(set);
+    cnt = slot_nchops(set);
     put((int32_t)cnt);
     for (i = 0; i < cnt; i++) {
         int32_t o16;

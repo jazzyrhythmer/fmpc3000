@@ -45,7 +45,7 @@ static void test_voices(void)
     uint32_t c, silent = 0, n = FS / 2u;
     lab_reset();
     check("voices: the demo's slots are there (CHORDS 8, BASS 8, DRUMS 16 chops)",
-          smp_slot_count(0) == 8u && smp_slot_count(1) == 8u && smp_slot_count(DRUMS) == 16u);
+          slot_nchops(0) == 8u && slot_nchops(1) == 8u && slot_nchops(DRUMS) == 16u);
     for (c = 0; c < 16u; c++) {
         lab_sound(0, DRUMS, c);
         lab_voice(n, 0);

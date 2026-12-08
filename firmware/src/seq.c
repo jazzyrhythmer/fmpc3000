@@ -39,6 +39,7 @@ static int ed_restoring(void);
 static volatile uint32_t mute_mask;   /* main: GLO's bit while the MUTE screen may take keys (ui_input.c glo_input), SAVE's
                                        * while the cue map may (cue_input), 0 = none; armed before the button is pressed
                                        * (a key struck with it is the screen's) */
+#define MUTE_LATCH 0x80000000u           /* mute_mask: a screen takes every key with no button held (CHOP EDIT) */
 static volatile uint32_t kb_mute;     /* ISR: the keys held that are the MUTE screen's (pressed with GLO) */
 static volatile uint32_t kb_mute_hit; /* ISR -> main: those presses, until the UI takes them */
 static volatile uint32_t kb_mute_up;  /* ISR -> main: their releases (SOLO MOMENTARY: ui_input.c mute_ups) */
@@ -414,7 +415,16 @@ static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch = cur ^ kb_prev, i, key;
     kb_prev = cur;
-    if (prev_req) {
+    if (prev_req == 2u) {                         /* CHOP EDIT's audition: chop prev_nt as PLAY CHOP plays it, the
+                                                     * track's PLAY and current note kept */
+        int16_t pl = TSEL->p[P_SPLAY];
+        prev_req = 0;
+        TSEL->p[P_SPLAY] = 1;
+        drum_play(TSEL, 100u, prev_nt);
+        TSEL->p[P_SPLAY] = pl;
+        if (pl == 1)
+            TSEL->key_nt = prev_nt;
+    } else if (prev_req) {
         prev_req = 0;
         drum_play(TSEL, 100u, prev_nt);
         TSEL->key_nt = prev_nt;
@@ -433,7 +443,7 @@ static void keyboard_block(void)
                 else
                     perf_key_down(key);                 /* (a rate key: REPEAT STEP's rate) */
                 ch &= ~bit;
-            } else if (fm1_in.buttons & mute_mask) {   /* GLO held: the MUTE screen's until let go (ui_input.c
+            } else if ((fm1_in.buttons & mute_mask) || (mute_mask & MUTE_LATCH)) {   /* GLO held: the MUTE screen's until let go (ui_input.c
                                                          * glo_input takes kb_mute_hit): no note, no MIDI */
                 kb_mute |= bit;
                 kb_mute_hit |= bit;

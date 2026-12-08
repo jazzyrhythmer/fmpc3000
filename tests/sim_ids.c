@@ -121,7 +121,7 @@ int main(void)
             nm[e] = h->name[e];
         printf("%s{\"name\": ", m ? ", " : "");
         str(nm);
-        printf(", \"chops\": %u}", (unsigned)smp_slot_count(m));
+        printf(", \"chops\": %u}", (unsigned)slot_nchops(m));
     }
     printf("]");
     printf(",\n\"names\": {");

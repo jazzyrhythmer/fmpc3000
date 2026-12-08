@@ -35,7 +35,7 @@ import {
   decodeProject, decodeRequest, decodeVars, emptyStep, encodeLocks, encodeProject,
   encodePush, encodeReply, encodeRequest, encodeVars, lockLink, lockOrd, sealProject, varLink,
 } from "./proto.mjs";
-import { DATA_OFF, HDR_SIZE, SECTOR, SLOT_MAX, SLOT_SIZE, WINDOW, WINDOW_N, crc16, headerProblem, parseHeader } from "./sample.mjs";
+import { DATA_OFF, HDR_SIZE, SECTOR, SLOT_MAX, SLOT_SIZE, WINDOW, WINDOW_N, crc16, headerProblem, parseCuts, parseHeader } from "./sample.mjs";
 
 export async function loadDeviceData() {
   const inlined = globalThis.HORTATOR_DEVICE_DATA; // the published page carries it (web/make_site.py inlines it)
@@ -839,8 +839,9 @@ export class MockDevice {
     switch (cmd) {
       case CMD.SMP_INFO: {
         const p = this.smpHeader(k);
-        return p ? { slot: k, valid: 1, name: p.name, len: p.dataLen, crc: p.crc, max, nz: p.nz, n: p.zones[0].n, rate: p.zones[0].rate }
-          : { slot: k, valid: 0, name: "", len: 0, crc: 0, max, nz: 0, n: 0, rate: 0 };
+        const c = p && parseCuts(this.smp.flash[k].subarray(HDR_SIZE, HDR_SIZE + 32)); // the device's cuts (CHOP EDIT)
+        return p ? { slot: k, valid: 1, name: p.name, len: p.dataLen, crc: p.crc, max, nz: p.nz, n: p.zones[0].n, rate: p.zones[0].rate, cuts: c ? c.n : 0 }
+          : { slot: k, valid: 0, name: "", len: 0, crc: 0, max, nz: 0, n: 0, rate: 0, cuts: 0 };
       }
       case CMD.SMP_BEGIN: {
         if (!a.len) refuse(RC.BAD, DETAIL.RANGE);

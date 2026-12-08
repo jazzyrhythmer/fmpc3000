@@ -79,16 +79,17 @@ static void sl_make(uint32_t set)
         sl_z[set][i] = z[i];
     sl_n[set] = (uint8_t)c;
 }
-/* the samples set has now (0: none, an empty user slot) */
-static uint32_t smp_slot_count(uint32_t set)
+/* the chops set has now (0: none, an empty user slot): the device's N when it has cuts (Plan 2 R8), else its samples
+ * (the zones' list); the one count every chop user takes (PLAY CHOP, the CHOP knob, the screens, TOOLS CHOPS) */
+static uint32_t slot_nchops(uint32_t set)
 {
     set %= SMP_NALL;
-    return sl_n[set];
+    return usr_nz[set] && usr_cuts[set].n ? usr_cuts[set].n : sl_n[set];
 }
 /* SLOT value v of set -> its sample 0..N-1 (a KEY from before SLOT: the zone covering it, else the nearest); -1 none */
 static int32_t smp_slot_of(uint32_t set, int32_t v)
 {
-    uint32_t n = smp_slot_count(set), zi, i, j, best = 0xFFFFu, bd = 0xFFFFu;
+    uint32_t n = slot_nchops(set), zi, i, j, best = 0xFFFFu, bd = 0xFFFFu;
     set %= SMP_NALL;
     if (!n)
         return -1;
@@ -108,7 +109,7 @@ static int32_t smp_slot_of(uint32_t set, int32_t v)
         best = zi;
     if (best == 0xFFFFu)
         return -1;
-    for (i = 0; i < n; i++)
+    for (i = 0; i < sl_n[set]; i++)
         if (smp_same(smp_zone(smp_set_zi(set, sl_z[set][i])), smp_zone(best)))
             return (int32_t)i;
     return -1;
@@ -128,7 +129,7 @@ static uint32_t smp_slot_zone(uint32_t set, int32_t v, int32_t *off16)
         return zi;
     }
     i = smp_slot_of(set, v);
-    if (i < 0)
+    if (i < 0 || (uint32_t)i >= sl_n[set])           /* (a device chop: chop_zone's) */
         return 0xFFFFu;
     zi = smp_set_zi(set, sl_z[set][i]);
     return (zi & 31u) >= usr_nz[set] ? 0xFFFFu : zi;   /* (a slot changing) */
@@ -136,7 +137,7 @@ static uint32_t smp_slot_zone(uint32_t set, int32_t v, int32_t *off16)
 /* "3/16" (a KEY from before SLOT: its sample's), "--" an empty set; val: 6 bytes */
 static void smp_slot_text(uint32_t set, int32_t v, char *val)
 {
-    int32_t i = smp_slot_of(set, v), n = (int32_t)smp_slot_count(set);
+    int32_t i = smp_slot_of(set, v), n = (int32_t)slot_nchops(set);
     if (i < 0) {
         str_cpy(val, "--", 6);
         return;
@@ -145,6 +146,254 @@ static void smp_slot_text(uint32_t set, int32_t v, char *val)
     val[str_len(val) + 1u] = 0;
     val[str_len(val)] = '/';
     fmt_int(val + str_len(val), n);
+}
+
+#if defined(FELUCCA_BLE) && FELUCCA_BLE             /* (the Bluetooth build's .bss is full: the RAM-code region's spare,
+                                                     * as the variations' banks; usr_seek_ok says what holds) */
+static struct { int16_t p[SMP_USER_SLOTS][127]; uint8_t ix[SMP_USER_SLOTS][127]; } usr_seek
+    __attribute__((section(".ram_bss"), aligned(4)));
+#else
+static struct { int16_t p[SMP_USER_SLOTS][127]; uint8_t ix[SMP_USER_SLOTS][127]; } usr_seek;
+#endif
+static uint8_t usr_seek_z[SMP_USER_SLOTS];          /* the zone usr_seek holds for, while usr_seek_ok's bit is set */
+static uint8_t usr_seek_ok;
+static uint32_t usr_seek_gen;                       /* smp_user_gen they were worked out for */
+#define SEEK_CHOP 0x40u                             /* usr_seek_z: SEEK_CHOP | i, device chop i's (Plan 2 R8) */
+static volatile uint8_t usr_seek_want[SMP_USER_SLOTS];   /* the IRQ -> the main loop: a device chop's START asked for
+                                                     * (SEEK_CHOP | i), its states not worked out */
+/* ---- the device's cuts (Plan 2 R8; eng_sample.c usr_cuts). The slot's timeline: its zones joined, zone j from off * 2
+ * (its data's nibble offset) for n samples, each its own stream from 0 / 0 (a pad nibble between: no zone's); chop i of
+ * N from cut i - 1 to cut i. A voice plays a device chop through its zones: at a zone's end (smp_edge, tl_join) the
+ * next one's start with the decoder reset, as each was encoded; the state at a chop's start is the main loop's
+ * (cuts_states: the timeline decoded once), a START inside a chop its 127 states worked out for the chop in use
+ * (usr_seek, smp_slots_sync), as for a zone */
+static int32_t smp_nib(const uint8_t *d, uint32_t pos, int32_t *p, int32_t *x);   /* (the LOOP's, below) */
+static uint32_t slot_tl_len(uint32_t k)             /* slot k's timeline, samples (0: empty) */
+{
+    uint32_t i, e, tl = 0;
+    for (i = 0; k < SMP_USER_SLOTS && i < usr_nz[k]; i++) {
+        e = usr_zone[k][i].off * 2u + usr_zone[k][i].n;
+        tl = e > tl ? e : tl;
+    }
+    return tl;
+}
+/* the zone (with samples) of slot k holding timeline position a, else the first one starting after it; its start in
+ * *ss; 0xFF none (also an empty slot, one being written: the IRQ's too) */
+static uint32_t tl_seg(uint32_t k, uint32_t a, uint32_t *ss)
+{
+    uint32_t j, best = 0xFFu, bs = 0xFFFFFFFFu;
+    for (j = 0; j < usr_nz[k] && j < 16u; j++) {
+        const smp_zone_t *z = &usr_zone[k][j];
+        uint32_t s = z->off * 2u;
+        if (!z->n)
+            continue;
+        if (a >= s && a < s + z->n) {
+            *ss = s;
+            return j;
+        }
+        if (s > a && s < bs) {
+            bs = s;
+            best = j;
+        }
+    }
+    *ss = bs;
+    return best;
+}
+/* the decoder's state (*p, *x) at timeline position e of slot k, from the state there at a (a <= e): a zone's end (or a
+ * gap) resets it, the next zone starts from 0 / 0 */
+static void tl_walk(uint32_t k, uint32_t a, uint32_t e, int32_t *p, int32_t *x)
+{
+    const uint8_t *d = smp_slot_base(k);
+    uint32_t ss, j, se;
+    while (a < e) {
+        j = tl_seg(k, a, &ss);
+        if (j == 0xFFu || ss >= e) {
+            *p = *x = 0;
+            return;
+        }
+        if (ss > a) {
+            a = ss;
+            *p = *x = 0;
+        }
+        se = ss + usr_zone[k][j].n;
+        for (; a < (se < e ? se : e); a++)
+            smp_nib(d, a, p, x);
+        if (a == se)
+            *p = *x = 0;
+    }
+}
+/* chop i of slot k on the timeline: [*s, *e); 0 none. Device cuts: theirs; else its SLOT list's sample (PLAY CHOP's
+ * chop i: a zone) */
+static int chop_span(uint32_t k, uint32_t i, uint32_t *s, uint32_t *e)
+{
+    const smp_zone_t *z;
+    const smp_cuts_t *c = &usr_cuts[k & 3u];
+    if (k >= SMP_USER_SLOTS || !usr_nz[k] || i >= slot_nchops(k))
+        return 0;
+    if (c->n) {
+        *s = i ? c->cut[i - 1u] : 0u;
+        *e = i + 1u < c->n ? c->cut[i] : slot_tl_len(k);
+        return 1;
+    }
+    if (sl_z[k][i] >= usr_nz[k])
+        return 0;
+    z = &usr_zone[k][sl_z[k][i]];
+    *s = z->off * 2u;
+    *e = *s + z->n;
+    return 1;
+}
+/* the device chop a SLOT value v (or a PLAY CHOP chop c >= 0) names on set: 0..N-1 (a chop past N: the last); -1 none
+ * (no device cuts, a KEY from before SLOT: the zones') */
+static int32_t smp_dchop(uint32_t set, int32_t c, int32_t v)
+{
+    uint32_t n;
+    set %= SMP_NALL;
+    n = usr_nz[set] ? usr_cuts[set].n : 0u;
+    if (!n)
+        return -1;
+    if (c < 0) {
+        if (v >= 0)
+            return -1;
+        c = v + (int32_t)SMP_SLOT_N;
+    }
+    return clamp(c, 0, (int32_t)n - 1);
+}
+/* device chop i's first zone, as a voice's zone index (0xFFFF none) */
+static uint32_t chop_zone(uint32_t k, uint32_t i)
+{
+    uint32_t s, e, j, ss;
+    if (!chop_span(k, i, &s, &e) || (j = tl_seg(k, s, &ss)) == 0xFFu || ss >= e)
+        return 0xFFFFu;
+    return 0x8000u | k << 5 | j;
+}
+/* the main loop: the decoder's state at each chop's start of slot k from chop `from` on (p / x[from] known: 0 after a
+ * scan), in locals, then in (the IRQ off); a START's states for a chop no longer hold. Until then (ok 0) a device chop
+ * does not play (smp_go_chop): no hit from a wrong state */
+static void cuts_states(uint32_t k, uint32_t from)
+{
+    smp_cuts_t *c = &usr_cuts[k];
+    int16_t p[16];
+    uint8_t x[16];
+    uint32_t i, a, s, e, n = c->n;
+    int32_t q = 0, y = 0;
+    if (!n || !usr_nz[k])
+        return;
+    from = from < n ? from : 0u;
+    memcpy(p, c->p, sizeof p);
+    memcpy(x, c->x, sizeof x);
+    if (from) {
+        q = p[from];
+        y = x[from];
+    } else {
+        p[0] = 0;
+        x[0] = 0;
+    }
+    chop_span(k, from, &a, &e);
+    for (i = from + 1u; i < n; i++) {
+        chop_span(k, i, &s, &e);
+        tl_walk(k, a, s, &q, &y);
+        p[i] = (int16_t)q;
+        x[i] = (uint8_t)y;
+        a = s;
+    }
+    fm1_irq_off();
+    memcpy(c->p, p, sizeof p);
+    memcpy(c->x, x, sizeof x);
+    c->ok = 1;
+    usr_cuts_gen++;
+    if (usr_seek_z[k] & SEEK_CHOP)                  /* (the chops moved: a chop's START states no longer hold) */
+        usr_seek_ok &= (uint8_t)~(1u << k);
+    fm1_irq_on();
+}
+
+/* ---- the cuts' edits (CHOP EDIT, ui_input.c): in RAM (dirty) until written (ui_input.c slot_cuts_write), a scan
+ * (an upload, a write), a REVERT or a power cycle */
+#define CUT_GAP 64u                                 /* samples a cut keeps from its neighbours and the ends */
+static void cuts_set(uint32_t k, const uint32_t *cut, uint32_t n)   /* (the IRQ off: the voices read them) */
+{
+    smp_cuts_t *c = &usr_cuts[k];
+    fm1_irq_off();
+    if (cut)
+        memcpy(c->cut, cut, sizeof c->cut);
+    c->n = (uint8_t)n;
+    c->ok = 0;
+    c->dirty = 1;
+    usr_cuts_gen++;
+    if (usr_seek_z[k] & SEEK_CHOP)
+        usr_seek_ok &= (uint8_t)~(1u << k);
+    fm1_irq_on();
+}
+/* EQUAL n (1..16): the cuts at i / n of slot k's timeline; 0, -1 refused (n, an empty slot, a timeline too short) */
+static int slot_cuts_equal(uint32_t k, uint32_t n)
+{
+    uint32_t cut[15], i, tl = slot_tl_len(k);
+    if (k >= SMP_USER_SLOTS || !usr_nz[k] || n < 1u || n > 16u || tl < n * CUT_GAP)
+        return -1;
+    memset(cut, 0, sizeof cut);
+    for (i = 1; i < n; i++)
+        cut[i - 1u] = (uint32_t)((uint64_t)tl * i / n);
+    cuts_set(k, cut, n);
+    cuts_states(k, 0);
+    return 0;
+}
+/* the zones' chops as cuts (their starts, in SLOT order: each chop as it played, a pad nibble between no one's); -1
+ * when they are not in timeline order or fewer than 2 */
+static int slot_cuts_zones(uint32_t k)
+{
+    uint32_t cut[15], i, s, e, n = sl_n[k];
+    if (n < 2u || n > 16u)
+        return -1;
+    memset(cut, 0, sizeof cut);
+    for (i = 1; i < n; i++)
+        if (!chop_span(k, i, &s, &e) || s <= (i > 1u ? cut[i - 2u] : 0u))
+            return -1;
+        else
+            cut[i - 1u] = s;
+    cuts_set(k, cut, n);
+    cuts_states(k, 0);
+    return 0;
+}
+/* cut j (1..N-1: chop j's start, chop j - 1's end) of slot k moved d samples, CUT_GAP from its neighbours at least (a
+ * slot without cuts: its zones' first); its position, -1 refused (no such cut) */
+static int32_t slot_cut_move(uint32_t k, uint32_t j, int32_t d)
+{
+    smp_cuts_t *c = &usr_cuts[k & 3u];
+    uint32_t lo, hi, cut[15];
+    int64_t pos;
+    if (k >= SMP_USER_SLOTS || !usr_nz[k] || j < 1u || j >= slot_nchops(k) || (!c->n && slot_cuts_zones(k) < 0))
+        return -1;
+    lo = (j > 1u ? c->cut[j - 2u] : 0u) + CUT_GAP;
+    hi = (j + 1u < c->n ? c->cut[j] : slot_tl_len(k)) - CUT_GAP;
+    pos = (int64_t)c->cut[j - 1u] + d;
+    pos = pos < (int64_t)lo ? (int64_t)lo : pos > (int64_t)hi ? (int64_t)hi : pos;
+    if (lo > hi || (uint32_t)pos == c->cut[j - 1u])
+        return (int32_t)c->cut[j - 1u];
+    memcpy(cut, c->cut, sizeof cut);
+    cut[j - 1u] = (uint32_t)pos;
+    lo = c->ok;                                     /* (the states before it held: from the chop before it on) */
+    cuts_set(k, cut, c->n);
+    cuts_states(k, lo ? j - 1u : 0u);
+    return (int32_t)pos;
+}
+/* no cuts: the uploaded zones' chops again (CHOP EDIT's EQUAL turned below 1; the header's cuts stay until a WRITE) */
+static void slot_cuts_clear(uint32_t k)
+{
+    if (k < SMP_USER_SLOTS)
+        cuts_set(k, 0, 0);
+}
+/* REVERT: the cuts as written (the header's, as a power cycle reads them; none there: the zones' chops) */
+static void slot_cuts_revert(uint32_t k)
+{
+    smp_cuts_t *c = &usr_cuts[k & 3u];
+    if (k >= SMP_USER_SLOTS || !usr_nz[k])
+        return;
+    fm1_irq_off();
+    c->n = c->ok = c->dirty = 0;
+    smp_cuts_load(k, (const uint8_t *)smp_user_xip(k) + SMP_CUTS_OFF, usr_nz[k]);
+    usr_cuts_gen++;
+    if (usr_seek_z[k] & SEEK_CHOP)
+        usr_seek_ok &= (uint8_t)~(1u << k);
+    fm1_irq_on();
 }
 
 /* ---- START: the decoder's states */
@@ -172,16 +421,6 @@ static void smp_seek_fill(const smp_zone_t *z, int16_t *p, uint8_t *ix)
         ix[s - 1u] = (uint8_t)x;
     }
 }
-#if defined(FELUCCA_BLE) && FELUCCA_BLE             /* (the Bluetooth build's .bss is full: the RAM-code region's spare,
-                                                     * as the variations' banks; usr_seek_ok says what holds) */
-static struct { int16_t p[SMP_USER_SLOTS][127]; uint8_t ix[SMP_USER_SLOTS][127]; } usr_seek
-    __attribute__((section(".ram_bss"), aligned(4)));
-#else
-static struct { int16_t p[SMP_USER_SLOTS][127]; uint8_t ix[SMP_USER_SLOTS][127]; } usr_seek;
-#endif
-static uint8_t usr_seek_z[SMP_USER_SLOTS];          /* the zone usr_seek holds for, while usr_seek_ok's bit is set */
-static uint8_t usr_seek_ok;
-static uint32_t usr_seek_gen;                       /* smp_user_gen they were worked out for */
 /* a user set's START table (the web editor writes it into a set of several samples: web/EDITOR_PROTOCOL.md §5): the
  * header's rsv2[0] "SEEK", rsv2[1] its offset in the data; zone j's states at START s 1..127 (its decoder (n * s) >> 7
  * nibbles in, smp_seek_fill's) at 3 x (127 j + s - 1): predictor (2 bytes), step index. Read from flash at the hit (no
@@ -212,27 +451,69 @@ static int smp_seek_at(uint32_t zi, uint32_t s, int32_t *p, int32_t *ix)
     *ix = usr_seek.ix[k][s - 1u];
     return 1;
 }
+/* START s (1..127) of device chop i of slot k: the state there (usr_seek holding the chop's); 0 none: asked for (the
+ * main loop works them out: the next hit has them), START plays from the chop's start meanwhile */
+static int chop_seek_at(uint32_t k, uint32_t i, uint32_t s, int32_t *p, int32_t *ix)
+{
+    if (!((usr_seek_ok >> k) & 1u) || usr_seek_gen != smp_user_gen || usr_seek_z[k] != (SEEK_CHOP | i)) {
+        usr_seek_want[k] = (uint8_t)(SEEK_CHOP | i);
+        return 0;
+    }
+    *p = usr_seek.p[k][s - 1u];
+    *ix = usr_seek.ix[k][s - 1u];
+    return 1;
+}
+/* device chop i's START states: the timeline from its start's state to (len * s) >> 7 in, s 1..127 */
+static void chop_seek_fill(uint32_t k, uint32_t i)
+{
+    uint32_t a, e, st, pos, to;
+    int32_t q = usr_cuts[k].p[i], y = usr_cuts[k].x[i];
+    chop_span(k, i, &a, &e);
+    for (pos = a, st = 1; st < 128u; st++) {
+        to = a + (uint32_t)(((uint64_t)(e - a) * st) >> 7);
+        tl_walk(k, pos, to, &q, &y);
+        pos = to;
+        usr_seek.p[k][st - 1u] = (int16_t)q;
+        usr_seek.ix[k][st - 1u] = (uint8_t)y;
+    }
+}
 /* main loop (and persist_boot): the user sets' lists and START states for the slots as they are now (after an upload,
  * a clear: smp_user_scan moved smp_user_gen). A trigger meanwhile: the old lists (a zone past the slot's: none), no
- * user START state (from the beginning) */
+ * user START state (from the beginning). Device cuts: their chops' start states once after a scan, a chop's START
+ * states when a hit asked for them */
 static void smp_slots_sync(void)
 {
-    uint32_t k, gen = smp_user_gen;
-    if (sl_uok && sl_ugen == gen && usr_seek_gen == gen)
-        return;
-    fm1_irq_off();
-    usr_seek_ok = 0;
-    for (k = 0; k < SMP_NALL; k++)
-        sl_make(k);
-    sl_ugen = gen;
-    sl_uok = 1;
-    usr_seek_gen = gen;
-    fm1_irq_on();
-    for (k = 0; k < SMP_USER_SLOTS; k++) {          /* (the IRQ on: a trigger finds no state, starts at 0) */
-        if (!sl_n[k])
+    uint32_t k, gen = smp_user_gen, w;
+    if (!sl_uok || sl_ugen != gen || usr_seek_gen != gen) {
+        fm1_irq_off();
+        usr_seek_ok = 0;
+        for (k = 0; k < SMP_NALL; k++)
+            sl_make(k);
+        sl_ugen = gen;
+        sl_uok = 1;
+        usr_seek_gen = gen;
+        fm1_irq_on();
+        for (k = 0; k < SMP_USER_SLOTS; k++) {      /* (the IRQ on: a trigger finds no state, starts at 0) */
+            if (!sl_n[k])
+                continue;
+            usr_seek_z[k] = sl_z[k][0];
+            smp_seek_fill(&usr_zone[k][usr_seek_z[k]], usr_seek.p[k], usr_seek.ix[k]);
+            RING_PUBLISH();
+            usr_seek_ok |= (uint8_t)(1u << k);
+        }
+    }
+    for (k = 0; k < SMP_USER_SLOTS; k++) {
+        if (usr_cuts[k].n && !usr_cuts[k].ok)
+            cuts_states(k, 0);
+        w = usr_seek_want[k];
+        if (!w || !usr_cuts[k].n || !usr_cuts[k].ok || (((usr_seek_ok >> k) & 1u) && usr_seek_z[k] == w))
             continue;
-        usr_seek_z[k] = sl_z[k][0];
-        smp_seek_fill(&usr_zone[k][usr_seek_z[k]], usr_seek.p[k], usr_seek.ix[k]);
+        usr_seek_ok &= (uint8_t)~(1u << k);
+        usr_seek_want[k] = 0;
+        if ((w & 15u) >= usr_cuts[k].n)
+            continue;
+        chop_seek_fill(k, w & 15u);
+        usr_seek_z[k] = (uint8_t)w;
         RING_PUBLISH();
         usr_seek_ok |= (uint8_t)(1u << k);
     }
@@ -245,7 +526,6 @@ static void smp_slots_sync(void)
  * samples a pass, after a scan moved smp_user_gen, or slot_peaks_invalidate), read from flash like smp_seek_fill. In the
  * Bluetooth build's RAM-code spare as usr_seek (not zeroed: sp_ok says what holds) */
 #define SW_W 136u
-static int32_t smp_nib(const uint8_t *d, uint32_t pos, int32_t *p, int32_t *x);   /* (the LOOP's, below) */
 #if defined(FELUCCA_BLE) && FELUCCA_BLE
 static uint8_t sp_pk[SMP_USER_SLOTS][SW_W] __attribute__((section(".ram_bss"), aligned(4)));
 #else
@@ -253,27 +533,6 @@ static uint8_t sp_pk[SMP_USER_SLOTS][SW_W];
 #endif
 static uint8_t sp_ok;                               /* bit k: sp_pk[k] holds slot k's (for sp_gen) */
 static uint32_t sp_gen;
-static uint32_t slot_tl_len(uint32_t k)             /* slot k's timeline, samples (0: empty) */
-{
-    uint32_t i, e, tl = 0;
-    for (i = 0; k < SMP_USER_SLOTS && i < usr_nz[k]; i++) {
-        e = usr_zone[k][i].off * 2u + usr_zone[k][i].n;
-        tl = e > tl ? e : tl;
-    }
-    return tl;
-}
-/* chop i of slot k (its SLOT list's: PLAY CHOP's chop i) on the timeline: [*s, *e); 0 none. Task 6 redefines it (the
- * device's cuts) */
-static int slot_chop_bounds(uint32_t k, uint32_t i, uint32_t *s, uint32_t *e)
-{
-    const smp_zone_t *z;
-    if (k >= SMP_USER_SLOTS || i >= smp_slot_count(k) || sl_z[k][i] >= usr_nz[k])
-        return 0;
-    z = &usr_zone[k][sl_z[k][i]];
-    *s = z->off * 2u;
-    *e = *s + z->n;
-    return 1;
-}
 static struct {                                     /* the peaks being worked out: slot k, zone z, its sample j, the
                                                      * decoder's state (slot_peaks_work, a budget a pass) */
     uint8_t on, k;
@@ -396,7 +655,7 @@ static void smp_go(dvoice_t *v, uint32_t zi, int32_t off16, int32_t tune, uint32
     int32_t d16 = clamp(off16 + tune * 16, -1536, 576);   /* <= 3 octaves up */
     int32_t p, ix;
     s->ph[0] = s->ph[1] = 0;
-    s->s[0] = s->s[1] = s->s[2] = s->s[6] = 0;
+    s->s[0] = s->s[1] = s->s[2] = s->s[6] = s->s[7] = 0;
     if (st && smp_seek_at(zi, st, &p, &ix)) {
         s->ph[0] = (z->n * st) >> 7;
         s->s[0] = p;
@@ -407,6 +666,62 @@ static void smp_go(dvoice_t *v, uint32_t zi, int32_t off16, int32_t tune, uint32
     s->s[4] = (int32_t)zi;
     s->s[5] = (int32_t)((pow2_q16(d16) >> 8) * (z->rate >> 8));   /* Q16 source samples per output */
     s->s[3] = z->n ? sample_next(z, s, 0) : 0;
+}
+/* device chop i of slot k (Plan 2 R8) from START st to END en (0..127 of the chop; en < st: st), pitched tune * 16
+ * (1/16 semitones; the rate of the zone it starts in): its zones played on through their joins (s[7]: the chop's end
+ * on the timeline + 1 when it is past the first zone, else 0). The zone-relative start and its state into *ls / *lp
+ * / *lx (LOOP's, when non-null). 0: nothing to play */
+static int smp_go_chop(dvoice_t *v, uint32_t k, uint32_t i, int32_t tune, uint32_t st, uint32_t en, uint32_t *ls,
+                       int32_t *lp, int32_t *lx)
+{
+    voice_t *s = &v->sv;
+    const smp_cuts_t *c = &usr_cuts[k];
+    const smp_zone_t *z;
+    uint32_t cs, ce, a, e, ss, j, j0, s0;
+    int32_t p = c->p[i], x = c->x[i];
+    if (!c->ok || !chop_span(k, i, &cs, &ce) || (j0 = tl_seg(k, cs, &s0)) == 0xFFu)
+        return 0;
+    a = cs;
+    if (st && chop_seek_at(k, i, st, &p, &x))
+        a = cs + (uint32_t)(((uint64_t)(ce - cs) * st) >> 7);
+    en = en < st ? st : en;
+    e = en >= 127u ? ce : cs + (uint32_t)(((uint64_t)(ce - cs) * (en + 1u)) >> 7);
+    if ((j = tl_seg(k, a, &ss)) == 0xFFu || ss >= e)
+        return 0;
+    if (ss > a) {                                   /* (a pad nibble: the next zone's start) */
+        a = ss;
+        p = x = 0;
+    }
+    z = &usr_zone[k][j];
+    s->ph[0] = a - ss;
+    s->ph[1] = 0;
+    s->ph[2] = e - ss < z->n ? e - ss : z->n;
+    s->s[0] = p;
+    s->s[1] = x;
+    s->s[2] = s->s[6] = 0;
+    s->s[4] = (int32_t)(0x8000u | k << 5 | j);
+    s->s[5] = (int32_t)((pow2_q16(clamp(tune * 16, -1536, 576)) >> 8) * (usr_zone[k][j0].rate >> 8));
+    s->s[7] = e > ss + z->n ? (int32_t)(e + 1u) : 0;
+    if (ls) {
+        *ls = s->ph[0];
+        *lp = p;
+        *lx = x;
+    }
+    s->s[3] = sample_next(z, s, 0);
+    return 1;
+}
+/* a device chop's voice at its zone's end (smp_edge): on into the next zone of the timeline, the decoder reset (each
+ * zone its own stream); the bound there << 1, 0: the chop ends here (no zone before its end: a slot being written too) */
+static uint32_t tl_join(voice_t *s, const smp_zone_t *z)
+{
+    uint32_t k = ((uint32_t)s->s[4] >> 5) & 3u, se = z->off * 2u + z->n, e = (uint32_t)s->s[7] - 1u, ss, j;
+    if ((j = tl_seg(k, se, &ss)) == 0xFFu || ss >= e)
+        return 0;
+    z = &usr_zone[k][j];
+    s->s[4] = (int32_t)(0x8000u | k << 5 | j);
+    s->ph[0] = se > ss ? se - ss : 0u;
+    s->s[0] = s->s[1] = 0;
+    return (e - ss < z->n ? e - ss : z->n) << 1;
 }
 /* ---- LOOP (smpl_loop_t in the voice's model state; smp_edge is called by smp_render's decode loop at its bound only,
  * and does a bounded amount of work each time: no loop of its own) */
@@ -582,8 +897,9 @@ static uint32_t smp_edge_at(dvoice_t *v, const smp_zone_t *z);
 SMP_COLD static uint32_t smp_edge(dvoice_t *v, const smp_zone_t *z)
 {
     uint32_t r = smp_edge_at(v, z);
-    if (r && !(r & 1u)) {                           /* (the next sample here too: the decode loop takes it as made) */
-        v->sv.s[3] = sample_next(z, &v->sv, 0);
+    if (r && !(r & 1u)) {                           /* (the next sample here too: the decode loop takes it as made; a
+                                                     * join's zone: the next one's) */
+        v->sv.s[3] = sample_next(smp_zone((uint32_t)v->sv.s[4]), &v->sv, 0);
         r |= 1u;
     }
     v->sv.ph[2] = r >> 1;
@@ -594,6 +910,8 @@ static uint32_t smp_edge_at(dvoice_t *v, const smp_zone_t *z)
     smpl_loop_t *l = &v->ms.sl;
     voice_t *s = &v->sv;
     const uint8_t *d = smp_zone_data(z);
+    if (s->s[7] && !l->mode && s->ph[0] >= z->n)    /* a device chop past this zone: the next one */
+        return tl_join(s, z);
     if (!l->mode || l->le > z->n)
         return 0;
     if (l->xf)
@@ -627,17 +945,15 @@ static uint32_t smp_edge_at(dvoice_t *v, const smp_zone_t *z)
         spp_look_start(l, 1);
     return spp_back(l, s, d);
 }
-/* the hit's LOOP: zone zi from START st (its decoder state there, or the beginning: smp_go's), to END s->ph[2] */
-static void smp_loop_init(dvoice_t *v, uint32_t zi, uint32_t st, uint32_t mode)
+/* the hit's LOOP: zone z from ls (its decoder state p / ix there) to END s->ph[2] */
+static void smp_loop_set(dvoice_t *v, const smp_zone_t *z, uint32_t ls, int32_t p, int32_t ix, uint32_t mode)
 {
     smpl_loop_t *l = &v->ms.sl;
     voice_t *s = &v->sv;
-    const smp_zone_t *z = smp_zone(zi);
-    int32_t p = 0, ix = 0;
     uint32_t len;
     if (!mode)
         return;
-    l->ls = st && smp_seek_at(zi, st, &p, &ix) ? (z->n * st) >> 7 : 0u;
+    l->ls = ls;
     l->le = s->ph[2] < z->n ? s->ph[2] : z->n;
     l->p0 = (int16_t)p;
     l->x0 = (uint8_t)ix;
@@ -657,11 +973,23 @@ static void smp_loop_init(dvoice_t *v, uint32_t zi, uint32_t st, uint32_t mode)
         l->buf[0] = (int16_t)s->s[3];
     s->ph[2] = l->nch == 1u ? l->ls + 1u : spp_lo(l, l->nch - 2u);
 }
+/* .. zone zi from START st (its decoder state there, or the beginning: smp_go's) */
+static void smp_loop_init(dvoice_t *v, uint32_t zi, uint32_t st, uint32_t mode)
+{
+    const smp_zone_t *z = smp_zone(zi);
+    int32_t p = 0, ix = 0;
+    uint32_t ls;
+    if (!mode)
+        return;
+    ls = st && smp_seek_at(zi, st, &p, &ix) ? (z->n * st) >> 7 : 0u;
+    smp_loop_set(v, z, ls, p, ix, mode);
+}
 
-/* one source step at the bound's side (smp_render's slow path): 0 the voice ended */
-SMP_COLD static int smp_step1(dvoice_t *v, const smp_zone_t *z)
+/* one source step at the bound's side (smp_render's slow path; the voice's zone now: a join moves it): 0 the voice ended */
+SMP_COLD static int smp_step1(dvoice_t *v)
 {
     voice_t *s = &v->sv;
+    const smp_zone_t *z = smp_zone((uint32_t)s->s[4]);
     s->s[2] = s->s[3];
     if (s->ph[0] >= (s->ph[2] < z->n ? s->ph[2] : z->n))
         return smp_edge(v, z) != 0;
@@ -670,8 +998,8 @@ SMP_COLD static int smp_step1(dvoice_t *v, const smp_zone_t *z)
 }
 /* an output sample's m source steps (1..32: TUNE 3 octaves up on a 4x zone at most), one at a time (written out: no
  * loop here, the decode loop stays smp_render's own); 0 the voice ended */
-#define SMP_S1 if (!smp_step1(v, z)) return 0   /* (falls through: each case one step more) */
-SMP_COLD static int smp_steps(dvoice_t *v, const smp_zone_t *z, uint32_t m)
+#define SMP_S1 if (!smp_step1(v)) return 0   /* (falls through: each case one step more) */
+SMP_COLD static int smp_steps(dvoice_t *v, uint32_t m)
 {
     switch (m) {
     case 32: SMP_S1; /* fall through */ case 31: SMP_S1; /* fall through */ case 30: SMP_S1; /* fall through */
@@ -715,10 +1043,12 @@ static int smp_render(dvoice_t *v, int32_t *out, uint32_t n, int32_t gain, int32
             s->s[1] = ix;
             s->s[3] = s3;
             frac &= 0xFFFFu;
-            if (!smp_steps(v, z, m)) {
+            if (!smp_steps(v, m)) {
                 dm_end(v);
                 return 0;
             }
+            z = smp_zone((uint32_t)s->s[4]);        /* (a device chop's join: the next zone) */
+            d = smp_zone_data(z);
             pos = s->ph[0];
             pr = s->s[0];
             ix = s->s[1];
@@ -780,12 +1110,19 @@ static int32_t smpl_chop(const track_t *t)          /* the hit's chop 0..15 (PLA
 {
     return t->p[P_SPLAY] == 1 ? (int32_t)(((uint32_t)(int32_t)t->nt) & 15u) : -1;
 }
-/* the zone a hit of t plays (0xFFFF none) and its pitch from the root (1/16 semitones) */
+/* the device chop a hit of t plays (its set's cuts, Plan 2 R8: a chop past N the last), -1 none (no cuts: zones) */
+static int32_t smpl_dchop(const track_t *t) { return smp_dchop((uint32_t)t->p[P_E4], smpl_chop(t), t->p[P_E5]); }
+/* the zone a hit of t plays (0xFFFF none; a device chop: the zone it starts in) and its pitch from the root (1/16
+ * semitones) */
 static uint32_t smpl_zone(const track_t *t, int32_t *o)
 {
-    int32_t c = smpl_chop(t);
+    int32_t c = smpl_chop(t), dc = smpl_dchop(t);
     uint32_t set = (uint32_t)t->p[P_E4];
-    if (c >= 0 && (uint32_t)c >= smp_slot_count(set)) {
+    if (dc >= 0) {
+        *o = 0;
+        return chop_zone(set % SMP_NALL, (uint32_t)dc);
+    }
+    if (c >= 0 && (uint32_t)c >= slot_nchops(set)) {
         *o = 0;
         return 0xFFFFu;                             /* (a chop the set does not have: nothing) */
     }
@@ -871,20 +1208,29 @@ static int32_t smpl_env(dvoice_t *v, uint32_t n)
 static void smpl_trigger(track_t *t, dvoice_t *v)
 {
     const int16_t *p = &t->p[P_E0];
-    int32_t o, en = p[7] <= 0 ? 127 : p[7];         /* (END 0: stored before START / END, the whole sample) */
-    uint32_t zi = smpl_zone(t, &o), st = (uint32_t)clamp(p[6], 0, 127);
-    if (zi == 0xFFFFu || !smp_zone(zi)->n) {
+    int32_t o, en = p[7] <= 0 ? 127 : p[7], dc = smpl_dchop(t), lp = 0, lx = 0;   /* (END 0: stored before START / END,
+                                                     * the whole sample) */
+    uint32_t zi = smpl_zone(t, &o), st = (uint32_t)clamp(p[6], 0, 127), ls = 0;
+    uint32_t mode = t->p[P_SLOOP] == (int16_t)SL_LOOPI ? 1u
+                    : t->p[P_SLOOP] >= 0 && t->p[P_SLOOP] < 3 ? (uint32_t)t->p[P_SLOOP] : 0u;   /* (LOOPI loops FWD;
+                                                     * ONE none) */
+    int32_t tune = smpl_chop(t) >= 0 ? p[0] : dm_tune(t);   /* (a chop: TUNE alone) */
+    if (zi == 0xFFFFu || !smp_zone(zi)->n ||
+        (dc >= 0 && !smp_go_chop(v, (uint32_t)p[4] % SMP_NALL, (uint32_t)dc, tune, st, (uint32_t)clamp(en, 0, 127), &ls,
+                                 &lp, &lx))) {
         dm_end(v);
         return;
     }
-    smp_go(v, zi, o, smpl_chop(t) >= 0 ? p[0] : dm_tune(t), st, (uint32_t)clamp(en, 0, 127));   /* (a chop: TUNE alone) */
+    if (dc < 0)
+        smp_go(v, zi, o, tune, st, (uint32_t)clamp(en, 0, 127));
     v->env[0] = ENV1;
     v->k[0] = dk(p[1]);
     v->x[0] = 4000 + p[2] * 28767 / 127;        /* tone lp coefficient */
     smpl_env_init(t, v);
-    smp_loop_init(v, zi, st, t->p[P_SLOOP] == (int16_t)SL_LOOPI ? 1u
-                             : t->p[P_SLOOP] >= 0 && t->p[P_SLOOP] < 3 ? (uint32_t)t->p[P_SLOOP] : 0u);   /* (LOOPI loops
-                                                     * FWD; ONE none) */
+    if (dc < 0)
+        smp_loop_init(v, zi, st, mode);
+    else if (!v->sv.s[7])                           /* (a device chop inside one zone: LOOP; across a join: one-shot) */
+        smp_loop_set(v, smp_zone((uint32_t)v->sv.s[4]), ls, lp, lx, mode);
 }
 
 static void smpl_render(track_t *t, dvoice_t *v, int32_t *out, uint32_t n)

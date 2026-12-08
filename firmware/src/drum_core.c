@@ -170,12 +170,17 @@ static void drum_play(track_t *t, uint32_t vel, int32_t nt)
         m->trigger(t, v);
     }
     if (t->p[P_LLEVEL]) {
-        int32_t o16;
-        uint32_t zi = smp_slot_zone((uint32_t)t->p[P_LSET], t->p[P_LKEY], &o16);   /* (dm_sample.c: SLOT, or a KEY) */
+        uint32_t ls = (uint32_t)t->p[P_LSET] % SMP_NALL, zi;
+        int32_t o16 = 0, dc = smp_dchop(ls, -1, t->p[P_LKEY]);   /* (a chop cut on the device: Plan 2 R8) */
+        zi = dc >= 0 ? chop_zone(ls, (uint32_t)dc) : smp_slot_zone(ls, t->p[P_LKEY], &o16);   /* (dm_sample.c: SLOT, or
+                                                         * a KEY) */
         if (zi != 0xFFFFu && smp_zone(zi)->n) {
             v = dv_alloc(t, t->lv, nv, 1u);
             dv_init(v, vel);
-            smp_go(v, zi, o16, t->p[P_LTUNE] + clamp(t->nt, -24, 24), 0, 127);   /* as dm_tune; the whole sample */
+            if (dc < 0)
+                smp_go(v, zi, o16, t->p[P_LTUNE] + clamp(t->nt, -24, 24), 0, 127);   /* as dm_tune; the whole sample */
+            else if (!smp_go_chop(v, ls, (uint32_t)dc, t->p[P_LTUNE] + clamp(t->nt, -24, 24), 0, 127, 0, 0, 0))
+                dm_end(v);
             v->env[0] = ENV1;
             v->k[0] = dk(t->p[P_LDEC]);
         }

@@ -215,7 +215,7 @@ static void r_str(char *s, uint32_t max)
     rp_i++;
 }
 
-typedef struct { uint32_t valid, len, crc, max, nz, n, rate; char name[16]; } info_t;
+typedef struct { uint32_t valid, len, crc, max, nz, n, rate, cuts; char name[16]; } info_t;
 static uint32_t info(uint32_t k, info_t *o)
 {
     uint32_t rc;
@@ -233,6 +233,7 @@ static uint32_t info(uint32_t k, info_t *o)
     o->nz = r_b();
     o->n = r_u35();
     o->rate = r_u35();
+    o->cuts = r_b();
     return rp_i + 1u == rp_n ? 0u : 0x102;
 }
 
@@ -1029,6 +1030,65 @@ static void t_clear_rename(void)
           (int)ok);
 }
 
+/* Plan 2 Task 6: CHOP EDIT's WRITE (ui_input.c slot_cuts_write -> eds_hdr_write, eds_rename's read-modify-write of the
+ * header sector): refused while playing (flash untouched); stopped, the header sector only, the data and its CRC kept,
+ * the cuts read back at the scan (a power cycle too); SMP_INFO says N; RENAME keeps them; an upload clears them (0xFF) */
+static void t_cuts_write(void)
+{
+    static uint8_t before[0x11000];
+    uint32_t len, i, ok, c3;
+    info_t x;
+    fresh();
+    len = make_set(8, (const uint32_t[]){1000, 1000, 1000, 1000, 1000, 1000, 1000, 1000}, 77, "CUTS");
+    check("a set of 8 uploaded into SAMPLE4", upload(3, len) == 0 && usr_nz[3] == 8u);
+    smp_slots_sync();
+    ok = slot_cuts_equal(3, 6) == 0 && slot_nchops(3) == 6u && usr_cuts[3].dirty;
+    c3 = usr_cuts[3].cut[2];
+    memcpy(before, hflash + SLOT_LO[3], sizeof before);
+    song.playing = 1;
+    host_nflog = 0;
+    ok &= slot_cuts_write(3) == -2 && host_nflog == 0 && !memcmp(before, hflash + SLOT_LO[3], sizeof before);
+    check("WRITE while playing: STOP FIRST, flash unchanged", ok);
+    song.playing = 0;
+    host_nflog = 0;
+    ok = slot_cuts_write(3) == 0;
+    for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
+        ok &= host_flog[i].off >= SLOT_LO[3] && host_flog[i].off + host_flog[i].n <= SLOT_LO[3] + 0x1000u;
+    ok &= !memcmp(before + 0x1000u, hflash + SLOT_LO[3] + 0x1000u, sizeof before - 0x1000u) &&
+          !memcmp(before + 512u, hflash + SLOT_LO[3] + 512u, 0x1000u - 512u) && !memcmp(before + 8u, hflash + SLOT_LO[3] + 8u, 472u);
+    check("WRITE stopped: the header sector only, its data and header kept but the spare bytes", ok && host_nflog > 0u);
+    ok = st_crc32(hflash + SLOT_LO[3] + 512u, len) == ((const smp_user_hdr_t *)(hflash + SLOT_LO[3]))->crc &&
+         info(3, &x) == 0 && x.valid && x.cuts == 6u;
+    check(".. the CRC still checks, SMP_INFO valid with 6 cuts", ok);
+    ok = usr_nz[3] == 8u && usr_cuts[3].n == 6u && !usr_cuts[3].dirty && usr_cuts[3].cut[2] + 2u >= c3 && usr_cuts[3].cut[2] <= c3 + 2u;
+    power_cycle();
+    smp_slots_sync();
+    ok &= usr_cuts[3].n == 6u && slot_nchops(3) == 6u && usr_cuts[3].ok;
+    check(".. the cuts back after the rescan and a power cycle (within 2 samples: 1/65536 of the timeline)", ok);
+    a_put(3);
+    memcpy(ra + ra_n, "NEWNAME", 8);
+    ra_n += 8u;
+    check("RENAME keeps the cuts", req(ED_SMP_RENAME) == 0 && usr_cuts[3].n == 6u);
+    slot_cuts_equal(3, 3);
+    slot_cuts_revert(3);
+    check("REVERT: the cuts as written (6), not dirty", usr_cuts[3].n == 6u && !usr_cuts[3].dirty && slot_nchops(3) == 6u);
+    slot_cuts_clear(3);
+    ok = slot_cuts_write(3) == 0;
+    for (i = 0; i < 32u; i++)
+        ok &= hflash[SLOT_LO[3] + 480u + i] == 0xFFu;
+    check("no cuts (EQUAL OFF) then WRITE: none in the header (0xFF)", ok && !usr_cuts[3].n && slot_nchops(3) == 8u);
+    slot_cuts_equal(3, 4);
+    slot_cuts_write(3);
+    check("(cuts written again)", usr_cuts[3].n == 4u);
+    ok = upload(3, len) == 0;
+    for (i = 0; i < 32u; i++)
+        ok &= hflash[SLOT_LO[3] + 480u + i] == 0xFFu;
+    check("an upload clears the cuts (the spare bytes 0xFF), SMP_INFO 0", ok && !usr_cuts[3].n && slot_nchops(3) == 8u &&
+                                                                          info(3, &x) == 0 && x.cuts == 0u);
+    usr_nz[3] = 0;
+    check("WRITE on an empty slot refused", slot_cuts_write(3) == -1);
+}
+
 int main(void)
 {
     t_info();
@@ -1043,6 +1103,7 @@ int main(void)
     t_read();
     t_clear_rename();
     t_fuzz();
+    t_cuts_write();
     check("flash: the Bluetooth store never touched", host_fl_bt == 0);
     printf(fails ? "editor_sample_test: %d FAILED\n" : "editor_sample_test: all passed\n", fails);
     return fails ? 1 : 0;

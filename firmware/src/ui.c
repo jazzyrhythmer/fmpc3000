@@ -116,7 +116,12 @@ static struct {
     uint32_t seq_t0;             /* SEQ's press time | TL_DOWN OPEN DEAD PLAIN (ui_tools.c tools_input) */
     uint8_t tools;               /* the TOOLS screen shows (SEQ held, spec 2026-10-31 §3: the step copy tools) */
     uint32_t edit_t0;            /* EDIT's press time | TL_DOWN OPEN DEAD PLAIN (ui_input.c slots_input; Plan 2 R4) */
-    uint8_t slots;               /* the SLOTS list shows in the graph band (EDIT held) */
+    uint8_t slots;               /* the SLOTS list shows in the graph band (EDIT held; 2: CHOP EDIT) */
+    uint8_t ced;                 /* CHOP EDIT (Plan 2 R8, ui_input.c ced_input): its slot + 1, 0 off */
+    uint8_t ce_sel, ce_loop;     /* .. the chop picked, AUDITION LOOP on */
+    uint8_t ce_pick, ce_home;    /* the SLOTS list: a slot picked this hold (EDIT again: CHOP EDIT); HOME on entry */
+    uint32_t ce_arm, ce_t0;      /* the list let go: its time | 1 (EDIT again within CE_ARM_MS); CHOP EDIT: EDIT's press
+                                  * time | 1 (| 2 held: REVERT done) */
     uint8_t msg_slot;            /* the message is PRESETS' slot k + 1 (draw_msg: its row), 0 a plain message */
     uint8_t song_row;            /* SONG: the row selected (count = the + row) */
     uint8_t keys;                /* KEYS (spec §5): an SCL tap; off at power-on, never stored */
@@ -411,7 +416,7 @@ static uint8_t chop_quiet;                          /* key_nt reset (a load, a c
                                                      * chop played (ui_input.c chop_seen: no CHOP:01 then) */
 static int32_t chop_clamp(const track_t *t, int32_t c)  /* c inside t's set's chops, 0 .. count - 1 (none: 0) */
 {
-    int32_t top = (int32_t)smp_slot_count((uint32_t)t->p[P_E4]) - 1;
+    int32_t top = (int32_t)slot_nchops((uint32_t)t->p[P_E4]) - 1;
     return clamp(c, 0, top > 0 ? top : 0);
 }
 /* the NOTE of a step the grid keys turn on: PLAY CHOP the current chop (Plan 2 Task 3, spec 5.3: paint with it; key_nt:

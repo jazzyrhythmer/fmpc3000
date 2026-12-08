@@ -7951,8 +7951,153 @@ static void test_slot_edit_hold(void)
     release_all();
     ui_frame();
     check("EDIT let go: the list gone, the page as it was (no tap)", !ui.slots && ui.page == k);
+    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;   /* (past CHOP EDIT's window: a plain tap) */
     tap(B_EDIT);
     check("EDIT tap again: the next SOUND page", ui.page == k + 1u && !ui.slots);
+}
+
+/* Plan 2 Task 6: CHOP EDIT. The SLOTS list, a white key, EDIT let go and pressed again: the slot's chops; black keys /
+ * SELECT pick (and audition), K1 K2 move the chop's cuts, K3 EQUAL N, K4 the audition LOOP; SAVE writes (stopped
+ * only), EDIT held reverts, an EDIT tap backs out (the edits kept in RAM) */
+static int graph_has_text_inv(const char *s);
+static uint32_t ced_writes, ced_off, ced_n;
+static uint8_t ced_hdr[32];
+static int ced_fake_hdr(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n)   /* (editor_sample.c's, faked) */
+{
+    (void)k;
+    ced_writes++;
+    ced_off = off;
+    ced_n = n;
+    memcpy(ced_hdr, p, n < 32u ? n : 32u);
+    return 0;
+}
+static void ced_enter(uint32_t white)                  /* the list, white key n, let go, EDIT again */
+{
+    edit_hold_ms(600);
+    keys(1u << STEP_KEY[white]);
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    release_all();
+    ui_frame();
+    tap(B_EDIT);
+}
+static void test_chop_edit(void)
+{
+    uint32_t tl, c0, i, ok;
+    int32_t pg;
+    slot_preset_ready(2);                             /* SAMPLE3 DRUMS (16 chops), T1 on it */
+    pg = ui.page;
+    ced_enter(2);
+    check("CHOP EDIT: the list, white key 3, EDIT again: SAMPLE3's chops (the tab, the knobs START END EQUAL LOOP)",
+          ui.ced == 3u && ui.slots == 2u && graph_has_text_inv("CHOP EDIT") && graph_has_text("CHOP") &&
+              str_eq(ui.col[0], "") == 0 && !strncmp(ui.col[0], "START|", 6) && !strncmp(ui.col[1], "END|", 4) &&
+              !strncmp(ui.col[2], "EQUAL|", 6) && !strncmp(ui.col[3], "LOOP|", 5));
+    ui_frame();
+    check(".. its press let go: still there (no tap)", ui.ced == 3u);
+    turn(EN_K1 + 2u, -8);                             /* EQUAL: 16 -> 8 */
+    ui_frame();
+    ui_frame();
+    tl = slot_tl_len(2);
+    check("K3 EQUAL 8: 8 cuts at n / 8, EDITED, the chops' count 8", usr_cuts[2].n == 8u && usr_cuts[2].dirty &&
+          slot_nchops(2) == 8u && usr_cuts[2].cut[3] == tl / 2u && graph_has_text("EDITED") && graph_has_text("/08"));
+    quiet_all();
+    keys(1u << 3);                                    /* the second black key: chop 2 */
+    ui_frame();
+    keys(0);
+    ui_frame();
+    check("a black key picks chop 2 and auditions it (T1 sounds; its PLAY kept)", ui.ce_sel == 1u && trk_sounds(0) &&
+          graph_has_text("CHOP 02/08"));
+    host_ticks += 300u * 1000u * FM1_TICKS_PER_US;
+    turn(EN_SELECT, 2);
+    ui_frame();
+    check("SELECT: chop 4", ui.ce_sel == 3u);
+    snap_page("p2t6/chop_edit_equal8");
+    c0 = usr_cuts[2].cut[2];                          /* chop 4's start (cut 3) */
+    host_ticks += 300u * 1000u * FM1_TICKS_PER_US;
+    turn(EN_K1, 5);
+    ui_frame();
+    ui_frame();
+    check("K1 START: chop 4's start (the cut before it) later, chop 3's end with it",
+          usr_cuts[2].cut[2] == c0 + 5u * (tl / 1024u) && usr_cuts[2].n == 8u);
+    host_ticks += 300u * 1000u * FM1_TICKS_PER_US;
+    turn(EN_K1 + 1u, -3);
+    ui_frame();
+    ui_frame();
+    check("K2 END: its end (the cut after it) earlier", usr_cuts[2].cut[3] == tl / 2u - 3u * (tl / 1024u));
+    snap_page("p2t6/chop_edit_moved");
+    ui.ce_sel = 0;
+    host_ticks += 300u * 1000u * FM1_TICKS_PER_US;
+    turn(EN_K1, 3);
+    ui_frame();
+    ui_frame();
+    check("the first chop's START does not move (no cut before it; the column dimmed)",
+          usr_cuts[2].cut[0] == tl / 8u && ui.col[0][str_len(ui.col[0]) - 3u] == 'A' + 2);
+    quiet_all();
+    turn(EN_K1 + 3u, 1);
+    ui_frame();
+    ok = ui.ce_loop && trk_sounds(0);
+    quiet_all();
+    ui_frame();
+    check("K4 LOOP ON: auditions, and again each time it ends", ok && trk_sounds(0));
+    turn(EN_K1 + 3u, -1);
+    ui_frame();
+    check(".. LOOP OFF", !ui.ce_loop);
+    slot_cuts_hdr = 0;                                /* (a build without the editor: nothing writes) */
+    press(B_SAVE);
+    ui_frame();
+    release_all();
+    check("SAVE without the editor's flash: WRITE FAILED", ui.msg_t && str_eq(ui.msg, "WRITE FAILED"));
+    slot_cuts_hdr = ced_fake_hdr;
+    song.playing = 1;
+    press(B_SAVE);
+    ui_frame();
+    release_all();
+    song.playing = 0;
+    check("SAVE while playing: STOP FIRST, nothing written", str_eq(ui.msg, "STOP FIRST") && !ced_writes);
+    press(B_SAVE);
+    ui_frame();
+    release_all();
+    ok = ced_writes == 1u && ced_off == SMP_CUTS_OFF && ced_n == 32u && ced_hdr[0] == 8u && ced_hdr[1] == 0u &&
+         (ced_hdr[2] | ced_hdr[3] << 8) == 8192u && ced_hdr[16] == 0xFFu && ced_hdr[31] == 0xFFu;
+    check("SAVE stopped: CHOPS WRITTEN; N 8, the cuts x 65536 / the timeline, the rest 0xFF (the header's 32 spare bytes)",
+          ok && str_eq(ui.msg, "CHOPS WRITTEN"));
+    press(B_EDIT);
+    for (i = 0; i < CE_HOLD_MS + 20u; i++)
+        ui_input();
+    ui_frame();
+    check("EDIT held: REVERT (the cuts as written: the fixture's none), still in CHOP EDIT",
+          str_eq(ui.msg, "REVERTED") && !usr_cuts[2].n && slot_nchops(2) == 16u && ui.ced == 3u);
+    release_all();
+    ui_frame();
+    check(".. let go: still in CHOP EDIT (the hold was REVERT)", ui.ced == 3u);
+    turn(EN_K1 + 2u, -12);                            /* 16 -> 4 */
+    ui_frame();
+    turn(EN_K1 + 2u, -9);                             /* below 1: OFF */
+    ui_frame();
+    check("K3 below 1: OFF (the uploaded samples' chops again)", !usr_cuts[2].n && slot_nchops(2) == 16u &&
+          !strncmp(ui.col[2], "EQUAL|OFF", 9));
+    turn(EN_K1 + 2u, -12);                            /* from OFF: 16 - 12 */
+    ui_frame();
+    ui_frame();
+    tap(B_EDIT);
+    check("EDIT tap: out, the page as it was; the edits kept in RAM (EQUAL 4)", !ui.ced && !ui.slots && ui.page == pg &&
+          usr_cuts[2].n == 4u && usr_cuts[2].dirty && slot_nchops(2) == 4u && !(mute_mask & MUTE_LATCH));
+    keys(1u << 3);
+    ui_frame();
+    ok = !(kb_mute & (1u << 3)) && !kb_mute_hit;
+    keys(0);
+    ui_frame();
+    check(".. the keys no longer the screen's", ok);
+    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;
+    TSEL->p[P_E4] = 3;                                /* SAMPLE4: empty */
+    ced_enter(3);
+    check("CHOP EDIT on an empty slot: not opened (EMPTY)", !ui.ced && strstr(ui.msg, "EMPTY"));
+    release_all();
+    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;
+    ui_frame();
+    slot_cuts_hdr = 0;
+    ced_writes = 0;
 }
 
 /* follow-up: the list's track column, one T then the digits, a run of 3+ as "a-b", never cut (the overview narrows) */
@@ -8161,7 +8306,7 @@ static void test_slot_peaks(void)
     check("slot peaks: not flat", !flat);
     check("slot peaks: none for the empty SAMPLE4", slot_peaks(3) == 0);
     tl = slot_tl_len(2);
-    check("chop 5 of SAMPLE3: zone 5 of the slot's timeline", slot_chop_bounds(2, 5, &s, &e) &&
+    check("chop 5 of SAMPLE3: zone 5 of the slot's timeline", chop_span(2, 5, &s, &e) &&
           s == usr_zone[2][5].off * 2u && e == s + usr_zone[2][5].n && tl == usr_zone[2][15].off * 2u + usr_zone[2][15].n);
     tap(B_EDIT);
     TSEL->p[P_SPLAY] = 1;
@@ -9667,6 +9812,7 @@ int main(void)
     test_slot_presets();
     test_slot_empty();
     test_slot_edit_hold();
+    test_chop_edit();
     test_slot_trks_column();
     test_slots_any_page();
     test_slot_sound_page();

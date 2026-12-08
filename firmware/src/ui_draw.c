@@ -601,7 +601,7 @@ static void draw_slot_wave(uint32_t k, int32_t x, int32_t y, int32_t w, int32_t 
     int32_t a = (hh - 2 * m - 1) / 2, cy = hy + m + a, x0 = -1, x1 = -1, px;
     if (!tl || w <= 0 || a < 1)
         return;
-    for (i = 0; slot_chop_bounds(k, i, &s, &e); i++) {
+    for (i = 0; chop_span(k, i, &s, &e); i++) {
         cv_rect(x + (int32_t)((uint64_t)s * (uint32_t)w / tl), y, 1, tk, ink);
         if ((int32_t)i == hl) {
             x0 = x + (int32_t)((uint64_t)s * (uint32_t)w / tl);
@@ -633,8 +633,11 @@ static void draw_slot_wave(uint32_t k, int32_t x, int32_t y, int32_t w, int32_t 
 /* the chop the SAMPLE page highlights on t: PLAY CHOP the last played / held (key_nt), KEY its SLOT's sample */
 static int32_t slot_hl(const track_t *t)
 {
-    return t->p[P_SPLAY] == 1 ? (int32_t)((uint32_t)(int32_t)t->key_nt & 15u)
-                              : smp_slot_of((uint32_t)t->p[P_E4] % SMP_NALL, t->p[P_E5]);
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, c = (uint32_t)(int32_t)t->key_nt & 15u;
+    if (t->p[P_SPLAY] != 1)
+        return smp_slot_of(k, t->p[P_E5]);
+    return usr_cuts[k].n && c >= usr_cuts[k].n ? (int32_t)usr_cuts[k].n - 1 : (int32_t)c;   /* (device cuts: past N
+                                                         * plays chop N, dm_sample.c smp_dchop) */
 }
 /* t's newest voice sounding on its slot: its timeline position (-1 none); read as it is (a frame's picture) */
 static int32_t slot_playhead(const track_t *t)
@@ -667,7 +670,7 @@ static uint32_t slot_hz(uint32_t k) { return usr_nz[k] ? (uint32_t)(((uint64_t)u
  * the current chop (EMPTY: an empty slot); right the slot's overview, the current chop highlighted, the playhead */
 static void graph_sample(const track_t *t)
 {
-    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, n = smp_slot_count(k), tl = slot_tl_len(k);
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, n = slot_nchops(k), tl = slot_tl_len(k);
     char b[16], nm[9], f[16];
     int32_t hl = slot_hl(t);
     b[0] = (char)('1' + k);
@@ -1103,7 +1106,7 @@ static void slot_trks(uint32_t k, char *b)
 static void slot_row(uint32_t k, int32_t y, int sel)
 {
     uint16_t pen = sel ? C_BG : C_INK, bg = sel ? C_INK : C_BG;
-    uint32_t n = smp_slot_count(k), tl = slot_tl_len(k);
+    uint32_t n = slot_nchops(k), tl = slot_tl_len(k);
     int32_t tw;
     char b[16], nm[9], f[16];
     if (sel)
@@ -1126,9 +1129,65 @@ static void slot_row(uint32_t k, int32_t y, int sel)
     if (n && tl && 228 - tw - 148 >= 8)
         draw_slot_wave(k, 148, y - 1, 228 - tw - 148 < 40 ? 228 - tw - 148 : 40, 12, -1, -1, pen, bg);
 }
+/* CHOP EDIT (Plan 2 R8; ui_input.c ced_input): the slot, the chop picked of its N, EDITED (not written yet); the
+ * slot's overview large, its cuts as ticks, the chop picked inverted, the audition's playhead; the keys' hint */
+static int32_t ced_playhead(uint32_t k) { return (uint32_t)TSEL->p[P_E4] == k ? slot_playhead(TSEL) : -1; }
+static void graph_ced(void)
+{
+    uint32_t k = (uint32_t)(ui.ced - 1u) & 3u, n = slot_nchops(k), l;
+    char b[24], nm[9], f[24];
+    cv_tab(2, 2, "CHOP EDIT", C_INK, C_BG);
+    b[0] = (char)('1' + k);
+    b[1] = ' ';
+    str_cpy(b + 2, slot_name(k, nm), sizeof b - 2u);
+    l = str_len(b);
+    str_cpy(b + l, "  CHOP ", sizeof b - l);
+    l = str_len(b);
+    b[l] = (char)('0' + (ui.ce_sel + 1u) / 10u);
+    b[l + 1u] = (char)('0' + (ui.ce_sel + 1u) % 10u);
+    b[l + 2u] = '/';
+    b[l + 3u] = (char)('0' + n / 10u);
+    b[l + 4u] = (char)('0' + n % 10u);
+    b[l + 5u] = 0;
+    md_fit(f, b, sizeof f, 180);
+    md_text(6, 22, &MD_F3, 2, f, C_INK);
+    if (usr_cuts[k].dirty)
+        md_text(234 - md_text_w(&MD_F3, 2, "EDITED"), 22, &MD_F3, 2, "EDITED", C_INK);
+    draw_slot_wave(k, 4, 36, 232, 58, (int32_t)ui.ce_sel, ced_playhead(k), C_INK, C_BG);
+    md_text(6, 100, &MD_F3, 2, "SAVE WRITE  HOLD EDIT REVERT", C_INK);
+}
+static uint32_t ced_sig(void)                         /* what graph_ced shows */
+{
+    uint32_t k = (uint32_t)(ui.ced - 1u) & 3u, tl = slot_tl_len(k);
+    int32_t ph = ced_playhead(k);
+    return (usr_cuts_gen * 31u + ui.ce_sel * 977u + usr_cuts[k].dirty * 7u + (slot_peaks(k) != 0) * 13u) * 16777619u ^
+           (ph >= 0 && tl ? (uint32_t)((uint64_t)(uint32_t)ph * 232u / tl) + 1u : 0u) * 2654435761u;
+}
+/* its knobs: START / END the chop's (seconds; the first chop's start, the last one's end do not move: dimmed), EQUAL
+ * N (OFF: no cuts), the audition LOOP */
+static void ced_columns(void)
+{
+    uint32_t k = (uint32_t)(ui.ced - 1u) & 3u, n = slot_nchops(k), s = 0, e = 0, hz = slot_hz(k);
+    char b[12];
+    chop_span(k, ui.ce_sel, &s, &e);
+    slot_secs(b, s, hz);
+    draw_column(0, "START", b, "", ui.ce_sel ? HOT(0u) : CV_DIM, -1);
+    slot_secs(b, e, hz);
+    draw_column(1, "END", b, "", ui.ce_sel + 1u < n ? HOT(1u) : CV_DIM, -1);
+    if (usr_cuts[k].n)
+        fmt_int(b, (int32_t)usr_cuts[k].n);
+    else
+        str_cpy(b, "OFF", sizeof b);
+    draw_column(2, "EQUAL", b, "", HOT(2u), -1);
+    draw_column(3, "LOOP", ui.ce_loop ? "ON" : "OFF", "", HOT(3u), -1);
+}
 static void graph_slots(void)
 {
     uint32_t i, dirty = slots_dirty();
+    if (ui.ced) {
+        graph_ced();
+        return;
+    }
     if (ui.slots) {
         cv_tab(2, 2, "SAMPLES", C_INK, C_BG);
         for (i = 0; i < SMP_USER_SLOTS; i++)
@@ -1804,6 +1863,8 @@ static uint32_t graph_signature(void)
         for (i = 0; i < SMP_USER_SLOTS; i++)
             h = (h ^ (slot_peaks(i) != 0) << i) * 16777619u;
         h ^= smp_user_gen * 0x9E3779B1u;
+        if (ui.ced)
+            h ^= ced_sig();
     }
     if (sample_page(pg))                              /* the SAMPLE page: the slot, its overview, the chop, playhead */
         h ^= sample_sig(t, SW_W);
@@ -2550,7 +2611,7 @@ static struct {
 } msgp;
 static uint32_t msg_slot_k(void)                     /* the message is a slot's with its row: slot k + 1, else 0 */
 {
-    return ui.msg_slot && smp_slot_count(ui.msg_slot - 1u) && slot_tl_len(ui.msg_slot - 1u) ? ui.msg_slot : 0u;
+    return ui.msg_slot && slot_nchops(ui.msg_slot - 1u) && slot_tl_len(ui.msg_slot - 1u) ? ui.msg_slot : 0u;
 }
 static int32_t msg_w(void)
 {
@@ -2846,6 +2907,10 @@ static void draw_columns(void)
     const page_t *pg = cur_page();
     if (ui.layer) {                                     /* PERFORM: the macros */
         perf_columns();
+        return;
+    }
+    if (ui.ced) {                                       /* CHOP EDIT: START END EQUAL LOOP */
+        ced_columns();
         return;
     }
     if (held_step_columns())                          /* a step held on a steps page: its PROB RATCH ACC NUDGE */

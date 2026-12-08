@@ -168,6 +168,7 @@ static void eds_info(uint32_t k)
     ed_b(v ? h->nz : 0u);
     ed_u35(v ? h->zone[0].n : 0u);
     ed_u35(v ? h->zone[0].rate : 0u);
+    ed_b(v ? usr_cuts[k].n : 0u);                   /* the device's cuts as they play now (0: the zones; Plan 2 R8) */
     ed_send();
 }
 
@@ -320,11 +321,54 @@ static void eds_clear(uint32_t k)
     ed_send();
 }
 
-/* the header sector rewritten with another name: its bytes 0..255 in usr_head, 256..4095 in st_buf (as project.c's
- * clamp), erased, the data part programmed, then the header (its magic last) */
+/* the header sector of slot k with its bytes [off, off + n) (n <= 256) replaced by p: read (bytes 0..255 in usr_head,
+ * 256..4095 in st_buf, as project.c's clamp), patched, erased, the data part programmed, then the header (its magic
+ * last); the slot silent meanwhile, scanned again after. RENAME's (the name) and CHOP EDIT's WRITE (the cuts:
+ * ui_input.c slot_cuts_write). The caller checks it may write (stopped, no upload into the slot); 0, else SAVE ERROR */
+static int eds_hdr_write(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n)
+{
+    uint32_t b = eds_base(k), i;
+    cue_cancel();
+    if (st_read(b, usr_head, sizeof usr_head) || st_read(b + 256u, st_buf, 0x1000u - 256u))
+        return -1;
+    for (i = 0; i < n && off + i < 512u; i++)
+        if (off + i < 256u)
+            usr_head[off + i] = p[i];
+        else
+            st_buf[off + i - 256u] = p[i];
+    eds_silence(k);                                 /* (its data in this sector is rewritten too) */
+    if (eds_erase(k, b)) {
+        eds_rescan(k);
+        return -1;
+    }
+    for (i = 0; i < 0x1000u - 256u; i += 256u) {    /* the data part (pages all 0xFF: nothing to program) */
+        uint32_t j, any = 0;
+        for (j = 0; j < 256u; j++)
+            any |= st_buf[i + j] ^ 0xFFu;
+        if (any && eds_prog(k, b + 256u + i, st_buf + i, 256u)) {
+            eds_rescan(k);
+            return -1;
+        }
+    }
+    i = (uint32_t)(eds_prog(k, b + 4u, usr_head + 4, 256u - 4u) || eds_prog(k, b, usr_head, 4u));
+    eds_rescan(k);
+    return i ? -1 : 0;
+}
+/* CHOP EDIT's WRITE (ui_input.c slot_cuts_hdr): refused (-1) while the editor uploads into the slot, restores or an
+ * update waits, as eds_can_write */
+static int eds_cuts_write(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n)
+{
+    if (k >= SMP_USER_SLOTS || !flash_ok || ed_restoring() || EDS_OTA_REQ() || (eds.on && eds.slot == k))
+        return -1;
+    return eds_hdr_write(k, off, p, n);
+}
+static int (*slot_cuts_hdr)(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n) = eds_cuts_write;   /* (declared
+                                                     * in ui_input.c: a build without this file writes no cuts) */
+
+/* RENAME: the header sector rewritten with another name (eds_hdr_write) */
 static void eds_rename(const uint8_t *a, uint32_t n)
 {
-    uint32_t k = a[0], len = n - 2u, i, b;
+    uint32_t k = a[0], len = n - 2u, i;
     char nm[9];
     if (k >= SMP_USER_SLOTS || a[n - 1u] || len < 1u || len > 8u)
         EDS_NO(ED_SMP_RENAME, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
@@ -338,29 +382,7 @@ static void eds_rename(const uint8_t *a, uint32_t n)
         return;
     if (!usr_nz[k] || (eds.on && eds.slot == k))
         EDS_NO(ED_SMP_RENAME, ED_E_REFUSED, ED_D_NOT_PRESENT, "NO DATA");
-    cue_cancel();
-    b = eds_base(k);
-    if (st_read(b, usr_head, sizeof usr_head) || st_read(b + 256u, st_buf, 0x1000u - 256u))
-        EDS_NO(ED_SMP_RENAME, ED_E_FLASH, ED_D_NONE, "SAVE ERROR");
-    for (i = 0; i < 8u; i++)
-        usr_head[8u + i] = (uint8_t)nm[i];
-    eds_silence(k);                                 /* (its data in this sector is rewritten too) */
-    if (eds_erase(k, b)) {
-        eds_rescan(k);
-        EDS_NO(ED_SMP_RENAME, ED_E_FLASH, ED_D_NONE, "SAVE ERROR");
-    }
-    for (i = 0; i < 0x1000u - 256u; i += 256u) {    /* the data part (pages all 0xFF: nothing to program) */
-        uint32_t j, any = 0;
-        for (j = 0; j < 256u; j++)
-            any |= st_buf[i + j] ^ 0xFFu;
-        if (any && eds_prog(k, b + 256u + i, st_buf + i, 256u)) {
-            eds_rescan(k);
-            EDS_NO(ED_SMP_RENAME, ED_E_FLASH, ED_D_NONE, "SAVE ERROR");
-        }
-    }
-    i = (uint32_t)(eds_prog(k, b + 4u, usr_head + 4, 256u - 4u) || eds_prog(k, b, usr_head, 4u));
-    eds_rescan(k);
-    if (i)
+    if (eds_hdr_write(k, 8u, (const uint8_t *)nm, 8u))
         EDS_NO(ED_SMP_RENAME, ED_E_FLASH, ED_D_NONE, "SAVE ERROR");
     ed_reply(ED_SMP_RENAME, ED_OK);
     ed_b(k);

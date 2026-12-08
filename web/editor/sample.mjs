@@ -204,6 +204,18 @@ export function parseHeader(h) {
   }
   return { ok: r32(h, 0) === MAGIC, version: r16(h, 4), nz, name: headerName(h), dataLen: r32(h, 16), crc: r32(h, 20), zones };
 }
+/** the cuts made on the FM-1 (CHOP EDIT; Plan 2 R8) in a slot's spare header bytes (480..511: N, flags, 15 x u16 cut,
+ * timeline x 65536): { n, cuts (N - 1 fractions of the timeline) }, or null (none: 0xFF, an upload's, or not valid) */
+export function parseCuts(b) {
+  const n = b?.[0], cuts = [];
+  if (!b || b.length < 32 || !(n >= 1 && n <= 16)) return null;
+  for (let i = 0; i + 1 < n; i++) {
+    const f = r16(b, 2 + 2 * i);
+    if (!f || (i && f <= cuts[i - 1] * 65536)) return null;
+    cuts.push(f / 65536);
+  }
+  return { n, cuts };
+}
 /** why the firmware would not play this header in a slot holding max data bytes (eng_sample.c smp_user_scan's checks),
  * or null */
 export function headerProblem(p, max) {

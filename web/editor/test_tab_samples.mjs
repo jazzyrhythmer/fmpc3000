@@ -17,7 +17,7 @@ import * as P from "./proto.mjs";
 import * as S from "./sample.mjs";
 import { createMockDevice, loadDeviceData } from "./mock_device.mjs";
 import { connect } from "./session.mjs";
-import { SamplesModel } from "./tab_samples.mjs";
+import { SamplesModel, cardHtml } from "./tab_samples.mjs";
 import * as T from "./sampset.mjs";
 
 const { CMD } = P;
@@ -237,6 +237,16 @@ export async function runSamplesTests(log = console.log) {
       await sm2.writeSet(2);
       const q = T.parseSet(hdr(2), dat(2));
       ok(q.plain && q.nz === 2 && q.slots[0].name === "LOW" && eqb(q.slots[1].data, d.subarray(1000, 3000)) && eqb(q.slots[0].data, d.subarray(0, 1000)), "laid out again: plain slots, each sample's bytes kept");
+      /* cuts made on the FM-1 (CHOP EDIT): shown on the card; writing the set from the page clears them */
+      ok(sm2.slots[2].cuts === 0 && !cardHtml(sm2, 2, false).includes("Cut on the FM-1"), "a set written from the page: no device cuts");
+      m2.smpProg(2, 480, Uint8Array.of(3, 0, 0x55, 0x55, 0xaa, 0xaa));
+      await sm2.refresh();
+      ok(sm2.slots[2].cuts === 3 && cardHtml(sm2, 2, false).includes("Cut on the FM-1 into 3 chops"), "cuts made on the FM-1: SMP_INFO cuts 3, the card says so");
+      sm2.renameSlot(2, 0, "lo");
+      await sm2.writeSet(2);
+      await sm2.refresh();
+      ok(sm2.slots[2].cuts === 0 && hdr(2).length && m2.smp.flash[2].subarray(480, 512).every((b) => b === 255)
+        && !cardHtml(sm2, 2, false).includes("Cut on the FM-1"), "the set written again from the page: the cuts gone (0xFF)");
     }
     /* chop */
     {

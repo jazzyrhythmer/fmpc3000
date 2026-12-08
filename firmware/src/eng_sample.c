@@ -70,6 +70,43 @@ static void slc_user_scan(uint32_t k, int valid);   /* eng_slice.c: SLICE's slic
 #define slc_user_scan(k, valid) ((void)0)
 #endif
 static uint32_t smp_user_gen;                       /* + 1 per slot scan (GRAIN: its seek index follows uploads) */
+/* the device's cuts (Plan 2 R8, dm_sample.c chop_span): the slot's zones joined in stored order are one timeline (a
+ * zone from off * 2, each its own stream from 0 / 0); N chops (1..16, 0: none, the chops are the zones), chop i from
+ * cut[i - 1] (0 for chop 0) to cut[i] (the timeline's end for the last), samples. Stored in the header's 32 spare bytes
+ * (480..511): N, flags, 15 x u16 cut (timeline x 65536, little-endian); N not 1..16 (0xFF: an upload's), cuts not
+ * increasing or past the end: none. p / x: the decoder's state at each chop's start (the main loop's, ok) */
+#define SMP_CUTS_OFF 480u
+typedef struct {
+    uint8_t n, ok, dirty, rsv;                      /* N; p / x hold; RAM differs from the header (CHOP EDIT) */
+    uint32_t cut[15];
+    int16_t p[16];
+    uint8_t x[16];
+} smp_cuts_t;
+#if defined(FELUCCA_BLE) && FELUCCA_BLE             /* (the Bluetooth build's .bss is full: as usr_seek, dm_sample.c) */
+static smp_cuts_t usr_cuts[SMP_USER_SLOTS] __attribute__((section(".ram_bss"), aligned(4)));
+#else
+static smp_cuts_t usr_cuts[SMP_USER_SLOTS];
+#endif
+static uint32_t usr_cuts_gen;                       /* + 1 per change of any slot's cuts (the screens' signature) */
+/* slot k's cuts from its header's spare bytes b (its nz zones just read) */
+static void smp_cuts_load(uint32_t k, const uint8_t *b, uint32_t nz)
+{
+    smp_cuts_t *c = &usr_cuts[k];
+    uint32_t i, tl = 0, prev = 0, n = b[0];
+    for (i = 0; i < nz; i++) {
+        uint32_t e = usr_zone[k][i].off * 2u + usr_zone[k][i].n;
+        tl = e > tl ? e : tl;
+    }
+    if (n < 1u || n > 16u)
+        return;
+    for (i = 0; i + 1u < n; i++) {
+        uint32_t f = b[2u + 2u * i] | (uint32_t)b[3u + 2u * i] << 8, pos = (uint32_t)(((uint64_t)tl * f) >> 16);
+        if (pos <= prev || pos >= tl)
+            return;
+        c->cut[i] = prev = pos;
+    }
+    c->n = (uint8_t)n;
+}
 
 /* (re)read slot k from flash: valid header -> zones usable; call after boot and after an upload
  * (main loop: SLICE scans the slot's audio here) */
@@ -80,6 +117,8 @@ __attribute__((noinline)) static void smp_user_scan(uint32_t k)
     uint32_t i;
     smp_user_gen++;
     usr_nz[k] = 0;
+    usr_cuts[k].n = usr_cuts[k].ok = usr_cuts[k].dirty = 0;
+    usr_cuts_gen++;
     slc_user_scan(k, 0);
     if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
         h->data_len > smp_user_size(k) - SMP_USER_DATA)
@@ -92,6 +131,7 @@ __attribute__((noinline)) static void smp_user_scan(uint32_t k)
             return;                                 /* zone outside the data or malformed: slot unusable */
     }
     usr_nz[k] = h->nz;
+    smp_cuts_load(k, (const uint8_t *)h + SMP_CUTS_OFF, h->nz);
     slc_user_scan(k, 1);
 }
 

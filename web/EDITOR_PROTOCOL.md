@@ -82,7 +82,7 @@ the command needs.
 | 18 | BACKUP_GET | BACKUP | obj u7, offset u14, seq u35 | obj u7, offset u14, len u14, data pack |
 | 19 | RESTORE | RESTORE | op u7, … (§2.6) | op u7, … (§2.6) |
 | 20 | TEXT | LIVE | scope u7, track u7, id u14, value v14 | as SET; nothing changes |
-| 21 | SMP_INFO | SAMPLES | slot u7 (0..3) | slot u7, valid u7, name str, len u35, crc u35, max u35, nz u7, n u35, rate u35 (§2.7) |
+| 21 | SMP_INFO | SAMPLES | slot u7 (0..3) | slot u7, valid u7, name str, len u35, crc u35, max u35, nz u7, n u35, rate u35, cuts u7 (§2.7) |
 | 22 | SMP_BEGIN | SAMPLES | slot u7, len u35, crc u35 | slot u7, max u35 |
 | 23 | SMP_DATA | SAMPLES | slot u7, offset u35, data pack | slot u7, offset u35, len u14 |
 | 24 | SMP_END | SAMPLES | slot u7, header pack (480 B) | slot u7, valid u7 |
@@ -319,6 +319,10 @@ projects, the variations or the lock banks.
   name (the header's 8 characters, trailing 0s dropped), len (data bytes), crc (the header's CRC-32 of the data), nz
   (zones), n (zone 1's samples) and rate (zone 1's rate, Hz / 44,100 × 65,536) are the header's); valid 0: empty
   (name "", len / crc / nz / n / rate 0). max = the data bytes the slot holds (the table). Slot > 3: rc 1 detail 45.
+  cuts (u7, last; firmware before it sends none: read as 0) = the chops cut on the device (CHOP EDIT: 1..16, the
+  slot's zones joined as one timeline and cut there), 0: none (the zones are the chops). The device keeps them in
+  the header block's spare bytes 480..511 (N, flags, 15 × u16 cut = timeline × 65,536, little-endian; 0xFF: none);
+  an upload leaves those 0xFF, so writing a slot clears its cuts.
 - **Upload: SMP_BEGIN → SMP_DATA … → SMP_END.** One at a time; the transport stopped throughout (the flash writes
   stall the audio).
   - **BEGIN** (allow 2 s): len = the data bytes (1..max; more: rc 2 detail 31 "TOO BIG", nothing changes), crc =

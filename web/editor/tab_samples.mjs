@@ -618,7 +618,7 @@ function setRows(m, k, lock) {
     <td class="n">${i + 1}</td><td class="nm">${esc(x.name)}</td><td class="dim">${secText(x.n / S.hzOfQ16(x.rate))}</td><td class="dim">${sizeText(T.slotBytes(x))}</td>
     <td class="acts"><button type="button" data-a="splay" title="Play (as the FM-1 plays it)"${lock ? " disabled" : ""}>Play</button><button type="button" data-a="sedit" title="Trim, normalize or resample it"${ro ? " disabled" : ""}>Edit</button><button type="button" data-a="sup" title="Move up"${ro || !i ? " disabled" : ""}>↑</button><button type="button" data-a="sdown" title="Move down"${ro || i === n - 1 ? " disabled" : ""}>↓</button><button type="button" data-a="sname" title="Rename"${ro ? " disabled" : ""}>Name</button><button type="button" data-a="sdel" title="Delete"${ro ? " disabled" : ""}>Del</button></td></tr>`).join("")}</tbody></table>`;
 }
-function cardHtml(m, k, lock) {
+export function cardHtml(m, k, lock) { // (exported for test_tab_samples)
   const x = m.slots[k], name = S.SLOT_NAMES[k], max = S.SLOT_MAX[k], set = m.sets[k];
   if (!x) return `<section class="page smp-card" data-slot="${k}"><h4>${name}</h4><div class="body"><p class="empty">…</p></div></section>`;
   const r = m.room(k), used = set ? r.used : x.valid ? x.len : 0, pct = Math.min(100, Math.round(100 * used / max)), count = set ? set.slots.length : x.valid ? x.nz : 0;
@@ -628,6 +628,7 @@ function cardHtml(m, k, lock) {
   return `<section class="page smp-card" data-slot="${k}">
     <h4>${name}${set && count ? ` · ${esc(set.slots.length === 1 ? set.slots[0].name : set.name)}` : x.valid && x.name ? ` · ${esc(x.name)}` : ""}${st}</h4>
     <div class="body">${count || dirty ? "" : '<p class="empty">No sample here.</p>'}${list}
+      ${x.valid && x.cuts ? `<p class="smp-note">Cut on the FM-1 into ${x.cuts} chop${x.cuts > 1 ? "s" : ""} (CHOP EDIT): CHOP 1 … ${x.cuts} play them. Writing ${name} from here clears those cuts (its samples play again).</p>` : ""}
       ${set && !set.plain ? `<p class="smp-note warn">Made elsewhere: ${set.nz} zones over ${set.slots.length} samples. Changing it lays it out again as plain samples, one key each.</p>` : ""}
       <p class="smp-used"><span class="bar${pct > 95 ? " full" : ""}"><i style="width:${pct}%"></i></span><br>${kib(used)} of ${kib(max)} · ${kib(r.free)} free · ${count} of ${T.MAX_SLOTS} samples</p>
       <div class="smp-acts">

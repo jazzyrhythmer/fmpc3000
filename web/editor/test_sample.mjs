@@ -264,6 +264,23 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
       && i.crc === P.crc32(enc.data) && i.nz === 1 && i.n === enc.n && i.rate === 32768 && i.max === S.SLOT_MAX[1], "END: the header written, the slot valid (SMP_INFO)");
     const back = readAll(1);
     ok(back && eqb(back, S.backupBytes(enc.header, enc.data)), "READ: the raw slot (header block, then the data) = what was sent");
+    /* the device's cuts (CHOP EDIT, Plan 2 R8): the header's spare bytes 480..511; an upload leaves them 0xFF */
+    ok(info(1).cuts === 0 && m.smp.flash[1].subarray(480, 512).every((b) => b === 255) && S.parseCuts(back.subarray(480, 512)) === null,
+      "an upload: the spare bytes 0xFF, SMP_INFO cuts 0");
+    const cb = new Uint8Array(32).fill(255);
+    cb.set([4, 0, 0x00, 0x40, 0x00, 0x80, 0x00, 0xc0]); // N 4, cuts at 1/4 2/4 3/4
+    const pc = S.parseCuts(cb);
+    ok(pc && pc.n === 4 && pc.cuts.join() === "0.25,0.5,0.75", "parseCuts: N 4 at 1/4 2/4 3/4");
+    ok([[17], [0], [3, 0, 0, 0x80, 0, 0x40], [3, 0, 0, 0, 0, 0x40]].every((x) => { const b = new Uint8Array(32).fill(255); b.set(x); return S.parseCuts(b) === null; })
+      && S.parseCuts(new Uint8Array(32).fill(255)) === null, "parseCuts: N 17, N 0, cuts out of order, a cut at 0, 0xFF: none");
+    m.smpProg(1, 480, cb); // as the FM-1's WRITE leaves them (the header sector only)
+    ok(info(1).cuts === 4 && info(1).valid === 1, "SMP_INFO: cuts 4 (made on the FM-1)");
+    const fr = P.encodeReply(CMD.SMP_INFO, 5, 0, info(1)), old = Uint8Array.of(...fr.subarray(0, fr.length - 2), 0xf7);
+    ok(P.decodeFrame(fr).cuts === 4 && P.decodeFrame(old).cuts === 0 && P.decodeFrame(old).rate === info(1).rate,
+      "SMP_INFO from firmware without cuts (no last byte): cuts 0, the rest read");
+    const re = upload(1, enc);
+    ok(re.rc === 0 && info(1).valid === 1 && info(1).cuts === 0 && m.smp.flash[1].subarray(480, 512).every((b) => b === 255),
+      "an upload over cuts made on the FM-1: they are gone (0xFF, cuts 0)");
     ok(m.smp.writes.every((w) => w.slot === 1 && w.off >= 0 && w.off + w.n <= S.SLOT_SIZE[1]) && m.smp.writes.at(-1).off === 0 && m.smp.writes.at(-1).n === 4
       && m.smp.writes.at(-2).off === 4, "the header written last, its magic last of all; every write inside SAMPLE2");
     const rp = q(CMD.SMP_READ, { slot: 1, offset: 0, crc: 1 });
@@ -314,7 +331,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
       && refusal(d(512), RC.STALE, DETAIL.ORDER) && d(256).rc === 0, "DATA: in order; the last piece again (a retry) answered when flash holds it; anything else OUT OF ORDER");
     ok(refusal(d(512, e.data.subarray(512, 700)), RC.BAD, DETAIL.LENGTH) && refusal(q(CMD.SMP_DATA, { slot: 1, offset: 512, data: e.data.subarray(512, 768) }), RC.BAD, DETAIL.NOT_RESTORING)
       && refusal(d(1 << 30), RC.STALE, DETAIL.ORDER), "DATA: a short piece (BAD LENGTH), another slot (NO UPLOAD), a far offset (OUT OF ORDER)");
-    const seq = 50, f = P.encodeRequest(CMD.SMP_DATA, seq, { slot: 0, offset: 512, data: e.data.subarray(512, 768) });
+    const seq = (m.seq + 50) % 127, f = P.encodeRequest(CMD.SMP_DATA, seq, { slot: 0, offset: 512, data: e.data.subarray(512, 768) });
     const a = m.feed(f)[0], nw = m.smp.writes.length, b = m.feed(f)[0];
     ok(eqb(a, b) && m.smp.writes.length === nw && P.decodeFrame(a).rc === 0, "the duplicate rule: a DATA retry with its seq gets the first reply, not written twice");
     m.play();

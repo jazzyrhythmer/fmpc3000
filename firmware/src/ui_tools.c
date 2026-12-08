@@ -249,13 +249,13 @@ static void tl_duplicate(void)
 }
 
 /* CHOPS (Plan 2 Task 3, spec 5.3): the selected track's slot's chops over its LEN as the loop had them: the slot's
- * timeline taken as LEN steps, chop i on the step nearest its start (slot_chop_bounds); starts not in order (chops
+ * timeline taken as LEN steps, chop i on the step nearest its start (chop_span); starts not in order (chops
  * reordered or dropped): chop i on step i. The steps inside LEN replaced (the others off, their locks gone, as a paste's
  * targets); no undo (the tools have none). An empty slot: EMPTY, nothing changed */
 static void tl_chops(void)
 {
     track_t *t = TSEL;
-    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, n = smp_slot_count(k), tl = slot_tl_len(k), len = tl_len(t), i, s,
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, n = slot_nchops(k), tl = slot_tl_len(k), len = tl_len(t), i, s,
              e, prev = 0, ord = 1;
     static const step_t off;
     step_t st;
@@ -266,7 +266,7 @@ static void tl_chops(void)
         return;
     }
     for (i = 0; i < n && ord; i++) {
-        ord = slot_chop_bounds(k, i, &s, &e) && (!i || s > prev);
+        ord = chop_span(k, i, &s, &e) && (!i || s > prev);
         prev = s;
     }
     for (s = 0; s < len; s++)
@@ -275,7 +275,7 @@ static void tl_chops(void)
     st.on = 1;
     for (i = 0; i < n; i++) {
         if (ord) {
-            (void)slot_chop_bounds(k, i, &s, &e);
+            (void)chop_span(k, i, &s, &e);
             s = (uint32_t)(((uint64_t)s * len + tl / 2u) / tl);
         } else {
             s = i;
@@ -383,7 +383,7 @@ static int tl_tool_ok(uint32_t key)
     if (key == TL_K_REPL || key == TL_K_MERGE || key == TL_K_FILL || key == TL_K_PSEL)
         return tl.cn != 0;
     if (key == TL_K_CHOPS)                              /* (the selected track's slot has chops) */
-        return smp_slot_count((uint32_t)TSEL->p[P_E4]) != 0;
+        return slot_nchops((uint32_t)TSEL->p[P_E4]) != 0;
     return 1;
 }
 static int tl_tool_act(uint32_t key)

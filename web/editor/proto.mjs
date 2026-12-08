@@ -169,7 +169,8 @@ export function unpack7(b) {
 export const packedSize = (n) => n + Math.ceil(n / 7);
 
 /* -------------------------------------------------------------------- schema --- */
-// A field: [name, type] or [name, type, n] (n of them: an array). Types: u7 u14 v14 u35 str pack, "state", "step",
+// A field: [name, type] or [name, type, n] (n of them: an array). Types: u7 u14 v14 u35 str pack, "opt7" (a u7 at a
+// reply's end, 0 when the frame has none), "state", "step",
 // ["list", item] (a u7 count, then the items; item: a type or a field list), or a field list (a struct).
 // A switch: { on: "op", cases: { 0: [...], 1: [...] } } (the op byte is the first field).
 const STATE = [["playing", "u7"], ["slot", "u7"], ["var", "u7"], ["qslot", "u7"], ["qvar", "u7"], ["sel", "u7"],
@@ -227,7 +228,7 @@ export const SCHEMA = {
   [CMD.TEXT]: { req: [...KNOB, ["value", "v14"]], rep: [...KNOB, ...VALUE] },
   /* the user sample slots (minor 3, §2.7): slot 0..3 = SAMPLE1..SAMPLE4; offsets and lengths in bytes */
   [CMD.SMP_INFO]: { req: [["slot", "u7"]], rep: [["slot", "u7"], ["valid", "u7"], ["name", "str"], ["len", "u35"], ["crc", "u35"],
-    ["max", "u35"], ["nz", "u7"], ["n", "u35"], ["rate", "u35"]] },
+    ["max", "u35"], ["nz", "u7"], ["n", "u35"], ["rate", "u35"], ["cuts", "opt7"]] },
   [CMD.SMP_BEGIN]: { req: [["slot", "u7"], ["len", "u35"], ["crc", "u35"]], rep: [["slot", "u7"], ["max", "u35"]] },
   [CMD.SMP_DATA]: { req: [["slot", "u7"], ["offset", "u35"], ["data", "pack"]], rep: [["slot", "u7"], ["offset", "u35"], ["len", "u14"]] },
   [CMD.SMP_END]: { req: [["slot", "u7"], ["header", "pack"]], rep: [["slot", "u7"], ["valid", "u7"]] },
@@ -253,6 +254,7 @@ function put(w, type, v, o) {
   } else if (Array.isArray(type)) putFields(w, type, v);
   else if (type === "state") putFields(w, STATE, v);
   else if (type === "step") putFields(w, STEP_F, v);
+  else if (type === "opt7") w.u7(v | 0);
   else w[type](v);
 }
 function putFields(w, fields, o) {
@@ -278,6 +280,7 @@ function get(r, type, o) {
   if (Array.isArray(type)) return getFields(r, type);
   if (type === "state") return getFields(r, STATE);
   if (type === "step") return getFields(r, STEP_F);
+  if (type === "opt7") return r.left() ? r.u7() : 0; // a u7 added at the end of a reply (older firmware: none, 0)
   return r[type]();
 }
 function getFields(r, fields) {

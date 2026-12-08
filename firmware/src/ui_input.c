@@ -572,7 +572,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     if ((d->fmt == F_SLOT || d->fmt == F_LSLOT) && pg->scope == SC_TRACK) {   /* SLOT: its set's samples 1..N (a KEY
                                                                                 * note from before SLOT: from its own) */
         int32_t i = smp_slot_of((uint32_t)TSEL->p[d->fmt == F_SLOT ? P_E4 : P_LSET], *vp),
-                n = (int32_t)smp_slot_count((uint32_t)TSEL->p[d->fmt == F_SLOT ? P_E4 : P_LSET]);
+                n = (int32_t)slot_nchops((uint32_t)TSEL->p[d->fmt == F_SLOT ? P_E4 : P_LSET]);
         v = SMP_SLOT_V(clamp((i < 0 ? 0 : i) + steps, 0, n > 0 ? n - 1 : 0));   /* (no acceleration: <= 16) */
     }
     if (pg->scope == SC_TRACK && id == P_RMODEL && v != *vp) {   /* a capped model full: the next one (or why not) */
@@ -869,7 +869,7 @@ static int step_chop_turn(int32_t d)
 static void slot_say(uint32_t k)                       /* "2 BASS  8 CHOPS", "4 EMPTY" (draw_msg adds its row) */
 {
     char m[24], nm[9];
-    uint32_t n = smp_slot_count(k), l;
+    uint32_t n = slot_nchops(k), l;
     m[0] = (char)('1' + k);
     m[1] = ' ';
     m[2] = 0;
@@ -897,12 +897,39 @@ static void slot_set(uint32_t k)                       /* the selected track on 
         smp_set_moved(t, P_E4);                     /* (smp_conv.c: SLOT kept inside the set's samples) */
         fm1_irq_on();
         motion_capture(t, P_E4);
-        if (smp_slot_count(k))
+        if (slot_nchops(k))
             slot_preview(slot_cur_nt(t));
     }
     slot_say(k);
 }
 static void slot_step(int32_t d) { slot_set((uint32_t)clamp(TSEL->p[P_E4] + d, 0, SMP_USER_SLOTS - 1)); }
+
+/* CHOP EDIT's WRITE (Plan 2 R8): slot k's cuts as they are in RAM (none: 0xFF) into its header's spare bytes, through
+ * editor_sample.c eds_cuts_write (eds_hdr_write: the header sector's read-modify-write; a build without the editor
+ * writes none). 0 written (the slot scanned again: the cuts read back), -2 playing (STOP FIRST), -1 not written */
+static int (*slot_cuts_hdr)(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n);
+static int slot_cuts_write(uint32_t k)
+{
+    const smp_cuts_t *c = &usr_cuts[k & 3u];
+    uint8_t b[32];
+    uint32_t i, f, tl = slot_tl_len(k & 3u);
+    if (transport_busy() || chain_busy())
+        return -2;
+    if (k >= SMP_USER_SLOTS || !usr_nz[k] || !tl || !slot_cuts_hdr)
+        return -1;
+    memset(b, 0xFF, sizeof b);
+    if (c->n) {
+        b[0] = c->n;
+        b[1] = 0;                                   /* (flags: none yet) */
+        for (i = 0; i + 1u < c->n; i++) {
+            f = (uint32_t)((((uint64_t)c->cut[i] << 16) + tl / 2u) / tl);
+            f = f < 1u ? 1u : f > 65535u ? 65535u : f;
+            b[2u + 2u * i] = (uint8_t)f;
+            b[3u + 2u * i] = (uint8_t)(f >> 8);
+        }
+    }
+    return slot_cuts_hdr(k, SMP_CUTS_OFF, b, sizeof b) ? -1 : 0;
+}
 
 static int slots_dead(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.tools; }
 static int slots_plain(void) { return ui.ml.on || ui.srec || ui.layer || ui.fx_t0 || ui.cue_map; }
@@ -915,8 +942,10 @@ static void slots_keys(uint32_t hits)                  /* white key n: slot n (1
 {
     uint32_t key, n, j = 0;
     for (n = 0; n < SMP_USER_SLOTS; n++)
-        if ((hits >> STEP_KEY[n]) & 1u)
+        if ((hits >> STEP_KEY[n]) & 1u) {
             slot_set(n);
+            ui.ce_pick = 1;                             /* (EDIT again after the list: CHOP EDIT) */
+        }
     for (key = 0; key < 27u; key++) {
         for (n = 0; n < 16u && STEP_KEY[n] != key; n++)
             ;
@@ -926,6 +955,146 @@ static void slots_keys(uint32_t hits)                  /* white key n: slot n (1
             slot_preview((int32_t)j);
         j++;
     }
+}
+/* ---- CHOP EDIT (Plan 2 R8): the SLOTS list let go after a white key picked a slot, EDIT pressed again within
+ * CE_ARM_MS: that slot's chops on the whole graph band (ui_draw.c graph_ced), the panel the screen's until EDIT is
+ * tapped (out: the edits stay in RAM) or held CE_HOLD_MS (REVERT: the cuts as written). Every key is the screen's
+ * (seq.c MUTE_LATCH): a black key picks chop 1..11, SELECT any, each auditioned on the selected track (seq.c prev_req
+ * 2: PLAY CHOP's chop, its knobs as they are). K1 START moves the chop's start (the cut before it), K2 END its end
+ * (the cut after it), a click 1/1024 of the timeline; K3 EQUAL N 1..16 (below 1: OFF, the uploaded samples' chops
+ * again); K4 the audition LOOP (again each time it ends). SAVE writes the cuts into the slot's header (stopped only:
+ * STOP FIRST), PLAY plays / stops; the rest does nothing here */
+static void play_press(void);
+#define CE_ARM_MS 1000u
+#define CE_HOLD_MS 600u
+static int ced_hears(uint32_t k)                       /* the selected track can audition slot k */
+{
+    return (uint32_t)TSEL->p[P_MODEL] % NMODELS == DM_SMPL && (uint32_t)TSEL->p[P_E4] == k;
+}
+static void ced_audition(void)
+{
+    if (ui.ced && ced_hears(ui.ced - 1u)) {
+        prev_nt = (int8_t)ui.ce_sel;
+        prev_req = 2;
+    }
+}
+static void ced_open(uint32_t now)
+{
+    uint32_t k = (uint32_t)TSEL->p[P_E4], n = k < SMP_USER_SLOTS ? slot_nchops(k) : 0u;
+    int32_t hl;
+    ui.ce_arm = 0;
+    if (!n || !slot_tl_len(k)) {
+        slot_say(k & 3u);                               /* (EMPTY) */
+        return;
+    }
+    hl = slot_hl(TSEL);
+    ui.ced = (uint8_t)(k + 1u);
+    ui.ce_sel = (uint8_t)(hl < 0 ? 0 : (uint32_t)hl >= n ? n - 1u : (uint32_t)hl);
+    ui.ce_loop = 0;
+    ui.ce_t0 = (now & ~15u) | 3u;                       /* (the press that opened it: its release is no tap) */
+    ui.ce_home = ui.home;
+    ui.home = 0;                                        /* (the whole graph band; HOME again after) */
+    ui.slots = 2;
+    ui.msg_t = 0;                                       /* (the slot's popup: off the graph) */
+    ui.force = 1;
+    mute_mask |= MUTE_LATCH;
+    grid_drop_holds();
+}
+static void ced_close(void)
+{
+    ui.ced = 0;
+    ui.slots = 0;
+    ui.ce_loop = 0;
+    ui.ce_t0 = 0;
+    ui.edit_t0 = 0;
+    ui.home = ui.ce_home;
+    ui.force = 1;
+    mute_mask &= ~MUTE_LATCH;
+}
+static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the panel */
+{
+    uint32_t k = ui.ced - 1u, bit = 1u << panel.btn[B_EDIT], hits = 0, n, key, i, j, tl;
+    int32_t s, v;
+    if (!ui.ced)
+        return 0;
+    if (k >= SMP_USER_SLOTS || !slot_nchops(k) || slots_dead() || slots_plain()) {   /* (the slot emptied: an upload) */
+        ced_close();
+        return 0;
+    }
+    if (kb_mute_hit) {
+        fm1_irq_off();
+        hits = kb_mute_hit;
+        kb_mute_hit = 0;
+        fm1_irq_on();
+    }
+    if (fm1_in.buttons & bit) {                         /* EDIT: a tap out, a hold REVERT */
+        if (!ui.ce_t0)
+            ui.ce_t0 = (now & ~15u) | 1u;
+        else if (!(ui.ce_t0 & 2u) && now - (ui.ce_t0 & ~15u) >= CE_HOLD_MS * 1000u * FM1_TICKS_PER_US) {
+            ui.ce_t0 |= 2u;
+            slot_cuts_revert(k);
+            ui_message("REVERTED");
+        }
+    } else if (ui.ce_t0) {
+        j = !(ui.ce_t0 & 2u);
+        ui.ce_t0 = 0;
+        if (j) {
+            ced_close();
+            enc_drop();
+            return 1;
+        }
+    }
+    n = slot_nchops(k);
+    if (ui.ce_sel >= n)
+        ui.ce_sel = (uint8_t)(n - 1u);
+    for (key = 0, j = 0; key < 27u; key++) {            /* the j-th black key: chop j */
+        for (i = 0; i < 16u && STEP_KEY[i] != key; i++)
+            ;
+        if (i < 16u)
+            continue;
+        if (((hits >> key) & 1u) && j < n) {
+            ui.ce_sel = (uint8_t)j;
+            ced_audition();
+        }
+        j++;
+    }
+    if ((s = panel_enc(EN_SELECT)) != 0) {
+        v = clamp((int32_t)ui.ce_sel + s, 0, (int32_t)n - 1);
+        if (v != (int32_t)ui.ce_sel) {
+            ui.ce_sel = (uint8_t)v;
+            ced_audition();
+        }
+    }
+    tl = slot_tl_len(k);
+    for (i = 0; i < 2u; i++)                            /* K1 START: the cut before the chop; K2 END: the one after */
+        if ((s = panel_enc(EN_K1 + i)) != 0 && ui.ce_sel + i >= 1u && ui.ce_sel + i < n)
+            slot_cut_move(k, ui.ce_sel + i, accel(EN_K1 + i, s, 1024) * (int32_t)(tl >= 2048u ? tl / 1024u : 2u));
+    if ((s = panel_enc(EN_K1 + 2u)) != 0) {             /* K3 EQUAL N (from the chops it has; below 1: OFF) */
+        v = usr_cuts[k].n ? clamp((int32_t)usr_cuts[k].n + s, 0, 16) : clamp((int32_t)n + s, 1, 16);
+        if (v == 0)
+            slot_cuts_clear(k);
+        else if (v != (int32_t)usr_cuts[k].n && slot_cuts_equal(k, (uint32_t)v))
+            ui_message("TOO SHORT");
+    }
+    if ((s = panel_enc(EN_K1 + 3u)) != 0 && (s > 0) != ui.ce_loop) {   /* K4 LOOP */
+        ui.ce_loop = s > 0;
+        if (ui.ce_loop)
+            ced_audition();
+    }
+    if (ui.ce_loop && !prev_req && slot_playhead(TSEL) < 0)
+        ced_audition();                                 /* (the audition ended: again) */
+    if ((pressed >> panel.btn[B_SAVE]) & 1u) {         /* SAVE: WRITE */
+        int r = slot_cuts_write(k);
+        ui_message(r == -2 ? "STOP FIRST" : r ? "WRITE FAILED" : "CHOPS WRITTEN");
+    }
+    if ((pressed >> panel.btn[B_PLAY]) & 1u)
+        play_press();
+    if (ui.home_t0)
+        ui.home_t0 |= 2u;
+    if (ui.rec_t0)
+        ui.rec_t0 |= 2u;
+    enc_drop();
+    return 1;
 }
 static void slots_input(uint32_t now, uint32_t notes)
 {
@@ -938,6 +1107,14 @@ static void slots_input(uint32_t now, uint32_t notes)
     }
     if (fm1_in.buttons & bit) {
         if (!*t0) {
+            if (ui.ce_arm && now - (ui.ce_arm & ~15u) < CE_ARM_MS * 1000u * FM1_TICKS_PER_US && !slots_dead() &&
+                !slots_plain()) {
+                ced_open(now);                          /* EDIT again: CHOP EDIT */
+                if (ui.ced)
+                    return;
+            }
+            ui.ce_arm = 0;
+            ui.ce_pick = 0;
             *t0 = (now & ~15u) | TL_DOWN;
             if (slots_dead())
                 *t0 |= TL_DEAD;
@@ -955,6 +1132,9 @@ static void slots_input(uint32_t now, uint32_t notes)
     } else if (*t0) {
         if (!(*t0 & (TL_OPEN | TL_DEAD | TL_PLAIN)) && !slots_dead())
             open_family(cur_fam() == FAM_LAY ? FAM_LAY : FAM_SND);   /* a tap: SOUND (in the layer: its pages) */
+        ui.ce_arm = (*t0 & TL_OPEN) && ui.ce_pick ? (now & ~15u) | 1u : 0u;   /* (a slot picked: EDIT again opens
+                                                         * CHOP EDIT, ced_open) */
+        ui.ce_pick = 0;
         *t0 = 0;
         if (ui.slots)
             ui.force = 1;                           /* the page back whole (HOME's scope, TRACKS' rows ..) */
@@ -1301,16 +1481,18 @@ static void env_poll(uint32_t now, uint32_t pressed)
 static void keys_chop_say(void)
 {
     static uint8_t said;
-    uint32_t n = keys_chop_n, c = keys_chop;
+    uint32_t n = keys_chop_n, c = keys_chop, k = (uint32_t)TSEL->p[P_E4] % SMP_NALL, all = slot_nchops(k);
     char b[16];
     if (n == said)
         return;
     said = (uint8_t)n;
+    if (usr_cuts[k].n && c > all)
+        c = all;                                        /* (cuts made on the device: a chop past N plays chop N) */
     str_cpy(b, "CHOP ", sizeof b);
     fmt_int(b + 5, (int32_t)c);
     n = str_len(b);
     b[n] = '/';
-    fmt_int(b + n + 1u, (int32_t)smp_slot_count((uint32_t)TSEL->p[P_E4]));
+    fmt_int(b + n + 1u, (int32_t)all);
     ui_message(b);
 }
 /* the selected track's current chop moved (KEYS, a MIDI note, a step-hold SELECT, a slot preview; the same chop again
@@ -1346,6 +1528,8 @@ static void ui_input(void)
 #if USB8_OK
     usb_mode_service();                                 /* MENU > USB AUDIO: the reconnect, once the menu closed */
 #endif
+    if (ced_input(now, pressed))                        /* CHOP EDIT owns the panel (Plan 2 R8) */
+        return;
     acc_oct_poll();                                     /* OCT+ let go on the steps: the next bank (item 1) */
     env_poll(now, pressed);                             /* ENV: STEPS / TRACKS */
 #if FELUCCA_BLE

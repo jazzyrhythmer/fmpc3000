@@ -30,6 +30,7 @@
 #define TL_K_PSEL 17u               /* A#4 PASTE SEL: then a step */
 #define TL_K_DUP 20u                /* C#5 DUPLICATE */
 #define TL_K_CLEAR 22u              /* D#5 CLEAR: "CLEAR TRACK n?", as REC held on a SEQ page */
+#define TL_K_CHOPS 25u              /* F#5 CHOPS: the slot's chops laid over LEN (Plan 2 Task 3) */
 typedef struct {
     step_t st;                      /* the step buffer (COPY STEP) */
     uint8_t st_ok, st_n, st_from;   /* .. holds a step; its locks; the step it came from */
@@ -247,10 +248,51 @@ static void tl_duplicate(void)
     tl.full = 0;
 }
 
+/* CHOPS (Plan 2 Task 3, spec 5.3): the selected track's slot's chops over its LEN as the loop had them: the slot's
+ * timeline taken as LEN steps, chop i on the step nearest its start (slot_chop_bounds); starts not in order (chops
+ * reordered or dropped): chop i on step i. The steps inside LEN replaced (the others off, their locks gone, as a paste's
+ * targets); no undo (the tools have none). An empty slot: EMPTY, nothing changed */
+static void tl_chops(void)
+{
+    track_t *t = TSEL;
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, n = smp_slot_count(k), tl = slot_tl_len(k), len = tl_len(t), i, s,
+             e, prev = 0, ord = 1;
+    static const step_t off;
+    step_t st;
+    if (song_lock())
+        return;
+    if (!n || !tl) {
+        ui_message("EMPTY");
+        return;
+    }
+    for (i = 0; i < n && ord; i++) {
+        ord = slot_chop_bounds(k, i, &s, &e) && (!i || s > prev);
+        prev = s;
+    }
+    for (s = 0; s < len; s++)
+        tl_step_in(song.sel, s, &off);
+    memset(&st, 0, sizeof st);
+    st.on = 1;
+    for (i = 0; i < n; i++) {
+        if (ord) {
+            (void)slot_chop_bounds(k, i, &s, &e);
+            s = (uint32_t)(((uint64_t)s * len + tl / 2u) / tl);
+        } else {
+            s = i;
+        }
+        if (s >= len)
+            continue;
+        st.nt = (int8_t)i;
+        t->step[s] = st;
+    }
+    tl_say("CHOPS ", 0, (n < len ? n : len) - 1u);
+}
+
 /* the keys the ISR gave the screen: the tools first, then the white keys (a step: COPY STEP / PASTE STEP held, or
  * PASTE SEL armed) */
 static void tl_close(void);
-#define TL_EDITS (1u << TL_K_REPL | 1u << TL_K_MERGE | 1u << TL_K_FILL | 1u << TL_K_DUP | 1u << TL_K_CLEAR)
+#define TL_EDITS (1u << TL_K_REPL | 1u << TL_K_MERGE | 1u << TL_K_FILL | 1u << TL_K_DUP | 1u << TL_K_CLEAR | \
+                  1u << TL_K_CHOPS)
 /* the keys: a web editor restore running (RESTORING, ui_locked), the tools that edit (the pastes, DUPLICATE, CLEAR)
  * are refused with its message; the copies still work (the buffers only) */
 static void tl_keys(uint32_t hits)
@@ -298,6 +340,8 @@ static void tl_keys(uint32_t hits)
     }
     if ((hits >> TL_K_DUP) & 1u)
         tl_duplicate();
+    if ((hits >> TL_K_CHOPS) & 1u)
+        tl_chops();
     if (((hits >> TL_K_CLEAR) & 1u) && !song_lock()) {   /* the dialog in the screen's place (ui_input.c: REC held) */
         ui.confirm = 1;
         ui.confirm_trk = song.sel;
@@ -338,6 +382,8 @@ static int tl_tool_ok(uint32_t key)
         return tl.st_ok != 0;
     if (key == TL_K_REPL || key == TL_K_MERGE || key == TL_K_FILL || key == TL_K_PSEL)
         return tl.cn != 0;
+    if (key == TL_K_CHOPS)                              /* (the selected track's slot has chops) */
+        return smp_slot_count((uint32_t)TSEL->p[P_E4]) != 0;
     return 1;
 }
 static int tl_tool_act(uint32_t key)
@@ -434,8 +480,8 @@ static void tools_panel(uint32_t pressed)
  * selection), the tools lit where they can act (the pastes with something copied), the one held or armed blinking */
 static void tools_leds(uint8_t *nl)
 {
-    static const uint8_t TK[10] = {TL_K_CPSTEP, TL_K_PSTEP, TL_K_CPPAGE, TL_K_REPL, TL_K_MERGE, TL_K_FILL, TL_K_CPSEL,
-                                   TL_K_PSEL, TL_K_DUP, TL_K_CLEAR};
+    static const uint8_t TK[11] = {TL_K_CPSTEP, TL_K_PSTEP, TL_K_CPPAGE, TL_K_REPL, TL_K_MERGE, TL_K_FILL, TL_K_CPSEL,
+                                   TL_K_PSEL, TL_K_DUP, TL_K_CLEAR, TL_K_CHOPS};
     const track_t *t = TSEL;
     uint32_t k, len = tl_len(t), blink = (fm1_ticks() / (250u * 1000u * FM1_TICKS_PER_US)) & 1u;
     for (k = 0; k < 16u; k++) {
@@ -445,7 +491,7 @@ static void tools_leds(uint8_t *nl)
             on = !on;
         led_put(nl, 14u + STEP_KEY[k], on);
     }
-    for (k = 0; k < 10u; k++) {
+    for (k = 0; k < 11u; k++) {
         uint32_t key = TK[k];
         led_put(nl, 14u + key, tl_tool_act(key) ? (int)blink : tl_tool_ok(key));
     }
@@ -462,11 +508,11 @@ static void tools_leds(uint8_t *nl)
 static void tl_text_r(int32_t xr, int32_t y, const char *s, uint16_t c) { md_text(xr - md_text_w(&MD_F3, 2, s), y, &MD_F3, 2, s, c); }
 static void draw_tools(void)
 {
-    static const struct { uint8_t key; const char *note, *name; } TOOL[10] = {
+    static const struct { uint8_t key; const char *note, *name; } TOOL[11] = {
         {TL_K_CPSTEP, "F#3", "COPY STEP"}, {TL_K_PSTEP, "G#3", "PASTE STEP"}, {TL_K_CPPAGE, "A#3", "COPY PAGE"},
         {TL_K_REPL, "C#4", "REPLACE"}, {TL_K_MERGE, "D#4", "MERGE"}, {TL_K_FILL, "F#4", "FILL"},
         {TL_K_CPSEL, "G#4", "COPY SEL"}, {TL_K_PSEL, "A#4", "PASTE SEL"}, {TL_K_DUP, "C#5", "DUPLICATE"},
-        {TL_K_CLEAR, "D#5", "CLEAR"},
+        {TL_K_CLEAR, "D#5", "CLEAR"}, {TL_K_CHOPS, "F#5", "CHOPS"},
     };
     const track_t *t = TSEL;
     uint32_t k, len = tl_len(t), a = ui.bank * 16u, lkm = lk_step_mask(&mo.b, song.sel, a), sig, ph = NSTEP;
@@ -480,6 +526,7 @@ static void draw_tools(void)
                   (uint32_t)tl.c0 << 24)) * 16777619u;
     sig = (sig ^ (tl.lkn | (uint32_t)tl.st_n << 9 | (uint32_t)tl.st_from << 26 | ph << 16 | (fm1_in.notes & 0x2A52Au) << 7)) * 16777619u;
     sig = (sig ^ (ui.msg_t ? str_hash(7u, ui.msg) : 0u)) * 16777619u;
+    sig = (sig ^ (uint32_t)tl_tool_ok(TL_K_CHOPS)) * 16777619u;
     if (ui.force) {                                 /* the ground over the two canvases (y 16..21), the frame's foot */
         lcd_fill(1, H_HEAD, 238, TL_Y - H_HEAD, C_BG);
         lcd_fill(0, H_HEAD, 1, TL_Y - H_HEAD, C_INK);
@@ -557,9 +604,10 @@ static void draw_tools(void)
     cv_rect(0, 0, 1, (int32_t)TL_H2, C_INK);
     cv_rect(239, 0, 1, (int32_t)TL_H2, C_INK);
     cv_hdot(1, 238, 0, C_INK);
-    for (k = 0; k < 10u; k++) {                     /* the tools: two columns, five rows */
+    for (k = 0; k < 11u; k++) {                     /* the tools: two columns, six rows (the copies and pastes,
+                                                     * then the rest) */
         uint32_t key = TOOL[k].key;
-        int32_t x = k < 5u ? 5 : 125, y = 4 + (int32_t)(k % 5u) * 12, xe;
+        int32_t x = k < 6u ? 5 : 125, y = 1 + (int32_t)(k % 6u) * 11, xe;
         uint16_t pen = tl_tool_act(key) ? C_BG : C_INK;
         xe = md_text(x, y, &MD_F3, 2, TOOL[k].note, C_INK) + 5;   /* (the key, then its tool) */
         if (pen == C_BG)
@@ -568,7 +616,7 @@ static void draw_tools(void)
         if (!tl_tool_ok(key))
             cv_dither(x, y, xe + md_text_w(&MD_F3, 2, TOOL[k].name) - x, 10, C_BG);
     }
-    cv_hdot(1, 238, 64, C_INK);
+    cv_hdot(1, 238, 68, C_INK);
     if (ui.msg_t) {                                 /* the last message (over the clipboard's line) */
         str_cpy(b, ui.msg, sizeof b);
     } else if (tl.cn) {                             /* the clipboard: where it came from, its locks */
@@ -581,7 +629,7 @@ static void draw_tools(void)
         fmt_int(b + str_len(b), (int32_t)tl.lkn);
         str_cpy(b + str_len(b), tl.lkn == 1u ? " LOCK" : " LOCKS", sizeof b - str_len(b));
     }
-    md_text(5, 68, &MD_F3, 2, b, C_INK);
+    md_text(5, 71, &MD_F3, 2, b, C_INK);
     if (tl.st_ok) {                                 /* the step buffer */
         tl_range(b, "STEP ", tl.st_from, tl.st_from);
         if (tl.st_n) {
@@ -592,7 +640,7 @@ static void draw_tools(void)
     } else {
         str_cpy(b, "STEP EMPTY", sizeof b);
     }
-    md_text(5, 80, &MD_F3, 2, b, C_INK);
-    tl_text_r(234, 80, "OCT BANK", C_INK);         /* (OCT- / OCT+: the bank; the tenth tool slot is CLEAR's) */
+    md_text(5, 83, &MD_F3, 2, b, C_INK);
+    tl_text_r(234, 83, "OCT BANK", C_INK);         /* (OCT- / OCT+: the bank) */
     cv_blit(0, TL_Y2);
 }

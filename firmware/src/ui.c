@@ -77,6 +77,7 @@ static struct {
     uint8_t force;               /* full redraw pending */
     uint8_t msg_t;               /* transient message frames */
     uint8_t bpm_t;
+    uint8_t chop_t;              /* the footer's CHOP:05 after the current chop moved (ui_input.c chop_seen), frames */
     uint8_t arm, arm_t;          /* destructive action armed: param id, frames left to confirm */
     uint32_t rec_t0;             /* REC press time (btn_hold) */
     uint8_t rec_all, rec_keep;   /* REC ALL (a REC tap off TRACKS, ui_input.c rec_tap): on; the arm mask before it (back
@@ -404,9 +405,12 @@ static void bank_fix(void)                             /* LEN shortened (knob, p
         bank_set((int32_t)bank_count() - 1);
 }
 
-/* the NOTE of a step the grid keys turn on (spec §2, user 2026-10-10): C4 (a step is transposed only by KEYS record or
- * step record's NOTE) */
-static int8_t new_step_nt(const track_t *t) { (void)t; return 0; }
+/* a SAMPLE track on PLAY CHOP: a step's NOTE is its chop ((NOTE - C4) & 15, dm_sample.c smpl_chop) */
+static int chop_track(const track_t *t) { return (uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL && t->p[P_SPLAY] == 1; }
+/* the NOTE of a step the grid keys turn on: PLAY CHOP the current chop (Plan 2 Task 3, spec 5.3: paint with it; key_nt:
+ * the last KEYS, MIDI note, step-hold SELECT or slot preview played, C4 after a clear or a load); else C4 (spec §2, user
+ * 2026-10-10: a note is set only by KEYS record or step record's NOTE) */
+static int8_t new_step_nt(const track_t *t) { return chop_track(t) ? t->key_nt : 0; }
 
 /* a step key down this long is a hold, not a tap (owner 2026-10-23: holding a step is for editing it, never toggles
  * it). 0.3 s: a deliberate tap on these keys is well under it (~0.1 s down), a hold to edit is felt as one past it,
@@ -448,7 +452,7 @@ static void step_hold_on(uint32_t k)
         return;
     s = &TSEL->step[ui.step_si[k]];
     if (!s->on) {
-        s->nt = new_step_nt(TSEL);                    /* spec §2: C4 */
+        s->nt = new_step_nt(TSEL);                    /* the current chop (Task 3) */
         s->on = 1;
         s->acc = 0;
         s->tie = 0;                                   /* a TIE step turned on plays (step_fire reads TIE first) */
@@ -470,7 +474,7 @@ static void step_tap(uint32_t k)
         s->on = 1;
         s->acc = 0;
         s->tie = 0;                                   /* a TIE step turned on plays (step_fire reads TIE first) */
-        s->nt = new_step_nt(TSEL);                    /* spec §2: C4 */
+        s->nt = new_step_nt(TSEL);                    /* the current chop (Task 3) */
     }
 }
 

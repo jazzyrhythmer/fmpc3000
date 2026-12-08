@@ -499,13 +499,14 @@ static int learn_note(uint32_t n, uint32_t on);
 static void learn_block(void);
 
 /* ROUT SEL / TRACK: a hit of t at velocity vel, note nt from C4 (as the KEYS play a drum); an armed track keeps the
- * note on the step it records */
+ * note on the step it records; the note is the track's current one (key_nt: PLAY CHOP's chop, a tapped step's) */
 static __attribute__((noinline)) void midi_play(track_t *t, uint32_t vel, int32_t nt)
 {
     nt = clamp(nt, NT_MIN, NT_MAX);
     if (((song.rec >> trk_index(t)) & 1u) && song.playing && !t->p[P_SRC] && !REC_LOCKED())
         t->step[rec_hit(t, vel) % NSTEP].nt = (int8_t)nt;
     drum_play(t, vel, nt);
+    t->key_nt = (int8_t)nt;
 }
 
 static void midi_block(void)

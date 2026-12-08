@@ -830,6 +830,39 @@ static void slot_preview(int32_t nt)
     prev_req = 1;
 }
 static int32_t slot_cur_nt(const track_t *t) { return t->p[P_SPLAY] == 1 ? (int32_t)((uint32_t)(int32_t)t->key_nt & 15u) : t->key_nt; }
+/* Plan 2 Task 3 (spec 5.3): SELECT turned with steps held on the grid: each held step's chop (PLAY CHOP: 0 .. the
+ * slot's chops - 1) or note (else semitones, NT_MIN .. NT_MAX) by d, an off one turned on first (step_hold_on: the
+ * current chop); the held key's step previewed, its chop the track's current one (key_nt). An edit: their release
+ * toggles nothing. 0: no step held (SELECT turns the pages); a restore, a Grids track, a song: held, nothing edited */
+static int step_chop_turn(int32_t d)
+{
+    track_t *t = TSEL;
+    uint32_t k, len = (uint32_t)t->p[P_SLEN], n = 0;
+    int32_t top = chop_track(t) ? (int32_t)smp_slot_count((uint32_t)t->p[P_E4]) - 1 : NT_MAX, nt = 0, v;
+    for (k = 0; k < 16u; k++)
+        n += ui.step_t0[k] && ui.step_si[k] < len;
+    if (!n)
+        return 0;
+    for (k = 0; k < 16u; k++)                          /* edited: no key down is a tap any more */
+        if (ui.step_t0[k])
+            ui.step_t0[k] |= 2u;
+    if (view_src(t) || ui_locked() || chain_busy())
+        return 1;
+    for (n = 0, k = 0; k < 16u; k++) {                /* (n: the key pressed last edited) */
+        step_t *s = &t->step[ui.step_si[k] % NSTEP];
+        if (!ui.step_t0[k] || ui.step_si[k] >= len)
+            continue;
+        step_hold_on(k);
+        v = chop_track(t) ? clamp((int32_t)((uint32_t)(int32_t)s->nt & 15u) + d, 0, top > 0 ? top : 0)
+                          : clamp((int32_t)s->nt + d, NT_MIN, NT_MAX);
+        s->nt = (int8_t)v;
+        if (k == ui.held || !n)                        /* (the key pressed last, else the last one) */
+            nt = v, n = k == ui.held;
+    }
+    t->key_nt = (int8_t)nt;
+    slot_preview(nt);
+    return 1;
+}
 static void slot_say(uint32_t k)                       /* "2 BASS  8 CHOPS", "4 EMPTY" (draw_msg adds its row) */
 {
     char m[24], nm[9];
@@ -1277,6 +1310,18 @@ static void keys_chop_say(void)
     fmt_int(b + n + 1u, (int32_t)smp_slot_count((uint32_t)TSEL->p[P_E4]));
     ui_message(b);
 }
+/* the selected track's current chop moved (KEYS, a MIDI note, a step-hold SELECT, a slot preview; the same chop again
+ * on KEYS): the footer says CHOP:05 a while (draw_foot, ui.chop_t). Another track selected: not a chop played */
+static void chop_seen(void)
+{
+    static uint8_t sel = 0xFFu, n;
+    static int8_t nt;
+    if (song.sel == sel && (TSEL->key_nt != nt || keys_chop_n != n) && chop_track(TSEL))
+        ui.chop_t = 60;
+    sel = song.sel;
+    nt = TSEL->key_nt;
+    n = keys_chop_n;
+}
 static void ui_input(void)
 {
     uint32_t pressed, notes, now, id, b, k, fam;
@@ -1284,6 +1329,7 @@ static void ui_input(void)
                                                          * START states (the main loop's) */
     slot_peaks_poll();                                  /* .. its overview (one slot a pass) */
     keys_chop_say();                                    /* KEYS on a CHOP track: CHOP 5/12 */
+    chop_seen();                                        /* .. the footer's CHOP:05 */
     pressed = fm1_input_edges(0);
     notes = fm1_input_note_edges();
     now = fm1_ticks();
@@ -1579,7 +1625,9 @@ static void ui_input(void)
     if ((s = panel_enc(EN_SELECT)) != 0 && (fx_knobs || ui.layer)) {
         /* PERFORM up: SELECT turns no page under it (item 7; the turn dropped) */
     } else if (s) {                                     /* SELECT: the section's pages; HOME's TRACKS mode: BPM */
-        if (!mix_mode())
+        if (step_keys() && step_chop_turn(s)) {
+            /* steps held: their chops (Plan 2 Task 3) */
+        } else if (!mix_mode())
             page_turn(s > 0 ? 1 : -1);
         else if (song.g[G_CLOCK])                       /* following a clock: its tempo, not the knob */
             ui_say("CLK ", N_CLOCK[song.g[G_CLOCK]]);

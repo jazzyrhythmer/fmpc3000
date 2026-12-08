@@ -306,6 +306,25 @@ static void midi_in(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     mi_w++;
 }
 
+/* Plan 2 Task 3: a MIDI note into a track (ROUT SEL, ROUT TRACK) is its current chop / note (key_nt): the one a tapped
+ * step gets, as KEYS' */
+static void test_midi_key_nt(void)
+{
+    host_init();
+    song.g[G_ROUTE] = RT_SEL;
+    song.sel = 2;
+    trk[2].key_nt = 0;
+    midi_in(0x90, drum_ch(), 65, 100);               /* F4: chop 6 on a PLAY CHOP track */
+    render_mix(0, 0, CTL);
+    check("MIDI ROUT SEL: the note sets the selected track's current chop (key_nt 5)", trk[2].key_nt == 5);
+    song.g[G_ROUTE] = RT_TRACK;
+    trk[4].key_nt = 0;
+    midi_in(0x90, 4, 62, 100);                       /* ch 5: track 5, D4 */
+    render_mix(0, 0, CTL);
+    check("MIDI ROUT TRACK: the note sets that track's current chop (key_nt 2)", trk[4].key_nt == 2);
+    song.g[G_ROUTE] = RT_NOTE;
+}
+
 static void test_midi(void)
 {
     uint32_t a0, a3;
@@ -3720,6 +3739,7 @@ int main(void)
     test_seq_edges();
     test_keys();
     test_midi();
+    test_midi_key_nt();
     test_midi_ring();
     test_midi_safe_start();
     test_midi_trs();

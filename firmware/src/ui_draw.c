@@ -823,8 +823,12 @@ static void graph_grid(const track_t *t, uint16_t c)
             cv_rect(x, y + 38, 11, 2, C_INK);        /* empty: a 2 px baseline */
         if (song.playing && si == view_idx(t))
             cv_rect(x, y + 46, 11, 3, C_INK);
-        if (st->on && st->nt)                         /* a transposed step (NOTE != C4): a small mark under it */
+        if (st->on && chop_track(t)) {                /* PLAY CHOP: its chop's number under it, 1x (Plan 2 Task 3) */
+            fmt_int(b, (int32_t)((uint32_t)(int32_t)st->nt & 15u) + 1);
+            md_text(x + (11 - md_text_w(&MD_F3, 1, b)) / 2, y + 41, &MD_F3, 1, b, C_INK);
+        } else if (st->on && st->nt) {                /* a transposed step (NOTE != C4): a small mark under it */
             cv_rect(x + 3, y + 42, 5, 2, C_INK);
+        }
         if (st->on && st->micro)                      /* MICRO: a nudged step's mark against its box, low (early:
                                                        * left, late: right; the gap's middle column stays free) */
             cv_rect(st->micro < 0 ? x - 1 : x + 11, y + 30, 1, 10, C_INK);
@@ -2336,7 +2340,19 @@ static void draw_graph(void)
 
 /* the footer's note (spec §7): step record's cursor step, else the step held on the grid, in the steps the grid shows
  * (a song's row while a song runs): "C#3", + " ACC"; a TIE the note it holds (pr_src) "C#3 TIE",
- * after a rest "TIE"; 0 (b "") when neither, or the step is empty */
+ * after a rest "TIE"; PLAY CHOP the chop, "CHOP:05" (and a while after a chop played: ui.chop_t, the current one);
+ * 0 (b "") when neither, or the step is empty */
+static void foot_nt(char *b, const track_t *t, int32_t nt)   /* a note "C#3", PLAY CHOP its chop "CHOP:05" */
+{
+    if (!chop_track(t)) {
+        note_text(b, 60 + nt);
+        return;
+    }
+    nt = (int32_t)((uint32_t)nt & 15u) + 1;
+    str_cpy(b, "CHOP:00", 8);
+    b[5] = (char)('0' + nt / 10);
+    b[6] = (char)('0' + nt % 10);
+}
 static int foot_note(char *b)
 {
     const track_t *t = TSEL;
@@ -2347,7 +2363,10 @@ static int foot_note(char *b)
         si = ui.sr_cur % NSTEP;
     else if (step_keys() && held_step() < NSTEP)
         si = held_step();
-    else
+    else if (ui.chop_t && chop_track(t)) {           /* a chop just played (ui_input.c chop_seen): the current one */
+        foot_nt(b, t, t->key_nt);
+        return 1;
+    } else
         return 0;
     s = &st[si];
     if (!s->on && !s->tie)
@@ -2358,11 +2377,11 @@ static int foot_note(char *b)
             str_cpy(b, "TIE", 4);
             return 1;
         }
-        note_text(b, 60 + st[src].nt);
+        foot_nt(b, t, st[src].nt);
         str_cpy(b + str_len(b), " TIE", 6);
         return 1;
     }
-    note_text(b, 60 + s->nt);
+    foot_nt(b, t, s->nt);
     if (s->acc)
         str_cpy(b + str_len(b), " ACC", 6);
     return 1;
@@ -3038,6 +3057,8 @@ __attribute__((always_inline)) static inline void ui_draw(void)
         ui.msg_t--;
     if (ui.bpm_t)
         ui.bpm_t--;
+    if (ui.chop_t)
+        ui.chop_t--;
     if (ui.arm_t && !--ui.arm_t)
         ui.arm = 0;
     if (ui.hot_t)

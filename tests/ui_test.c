@@ -6794,6 +6794,7 @@ static void test_foot_note_song(void)
     track_t *t;
     ui_host_init();
     t = TSEL;
+    host_smpl_def(t);                                /* PLAY KEY: notes (PLAY CHOP's footer says the chop) */
     memset(t->step, 0, sizeof t->step);
     t->step[3].on = 1;                               /* the track's own step 4: C4 */
     memset(row, 0, sizeof row);
@@ -6830,6 +6831,7 @@ static void test_foot_note(void)
     track_t *t;
     ui_host_init();
     t = TSEL;                                        /* track 1, a drum */
+    host_smpl_def(t);                                /* PLAY KEY: notes (PLAY CHOP's footer says the chop) */
     t->key_nt = 1;
     open_step_page();
     keys(1u << WHITE[1]);                            /* a tap: the step on (on the release) */
@@ -9150,6 +9152,185 @@ static void test_lock_line_whole_every_page(void)
           ok && n > 15u);
 }
 
+/* ---- Plan 2 Task 3: per-step chop. A step held + SELECT: the held steps' chop (PLAY CHOP, 0..chops-1) or note (KEY,
+ * semitones), previewed, the track's current chop; a tapped off step gets the current chop (key_nt); the grid shows
+ * each on step's chop; TOOLS CHOPS lays the slot's chops over LEN; MIDI note-in sets the current chop (drum_test) */
+enum { TK_CHOPS = 25 };                               /* F#5 */
+static void chop_ready(uint32_t set)                  /* T1 on slot set, PLAY CHOP, an empty pattern, STEP */
+{
+    slot_preset_ready(set);
+    TSEL->p[P_SPLAY] = 1;
+    memset(TSEL->step, 0, sizeof TSEL->step);
+    TSEL->key_nt = 0;
+    open_step_page();
+    quiet_all();
+}
+static void chop_turn(int32_t d) { turn(EN_SELECT, d); ui_frame(); }
+static void test_chop_select_hold(void)
+{
+    uint32_t pg;
+    char fn[16];
+    chop_ready(2);                                    /* USR3 DRUMS: 16 chops */
+    pg = ui.page;
+    TSEL->step[4].on = 1;
+    grid_down(WHITE[4]);
+    chop_turn(4);
+    check("chop: step 5 held + SELECT +4: its chop 4 (CHOP 05), previewed, the current chop; the page stays",
+          TSEL->step[4].on && TSEL->step[4].nt == 4 && trk_sounds(0) && TSEL->key_nt == 4 && ui.page == pg);
+    check("chop: the footer says CHOP:05 while it is held", foot_note(fn) && str_eq(fn, "CHOP:05"));
+    grid_up(WHITE[4]);
+    check("chop: let go after the turn: no tap (still on, chop 4)", TSEL->step[4].on && TSEL->step[4].nt == 4);
+    TSEL->step[4].nt = 1;
+    TSEL->step[6].on = 1;
+    TSEL->step[6].nt = 3;
+    grid_down(WHITE[4]);
+    grid_down(WHITE[6]);
+    chop_turn(2);
+    check("chop: two steps held + SELECT +2: both change (3, 5)", TSEL->step[4].nt == 3 && TSEL->step[6].nt == 5);
+    grid_up(WHITE[4]);
+    grid_up(WHITE[6]);
+    chop_turn(1);
+    check("chop: SELECT with no step held still turns the page", ui.page != pg);
+    chop_ready(0);                                    /* USR1 CHORDS: 8 chops */
+    TSEL->step[2].on = 1;
+    grid_down(WHITE[2]);
+    chop_turn(20);
+    check("chop: on a CHOP track the chop stops at the slot's last (8 chops: 7)", TSEL->step[2].nt == 7);
+    chop_turn(-30);
+    check("chop: .. and at the first (0)", TSEL->step[2].nt == 0);
+    grid_up(WHITE[2]);
+    TSEL->step[2].nt = 12;                            /* (an old note past the chops: chop (12 & 15) = 12, none) */
+    grid_down(WHITE[2]);
+    chop_turn(-1);
+    check("chop: a step past the slot's chops back inside them (7)", TSEL->step[2].nt == 7);
+    grid_up(WHITE[2]);
+    TSEL->p[P_SPLAY] = 0;                             /* PLAY KEY: the note in semitones */
+    TSEL->step[3].on = 1;
+    TSEL->step[3].nt = 0;
+    grid_down(WHITE[3]);
+    chop_turn(3);
+    check("chop: a KEY track: a held step's note up 3 semitones", TSEL->step[3].nt == 3 && TSEL->key_nt == 3);
+    chop_turn(-5);
+    check("chop: .. and down below C4 (-2), not clamped to the chops", TSEL->step[3].nt == -2);
+    chop_turn(127);
+    check("chop: .. at most NT_MAX", TSEL->step[3].nt == NT_MAX);
+    grid_up(WHITE[3]);
+}
+
+static void test_chop_paint(void)
+{
+    char fn[16];
+    uint32_t i;
+    chop_ready(2);
+    tap(B_SCL);                                       /* KEYS: chop 6 played (white key 6) */
+    keys(1u << WHITE[5]);
+    ui_frame();
+    keys(0);
+    ui_frame();
+    tap(B_SCL);
+    check("paint: KEYS played chop 6: the current chop 5", TSEL->key_nt == 5);
+    check("paint: the footer says CHOP:06 after it was played", foot_note(fn) && str_eq(fn, "CHOP:06"));
+    for (i = 0; i < 200u; i++)
+        ui_frame();
+    check("paint: .. not for ever (the page number back)", !foot_note(fn));
+    grid_down(WHITE[9]);
+    grid_up(WHITE[9]);
+    check("paint: an off step tapped: on with the current chop (5)", TSEL->step[9].on && TSEL->step[9].nt == 5);
+    grid_down(WHITE[9]);
+    grid_up(WHITE[9]);
+    check("paint: an on step tapped: off", !TSEL->step[9].on);
+    grid_down(WHITE[11]);                             /* an off step held: on with the current chop too */
+    grid_wait(STEP_HOLD_MS + 50u);
+    grid_up(WHITE[11]);
+    check("paint: an off step held: on with the current chop", TSEL->step[11].on && TSEL->step[11].nt == 5);
+}
+
+/* text s at 1x in the graph band, its top left within x0..x1, y0..y1 (screen), 1 px clear around it */
+static int text1_at(const char *s, uint32_t x0, uint32_t x1, uint32_t y0, uint32_t y1)
+{
+    uint32_t w = (uint32_t)md_text_w(&MD_F3, 1, s) + 2u, h = 7u, x, y, i, j;
+    int ok;
+    cv_begin(w, h, C_BG);
+    md_text(1, 1, &MD_F3, 1, s, C_INK);
+    for (y = y0 - 1u; y <= y1 - 1u; y++)
+        for (x = x0 - 1u; x <= x1 - 1u; x++) {
+            for (ok = 1, j = 0; j < h && ok; j++)
+                for (i = 0; i < w && ok; i++)
+                    ok = (fb[(y + j) * 240u + x + i] == C_INK) == (cv_px[j * w + i] == swap16(C_INK));
+            if (ok)
+                return 1;
+        }
+    return 0;
+}
+static void test_chop_grid(void)
+{
+    uint32_t y = Y_GRAPH + G_OY + 30u + 38u;          /* (the graph canvas from Y_GRAPH + G_OY) */
+    chop_ready(2);
+    TSEL->step[0].on = 1;
+    TSEL->step[0].nt = 4;
+    TSEL->step[5].on = 1;
+    TSEL->step[5].nt = 11;
+    TSEL->step[6].on = 1;                             /* chop 1 */
+    ui.force = 1;
+    ui_frame();
+    snap_page("seq/chop_numbers");
+    check("grid: step 1 shows its chop 5 under it", text1_at("5", 4, 14, y, y + 8u));
+    check("grid: step 6 shows its chop 12", text1_at("12", 4 + 5 * 14 + 2, 4 + 5 * 14 + 12, y, y + 8u));
+    check("grid: step 7 shows its chop 1", text1_at("1", 4 + 6 * 14 + 2, 4 + 6 * 14 + 12, y, y + 8u));
+    check("grid: an off step no number", !text1_at("1", 4 + 1 * 14, 4 + 1 * 14 + 10, y, y + 8u));
+}
+
+static void chops_slot_swap(uint32_t k)               /* slot k's first two zones' data swapped (out of order) */
+{
+    smp_user_hdr_t *h = (smp_user_hdr_t *)(usr_img + k * 0x14000u);
+    uint32_t o = h->zone[0].off;
+    h->zone[0].off = h->zone[1].off;
+    h->zone[1].off = o;
+    smp_user_scan(k);
+    smp_slots_sync();
+}
+static void test_tools_chops(void)
+{
+    uint32_t i, ok = 1;
+    step_t before[NSTEP];
+    chop_ready(2);                                    /* USR3 DRUMS: 16 chops in order, LEN 16 */
+    TSEL->p[P_SLEN] = 16;
+    TSEL->step[3].on = 1;
+    TSEL->step[3].nt = 9;
+    tools_reset();
+    tools_open();
+    check("TOOLS CHOPS: lit on a slot with chops", led_lit(14u + TK_CHOPS));
+    snap_page("seqtools/03_tools_chops");
+    seq_key(TK_CHOPS);
+    tools_close();
+    for (i = 0; i < 16u; i++)
+        ok &= TSEL->step[i].on && TSEL->step[i].nt == (int8_t)i;
+    check("TOOLS CHOPS: 16 chops, LEN 16, in order: steps 1..16 = chops 1..16", ok);
+    TSEL->p[P_SLEN] = 32;                             /* LEN 32: chop i at step 2i (where its data starts) */
+    tools_open();
+    seq_key(TK_CHOPS);
+    tools_close();
+    for (ok = 1, i = 0; i < 32u; i++)
+        ok &= (i & 1u) ? !TSEL->step[i].on : TSEL->step[i].on && TSEL->step[i].nt == (int8_t)(i / 2u);
+    check("TOOLS CHOPS: LEN 32: chop i at step 2i, the steps between off", ok);
+    chops_slot_swap(2);                               /* chop 1's data after chop 2's */
+    tools_open();
+    seq_key(TK_CHOPS);
+    tools_close();
+    for (ok = 1, i = 0; i < 32u; i++)
+        ok &= i < 16u ? TSEL->step[i].on && TSEL->step[i].nt == (int8_t)i : !TSEL->step[i].on;
+    check("TOOLS CHOPS: offsets out of order: one step a chop (steps 1..16), the rest off", ok);
+    chops_slot_swap(2);
+    TSEL->p[P_E4] = 3;                                /* USR4: empty */
+    memcpy(before, TSEL->step, sizeof before);
+    tools_open();
+    check("TOOLS CHOPS: dark on an empty slot", !led_lit(14u + TK_CHOPS));
+    seq_key(TK_CHOPS);
+    check("TOOLS CHOPS: an empty slot: EMPTY", ui.msg_t && str_eq(ui.msg, "EMPTY"));
+    tools_close();
+    check("TOOLS CHOPS: .. and the pattern unchanged", !memcmp(before, TSEL->step, sizeof before));
+}
+
 int main(void)
 {
     fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
@@ -9328,6 +9509,10 @@ int main(void)
     test_slot_sound_page();
     test_slot_names();
     test_slot_peaks();
+    test_chop_select_hold();
+    test_chop_paint();
+    test_chop_grid();
+    test_tools_chops();
     test_popups_keep_their_margins();
     test_song_rules_under_the_bar();
     test_about_moves_only_the_logo();

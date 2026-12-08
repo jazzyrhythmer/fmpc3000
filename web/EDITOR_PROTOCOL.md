@@ -1,8 +1,9 @@
 # Hortator editor protocol 1 (SysEx over USB MIDI)
 
-Hortator is DEADACTIVE's drum-machine fork of Felucca for the FM-1 (fork: 2026 DEADACTIVE). This document specifies
-how the web editor (`webapp/editor`, sources `web/editor/`) talks to a Hortator FM-1 running firmware 1.0.0 or
-later. The protocol's shape — framing, 14-bit values, 7-bit groups, one request at a time, WATCH keep-alive and
+FMPC-1 is a sample-chop fork of DEADACTIVE's Hortator, itself a drum-machine fork of Felucca for the FM-1 (fork: 2026
+DEADACTIVE). It keeps Hortator's editor protocol 1 (INFO's magic stays `"HORTATOR"`); the presets, models and
+Hortator's file formats are gone, and their commands answer rc 7. This document specifies how the web editor
+(`webapp/editor`, sources `web/editor/`) talks to an FMPC-1 (0.1.0 or later; a Hortator 1.0.x answers the same protocol). The protocol's shape — framing, 14-bit values, 7-bit groups, one request at a time, WATCH keep-alive and
 pushes, the backup LIST / GET shape and the result codes — follows **upstream Felucca's editor protocol**
 (hugelton/Felucca 5d9694d, `web/EDITOR_PROTOCOL.md`, `firmware/src/editor.c`; GPL-3.0-only, © Leo Kuroshita /
 Hügelton Instruments). Hortator protocol 1 is not compatible with upstream's: its own header, command table and data
@@ -109,20 +110,18 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
 - INFO's request and its first four reply fields (magic, firmware, major, minor) never change in any protocol
   version. `firmware` is the version as `VERSION.txt` holds it, without the `DRUM-` prefix.
 - **caps** (u14): 0x01 LIVE (PAGES DESC GET SET TEXT DUMP SELECT WATCH; pushes CHANGED STATE), 0x02 PRESETS (NAMES
-  PRESET_LOAD), 0x04 PATTERNS (STEPS_GET STEPS_SET LOCKS_GET LOCK_EDIT CUE SAVE; pushes STEPS_CHANGED LOCKS_CHANGED),
+  PRESET_LOAD; never set in FMPC-1), 0x04 PATTERNS (STEPS_GET STEPS_SET LOCKS_GET LOCK_EDIT CUE SAVE; pushes STEPS_CHANGED LOCKS_CHANGED),
   0x08 BACKUP (BACKUP_LIST BACKUP_GET), 0x10 RESTORE, 0x20 NUDGE (minor 1: STEPS_GET's reply ends with each step's
-  NUDGE, STEPS_SET may carry it; §2.4), 0x40 UPR2 (minor 2: the user presets are "UPR2", 96 slots each holding the
-  voice and its FX; backup object 0 is that record, nuser 96; §2.3, §6), 0x80 SAMPLES (minor 3: SMP_INFO ..
-  SMP_RENAME, the user sample slots; §2.7). 1.0.0 has all eight (0xFF); earlier 0.28
-  builds answered minor 0, caps 0x1F, then minor 1, caps 0x3F (user presets "UPR1": 128 voices), then minor 2, caps
-  0x7F. The page hides what a missing bit covers (no NUDGE: it never sends the field and shows no NUDGE; no UPR2: it
-  reads that FM-1's presets as the new firmware will move them, but never writes them, and says to update the FM-1
-  first; no SAMPLES: the Samples tab says to update the FM-1).
+  NUDGE, STEPS_SET may carry it; §2.4), 0x40 UPR2 (minor 2: Hortator's user presets; never set in FMPC-1, which has no
+  presets and answers backup object 0 rc 7; §2.3), 0x80 SAMPLES (minor 3: SMP_INFO ..
+  SMP_RENAME, the user sample slots; §2.7). FMPC-1 answers minor 3, caps 0xBD (LIVE, PATTERNS, BACKUP, RESTORE, NUDGE,
+  SAMPLES; no PRESETS, no UPR2). Hortator 1.0.0 answered all eight (0xFF), earlier builds minor 0, 1 and 2. The page
+  hides what a missing bit covers (no NUDGE: it never sends the field and shows no NUDGE; no SAMPLES: the Samples tab
+  says to update the FM-1).
 - **minor** grows with additions an older page can ignore (commands, push types, flag bits, fields appended at a
   reply's end, optional fields at a request's end). A **major** change breaks the page: it refuses another major (§7).
   Minor 1 (NUDGE): an older page reads STEPS_GET's 64 steps and stops there; its STEPS_SET without the field leaves
-  each written step's NUDGE as the device has it (§2.4), so it never clears one by accident. Minor 2 (UPR2): an older
-  page's preset restore (1,284 B, "UPR1") is refused (rc 2 detail 24, nothing written); it cannot read the new record.
+  each written step's NUDGE as the device has it (§2.4), so it never clears one by accident. Minor 2 (UPR2): Hortator's user presets; not in FMPC-1.
   Minor 3 (SAMPLES): new commands only; an older page never sends them, an older device answers them rc 1 detail 43.
 - INFO also clears the device's memory of the last (cmd, seq) (§4 rule 3): every connection starts with INFO.
 
@@ -163,19 +162,14 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
   full: about 25), each with the device's own text (≤ 5 characters: "1/16.", "1.4k") and unit. The page shows the
   text as it comes and never formats values itself.
 - **SET** acts as the device's knob: clamped to the range; a read-only knob: rc 1 detail 45 "READ ONLY" (checked
-  before RESTORING). MODEL loads the model with its **first factory preset**, as the MODEL knob does (DUMP then shows
-  that preset id, not edited; a model without one: its default sound, no preset); ACID onto a third track: rc 2
-  detail 18. RESON MODEL past its caps: rc 2 detail 0 with the device's message ("RESON: 4 TRACKS MAX", "CHORD: 2
-  TRACKS MAX", "MODAL: 2 TRACKS MAX"). A knob the track's preset holds marks it edited when it changes, as on the
-  device: a SOUND knob always; one of the FX a user preset holds (§6: the sends, RESON, FILTER, INSERT, SRR) when the
-  track was loaded from a user preset that holds its FX (not a factory or voice-only one; the SLICER, LEVEL, PAN, the
-  LFOs never). MOTION's base (and a
+  before RESTORING). MODEL accepts only 0 (SAMPL; another value: rc 1 detail 45). RESON MODEL past its caps: rc 2 detail 0 with the device's message ("RESON: 4 TRACKS MAX", "CHORD: 2
+  TRACKS MAX", "MODAL: 2 TRACKS MAX"). MOTION's base (and a
   locked step's value under the LOCK) moves when MOTION plays that knob. Two knobs answer rc 0 **unchanged**, as their
   knobs on the device do: G_BPM while following an external clock (G_CLOCK not INT: the clock's tempo), and the
   PATTERN knobs (P_SLEN P_SDIV P_SSWING P_SRC) while a song plays (its rows set them). The reply is always the value
   kept and its text: show it. No CHANGED push echoes the editor's SET.
 - **TEXT** formats a value of a knob for the track's current context without setting it (lock values, menus).
-- **DUMP**: the track's model, its preset id (`3FFF` none; ids as PRESET_LOAD's), edited (0 / 1), all pcount
+- **DUMP**: the track's model (0), its preset id (always `3FFF` none), edited (always 0), all pcount
   values, then all gcount globals. No texts: GET them.
 - **SELECT** selects a track as the track keys do: there is one selection (the device's). A STATE push follows.
 
@@ -245,20 +239,20 @@ Objects, read from flash — never RAM: a backup is what the device loads after 
 | obj | Object | Size | Format (little endian; §6) |
 | --- | --- | --- | --- |
 | 0 | (Hortator's user presets: not an FMPC-1 object; BACKUP_GET rc 7 detail 46) | | |
-| 1–4 | project record A–D | 3,840 ("FDRG"; an "FDRF" one, saved before NUDGE, the same size); an older record its own size (§6) | `project_t` |
+| 1–4 | project record A–D | 3,840 ("FMP1", §6) | `project_t` |
 | 5–8 | lock bank A–D | 3,208 | "LKB1" `lk_bank_t` |
 | 9–12 | variations A–D | 8 + used: 22..3,584 | "VAR1" `var_bank_t` |
 
 - **BACKUP_LIST** gives the 12 objects 1..12 (FMPC-1: no object 0): present (0: no record in that slot, a lock bank /
   variations not linked (the record's lk_n / var_len 0)), size, crc (zlib CRC-32 of the bytes: the storage header's), seq (the
-  storage sequence of the copy read), flags 0x01 UNSAVED (the slot or the user bank has changes in RAM that flash
+  storage sequence of the copy read), flags 0x01 UNSAVED (the slot has changes in RAM that flash
   lacks: the page says "A has unsaved changes — SAVE on the FM-1 to include them"), 0x02 LOST (the record links an
-  object no flash copy holds), 0x04 OLD (a record in an older format, FDRF included; the device converts it at load). A lock bank
+  object no flash copy holds), 0x04 OLD (never set in FMPC-1: no older format). A lock bank
   and variations are the copies the record links (either A/B copy), as the device loads them.
 - **BACKUP_GET** reads 256 bytes (the last piece: what is left) at `offset` (a multiple of 256, below size) of an
   object whose seq came from BACKUP_LIST. rc 5 detail 33: it changed since (another seq: a SAVE in between): LIST
   again and read that object again from 0. rc 2 detail 30: not present. Check the CRC-32 of each complete object.
-- A full backup, worst case: 3,204 + 4 × (3,840 + 3,208 + 3,584) = 45,732 B = 181 pieces, about 2–4 s.
+- A full backup, worst case: 4 × (3,840 + 3,208 + 3,584) = 42,528 B = 168 pieces of 256 bytes (15 + 13 + 14 a project), about 2–4 s.
 
 ### 2.6 RESTORE
 
@@ -266,51 +260,41 @@ One restore at a time: **BEGIN → DATA … → COMMIT** (or ABORT). The transpo
 
 | op | Request (after op) | Reply (after op) |
 | --- | --- | --- |
-| 0 BEGIN | kind u7 (0 user presets, 1 project), slot u7 (target 0..3; presets: 0), magic u35 (part 0's first 4 bytes, LE), 3 × {size u14, crc u35} (parts 0 record / presets, 1 lock bank, 2 variations; size 0 = none) | kind u7, slot u7 |
+| 0 BEGIN | kind u7 (1 project; 0 is Hortator's user presets: rc 7), slot u7 (target 0..3), magic u35 (part 0's first 4 bytes, LE), 3 × {size u14, crc u35} (parts 0 record, 1 lock bank, 2 variations; size 0 = none) | kind u7, slot u7 |
 | 1 DATA | part u7, offset u14, data pack (256 bytes; the last piece what is left) | part u7, offset u14, len u14 |
 | 2 COMMIT | — | kind u7, slot u7, state |
 | 3 ABORT | — | — |
 
 - **BEGIN**: kind 0 (FMPC-1: no presets): rc 7 detail 46, nothing changes (playing or not; a restore running goes
-  on). Playing: rc 3 detail 42, nothing changes. (Hortator's) Presets: part 0 = 3,204 with magic "UPR2", parts 1 / 2 size 0
-  (a "UPR1" record: rc 2 detail 24; the page moves an older bank into 96 slots itself, §5).
-  Project: part 0 = 3,840 with magic "FDRG" or "FDRF" (a file made before NUDGE: it has parts 1 / 2 too), or an
-  older record's magic with its size (§6; then parts 1 / 2 size 0); part 1 = 0 or 3,208; part 2 = 0 or 22..3,584. A
-  record magic "FDR?" newer than "FDRG": rc 2 detail 23 "UPDATE THE FM-1 FIRST" (so an FDRG file sent to a device
-  that predates NUDGE is refused by its magic, nothing staged); anything else wrong: rc 2 detail 24. A project with a variations part while the park buffer holds
+  on). Playing: rc 3 detail 42, nothing changes. Project: part 0 = 3,840 with magic "FMP1"; part 1 = 0 or 3,208;
+  part 2 = 0 or 22..3,584. Any other magic or size (Hortator's "FDR?" records included) or a wrong part size: rc 2
+  detail 24 "NOT AN FMPC-1 OBJECT". A project with a variations part while the park buffer holds
   another slot c's unsaved variations: rc 2 detail 8 + c "SAVE c FIRST" (as the cue keys). A BEGIN while a restore
   runs drops that one first.
 - From BEGIN to its end the device is **RESTORING** (state flag 0x01): it shows "RESTORING", refuses its own PLAY
-  (start), cue keys, LOAD, SAVE, PASTE, NAME, preset save / delete, the TOOLS screen's pastes, DUPLICATE and CLEAR and
+  (start), cue keys, LOAD, SAVE, PASTE, NAME, the TOOLS screen's pastes, DUPLICATE and CLEAR and
   a held step's KNOB 1–4 (PROB RATCH ACC NUDGE) (showing "RESTORING"; the TOOLS copies still work), records nothing
   live (QUANT's recording), and answers every editor
-  write (SET, PRESET_LOAD, STEPS_SET, LOCK_EDIT, CUE, SAVE) with rc 6 detail 40; reads go on. A queued cue is
+  write (SET, STEPS_SET, LOCK_EDIT, CUE, SAVE) with rc 6 detail 40; reads go on. A queued cue is
   cancelled. Data goes straight into the RAM homes the device has (record → `proj_slot[s]`, lock bank →
-  `lk_slot[s]`, variations → the park buffer `var_buf[var_play ^ 1]`, presets → `upr`): the target's unsaved RAM
+  `lk_slot[s]`, variations → the park buffer `var_buf[var_play ^ 1]`): the target's unsaved RAM
   changes are gone from BEGIN on (the page said so when asking).
 - **DATA**: a part's pieces in order from offset 0, 256 bytes each (the last one shorter). A repeat of the last piece
   (a retry) is accepted again; another offset: rc 5 detail 34 (resend from the piece after the last one acknowledged).
   A wrong length: rc 1 detail 44. DATA / COMMIT / ABORT with no restore running: rc 1 detail 41.
 - **COMMIT** (allow 2 s): every part complete (else rc 2 detail 27); each part's CRC-32 as BEGIN said (else rc 2
-  detail 25, the restore dropped); the objects pass the device's boot checks (else rc 2 detail 26, dropped): presets
-  "UPR2", used 0 / 1 / 3, model < nmodels, each move 0..96 (knobs clamped to the model's ranges, FX to theirs);
-  a project `proj_ok` (FDRG, size, sum) or
-  a known older magic + size + sum (FDRF as FDRG for its links), `lk_valid` with lk_n = its count and lk_link = its link, `var_valid` with
+  detail 25, the restore dropped); the objects pass the device's boot checks (else rc 2 detail 26, dropped): a project `proj_ok` (FMP1, size, sum),
+  `lk_valid` with lk_n = its count and lk_link = its link, `var_valid` with
   var_len = its length and var_link = its link. Then the device **re-seals** the project for the target slot (the
   lock bank's and the variations' slot byte, the record's lk_link / var_link and sum), so a project file restores
   into any slot, and writes in the save order — variations, lock bank, then the record (the commit: with the A/B
   copies a power cut leaves the old or the new project whole) — in one uninterruptible step (~0.2 s; the update
   check right before it: the upgrade command pending → rc 6 detail 0 "UPDATE", the restore dropped, nothing
   written). Playing by then: rc 3, nothing written. Flash error: rc 4. Then the slot is reloaded from
-  flash; the loaded slot is loaded again as LOAD does (its live edits replaced). Presets: one object written, the user
-  bank reloaded.
+  flash; the loaded slot is loaded again as LOAD does (its live edits replaced).
 - **ABORT**, an idle restore (3 s without any editor request), update traffic (§4 rule 4): nothing is written, the
-  RAM homes are reloaded from flash (`proj_fetch`, `preset_user_boot`), RESTORING ends.
-- An older-format record (FDR1..FDRE carry their motion inside) restores as part 0 alone, written as it is and
-  converted at load as the device always does. An FDRF record restores with its lock bank and variations, re-sealed
-  for the target slot with its magic kept, and is converted at load as flash's FDRF records are (KEYF, SRR and the
-  INSERT out of steps 0..6's spare bytes, every NUDGE 0; BACKUP_LIST flags it OLD until the slot is saved again).
-- Staging bound: every record format is at most `sizeof(project_t)` (3,840; `editor_backup.c` asserts it), a lock
+  RAM homes are reloaded from flash (`proj_fetch`), RESTORING ends.
+- Staging bound: the record is exactly `sizeof(project_t)` (3,840; `editor_backup.c` asserts it), a lock
   bank is `lk_bank_t`, variations at most `var_bank_t` (3,584): BEGIN accepts no other size and DATA writes below it.
 - "Copy to…" another slot = BACKUP_GET the source's three objects + RESTORE them into the target.
 
@@ -327,7 +311,7 @@ in upstream Felucca's slot format (Appendix): a 480-byte header at the slot's st
 
 **The slot limits are law**: the device never erases or writes a byte outside the slot a command names, whatever
 the request says (lengths, offsets, header fields), and never touches the Bluetooth store, the settings, the
-projects, the presets, the variations or the lock banks.
+projects, the variations or the lock banks.
 
 - **SMP_INFO**: valid 1 = the slot holds a sample the device plays (its header passes the device's checks; then
   name (the header's 8 characters, trailing 0s dropped), len (data bytes), crc (the header's CRC-32 of the data), nz
@@ -397,7 +381,7 @@ projects, the presets, the variations or the lock banks.
 2. **Timeouts and retries.** 300 ms, 3 tries of the same frame (same seq); SAVE, RESTORE COMMIT and the sample
    writes (SMP_BEGIN, SMP_DATA, SMP_END, SMP_CLEAR, SMP_RENAME) 2 s. Each new
    request takes the next seq (0..126, wrapping); a retry keeps its seq.
-3. **Duplicates.** The device remembers the last (cmd, seq) it handled. A write (SET, SELECT, PRESET_LOAD, STEPS_SET,
+3. **Duplicates.** The device remembers the last (cmd, seq) it handled. A write (SET, SELECT, STEPS_SET,
    LOCK_EDIT, CUE, SAVE, RESTORE, SMP_BEGIN, SMP_DATA, SMP_END, SMP_CLEAR, SMP_RENAME) arriving again with the same cmd and seq is not executed again: the answer is its
    first reply again, byte for byte (an rc 0 reply carries the data as it was then, its state block included). Reads
    are answered anew. The memory holds the last request only (any request replaces it); it is cleared by INFO and
@@ -419,16 +403,13 @@ projects, the presets, the variations or the lock banks.
    editor's own writes; STATE is the exception (any change). After a STATE with another selection, slot or variation
    the page re-reads what it shows (DUMP, STEPS_GET, LOCKS_GET). Pushes (seq 7F) can arrive between a request and its
    reply: match replies by seq.
-6. **Stopped-only flash writes.** SAVE, RESTORE BEGIN / COMMIT and the sample writes need the transport stopped (rc 3). User presets
-   reach flash only through RESTORE of object 0 (the page edits the list; "Save track N here" reads the track with
-   DUMP and puts its MODEL + SOUND knobs in the list).
+6. **Stopped-only flash writes.** SAVE, RESTORE BEGIN / COMMIT and the sample writes need the transport stopped (rc 3).
 7. **Nothing else goes out.** The page builds every frame with `proto.mjs encodeRequest`, which knows only this
    header and these commands: it cannot send `F0 00` (update), `F0 22 24 35 …` (keys) or another manufacturer's
    header (a web test checks it). Nothing is sent before the user clicks Connect; only INFO to a "Hortator" port;
    nothing else until INFO answered.
 8. **MIDI clock.** Editor frames do not pause MIDI clock / THRU out; only update traffic does (3 s, as before). A
-   306-byte frame holds clock out for ~7 ms (SysEx is never split): before a big transfer (Presets Read / Write,
-   Projects Back up / Back up all / Restore / Restore all / Copy, Patterns Copy) while the FM-1 plays with SYNC
+   306-byte frame holds clock out for ~7 ms (SysEx is never split): before a big transfer (Projects Back up / Back up all / Restore / Restore all / Copy, Patterns Copy) while the FM-1 plays with SYNC
    (`G_SYNC`) not OFF, the page asks "Clock out may jitter during the transfer — stop first?" with Stop / Continue /
    Cancel. Protocol 1 has no transport command: Stop tells the player to press STOP on the FM-1 and the transfer
    starts when a STATE push shows it stopped.
@@ -455,7 +436,7 @@ projects, the presets, the variations or the lock banks.
 | 1 | VARIATIONS FULL (cue) | 21 | VARIATIONS FULL (SAVE) |
 | 2 | STOP SONG TO CUE; STOP TO EDIT (STEPS_SET) | 22 | SAVE TO A SLOT FIRST (nothing loaded) |
 | 3 | SAVE TO A SLOT FIRST | 23 | UPDATE THE FM-1 FIRST (a newer record) |
-| 4 | SLOT c EMPTY (cue) | 24 | NOT A HORTATOR OBJECT |
+| 4 | SLOT c EMPTY (cue) | 24 | NOT AN FMPC-1 OBJECT |
 | 8..11 | SAVE c FIRST (c = detail − 8) | 25 | CRC MISMATCH |
 | 16 | SLOT c EMPTY (steps / locks) | 26 | INVALID DATA |
 | 17 | (Hortator's: EMPTY SLOT, a user preset) | 27 | INCOMPLETE |
@@ -473,55 +454,22 @@ The page shows `msg` and branches on rc / detail.
 JSON, UTF-8, one envelope:
 
 ```json
-{ "format": "hortator-presets" | "hortator-project" | "hortator-backup", "version": 2,
+{ "format": "hortator-project" | "hortator-backup", "version": 3,
   "firmware": "1.0.0", "protocol": 1, "created": "2026-10-31T12:00:00.000Z", … }
 ```
 
 Readers ignore unknown keys; another `format` is refused ("Not a hortator-project file."); a higher `version` is
-refused ("This file was made by a newer editor."). Version 2 (minor 2): user presets are 96 slots with their FX
-(below); version 1 files (128 slots, the voice only) are still read. `summary` is informational: readers recompute it from the objects.
-File names: `hortator-presets-<date>.json`, `hortator-project-<A..D>-<date>.json`, `hortator-backup-<date>.json`
+refused ("This file was made by a newer editor."). FMPC-1 writes version 3; an older
+version (Hortator's files, with presets and "FDR?" records) is refused ("A Hortator file: the FMPC-1 does not read
+Hortator's projects or presets."), not converted. `summary` is informational: readers recompute it from the objects.
+File names: `hortator-project-<A..D>-<date>.json`, `hortator-backup-<date>.json`
 (`<date>` = YYYY-MM-DD).
-
-**hortator-presets** — readable, so rename / reorder / delete is list editing:
-
-```json
-{ …envelope, "slots": [ null | { "name": "K808 01", "model": 0, "modelName": "K808", "knobs": [0, 80, 40, 40, 30, 0, 0, 0],
-                                 "fx": [0, 0, 20, 0, 0, 48, 72, 64, 100, 0, 64, 0, 1, 90, 0, 0, 40, 0, 64, 96, 96, 127, 0],
-                                 "voiceOnly": true }, … 96 ],
-  "moved": [0, 3, …32],
-  "upr2": { "size": 3204, "crc32": "1a2b3c4d" } }
-```
-
-- The position is the device's user slot 0..95. `model` (the id) is authoritative, `modelName` informational,
-  `knobs` = P_E0..P_E7 as int8, `fx` = the 23 FX the preset holds as int8, in §6's order (DIST CHO DLY REV, RESON
-  MODEL TUNE DECAY MIX TONE STRCT POS KEYF, FILTER TYPE CUT RESO ENV DECAY, INSERT TYPE A B C MIX, SRR).
-  `voiceOnly: true` (absent: false): the preset is the voice only (used 3: loading it leaves the track's FX; its `fx`
-  are kept but not used). A slot without `fx` reads as the voice only. `name` (≤ 24 characters) lives only in the page
-  and the files (owner decision 2: the FM-1 keeps showing its "MODEL NN"); a backup from the device names slots as the
-  device does ("K808 01": `proto.mjs userPresetName`).
-- `moved` (32 × 0..96, absent: all 0): where the device's older slots 97..128 went when it moved them in (slot + 1,
-  0 none); the record keeps it so projects that name an old slot find its preset (§6). The page keeps it as read.
-- "Write to FM-1" builds the UPR2 record (§6) from the list and restores it as object 0 (kind 0) with its CRC-32.
-- `upr2` (top level, written by the page): `size` and `crc32` (as below: 8 lowercase hex digits) of the UPR2 record
-  the file's `slots` and `moved` build — the bytes "Write to FM-1" would send. A reader that finds it builds the
-  record and refuses the file when either differs ("damaged"); a file without it (hand-made) is read as it is. Names
-  do not enter the record, so renaming in a text editor keeps the file valid; changing a model, a knob or an FX there
-  makes it damaged. The presets of a hortator-backup carry no `upr2`.
-- **Version 1** (before minor 2): 128 slots `{ name, model, modelName, knobs }`, checksum `upr1` (the 1,284-byte
-  "UPR1" record). The page reads it as the firmware moves an older bank at its first start: slots 1..96 stay, the
-  used ones of 97..128 go into the lowest empty slots (`moved` records where), each the voice only, its FX the
-  power-on values; what finds no empty slot is left out and the page says how many. A slot's automatic name follows
-  it to its new slot; a name given stays. The same for a version 1 backup's presets; its projects are as they are
-  (their references to slots 97..128 follow `moved` when the device loads them).
-- An FM-1 before minor 2 (no UPR2 cap) is read the same way (its "UPR1" record moved in for the list) but never
-  written: the page says to update it first.
 
 **hortator-project** — the device's objects byte for byte, plus a readable summary:
 
 ```json
 { …envelope, "slot": "A",
-  "summary": { "name": "TECHNO 1", "models": ["BDTRX", …], "variations": [1, 2, 3, 5], "locks": 11, "format": "FDRG", "unsaved": false },
+  "summary": { "name": "TECHNO 1", "models": ["SAMPL", …], "variations": [1, 2, 3, 5], "locks": 11, "format": "FMP1", "unsaved": false },
   "objects": { "record":     { "size": 3840, "crc32": "1a2b3c4d", "data": "<base64>" },
                "locks":      { "size": 3208, "crc32": "…", "data": "…" } | null,
                "variations": { "size": 310,  "crc32": "…", "data": "…" } | null } }
@@ -530,17 +478,10 @@ File names: `hortator-presets-<date>.json`, `hortator-project-<A..D>-<date>.json
 - `crc32` = 8 lowercase hex digits of the zlib CRC-32 of the decoded bytes; a reader checks each object's size and
   CRC and refuses a damaged file. `slot` is where it came from; it restores into any slot (§2.6). `unsaved` true:
   the file holds flash's version, not the device's unsaved edits.
-- Projects reference user presets by slot number only, so restoring presets together with projects keeps names
-  matching.
-- Files kept `version` 1 across NUDGE (the record inside says its format); version 2 changed only the presets. A file made before NUDGE (its record
-  "FDRF") restores into a device with NUDGE (converted at load, every NUDGE 0) and its variations can be copied (the
-  page reads FDRF as the device converts it). A file made now (record "FDRG") sent to an FM-1 without NUDGE is refused
-  by that device at RESTORE BEGIN (rc 2 detail 23 "UPDATE THE FM-1 FIRST"), nothing written.
-
 **hortator-backup** — "Back up all":
 
 ```json
-{ …envelope, "presets": { "slots": [ … as hortator-presets … ], "moved": [ … ] },
+{ …envelope,
   "projects": { "A": { "slot": "A", "summary": …, "objects": … } | null, "B": …, "C": …, "D": … } }
 ```
 
@@ -601,25 +542,10 @@ or cancelled write leaves the slot empty (the page keeps the set to write again 
 
 ## 6. Object layouts
 
-Little endian; the firmware's structs (`presets.c`, `project.c`, `lockbank.c`, `varpack.c`), checked against the
+Little endian; the firmware's structs (`project.c`, `lockbank.c`, `varpack.c`), checked against the
 firmware through `tests/editor_ids.c` → `device_data.json` → `test_editor.mjs`.
 
-- **User presets "UPR2"** (3,204): u32 magic "UPR2" (0x32525055), then 96 slots × 33 bytes: used u8 (0 empty: 33
-  zero bytes; 1 the voice and its FX; 3 the voice only, a preset moved from UPR1), model u8, knobs 8 × i8
-  (P_E0..P_E7), fx 23 × i8 @+10 (P_DIST P_CHOR P_DLY P_REV, P_RMODEL P_RTUNE P_RDECAY P_RMIX P_RTONE P_RSTRCT P_RPOS
-  P_RKEY, P_FTYPE P_FCUT P_FRESO P_FENV P_FDEC, P_ITYPE P_IA P_IB P_IC P_IMIX, P_SRR: `LAYOUT.uprFx`); then mv 32 × u8
-  @3172: older slot 97 + i moved into slot mv[i] − 1 (0 none / dropped). A project's user reference (`pre`,
-  0x8000 | slot) to an old slot 96..127 reads through mv. **A SAMPLE preset's ATK SUS REL LOOP PLAY CUT** (model
-  14 only; the record's size and its 96 slots unchanged): 26 bits E = (ATK − 0) mod 128 | (SUS − 0) mod 128 << 7 | (REL
-  − 40) mod 128 << 14 | (LOOP − 0) mod 8 << 21 (OFF FWD PING LOOPI ONE: 0..4) | (PLAY − 0) mod 2 << 24 | (CUT − 0) mod 2
-  << 25, bit k < 23 of E in fx byte k: the top bit of each 0..127 FX, FILTER ENV's (k = 15, −64..63) its top bit unlike
-  bit 6; bits 23, 24, 25 the top bit of knob 3's, 1's, 2's bytes (DRIVE, DECAY, TONE, 0..127 each). An FX's value is
-  its byte's low 7 bits (FILTER ENV sign-extended from 7), those knobs' their low 7. E = 0 (the
-  defaults) leaves the slot byte for byte as before; another model's slot never sets a bit (`proto.mjs` `envPack` /
-  `fxByte`, `presets.c` `upr_env`).
-- **User presets "UPR1"** (1,284; minor 1 and before): u32 magic "UPR1" (0x31525055), then 128 slots × 10 bytes:
-  used u8 (1 = used; an empty slot is 10 zero bytes), model u8, knobs 8 × i8 (P_E0..P_E7).
-- **Project record "FDRG"** (3,840): magic u32 0x47524446 @0; size u32 = 3840 @4; g 41 × i16 @8 (G_BPM..G_RTYPE); sel
+- **Project record "FMP1"** (3,840; the layout of Hortator 1.0.1's "FDRG", which FMPC-1 does not read): magic u32 0x31504D46 @0; size u32 = 3840 @4; g 41 × i16 @8 (G_BPM..G_RTYPE); sel
   u8 @90; rsv[3] @91 (rsv[0] = G_DMODE); 8 tracks × 394 B @94, each: p 69 × i16 (P_MODEL..P_LS4DEPTH), then 64 steps
   × 4 B {flags (bit 0 on, 1 acc, 2 slide, 3 tie, 4..5 ratch), cond u8, nt i8 (NOTE − C4), micro i8 (NUDGE, −50..+50)};
   lk_n u16 @3246; lk_link u32 @3248 (FNV-1a of the 3,208-byte lock bank, | 1); var_link u32 @3252 (FNV-1a of the
@@ -627,16 +553,10 @@ firmware through `tests/editor_ids.c` → `device_data.json` → `test_editor.mj
   power-on value) mod 256 — RKEY 0, SRR 0, ITYPE 0, IA 64, IB 96, IC 96, IMIX 127); xp2 8 × 4 B @3314 (track k's P_SATK + j, the SAMPLE model's ATK SUS REL LOOP, the same encoding — ATK 0,
   SUS 0, REL 40, LOOP 0; 0 in every record before them); xp3 8 × 2 B @3346 (track k's P_SPLAY + j: PLAY KEY 0 / CHOP 1,
   CUT OFF 0 / ON 1, the same encoding); rsv_mo 400 B @3362 (0); song 36 B @3762; name 12 B @3798
-  (characters of `" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/#+"`, 0-padded); pre 8 × u16 @3810 (a factory preset's uid,
-  0x8000 | a user slot, 0xFFFF none); pre_ed 8 × u8 @3826; sum u32 @3836 = FNV-1a (32 bit, offset basis 2166136261,
+  (characters of `" ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/#+"`, 0-padded); pre 8 × u16 @3810 (Hortator's preset references: reserved,
+  0xFFFF); pre_ed 8 × u8 @3826 (reserved, 0); sum u32 @3836 = FNV-1a (32 bit, offset basis 2166136261,
   prime 16777619) of bytes 0..3835 (padding bytes 0). Variation 1 is the record's steps with its tracks' LEN DIV SWG
   SRC.
-- **"FDRF"** (3,840, 0x46524446; saved by every firmware with the lock bank, up to NUDGE): FDRG's layout, but each step's last byte is
-  0 except in steps 0..6, which hold xp's 7 bytes of the track (P_RKEY + j), and @3258.. is reserved (0); no NUDGE.
-  It links a lock bank and variations as FDRG does. Converted at load: those bytes into xp, every NUDGE 0.
-- **Older records** the firmware converts at load (magic → size): FDR1 1564, FDR2 2624, FDR3 2656, FDR4 2912, FDR5
-  3024, FDR6 3024, FDR7 3028, FDR8 3544, FDR9 3592, FDRA 3672, FDRB 3672, FDRC 3688, FDRD 3712, FDRE 3840, FDRF 3840;
-  each has its size at @4 and ends with the FNV-1a sum of the bytes before it.
 - **Lock bank "LKB1"** (3,208): magic u32 0x31424B4C @0; slot u8 @4; on u8 @5 (MOTION PLAY bits per track); count u16
   @6; key 1024 × u16 @8 (track << 13 | step << 7 | param, ascending by (key, lock)); val 1024 × i8 @2056 (−64..127);
   lock bits 128 B @3080 (bit i: event i is a LOCK, else MOTION). Everything past `count` is 0.

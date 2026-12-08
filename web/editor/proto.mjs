@@ -375,11 +375,11 @@ export function classifyPort(name = "") {
 /** an INFO reply (or null: no reply after the tries) -> { ok } or { ok: false, why, message } */
 export function checkInfo(info) {
   if (!info) return { ok: false, why: "noeditor",
-    message: "This FM-1 does not answer the editor: it runs Felucca, the stock firmware or a Hortator before 1.0.0 " +
-      "(or it is busy updating). Install Hortator 1.0.0 or later to use the editor." };
-  if (info.rc || info.magic !== PROTO.magic) return { ok: false, why: "magic", message: "Not a Hortator editor device." };
+    message: "This FM-1 does not answer the editor: it runs Felucca, the stock firmware or a Hortator " +
+      "(or it is busy updating). Install FMPC-1 to use the editor." };
+  if (info.rc || info.magic !== PROTO.magic) return { ok: false, why: "magic", message: "Not an FMPC-1 editor device." };
   if (info.major > PROTO.major) return { ok: false, why: "newer",
-    message: `This FM-1 runs a newer Hortator (editor protocol ${info.major}): use the editor from its release.` };
+    message: `This FM-1 runs a newer FMPC-1 (editor protocol ${info.major}): use the editor from its release.` };
   if (info.major < PROTO.major) return { ok: false, why: "older", message: "Update this FM-1 to use the editor." };
   return { ok: true };
 }

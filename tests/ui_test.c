@@ -3436,7 +3436,7 @@ static void test_backlight_menu(void)
 }
 
 /* the start screen (main.c fm1_main, spec 2026-10-19-md-ui §9a): the VU galley mark (the user's pick, C3-4) still on
- * its downbeat frame, HORTATOR under it, the frame; two tones only, in the stored theme */
+ * its downbeat frame, FMPC-1 under it, the frame; two tones only, in the stored theme */
 static void test_boot_title(void)
 {
     uint32_t t, i, ok = 1;
@@ -3460,7 +3460,7 @@ static void test_boot_title(void)
     check("boot: a dithered bar beside it (+ its peak dot), the dotted centre line between",
           fb_count(66, 60, 12, 32, C_INK) > 30u && fb_count(66, 60, 12, 32, C_INK) <= 12u * 32u / 2u + 24u &&
           fb[94u * 240u + 48u] == C_INK && fb[94u * 240u + 49u] == C_BG);
-    check("boot: HORTATOR under the mark, the 1 px frame", fb_count(80, 168, 80, 10, C_INK) > 100u &&
+    check("boot: FMPC-1 under the mark, the 1 px frame", fb_count(80, 168, 80, 10, C_INK) > 100u &&
           fb[0] == C_INK && fb[239u * 240u + 120u] == C_INK);
     theme_set(settings.palette);
 }
@@ -7271,7 +7271,7 @@ static int about_layout_ok(void)                      /* the credits in their ro
 
 static void test_about_credits_scroll(void)
 {
-    static const char *const WHO[] = {"FORK: DEADACTIVE", "LEO KUROSHITA", "HUGELTON INSTRUMENTS",
+    static const char *const WHO[] = {"FORK: DEADACTIVE", "HORTATOR BY DEADACTIVE", "LEO KUROSHITA", "HUGELTON INSTRUMENTS",
                                       "GITHUB.COM/HUGELTON/FELUCCA", "MUTABLE", "EMILIE GILLET", "PLAITS", "STMLIB",
                                       "GRIDS", "STREAMS", "DAISYSP", "ELECTROSMITH", "SKIN", "RESON", "VERSILIAN",
                                       "VCSL", "CC0", "PIXEL FONT: DEADACTIVE", "LANDERS'", "GEARMULATOR",
@@ -7282,9 +7282,10 @@ static void test_about_credits_scroll(void)
     uint16_t logo[60 * 76], snap[240 * 162];
     about_open();
     check("ABOUT: the first credit at the top (6, 78), the fork's under it",
-          about_text_at("DRUM MACHINE ON FELUCCA", &x, &y) && x == 6u && y == AB_T_Y0 &&
+          about_text_at("FMPC-1", &x, &y) && x == 6u && y == AB_T_Y0 &&
           about_text_at(FELUCCA_VERSION, &x, &y) && y == AB_T_Y0 + 14u &&
           about_text_at("FORK: DEADACTIVE", &x, &y) && y == AB_T_Y0 + 28u);
+    check("ABOUT: FMPC-1 on top (the upstream HORTATOR credit is in the every-credit walk below)", about_text_at("FMPC-1", &x, &y) && y == AB_T_Y0);
     check("ABOUT: the last credit not yet shown", !about_text_at("GPL-3.0, NO WARRANTY", &x, &y));
     check("ABOUT: the scroll bar's thumb at the top", fb_count(232, AB_T_Y0, 3, 6, C_INK) > 0u &&
           fb_count(232, 222, 3, 6, C_INK) == 0u);
@@ -7295,7 +7296,7 @@ static void test_about_credits_scroll(void)
     host_blit_px = 0;
     turn(EN_SELECT, 1);
     ui_frame();
-    check("ABOUT: SELECT one detent: the credits one row up", !about_text_at("DRUM MACHINE ON FELUCCA", &x, &y) &&
+    check("ABOUT: SELECT one detent: the credits one row up", !about_text_at("FMPC-1", &x, &y) &&
           about_text_at(FELUCCA_VERSION, &x, &y) && y == AB_T_Y0 &&
           about_text_at("FORK: DEADACTIVE", &x, &y) && y == AB_T_Y0 + 14u && host_blit_px > 0u);
     for (k = 0, y = 0; y < 60u; y++)
@@ -7308,11 +7309,11 @@ static void test_about_credits_scroll(void)
           !about_text_at("FORK: DEADACTIVE", &x, &y) && !about_text_at(FELUCCA_VERSION, &x, &y));
     turn(EN_SELECT, -3);
     ui_frame();
-    check("ABOUT: three detents back: the top again", about_text_at("DRUM MACHINE ON FELUCCA", &x, &y) &&
+    check("ABOUT: three detents back: the top again", about_text_at("FMPC-1", &x, &y) &&
           y == AB_T_Y0);
     turn(EN_SELECT, -2);
     ui_frame();
-    check("ABOUT: SELECT back at the top: it stays", about_text_at("DRUM MACHINE ON FELUCCA", &x, &y) && y == AB_T_Y0);
+    check("ABOUT: SELECT back at the top: it stays", about_text_at("FMPC-1", &x, &y) && y == AB_T_Y0);
     for (pos = 0; pos < 80u; pos++) {                  /* every position, row by row, to the end */
         okl &= about_layout_ok();
         for (i = 0; i < sizeof WHO / sizeof WHO[0]; i++)
@@ -7355,7 +7356,7 @@ static void test_about_credits_scroll(void)
     release_all();
     ui_frame();
     check("ABOUT reopened: the credits from the top", ui.menu == 2u &&
-          about_text_at("DRUM MACHINE ON FELUCCA", &x, &y) && y == AB_T_Y0);
+          about_text_at("FMPC-1", &x, &y) && y == AB_T_Y0);
     press(B_OCTDN);
     ui_frame();
     release_all();

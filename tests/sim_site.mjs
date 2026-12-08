@@ -97,7 +97,7 @@ test('landing: hero (with the device and the #play end), features, install; inst
   assert.match(LANDING, /href="webapp\/installer\/"/);
   assert.match(LANDING, /href="#play"/);
   assert.match(LANDING, /href="source\.tar\.gz"/);
-  assert.match(LANDING.match(/<title>(.*)<\/title>/)[1], /Hortator/);
+  assert.match(LANDING.match(/<title>(.*)<\/title>/)[1], /FMPC-1/);
   assert.doesNotMatch(LANDING, /FM-1 Drums|FM-1 DRUMS/, 'the old name is gone');
   assert.match(LANDING, /galley/, 'the name\'s origin is told');
   assert.match(LANDING, /id="device"/, 'the simulator is on the page');
@@ -214,7 +214,7 @@ test('Controls opens its help over the hero stage, next to the button (not below
 
 test('footer: the name and its origin, the ways around the page, the credits and the licence', () => {
   const foot = LANDING.slice(LANDING.indexOf('<footer'), LANDING.indexOf('</footer>'));
-  assert.match(foot, /HORTATOR/);
+  assert.match(foot, /FMPC-1/);
   for (const href of ['#play', 'webapp/installer/', '#install', 'source.tar.gz']) assert.ok(foot.includes(`href="${href}"`), href);
   for (const credit of ['Felucca', 'Leo Kuroshita', 'DEADACTIVE', 'Terminus', 'CC0', 'GPL-3.0', 'not affiliated',
                         'Mutable Instruments', 'Emilie Gillet', 'DaisySP', 'Electrosmith', 'Joe Landers', 'Gearmulator',
@@ -249,7 +249,7 @@ test('make_site: the front page is the landing page with the simulator beside it
   execFileSync(py, ['-c', 'import sys; sys.path.insert(0, "web"); import make_site; make_site.main(*sys.argv[1:])',
     'build/sim/package.fwsc', 'drum-0.0.0+test', out], { stdio: 'pipe' });
   const front = readFileSync(`${out}/index.html`, 'utf8');
-  assert.match(front, /HORTATOR/, 'the landing page, not the old redirect');
+  assert.match(front, /FMPC-1/, 'the landing page, not the old redirect');
   assert.match(front, /app\.js\?v=[0-9a-f]+/, 'the stamped build');
   for (const f of ['fm1sim.wasm', 'app.js', 'worklet.js', 'reel.bin.gz', 'reel.json', 'version.json', 'source.tar.gz'])
     assert.ok(existsSync(`${out}/${f}`), f);

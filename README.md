@@ -1,8 +1,8 @@
-# Hortator
+# FMPC-1
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue.svg)](LICENSE)
 
-**Drum-machine firmware for the M-VAVE FM-1.** Eight tracks of drums, a step sequencer, Grids, a pumping
+**Sample-chop firmware for the M-VAVE FM-1** (0.1.0), a fork of [Hortator](https://github.com/DeadActive/hortator) 1.0.1 by DEADACTIVE: eight tracks that play only your own samples, loaded from the web editor and chopped on the keys. It has no built-in sounds. The text below is Hortator's and is being reduced to FMPC-1 step by step; where it names drum models, presets, ACID or SLIDE, those are gone. Eight tracks of drums, a step sequencer, Grids, a pumping
 compressor, LFOs, resonators and live effects, all on the FM-1's own keys, knobs and screen. By DEADACTIVE, built
 on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita.
 
@@ -849,8 +849,6 @@ If it does not start at all and never reaches boot mode, recovering it needs a
 - Pixel font and VU logo: drawn by DEADACTIVE.
 - Font: [Terminus](https://terminus-font.sourceforge.net/) by Dimitar Toshkov Zhekov,
   [SIL OFL 1.1](assets/fonts/Terminus-LICENSE.txt).
-- Samples: [Versilian Studios](https://versilian-studios.com/) VSCO-2 Community Edition and VCSL, CC0 1.0
-  ([attribution](assets/samples-cc0/ATTRIBUTION.txt)); the Hügelton Sample Pack (© Hügelton Instruments, not CC0).
 - Web editor icons: Fukiai by Hügelton Instruments, [MIT](web/FUKIAI-LICENSE.txt).
 - Package format and boot files: [JieLi AC79 SDK](https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK) (Apache-2.0, not
   included).

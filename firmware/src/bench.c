@@ -51,15 +51,17 @@ static __attribute__((noinline)) void bench_time(uint32_t us, uint32_t late)   /
     bench.rest = us * 100u > (HALF_FRAMES * 1000000u / FS) * BENCH_REST;
 }
 
-/* the cases: idle; 8 tracks of each model without and with every FX; each RESON model on 8 x S909 (8 tracks
- * and the device's cap); the realistic heavy kit, then without one feature each; the PHYS-heavy kit */
+/* the cases: idle; 8 tracks of SAMPL (the one model) without and with every FX; each RESON model on 8 x SAMPL (8
+ * tracks and the device's cap); the realistic heavy kit, then without one feature each; the PHYS-heavy kit (RESON
+ * CHORD and MODAL) */
 enum { BH_LAYER = 1, BH_DIST = 2, BH_SLCR = 4, BH_CHOR = 8, BH_DLY = 16, BH_REV = 32, BH_RESON = 64 };
-enum { BH_FILTER = 128, BH_COMP = 256, BH_SIDE = 512, BH_ACID = 1024 };   /* the cases after the PHYS kits: added, not taken out */
+enum { BH_FILTER = 128, BH_COMP = 256, BH_SIDE = 512 };   /* the cases after the PHYS kits: added, not taken out */
 #define BH_FX (BH_DIST | BH_SLCR | BH_CHOR | BH_DLY | BH_REV)
-static const uint16_t BENCH_MORE_OFF[6] = {BH_FILTER, BH_COMP, BH_FX | BH_COMP, BH_COMP | BH_SIDE, BH_FX | BH_COMP | BH_SIDE,
-                                            BH_ACID};
-static const char *const BENCH_MORE_NAME[6] = {"heavy+filter", "heavy+comp", "heavy-fx+comp", "heavy+sidechain",
-                                               "heavy-fx+sidechain", "heavy+2acid"};
+#define BENCH_NMORE 5u
+static const uint16_t BENCH_MORE_OFF[BENCH_NMORE] = {BH_FILTER, BH_COMP, BH_FX | BH_COMP, BH_COMP | BH_SIDE,
+                                                     BH_FX | BH_COMP | BH_SIDE};
+static const char *const BENCH_MORE_NAME[BENCH_NMORE] = {"heavy+filter", "heavy+comp", "heavy-fx+comp", "heavy+sidechain",
+                                                         "heavy-fx+sidechain"};
 static const uint8_t BENCH_HEAVY_OFF[] = {0, BH_LAYER, BH_DIST, BH_SLCR, BH_CHOR, BH_DLY, BH_REV, BH_RESON};
 static const char *const BENCH_OFF_NAME[] = {"", "-layer", "-dist", "-slicer", "-chorus", "-delay", "-reverb",
                                              "-reson"};
@@ -70,7 +72,7 @@ static const uint8_t BENCH_RS_CAP[RS_NMODEL] = {0, 4, 4, 2, 2};   /* the UI's ca
 #define BENCH_HEAVY (BENCH_RESON + 2u * (RS_NMODEL - 1u))
 #define BENCH_PHYS (BENCH_HEAVY + sizeof BENCH_HEAVY_OFF)
 #define BENCH_MORE (BENCH_PHYS + 2u)                      /* + PHYS-heavy, PHYS-heavy -reson */
-#define BENCH_N (BENCH_MORE + 6u)                         /* + the FILTER, COMP, sidechain and ACID cases */
+#define BENCH_N (BENCH_MORE + BENCH_NMORE)                /* + the FILTER, COMP and sidechain cases */
 #define BENCH_BPM_FAST 240                               /* the model cases: 1/32 notes, as drum_test's kit_cost */
 
 static char *bench_cat(char *s, const char *a)
@@ -81,7 +83,7 @@ static char *bench_cat(char *s, const char *a)
     return s;
 }
 
-/* the case's name, one token for the console line: idle, K808, K808+fx, S909-reson-MODALx8, heavy-dist, ... */
+/* the case's name, one token for the console line: idle, SAMPL, SAMPL+fx, SAMPL-reson-MODALx8, heavy-dist, ... */
 static void bench_name(uint32_t c, char *s)
 {
     *s = 0;
@@ -93,7 +95,7 @@ static void bench_name(uint32_t c, char *s)
     } else if (c < BENCH_HEAVY) {
         uint32_t r = 1u + (c - BENCH_RESON) / 2u;
         char n[3] = {'x', (char)('0' + ((c - BENCH_RESON) & 1u ? BENCH_RS_CAP[r] : NTRK)), 0};
-        s = bench_cat(s, "S909-reson-");
+        s = bench_cat(s, "SAMPL-reson-");
         s = bench_cat(s, BENCH_RS_NAME[r]);
         bench_cat(s, n);
     } else if (c < BENCH_PHYS) {
@@ -149,8 +151,6 @@ static void bench_reset(void)
     mi_r = mi_w = 0;
     kb_prev = 0;
     transport_req = panic_req = 0;
-    memset(metal_ph, 0, sizeof metal_ph);
-    metal_blk = 0xFFFFFFFFu;
     dblock = 0;
     memset(&grids, 0, sizeof grids);
     memset(&gclk, 0, sizeof gclk);
@@ -180,20 +180,18 @@ static void bench_reset(void)
     drum_tracks_init();
 }
 
-/* 8 tracks of model mi, 1/32 at 240 BPM, DECAY 127 (drum_test's kit_cost); fx: every FX (DIST, SLICER, the
- * three sends), no layer; RESON model r on the first nr tracks, DECAY max */
-static void bench_kit(uint32_t mi, int fx_on, int32_t r, uint32_t nr)
+/* 8 tracks of SAMPL (the power-on kit's sound), 1/32 at 240 BPM, DECAY 127 (drum_test's kit_cost), the heaviest
+ * sample: 3 octaves up, driven; fx: every FX (DIST, SLICER, the three sends), no layer; RESON model r on the first nr
+ * tracks, DECAY max */
+static void bench_kit(int fx_on, int32_t r, uint32_t nr)
 {
     uint32_t i;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
-        drum_set_model(t, mi);
+        drum_kit_sound(t, i);
         t->p[P_E1] = 127;
-        if (mi == DM_SMPL) {                             /* the heaviest sample: 3 octaves up, driven */
-            t->p[P_E0] = 24;
-            t->p[P_E3] = 127;
-            t->p[P_E5] = SMP_SLOT_V(0);   /* (the loaded slot's first sample: no built-in set) */
-        }
+        t->p[P_E0] = 24;
+        t->p[P_E3] = 127;
         t->p[P_LLEVEL] = 0;
         t->p[P_DIST] = (int16_t)(fx_on ? 60 : 0);
         t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = (int16_t)(fx_on ? 60 : 0);
@@ -208,18 +206,9 @@ static void bench_kit(uint32_t mi, int fx_on, int32_t r, uint32_t nr)
     song.g[G_BPM] = BENCH_BPM_FAST;
 }
 
-/* the ACID line of heavy+2acid (BH_ACID), 16 steps: nt (C4 = 0), flags 1 ACC, 2 SLIDE, 4 TIE (a tie step is not on),
- * 8 rest; tracks 7 and 8 play it an octave apart */
-static const int8_t BENCH_ACID_NT[16] = {-36, -24, -22, -24, 0, -29, -27, -24, -36, -34, 0, -24, -19, -24, -22, -31};
-static const uint8_t BENCH_ACID_FL[16] = {1, 2, 0, 4, 8, 0, 3, 0, 0, 1, 8, 2, 0, 1, 4, 2};
-
-/* the heavy cases' kit: the power-on kit up to drum 0.22.0 (the power-on kit is the TRX classic kit since; the cases keep
- * theirs, so a run stays comparable with the earlier ones, docs/PERFORMANCE.md) */
-static const uint8_t BENCH_KIT[NTRK] = {DM_K909, DM_S808, DM_C808, DM_HATC, DM_HATO, DM_TOM, DM_RIM, DM_CYMB};
-
 /* the realistic heavy kit (drum_test's test_cost: the demo with a layer, DIST, SLICER and sends on every track,
- * RESON CHORD on 2, STRNG on 4) at 120 BPM; phys: MEMB on 5 and 7, RESON 2 CHORD + 2 MODAL (DECAY 110);
- * off: the features taken out (BH_), or added (BH_FILTER on all 8, BH_COMP keyed by T1, BH_SIDE: DUCK on 2..8, BH_ACID: tracks 7 and 8 ACID) */
+ * RESON CHORD on 2, STRNG on 4) at 120 BPM, on the power-on kit (SAMPL, CHOP); phys: RESON 2 CHORD + 2 MODAL (DECAY
+ * 110); off: the features taken out (BH_), or added (BH_FILTER on all 8, BH_COMP keyed by T1, BH_SIDE: DUCK on 2..8) */
 static void bench_heavy(int phys, uint32_t off)
 {
     static const char *const PAT[NTRK] = {
@@ -229,20 +218,9 @@ static void bench_heavy(int phys, uint32_t off)
     uint32_t i, k;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
-        drum_set_model(t, phys && (i == 4u || i == 6u) ? DM_MEMB : BENCH_KIT[i]);
+        drum_kit_sound(t, i);
         for (k = 0; k < 16; k++)
             t->step[k].on = PAT[i][k] == 'x';
-        if ((off & BH_ACID) && i >= 6u) {
-            drum_set_model(t, DM_ACID);
-            for (k = 0; k < 16; k++) {
-                uint8_t f = BENCH_ACID_FL[k];
-                t->step[k].on = !(f & 12u);
-                t->step[k].acc = f & 1u;
-                t->step[k].slide = (f >> 1) & 1u;
-                t->step[k].tie = (f >> 2) & 1u;
-                t->step[k].nt = (int8_t)(BENCH_ACID_NT[k] + (i == 7u ? 12 : 0));
-            }
-        }
         t->p[P_LLEVEL] = (int16_t)(off & BH_LAYER ? 0 : 100);
         t->p[P_LKEY] = 38;
         t->p[P_DIST] = (int16_t)(off & BH_DIST ? 0 : 40);
@@ -280,9 +258,9 @@ static void bench_setup(uint32_t c)
         return;
     }
     if (c < BENCH_RESON)
-        bench_kit((c - BENCH_MODELS) / 2u, (int)((c - BENCH_MODELS) & 1u), RS_OFF, 0);
+        bench_kit((int)((c - BENCH_MODELS) & 1u), RS_OFF, 0);
     else if (c < BENCH_HEAVY)
-        bench_kit(DM_S909, 0, (int32_t)(1u + (c - BENCH_RESON) / 2u),
+        bench_kit(0, (int32_t)(1u + (c - BENCH_RESON) / 2u),
                   (c - BENCH_RESON) & 1u ? BENCH_RS_CAP[1u + (c - BENCH_RESON) / 2u] : NTRK);
     else if (c < BENCH_PHYS)
         bench_heavy(0, BENCH_HEAVY_OFF[c - BENCH_HEAVY]);

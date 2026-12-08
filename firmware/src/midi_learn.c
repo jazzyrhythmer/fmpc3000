@@ -40,7 +40,7 @@ static volatile uint32_t ml_down;                  /* ISR: the entries whose but
 static volatile uint8_t ml_q[ML_QN], ml_qw, ml_qr; /* ISR -> UI: presses of PLAY REC NEXT / PREV (codes) */
 
 static int ml_free_cc(uint32_t cc) { return cc && cc != 32u && cc < 120u; }
-/* a parameter a CC may set: not MODEL (a model comes with its sound: model_step), not RESON's MODEL (a capped model is
+/* a parameter a CC may set: not MODEL (SAMPL, the one model), not RESON's MODEL (a capped model is
  * refused: reson_refused), not MUTE / DUCK (keys, not knobs) */
 static int ml_param_ok(uint32_t id)
 {

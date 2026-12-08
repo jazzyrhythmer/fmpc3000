@@ -575,11 +575,6 @@ static void edit_param(uint32_t slot, int32_t steps)
         tracks_edit(slot, steps);
         return;
     }
-    if (pg->scope == SC_TRACK && id == P_MODEL) {     /* a model comes with its default sound */
-        model_step(steps);
-        ml_knob(song.sel, P_MODEL);                   /* (MIDI LEARN: NOT LEARNABLE) */
-        return;
-    }
     if (pg->graph == GR_STEPS && song_lock())         /* PATTERN: a song's row */
         return;
     if (pg->graph == GR_SLOTS && id == G_NAME) {      /* PROJECT, NAME: rename the selected slot */
@@ -694,7 +689,7 @@ static void edit_param(uint32_t slot, int32_t steps)
     case G_INITSND:
         *vp = 0;
         fm1_irq_off();
-        drum_set_model(TSEL, (uint32_t)TSEL->p[P_MODEL]);
+        drum_kit_sound(TSEL, song.sel);                 /* the power-on kit's sound (drum_core.c) */
         for (id = P_FTYPE; id <= P_FDEC; id++)
             TSEL->p[id] = TP[id].def;                   /* the FILTER too (spec 2026-10-08 §3) */
         motion_rebase(song.sel);
@@ -992,9 +987,9 @@ static void play_press(void)
 
 /* --------------------------------------------------- step record (spec §6) --- */
 /* KEYS on the STEP page, stopped: a REC tap starts it at the bank's first step (top bar STEP REC nn). A key writes its
- * note to the cursor step (ON, NOTE; TIME = NOTE; ACC / SLIDE as FLAG left them) and the cursor moves on when it is
- * let go; a key pressed while the cursor's key is still held: SLIDE on that step, its note on the next one. KNOB 1 the
- * cursor, 2 NOTE, 3 TIME (NOTE / TIE / REST), 4 FLAG (- / ACC / SLD / A+S); an EDIT tap: a rest, the cursor on. A REC
+ * note to the cursor step (ON, NOTE; TIME = NOTE; ACC as FLAG left it) and the cursor moves on when it is let go; a
+ * key pressed while the cursor's key is still held: its note on the next step. KNOB 1 the cursor, 2 NOTE, 3 TIME
+ * (NOTE / TIE / REST), 4 FLAG (- / ACC); an EDIT tap: a rest, the cursor on. A REC
  * tap, PLAY, leaving the page, KEYS off, another track, the transport starting, the menu, NAME or PERFORM's layer
  * (FX held) end it. The ISR sounds the keys. */
 static int srec_ok(void)
@@ -1023,10 +1018,8 @@ static void srec_note(uint32_t key)                    /* a key pressed: its not
     int32_t nt;
     if (!keys_note(t, key, &nt))
         return;                                        /* (a black key on a CHOP track: nothing) */
-    if (ui.sr_key) {                                   /* the cursor's key still held: its step slides into this one */
-        t->step[ui.sr_cur].slide = 1;
+    if (ui.sr_key)                                     /* the cursor's key still held: the next step */
         srec_next();
-    }
     s = &t->step[ui.sr_cur];
     s->on = 1;
     s->tie = 0;
@@ -1047,8 +1040,8 @@ static void srec_keys(uint32_t notes)                  /* the frame's key edges:
             break;
         }
 }
-static void srec_rest(void)                            /* EDIT: the cursor step a plain rest (no PROB RATCH ACC SLIDE
-                                                        * MICRO left for a later note), the cursor on */
+static void srec_rest(void)                            /* EDIT: the cursor step a plain rest (no PROB RATCH ACC MICRO
+                                                        * left for a later note), the cursor on */
 {
     step_t *s = &TSEL->step[ui.sr_cur];
     s->on = 0;
@@ -1057,7 +1050,6 @@ static void srec_rest(void)                            /* EDIT: the cursor step 
     s->cond = 0;
     s->rat = 0;
     s->acc = 0;
-    s->slide = 0;
     srec_next();
 }
 static void srec_knob(uint32_t k, int32_t s)
@@ -1079,9 +1071,7 @@ static void srec_knob(uint32_t k, int32_t s)
         st->on = v == 0;
         st->tie = v == 1;
     } else {
-        v = clamp((int32_t)(st->acc | st->slide << 1) + d, 0, 3);
-        st->acc = (uint8_t)(v & 1);
-        st->slide = (uint8_t)(v >> 1);
+        st->acc = (uint8_t)clamp((int32_t)st->acc + d, 0, 1);
     }
 }
 

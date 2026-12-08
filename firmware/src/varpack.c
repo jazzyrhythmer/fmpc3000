@@ -26,7 +26,7 @@ _Static_assert(sizeof(var_bank_t) == VAR_BYTES && VAR_BYTES <= 3584u, "variation
 _Static_assert(NSTEP == 64 && NTRK == 8, "variation entries: a 64-bit step map, 8 tracks");
 #define VAR_CAP (VAR_BYTES - 8u)
 
-static int var_set(const step_t *s) { return (s->on | s->acc | s->slide | s->tie | s->rat | s->cond | s->nt | s->micro) != 0; }
+static int var_set(const step_t *s) { return (s->on | s->acc | s->tie | s->rat | s->cond | s->nt | s->micro) != 0; }
 
 static void var_empty(var_bank_t *b, uint32_t slot)   /* 7 empty entries (14 B), the rest 0 */
 {
@@ -99,7 +99,7 @@ static int var_enc(uint8_t *d, int cmp, const step_t *const st[NTRK], const int1
             const step_t *s = &st[k][i];
             if (!var_set(s))
                 continue;
-            VAR_PUT(s->on | s->acc << 1 | s->slide << 2 | s->tie << 3 | s->rat << 4 | (s->micro != 0) << 6);
+            VAR_PUT(s->on | s->acc << 1 | s->tie << 3 | s->rat << 4 | (s->micro != 0) << 6);   /* (bit 2: SLIDE's, 0) */
             VAR_PUT(s->cond);
             VAR_PUT(s->nt);
             if (s->micro)
@@ -172,7 +172,6 @@ static int var_get(const var_bank_t *b, uint32_t v, step_t *const st[NTRK], int1
             f = b->d[q];
             s->on = f & 1u;
             s->acc = (f >> 1) & 1u;
-            s->slide = (f >> 2) & 1u;
             s->tie = (f >> 3) & 1u;
             s->rat = (f >> 4) & 3u;
             s->cond = (uint8_t)(b->d[q + 1u] < COND_MAX ? b->d[q + 1u] : COND_MAX);

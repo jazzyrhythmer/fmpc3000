@@ -5,15 +5,14 @@
  * render fx.c mixes (track_render). A cut voice is not dropped: its last sample decays in dtail. */
 
 static uint32_t dvage;                                   /* hit counter: voice ages, noise seeds */
+static uint32_t dblock;                                  /* blocks rendered (drum_block_begin; tests count them) */
 static uint8_t safe_start;                            /* SEQ held at power-on: no drum audio (drum_boot_init) */
 
-/* power-on kit (a new project, TOOLS INIT ALL too): the TRX classic kit (owner, 2026-10-21; up to 0.22.0 K909 S808 C808
- * HATC HATO TOM RIM CYMB), each voice on its first preset (drum_set_model), the same roles and notes: kick, snare, clap,
- * closed hat, open hat, tom, rim, cymbal; no track in a choke group (CHOKE's default OFF). Model and MIDI note */
-static const uint8_t KIT_DEF[NTRK][2] = {
-    {DM_KTRX, 36}, {DM_SDTRX, 38}, {DM_CPTRX, 39}, {DM_CHTRX, 42},
-    {DM_OHTRX, 46}, {DM_XTTRX, 45}, {DM_RSTRX, 37}, {DM_CYTRX, 49},
-};
+/* power-on kit (a new project, TOOLS INIT ALL too; FMPC-1): every track SAMPL, PLAY CHOP, CUT ON, its SET from
+ * KIT_SET (T1 USR1, T2 USR2, T3..T8 USR3), the knobs' defaults otherwise; the drum kit's MIDI notes (36 38 39 42 46 45
+ * 37 49); no track in a choke group (CHOKE's default OFF) */
+static const uint8_t KIT_SET[NTRK] = {0, 1, 2, 2, 2, 2, 2, 2};
+static const uint8_t KIT_NOTE[NTRK] = {36, 38, 39, 42, 46, 45, 37, 49};
 
 static const dmodel_t *trk_model(const track_t *t) { return &DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS]; }
 
@@ -43,8 +42,6 @@ static void drum_cut(track_t *t)                         /* every voice of t, wi
         dv_cut(t, &t->v[i]);
         dv_cut(t, &t->lv[i]);
     }
-    t->gate_n = 0;                                       /* ACID: no gate left to close, nothing slides on */
-    t->slide_in = 0;
 }
 
 static void model_follow(track_t *t)                     /* the model changed: the old voices stop */
@@ -68,10 +65,8 @@ static uint32_t dv_weight(const track_t *t, const dvoice_t *v)
     return w ? w : 1u;
 }
 
-/* the voice to go first of any track (model or layer): *ot its track; returns the sounding weight. A gated model's
- * voice (ACID) with its gate open goes last: a TIE or a slide keeps the voice and its age, so a held note would be
- * the oldest and any drum hit would cut it; it is taken only when nothing else sounds. Then a LOW track's voice before
- * a HIGH one's (P_PRIO), then the oldest */
+/* the voice to go first of any track (model or layer): *ot its track; returns the sounding weight. A LOW track's voice
+ * before a HIGH one's (P_PRIO), then the oldest */
 static uint32_t dv_oldest(track_t **ot, dvoice_t **ov)
 {
     uint32_t i, k, n = 0, key, best = 0;
@@ -83,7 +78,7 @@ static uint32_t dv_oldest(track_t **ot, dvoice_t **ov)
             if (!v->active)
                 continue;
             n += dv_weight(&trk[i], v);
-            key = (k < NDV && DMODELS[trk[i].model % NMODELS].gate && (v->x[2] & 1)) * 2u + !trk[i].p[P_PRIO];
+            key = !trk[i].p[P_PRIO];
             if (!*ov || key < best || (key == best && v->age < (*ov)->age)) {
                 *ov = v;
                 *ot = &trk[i];
@@ -93,8 +88,8 @@ static uint32_t dv_oldest(track_t **ot, dvoice_t **ov)
     return n;
 }
 
-/* a voice of weight w is about to start: sounding voices stop (declick tail; dv_oldest's order: a held ACID note last,
- * a LOW track's first, the oldest) until it fits the cap */
+/* a voice of weight w is about to start: sounding voices stop (declick tail; dv_oldest's order: a LOW track's first,
+ * the oldest) until it fits the cap */
 static void dv_make_room(uint32_t w)
 {
     track_t *ot;
@@ -103,8 +98,7 @@ static void dv_make_room(uint32_t w)
         dv_cut(ot, ov);
 }
 
-/* audio overload (audio.c, > 85 % of a half): one voice stops (dv_oldest's order: a held ACID note last, a LOW
- * track's first, the oldest) */
+/* audio overload (audio.c, > 85 % of a half): one voice stops (dv_oldest's order: a LOW track's first, the oldest) */
 static void drum_shed(void)
 {
     track_t *ot;
@@ -188,8 +182,6 @@ static void drum_play(track_t *t, uint32_t vel, int32_t nt)
     }
 }
 
-static uint32_t hit_gate_len(const track_t *t);          /* seq.c */
-
 /* ---- the SAMPLE model's held notes (dm_sample.c ATK SUS REL): a KEYS key, a pad, a MIDI note holds the gate of the
  * voice its hit started (age above a: dvage before the hit) until let go; a TIE step holds the sounding one on */
 #define SH_KEYS (1u << 16)                               /* who holds: the KEYS keyboard */
@@ -228,30 +220,19 @@ static void smpl_tie(track_t *t, uint32_t len)          /* a TIE step: the newes
         t->v[b].x[1] += (int32_t)len;
 }
 
-/* MIDI, the keys, Grids: C4. A gated model's (ACID) note no step drives ends as a step's: its gate closes after
- * GATE of the track's step (seq.c seq_tick counts it, stopped too) */
-static void drum_hit(track_t *t, uint32_t vel)
-{
-    drum_play(t, vel, 0);
-    if (trk_model(t)->gate) {
-        t->gate_n = hit_gate_len(t);
-        t->slide_in = 0;
-    }
-}
+/* MIDI, the keys, Grids: C4 */
+static void drum_hit(track_t *t, uint32_t vel) { drum_play(t, vel, 0); }
 
 /* the engine view's rendered hit (ui_draw.c vg_step), on the UI thread: t's model, one voice (a two-voice model's one
  * hit; no sample layer, no FX, no RESON, no LFO), struck on the scratch track vg_trk (dm_dsp.c) with t's knobs at C4,
  * velocity vel. Nothing live is touched: no voice from the pool, no voice cap, no choke, no age or seed from dvage (age
- * 1 and its seed, as the first hit after power-on: the same knobs, the same sound), the metal bank and SKIN's body the
- * scratch's own. A SAMPLE with no sample: no voice */
+ * 1 and its seed, as the first hit after power-on: the same knobs, the same sound). A SAMPLE with no sample: no voice */
 static void vg_hit(const track_t *t, uint32_t vel)
 {
     dvoice_t *v = &vg_trk.v[0];
     memset(&vg_trk, 0, sizeof vg_trk);
     memcpy(vg_trk.p, t->p, sizeof vg_trk.p);
     vg_trk.model = (uint8_t)((uint32_t)t->p[P_MODEL] % NMODELS);
-    memset(vg_metal_ph, 0, sizeof vg_metal_ph);
-    memset(&vg_memb, 0, sizeof vg_memb);
     if (vg_trk.model == DM_SMPL && !smpl_playable(&vg_trk))
         return;
     v->active = 1;
@@ -280,8 +261,6 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint32_t i, nr = 0;
     for (i = 0; i < n; i++)
         out[i] = 0;
-    if (t->wow)
-        t->wow = mulq16(t->wow, ACID_WOW);              /* ACID's accent smoother falls every block, sounding or not */
     model_follow(t);
     for (i = 0; i < NDV; i++)
         if (t->v[i].active) {
@@ -306,36 +285,24 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 
 static void drum_block_begin(void) { dblock++; }
 
-/* model mi with its default sound on t: the voice's first preset (presets.c; else the knobs' defaults), the track's
- * reference on it, not edited. CHOKE is the track's own: a MODEL change never touches it (spec 2026-10-19) */
-static void drum_set_model(track_t *t, uint32_t mi)
+/* track k's sound as the power-on kit's (drum_tracks_init; TOOLS INIT SOUND): SAMPL, its knobs' defaults, SET from
+ * KIT_SET, ATK SUS REL LOOP at theirs, PLAY CHOP, CUT ON. CHOKE, the FILTER, the mix: not the sound's (left as they are) */
+static void drum_kit_sound(track_t *t, uint32_t k)
 {
-    const dmodel_t *m = &DMODELS[mi % NMODELS];
-    uint32_t i, id = preset_first_of(mi % NMODELS);
-    preset_t pr;
+    const dmodel_t *m = &DMODELS[DM_SMPL];
+    uint32_t i;
     drum_cut(t);
-    t->p[P_MODEL] = (int16_t)(mi % NMODELS);
-    t->model = (uint8_t)t->p[P_MODEL];
-    if (id != PRE_NONE && preset_get(id, &pr)) {
-        preset_apply(t, &pr, id);
-        return;
-    }
+    t->p[P_MODEL] = DM_SMPL;
+    t->model = DM_SMPL;
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = m->edit[i].def;
-    if (mi % NMODELS == DM_SMPL)
-        senv_put(t->p, 0);                              /* (ATK SUS REL LOOP: their defaults) */
+    t->p[P_E4] = KIT_SET[k % NTRK];
+    for (i = P_SATK; i <= P_SLOOP; i++)
+        t->p[i] = TP[i].def;
+    t->p[P_SPLAY] = 1;                                  /* CHOP */
+    t->p[P_SCUT] = 1;                                   /* ON */
     t->pre = (uint16_t)PRE_NONE;
     t->pre_ed = 0;
-}
-
-/* (ACID_MAXTRK: presets.c) */
-
-static uint32_t acid_tracks(const track_t *except)   /* tracks with MODEL ACID, other than except */
-{
-    uint32_t i, n = 0;
-    for (i = 0; i < NTRK; i++)
-        n += &trk[i] != except && (uint32_t)trk[i].p[P_MODEL] % NMODELS == DM_ACID;
-    return n;
 }
 
 static void drum_tracks_init(void)
@@ -349,10 +316,8 @@ static void drum_tracks_init(void)
         for (i = 0; i < P_COUNT; i++)
             if (i < P_E0 || i > P_E7)
                 t->p[i] = TP[i].def;
-        drum_set_model(t, KIT_DEF[k][0]);
-        t->p[P_NOTE] = KIT_DEF[k][1];
-        if (KIT_DEF[k][0] == DM_SMPL)
-            t->p[P_E5] = KIT_DEF[k][1];             /* the GM kit's sound for that note */
+        drum_kit_sound(t, k);
+        t->p[P_NOTE] = KIT_NOTE[k];
     }
     song.sel = 0;
     song.master_q12 = 2048;

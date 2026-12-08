@@ -16,8 +16,8 @@
  * goes out; a long one read in place); anything else is left for ota_take(), and an update's own frame (its packed
  * header, ed_ota_frame) or the upgrade command silences the editor for ED_SILENCE_MS (no replies, no pushes, WATCH
  * off, an uncommitted restore dropped); other SysEx (a DAW's F0 7E identity request) does not. Main loop only:
- * knob writes go as a learned MIDI CC's (midi_learn.c ml_set: motion's base, a lock's value under it), a MODEL as the
- * MODEL knob's (drum_set_model), with the audio IRQ off for the moment of the write. */
+ * knob writes go as a learned MIDI CC's (midi_learn.c ml_set: motion's base, a lock's value under it); a MODEL write
+ * sets nothing (SAMPL, the one model). */
 #define ED_NV (P_COUNT + G_COUNT)          /* push shadows: the selected track's knobs, then the globals */
 #define ED_REQ_COPY 64u                    /* a request this short is copied out of sx_frame before it is answered */
 #define ED_DUP_MAX 48u                     /* a write's reply kept for a retry (every write's reply is shorter) */
@@ -313,7 +313,8 @@ static void ed_shadow_all(void)
     ed_state_get(ed.st);
 }
 
-/* a knob set as the device would (midi_learn.c ml_set, the MODEL knob's drum_set_model): 0, or the refusal sent */
+/* a knob set as the device would (midi_learn.c ml_set; MODEL: SAMPL, the one model, nothing to set): 0, or the
+ * refusal sent */
 static int ed_set(uint32_t cmd, const ed_knob_t *x, uint32_t scope, uint32_t id, int32_t v)
 {
     track_t *t;
@@ -324,20 +325,8 @@ static int ed_set(uint32_t cmd, const ed_knob_t *x, uint32_t scope, uint32_t id,
         return 0;
     }
     t = &trk[x->k];
-    if (id == P_MODEL) {
-        if (v == t->p[P_MODEL])
-            return 0;
-        if (v == DM_ACID && acid_tracks(t) >= ACID_MAXTRK) {
-            ed_fail(cmd, ED_E_REFUSED, ED_D_ACID_CAP, "ACID ON 2 TRACKS");
-            return 1;
-        }
-        fm1_irq_off();
-        drum_set_model(t, (uint32_t)v);
-        motion_rebase(x->k);
-        fm1_irq_on();
-        ui.force = 1;
-        return 0;
-    }
+    if (id == P_MODEL)
+        return 0;                          /* (FMPC-1: one model, SAMPL; nothing to change) */
     if (id == P_RMODEL && v != t->p[P_RMODEL]) {
         const char *why = reson_refused(t, t->p[P_RMODEL], v);
         if (why) {

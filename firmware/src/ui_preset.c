@@ -3,7 +3,7 @@
 /* PRESETS, the UI's side (spec docs/superpowers/specs/2026-10-19-presets-design.md; the core: presets.c, the user
  * bank's flash record: project.c). Included by ui_input.c.
  * The PRESETS encoder: each detent loads the next / previous preset onto the selected track at once (presets.c
- * preset_step: every bank in order, empty user slots and a capped ACID skipped, wrapping; no preset yet: the voice's
+ * preset_step: every bank in order, empty user slots skipped, wrapping; no preset yet: the voice's
  * first). A popup over the graph shows the bank, the preset (large) and two loadable ones above and below; it goes
  * PP_SHOW_MS after the last detent (or with another track, a full screen).
  * EDIT held PP_HOLD_MS (as GLO_HOLD_MS): the PRESETS list. The press still acts at once, as a tap (SOUND, its next
@@ -13,7 +13,7 @@
  * own marked. KNOB 1 / PRESETS the cursor, KNOB 2 / SELECT the bank (its first), ALGORITHM / a white key the track (the
  * keys play, as on HOME). Each cursor move auditions the preset under it (owner, 2026-10-19): the track takes its MODEL
  * and 8 knobs for now, a user preset's FX too (a factory one: the track's own FX), and is hit once (its key and the
- * pattern play it too; an empty slot or a capped ACID: said, the last audition kept); OCT+ LOAD keeps it and closes the
+ * pattern play it too; an empty slot: said, the last audition kept); OCT+ LOAD keeps it and closes the
  * list; any other way out (EDIT, HOME) puts the track's own sound back (MODEL, knobs, FX, preset, its edited mark), as
  * another track picked in the list does before that one auditions.
  * SAVE: the track's own sound and FX (not the audition) into the user slot under the cursor (a used one: SAVE again
@@ -79,7 +79,7 @@ static void pl_restore(void)
  * after it: the track's own FX back), the track's own sound kept first (the knobs as motion's base while it plays: what
  * SAVE stores). hit 1: hit once at its NOTE, velocity 100, as its key (no MIDI, no
  * recording); 2: only if the audio IRQ already played white key `key` (seq.c keyboard_block: else that press plays the
- * audition itself). Refused (an empty slot, a capped ACID): said, the track as it is */
+ * audition itself). Refused (an empty slot): said, the track as it is */
 static void pl_audition(uint32_t hit, uint32_t key)
 {
     track_t *t = TSEL;

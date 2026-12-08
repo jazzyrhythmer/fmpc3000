@@ -21,7 +21,6 @@ enum { PB_MD, PB_MODERN, PB_CLASSIC, PB_USER, PB_N };   /* (the order shown; MOD
 static const char *const N_PBANK[PB_N] = {"MACHINEDRUM", "MODERN", "CLASSIC", "USER"};
 #include "preset_bank.h"
 #define PRE_NID (PRE_NFACT + PRE_NUSER)                 /* ids 0 .. PRE_NID - 1 */
-#define ACID_MAXTRK 2u                                  /* ACID is the model of 2 tracks at most (CPU), by user decision */
 
 /* the FX a user preset holds, in the record's order (append only): every value fits a byte (params.c TP: -64..127;
  * tests/preset_test.c checks) */
@@ -116,7 +115,6 @@ static uint8_t upr_pending;                             /* changed while playing
 
 static void drum_cut(track_t *t);                       /* drum_core.c */
 static const char *reson_refused(const track_t *t, int32_t from, int32_t to);   /* reson.c */
-static uint32_t acid_tracks(const track_t *except);
 static void motion_rebase(uint32_t k);                  /* motion.c */
 
 /* a user slot's name: "<MODEL> NN", NN = slot + 1 (two digits, three from 100: then without the space when the
@@ -300,10 +298,11 @@ static void smp_set_moved(track_t *t, uint32_t id)
     t->p[sl] = (int16_t)SMP_SLOT_V(i < 0 ? 0 : i);
 }
 
-/* id is a preset t may load: not empty, not a third ACID track */
+/* id is a preset t may load: not empty */
 static int preset_ok(const track_t *t, uint32_t id, preset_t *p)
 {
-    return preset_get(id, p) && !(p->model == DM_ACID && acid_tracks(t) >= ACID_MAXTRK);
+    (void)t;
+    return preset_get(id, p);
 }
 
 /* the voice of p on t: MODEL and the knobs (inside the model's ranges), the reference id, not edited. Another voice
@@ -345,8 +344,7 @@ static void preset_fx_put(track_t *t, const int8_t *f)
 }
 
 /* load preset id onto t (the main loop: the audio IRQ off meanwhile, motion's base follows, as a MODEL change; CHOKE
- * and everything but the voice untouched, but a user preset's FX): 0, or -1 refused (an empty slot, a bad id, ACID on
- * ACID_MAXTRK others) */
+ * and everything but the voice untouched, but a user preset's FX): 0, or -1 refused (an empty slot, a bad id) */
 static int preset_load(track_t *t, uint32_t id)
 {
     preset_t p;
@@ -386,8 +384,8 @@ static void preset_put(track_t *t, uint32_t model, const int16_t *k, uint32_t pr
     fm1_irq_on();
 }
 
-/* the next (dir > 0) / previous loadable id from `from`, through every bank in order, wrapping (empty user slots and a
- * capped ACID skipped). No current preset (from out of range, PRE_NONE): the first preset of the track's voice */
+/* the next (dir > 0) / previous loadable id from `from`, through every bank in order, wrapping (empty user slots
+ * skipped). No current preset (from out of range, PRE_NONE): the first preset of the track's voice */
 static uint32_t preset_step(const track_t *t, uint32_t from, int dir)
 {
     preset_t p;

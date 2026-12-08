@@ -178,46 +178,16 @@ static int step_plays(track_t *t, const step_t *s, uint32_t len)
 
 static const step_t *seq_steps(const track_t *t);   /* song.c: a song's row, else the track's own */
 
-/* ACID's GATE knob: 10..100 % of len (samples) */
-static uint32_t acid_gate_len(const track_t *t, uint32_t len)
-{
-    return len / 100u * (10u + (uint32_t)clamp(t->p[P_E0 + 7], 0, 127) * 90u / 127u);
-}
-
-/* drum_core.c drum_hit: a hit no step drives (MIDI, the keys, Grids) of a gated model closes its gate after GATE of
- * the track's step at the tempo now, as a step's note does (ACID_LIFE stays the backstop) */
-static uint32_t hit_gate_len(const track_t *t)
-{
-    return acid_gate_len(t, div_period((uint32_t)t->p[P_SDIV], 0));
-}
-
 /* dm_sample.c: a SAMPLE hit's gate, one step of the track at the tempo now (a block more: a TIE step at the step's end
  * finds it open) */
 static uint32_t smpl_gate_len(const track_t *t) { return div_period((uint32_t)t->p[P_SDIV], 0) + CTL; }
 
-/* the gate of the voice the track's model started closes now (its release); gate_n 0 */
-static void acid_gate_off(track_t *t)
-{
-    const dmodel_t *m = &DMODELS[t->model % NMODELS];
-    t->gate_n = 0;
-    if (m->gate && t->v[0].active)
-        m->gate(t, &t->v[0], 0);
-}
-
-/* REPEAT STEP: track k's hit (as drum_hit, at its note and velocity; a gated model's gate closes after GATE) */
-static void rep_hit(uint32_t k)
-{
-    track_t *t = &trk[k];
-    drum_play(t, rp.vel[k], rp.nt[k]);
-    if (trk_model(t)->gate) {
-        t->gate_n = hit_gate_len(t);
-        t->slide_in = 0;
-    }
-}
+/* REPEAT STEP: track k's hit (as drum_hit, at its note and velocity) */
+static void rep_hit(uint32_t k) { drum_play(&trk[k], rp.vel[k], rp.nt[k]); }
 
 /* REPEAT STEP, the press: the sound of the step under the playhead (its note, 127 with an accent else 96; PROB and
- * RATCH not looked at); a step off, a TIE, a track following Grids: the last note it played at 96. Its roll stops, a
- * gate its steps held closes (they are paused) */
+ * RATCH not looked at); a step off, a TIE, a track following Grids: the last note it played at 96. Its roll stops
+ * (its steps are paused) */
 static __attribute__((noinline)) void rep_take(track_t *t, uint32_t k)
 {
     uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
@@ -226,8 +196,6 @@ static __attribute__((noinline)) void rep_take(track_t *t, uint32_t k)
     rp.nt[k] = (int8_t)(on ? clamp(s->nt, NT_MIN, NT_MAX) : t->nt);
     rp.vel[k] = (uint8_t)(on && s->acc ? 127u : 96u);
     t->rat_n = 0;
-    if (t->gate_n == GATE_HELD)
-        acid_gate_off(t);
 }
 
 /* REPEAT STEP, each block after the keys and MIDI, before the steps (events_block): the tracks whose key (or learned
@@ -275,84 +243,6 @@ static __attribute__((noinline)) void rep_grid(uint32_t cnt, uint32_t half)
             rep_hit(k);
 }
 
-/* STOP, PLAY again, a song's row change: every gated track's note ends, nothing slides into the next step */
-static __attribute__((noinline)) void acid_gates_close(void)
-{
-    uint32_t i;
-    for (i = 0; i < NTRK; i++) {
-        acid_gate_off(&trk[i]);
-        trk[i].slide_in = 0;
-    }
-}
-
-/* the step after the playing one (LEN wraps) */
-static const step_t *seq_next(const track_t *t)
-{
-    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
-    return &seq_steps(t)[(t->seq_idx + 1u) % len];
-}
-
-/* the gate of the ACID note just started (hit rat_k of the step's rat_n): GATE of a hit's length, held into the next
- * step (GATE_HELD) by the step's last hit when the step slides or the next is a TIE */
-static __attribute__((noinline)) void acid_gate_set(track_t *t, const step_t *next)
-{
-    if (t->rat_k >= t->rat_n && (t->slide_in || next->tie))
-        t->gate_n = GATE_HELD;
-    else
-        t->gate_n = acid_gate_len(t, t->rat_len / t->rat_n);
-}
-
-/* a gated model's step (spec §3): TIE holds the sounding note, its gate open through the whole step (the next step
- * decides: a rest closes it, an ON step restarts or glides, a TIE goes on); a slid-into ON step glides, any other ON
- * step restarts; the gate stays open into the next step when this one slides or the next is a TIE. Following Grids,
- * the steps play nothing (its hits close their own gates, drum_hit): a gate a step held closes. */
-static __attribute__((noinline)) void acid_step(track_t *t, const step_t *s, const step_t *next, uint32_t len_s)
-{
-    const dmodel_t *m = trk_model(t);
-    dvoice_t *v = &t->v[0];
-    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, held;
-    int plays;
-    model_follow(t);                                   /* a model changed this block: not its old voice's gate */
-    held = v->active && (v->x[2] & 1);
-    t->rat_n = 0;
-    if (t->p[P_SRC]) {
-        if (t->gate_n == GATE_HELD)
-            acid_gate_off(t);
-        t->slide_in = 0;
-        return;
-    }
-    plays = s->on && !s->tie && step_plays(t, s, len);
-    if (s->tie) {                                      /* PROB, RATCH, ACC ignored; after a rest: nothing; a live
-                                                        * hit's gate (drum_hit) is not the sequencer's: not extended */
-        if (!held || t->gate_n != GATE_HELD)
-            return;
-        t->slide_in = s->slide;                        /* a TIE with SLIDE glides into the next ON step */
-        t->gate_n = GATE_HELD;
-        return;
-    }
-    if (!plays) {                                      /* a rest, or PROB skipped it: a gate the sequencer holds
-                                                        * closes; a counting one (a live hit's) ends by itself */
-        if (t->gate_n == GATE_HELD)
-            acid_gate_off(t);
-        t->slide_in = 0;
-        return;
-    }
-    t->rat_vel = (uint8_t)(s->acc ? 127u : 96u);
-    if (held && t->slide_in) {
-        t->nt = (int8_t)clamp(s->nt, NT_MIN, NT_MAX);
-        v->vel = t->rat_vel;                           /* glide reads it: the slid-to step's accent */
-        m->glide(t, v);
-    } else {
-        drum_play(t, t->rat_vel, s->nt);
-    }
-    t->rat_nt = t->nt;                                 /* the roll's note (rat_due) */
-    t->slide_in = s->slide;
-    t->rat_n = (uint8_t)(s->rat < 3u ? s->rat + 1u : 4u);
-    t->rat_k = 1;
-    t->rat_len = len_s;
-    acid_gate_set(t, next);
-}
-
 /* the step that came up: decided once (step_plays), then RATCH hits spread over its length len_s, the first
  * now (rat_due plays the others). A track following Grids plays nothing from its steps; a drum's TIE step nothing. */
 static void step_fire(track_t *t, uint32_t len_s)
@@ -362,10 +252,6 @@ static void step_fire(track_t *t, uint32_t len_s)
     t->rat_off = 0;                                 /* (a nudged hit's roll: its callers set where it began) */
     if ((rp.on >> trk_index(t)) & 1u) {             /* REPEAT STEP holds the track: its steps paused */
         t->rat_n = 0;
-        return;
-    }
-    if (trk_model(t)->gate) {
-        acid_step(t, s, seq_next(t), len_s);
         return;
     }
     t->rat_n = 0;
@@ -391,8 +277,6 @@ static void rat_due(track_t *t, uint32_t cur_len)
             break;
         drum_play(t, t->rat_vel, t->rat_nt);
         t->rat_k++;
-        if (trk_model(t)->gate)
-            acid_gate_set(t, seq_next(t));          /* ACID: each hit its gate, the last one held when it slides */
     }
 }
 
@@ -442,9 +326,8 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
     t->step[idx].tie = 0;                           /* (a TIE is read first: the hit would never play) */
     t->step[idx].cond = 0;                          /* a recorded step always plays, once */
     t->step[idx].rat = 0;
-    if (!trk_model(t)->gate)
-        t->step[idx].nt = 0;                        /* a drum's hit sounds at C4 (drum_hit): no NOTE left on the step
-                                                     * (KEYS record writes its own after, keys_rec) */
+    t->step[idx].nt = 0;                            /* a hit sounds at C4 (drum_hit): no NOTE left on the step (KEYS
+                                                     * record writes its own after, keys_rec) */
     if (vel > 110u)
         t->step[idx].acc = 1;
     return idx;
@@ -458,10 +341,8 @@ static void input_hit(track_t *t, uint32_t vel)
 }
 
 /* KEYS (spec §5; ui.c keys_mode, song.seq_mode 3): the 27 keys a chromatic keyboard of the selected track, F3 = NOTE 53
- * at octave 0 (song.octave -2..+2). kz: the key sounding + 1 (0 none) and its track; live record (Task 2): rec 1 while
- * the key's note is being written, last the step it wrote last, first the step its phrase started on (the TIEs stop
- * there: a note held longer than LEN does not erase itself) */
-static struct { uint8_t key, trk, rec, last, first; } kz;
+ * at octave 0 (song.octave -2..+2). kz: the key sounding + 1 (0 none) and its track */
+static struct { uint8_t key, trk; } kz;
 
 static int32_t keys_nt(uint32_t key) { return (int32_t)key - 7 + 12 * song.octave; }   /* NOTE - 60 */
 /* the note key plays on t (NOTE - 60) into *nt: keys_nt's; a SAMPLE track on PLAY CHOP (dm_sample.c smpl_chop): the 16
@@ -481,103 +362,41 @@ static int keys_note(const track_t *t, uint32_t key, int32_t *nt)
 static volatile uint8_t keys_chop;                  /* KEYS: the chop a key played last + 1 (the UI says it: ui.c) */
 static volatile uint8_t keys_chop_n;                /* .. a count of them (a new press, the same chop again) */
 
-/* the sounding key let go (or a key on another track took over): the note it holds on a gated model ends; a gate the
- * sequencer took over since (counting, or held) is the sequencer's: left alone */
+/* the sounding key let go (or a key on another track took over): the SAMPL note it holds is released */
 static __attribute__((noinline)) void keys_off(void)
 {
-    track_t *t = &trk[kz.trk % NTRK];
-    if (DMODELS[t->model % NMODELS].gate && t->gate_n == 0u)
-        acid_gate_off(t);
-    smpl_release(SH_KEYS);                             /* (a SAMPLE note the key held) */
+    smpl_release(SH_KEYS);
     kz.key = 0;
-    kz.rec = 0;
 }
 
-/* KEYS live record (spec §6): the key's note into the nearest step (rec_hit): ON + NOTE; a gated model's key goes on
- * recording while held (TIE, keys_tie), and a key pressed over it (legato) puts SLIDE on its last step. A drum: ON +
- * NOTE only */
-static __attribute__((noinline)) void keys_rec(track_t *t, int32_t nt, int legato)
+/* KEYS live record (spec §6): the key's note into the nearest step (rec_hit): ON + NOTE */
+static __attribute__((noinline)) void keys_rec(track_t *t, int32_t nt)
 {
-    uint32_t idx = rec_hit(t, 100u);
-    step_t *s = &t->step[idx];
-    int gated = DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS].gate != 0;
+    step_t *s = &t->step[rec_hit(t, 100u)];
     s->nt = (int8_t)clamp(nt, NT_MIN, NT_MAX);
     s->tie = 0;
-    s->slide = 0;
-    if (gated && legato && kz.rec && kz.last != idx)
-        t->step[kz.last % NSTEP].slide = 1;
-    if (!legato || !kz.rec)
-        kz.first = (uint8_t)idx;                       /* a phrase starts here (a legato note goes on with it) */
-    kz.rec = (uint8_t)gated;
-    kz.last = (uint8_t)idx;
 }
 
-/* KEYS live record, every block while a gated model's key records: held past the middle of the step after the one it
- * wrote last: TIE there (the note goes on through it), a plain one (no PROB, RATCH, ACC, SLIDE). Disarmed, stopped,
- * round the loop to the phrase's start (LEN 1 too), or LEN cut under that start (its note out of the loop: a TIE would
- * hold another note): the recording ends */
-static __attribute__((noinline)) void keys_tie(void)
-{
-    track_t *t = &trk[kz.trk % NTRK];
-    uint32_t len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u, nx = (kz.last + 1u) % len;
-    step_t *s;
-    if (!song.playing || !((song.rec >> kz.trk) & 1u) || nx == kz.first || kz.first >= len) {
-        kz.rec = 0;
-        return;
-    }
-    if (t->seq_idx % len != nx || t->seq_pos >= 0x7FFFFFFFu ||
-        t->seq_pos <= step_samples(t, div_period((uint32_t)t->p[P_SDIV], t->seq_rem), t->seq_cnt) / 2u)
-        return;
-    s = &t->step[nx];
-    s->on = 0;
-    s->tie = 1;
-    s->slide = 0;
-    s->acc = 0;
-    s->cond = 0;
-    s->rat = 0;
-    s->nt = t->step[kz.last % NSTEP].nt;
-    kz.last = (uint8_t)nx;
-}
-
-/* key pressed: the selected track plays its note at 100 (as the drum keys), no MIDI out. A gated model (ACID) is mono:
- * a key pressed while the last one still sounds slides to it (no restart), and the key holds the gate (gate_n 0: no
- * countdown; the sequencer's rests and TIEs leave it; keys_off closes it; ACID_LIFE stays the backstop). A drum: a hit
- * transposed by the note (drum_play, as a step's) */
+/* key pressed: the selected track plays its note at 100 (as the drum keys), no MIDI out: a hit transposed by the note
+ * (drum_play, as a step's; a CHOP track: the key's chop), held while the key is (a SAMPL note with SUS) */
 static __attribute__((noinline)) void keys_on(uint32_t key)
 {
     track_t *t = TSEL;
-    const dmodel_t *m = trk_model(t);
     int32_t nt;
-    int legato = kz.key && kz.trk == song.sel;
+    uint32_t a;
     if (!keys_note(t, key, &nt))
         return;                                        /* (a black key on a CHOP track: nothing) */
     if (t->p[P_SPLAY] == 1 && (uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL) {
         keys_chop = (uint8_t)(nt + 1);
         keys_chop_n++;
     }
-    if (kz.key && !legato)
+    if (kz.key && kz.trk != song.sel)
         keys_off();                                    /* mono over the keys: another track's held note ends */
     if (((song.rec >> song.sel) & 1u) && song.playing && !t->p[P_SRC] && !REC_LOCKED())
-        keys_rec(t, nt, legato);                       /* live record (spec §6) */
-    else
-        kz.rec = 0;
-    if (m->gate) {
-        dvoice_t *v = &t->v[0];
-        model_follow(t);
-        if (legato && v->active && (v->x[2] & 1) && t->gate_n == 0u) {
-            t->nt = (int8_t)nt;
-            v->vel = 100;                              /* glide reads it: no accent */
-            m->glide(t, v);
-        } else {
-            drum_play(t, 100u, nt);
-        }
-        t->gate_n = 0;
-        t->slide_in = 0;
-    } else {
-        uint32_t a = dvage;
-        drum_play(t, 100u, nt);
-        smpl_hold(t, SH_KEYS, a);                      /* a SAMPLE note with SUS: held while the key is */
-    }
+        keys_rec(t, nt);                               /* live record (spec §6) */
+    a = dvage;
+    drum_play(t, 100u, nt);
+    smpl_hold(t, SH_KEYS, a);                          /* a SAMPLE note with SUS: held while the key is */
     t->key_nt = (int8_t)nt;
     kz.key = (uint8_t)(key + 1u);
     kz.trk = song.sel;
@@ -619,10 +438,6 @@ static void keyboard_block(void)
     }
     if (kz.key && ((ch >> (kz.key - 1u)) & 1u) && !((cur >> (kz.key - 1u)) & 1u))
         keys_off();                                 /* KEYS: the sounding key let go, whoever has the keys now */
-    if (kz.rec)
-        keys_tie();                                 /* KEYS live record: the held note's TIEs (before this block's
-                                                     * presses: a legato key in the block that passes a middle finds
-                                                     * its TIE, the SLIDE goes there) */
     if (song.seq_mode == 3u) {                      /* KEYS: the presses play the selected track */
         for (key = 0; key < 27u; key++)
             if (((ch & cur) >> key) & 1u)
@@ -674,17 +489,13 @@ static int learn_note(uint32_t n, uint32_t on);
 static void learn_block(void);
 
 /* ROUT SEL / TRACK: a hit of t at velocity vel, note nt from C4 (as the KEYS play a drum); an armed track keeps the
- * note on the step it records. A gated model's (ACID) gate closes after GATE, as drum_hit's */
+ * note on the step it records */
 static __attribute__((noinline)) void midi_play(track_t *t, uint32_t vel, int32_t nt)
 {
     nt = clamp(nt, NT_MIN, NT_MAX);
     if (((song.rec >> trk_index(t)) & 1u) && song.playing && !t->p[P_SRC] && !REC_LOCKED())
         t->step[rec_hit(t, vel) % NSTEP].nt = (int8_t)nt;
     drum_play(t, vel, nt);
-    if (trk_model(t)->gate) {
-        t->gate_n = hit_gate_len(t);
-        t->slide_in = 0;
-    }
 }
 
 static void midi_block(void)
@@ -758,7 +569,6 @@ static void seq_stop(void);
 static void seq_start(void)
 {
     uint32_t i;
-    acid_gates_close();                             /* (PLAY while playing: nothing slides into step 0) */
     for (i = 0; i < NTRK; i++) {                    /* every track from its step 0, together */
         track_t *t = &trk[i];
         t->mic = 0;
@@ -793,7 +603,6 @@ static void seq_stop(void)
         for (j = 0; j < NDV; j++)
             if (trk[i].v[j].active && trk[i].model == DM_SMPL && (trk[i].v[j].k[2] & SE_INF))
                 dv_cut(&trk[i], &trk[i].v[j]);
-    acid_gates_close();                             /* ACID: no note drones on */
     motion_end();                                   /* motion.c: the patch back */
     chain_stop();                                   /* song.c: the timing and REC back */
     cue_stop();                                     /* cue.c: a queued cue dropped */
@@ -839,7 +648,7 @@ static __attribute__((noinline)) void mic_due(track_t *t, uint32_t cur)
 }
 
 /* MICRO: the next step nudged early: its hit (100 + micro) / 100 into the playing step (cur long; -50 halfway), played
- * as that step (its count: PROB's loop; its next step: ACID's), the playing step's locks let go for its own, its roll
+ * as that step (its count: PROB's loop), the playing step's locks let go for its own, its roll
  * to its own end. Not a step live recording just put there (rskip: it sounded), nor across a restart */
 static __attribute__((noinline)) void mic_early(track_t *t, uint32_t cur)
 {
@@ -877,12 +686,6 @@ static __attribute__((noinline)) void mic_enter(track_t *t, uint32_t prev)
 static void seq_tick(track_t *t, uint32_t n)
 {
     uint32_t div = (uint32_t)t->p[P_SDIV], len = (uint32_t)t->p[P_SLEN];
-    if (t->gate_n && t->gate_n != GATE_HELD) {        /* ACID: the gate closes this block (stopped too: a hit's) */
-        if (t->gate_n <= n)
-            acid_gate_off(t);
-        else
-            t->gate_n -= n;
-    }
     if (!song.playing)
         return;
     t->seq_pos += n;
@@ -1041,7 +844,7 @@ static void events_block(uint32_t n)
     if (rp.on | ((perf_held >> PF_T1) & 0xFFu))
         rep_keys(n);                                 /* REPEAT STEP: the held tracks (their steps paused below) */
     run = !clock_mode || midi_clock.have_pulse || !song.playing;   /* following: step 0 / the resumed step on the first
-                                                     * pulse; stopped, seq_tick counts ACID's gates in real time */
+                                                     * pulse; stopped, seq_tick returns at once */
     cue_block(n, seq_n, run);                        /* cue.c: this block's fade; a queued switch's boundary */
     if (run) {
         if (chain.running)

@@ -430,103 +430,22 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
     draw_column_m(c, label, val, unit, st, ratio, -1);
 }
 
+/* a track's name on the mixer, the MUTE screen and the breadcrumb (FMPC-1, until Plan 3's: the model's was): its SET's
+ * slot name */
+static const char *trk_name(const track_t *t) { return SMP_ALL_NAMES[(uint32_t)t->p[P_E4] % SMP_NALL]; }
+
 static uint32_t steps_hash(const track_t *t)
 {
     uint32_t h = 2166136261u, i, n = view_len(t);
     for (i = 0; i < n; i++) {
         step_t s = view_step(t, i);
-        h = (h ^ (s.on + s.acc * 2u + s.cond * 4u + s.rat * 256u + s.slide * 1024u + s.tie * 2048u +
+        h = (h ^ (s.on + s.acc * 2u + s.cond * 4u + s.rat * 256u + s.tie * 2048u +
                   (uint32_t)(uint8_t)s.nt * 4096u + (uint32_t)(uint8_t)s.micro * 1048576u)) * 16777619u;
     }
     return h ^ n * 7919u;
 }
 
-/* ACID's SOUND graph (spec §7): the filter's response at CUTOF / RESO (24 dB / octave, the RESO peak at the cutoff:
- * an approximation, as FILTER's), ENVMD's reach a dotted AMB line, 30 Hz .. 16 kHz across x 100..235 (15 px an
- * octave), +12 .. -32 dB (1 px a dB, 0 dB at y ACID_GY); under it the note's shape over 1 s (136 px): the amp gate
- * (DIM: GATE of a step at the tempo now) and the filter envelope falling over DECAY (HI) */
-#define ACID_GY 14
-#define ACID_EY 56                                      /* the shape's top; 36 px high */
-static int32_t acid_cut_x(int32_t semis)                /* the cutoff MIDI 16 + semis -> px from 30 Hz (MIDI 23) */
-{
-    return clamp((16 + semis - 23) * 5 / 4, 0, 135);
-}
-/* KTRX: the pitch over TUNE (octaves, 12 px each: the drop and SWEEP over SDEC) and the level (the fade-in, DECAY)
- * over the first 300 ms, from the voice's own laws */
-static int32_t ktrx_exp(uint32_t t, uint32_t tau)    /* e ^ (-t / tau), Q16 (t, tau in samples) */
-{
-    uint32_t e = pow2_q16(-(int32_t)clamp((int32_t)(t * 277u / tau), 0, 3072));
-    return e > 65536u ? 65536 : (int32_t)e;          /* (pow2_q16(0) is 65549: 1 - e must not wrap) */
-}
-static void graph_ktrx(const track_t *t, uint16_t c)
-{
-    const int16_t *p = &t->p[P_E0];
-    int32_t s = clamp(p[0], -24, 24), r = clamp(p[2], 0, 127), x, py = 0, pa = 0;
-    uint32_t sc = pow2_q16(-s * 24);                     /* the drop re the pitch: 2 ^ (-s / 8) */
-    uint32_t ta = ktrx_tau(2293u, (clamp(p[1], 0, 127) - 64) * 1518 / 100, 309u);
-    uint32_t tr = ktrx_tau(4322u, (clamp(p[3], 0, 127) - 72) * 1427 / 100, 221u);
-    uint32_t ramp = (uint32_t)(((uint64_t)(uint32_t)(r * r * r) * 23187u) >> 16);   /* 11.06 (r / 127) ^ 3, Q16 */
-    uint32_t dq = (uint32_t)((34341ull * sc) >> 16), fq = (uint32_t)((173014ull * sc) >> 16);   /* 32.2, 162.1 / 61.4 */
-    (void)c;
-    md_text(100, 10, &MD_F3, 2, "PITCH / LEVEL", C_INK);
-    cv_hdot(100, 235, 84, C_INK);
-    for (x = 0; x < 136; x++) {
-        uint32_t tt = (uint32_t)x * 97u;               /* 300 ms over 136 px */
-        uint32_t q = 65536u + (uint32_t)(((uint64_t)dq * (uint32_t)ktrx_exp(tt, 213u)) >> 16) +
-                     (uint32_t)(((uint64_t)fq * (uint32_t)ktrx_exp(tt, 158u)) >> 16) +
-                     (uint32_t)(((uint64_t)ramp * (uint32_t)ktrx_exp(tt, tr)) >> 16);   /* the pitch re TUNE, Q16 */
-        int32_t n = 0, oct, y, lv, ya;
-        while (n < 15 && (q >> (n + 17)))
-            n++;
-        oct = n * 256 + (int32_t)(((q >> n) - 65536u) >> 8);   /* log2, Q8 (linear between octaves: a graph) */
-        y = 84 - clamp(oct * 12 / 256, 0, 48);
-        lv = (int32_t)(((uint32_t)ktrx_exp(tt, ta) * (uint32_t)(65536 - ktrx_exp(tt, 582u))) >> 16);
-        ya = 84 - lv * 48 / 65536;
-        if (x) {
-            cv_line_dot(99 + x, pa, 100 + x, ya, C_INK);   /* the level: dotted */
-            cv_line(99 + x, py, 100 + x, y, C_INK);        /* the pitch: solid */
-        }
-        py = y;
-        pa = ya;
-    }
-}
-
-static void graph_acid(const track_t *t, uint16_t c)
-{
-    const int16_t *p = &t->p[P_E0];
-    int32_t cs = clamp(p[2], 0, 127) * 103 / 127, cx = acid_cut_x(cs), pk = -6 + clamp(p[3], 0, 127) * 18 / 127;
-    int32_t x, y, py = 0, ex, gw, e = ENV1, kx = 65536;
-    uint32_t k = acid_decay(p[1]), i;
-    (void)c;
-    cv_hdot(100, 235, ACID_GY, C_INK);                       /* 0 dB */
-    for (x = 0; x < 136; x++) {
-        int32_t dx = x - cx, db = dx <= -15 ? 0 : dx <= 0 ? pk * (15 + dx) / 15 : pk - dx * 24 / 15;
-        y = ACID_GY - clamp(db, -32, 12);
-        if (x)
-            cv_line(99 + x, py, 100 + x, y, C_INK);
-        py = y;
-    }
-    ex = acid_cut_x(cs + clamp(p[4], 0, 127) * 48 / 127);   /* ENVMD: the cutoff at the note's start */
-    if (p[4] > 0)
-        for (y = 2; y < 46; y += 4)
-            cv_rect(100 + ex, y, 1, 2, C_INK);
-    gw = clamp((int32_t)(acid_gate_len(t, div_period((uint32_t)t->p[P_SDIV], 0)) / 324u), 1, 135);   /* 324 samples a px */
-    cv_hdot(100, 235, ACID_EY + 36, C_INK);
-    cv_hdot(100, 100 + gw, ACID_EY, C_INK);                  /* the amp: open at once, GATE long, then closed */
-    cv_vdot(100, ACID_EY, ACID_EY + 36, C_INK);
-    cv_vdot(100 + gw, ACID_EY, ACID_EY + 36, C_INK);
-    for (i = 0; i < 324u; i++)                               /* DECAY's factor per px */
-        kx = mulq16(kx, k);
-    for (x = 0; x < 136; x++) {
-        y = ACID_EY + 36 - (int32_t)(((uint32_t)e >> 8) * 36u >> 16);
-        if (x)
-            cv_line(99 + x, py, 100 + x, y, C_INK);
-        py = y;
-        e = mulq16(e, (uint32_t)kx);
-    }
-}
-
-/* the engine view's rendered hit (owner 2026-10-22: every model with no graph of its own, all but FM, ACID, BDTRX): the
+/* the engine view's rendered hit (owner 2026-10-22; FMPC-1: SAMPL's, the one model): the
  * voice's real sound, one hit at velocity 100 (as the keys play it) struck offline on a scratch track (drum_core.c
  * vg_hit: nothing live touched), its min / max over each block of CTL samples, then over each of the graph's 136
  * columns, normalised to its peak (a hat as tall as a kick: the shape, not the level; LEVEL is the mix's). The span
@@ -553,7 +472,7 @@ static struct {
     int8_t cmn[136], cmx[136];   /* the columns: px under / over the centre line */
 } vg __attribute__((section(".pool")));
 
-static int vg_model(uint32_t mi) { return mi != DM_FM && mi != DM_ACID && mi != DM_KTRX; }   /* (the others' own) */
+static int vg_model(uint32_t mi) { return mi < NMODELS; }   /* (every model: SAMPL) */
 
 static uint32_t vg_sig(const track_t *t)             /* what the hit is of: MODEL, the 8 SOUND knobs (+ SAMPL's samples) */
 {
@@ -674,10 +593,9 @@ static void preset_line(const track_t *t, int32_t x, int32_t y, int label)
         md_text(x + 2, y + 2, &MD_F3, 2, "*", C_INK);
 }
 
-/* the selected track's model (owner 2026-10-22: every model as FM, ACID, BDTRX): its preset in the band above
- * (preset_line); left, the name in F3 4x (5 glyphs, 76 px, end at x 80 at most), its place in the MODEL knob's list
- * under it ("#32/45", MODEL_LIST), voices, choke group, the layer under that; right (x 100..235) the graph: FM's
- * sidebands, ACID's filter, BDTRX's pitch and level, the others' rendered hit (graph_wave) */
+/* the selected track's model: its preset in the band above (preset_line); left, the name in F3 4x (5 glyphs, 76 px,
+ * end at x 80 at most), its place in the MODEL list under it ("#01/01", MODEL_LIST), voices, choke group, the layer
+ * under that; right (x 100..235) the rendered hit (graph_wave) */
 static void graph_model(const track_t *t, uint16_t c)
 {
     const dmodel_t *m = &DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS];
@@ -707,27 +625,6 @@ static void graph_model(const track_t *t, uint16_t c)
     }
     if (vg_model(mi))
         graph_wave(t);                               /* the rendered hit */
-    if (mi == DM_FM) {                                 /* FM: the ratio, the carrier and its sidebands f +- k r f */
-        uint32_t r8 = FM_RATIO_Q8[(uint32_t)clamp(t->p[P_E3], 0, 15)], k;
-        int32_t h0 = clamp(t->p[P_E2], 0, 127) * 48 / 127;   /* INDEX 0: a pure sine, no sidebands */
-        str_cpy(b, "RATIO ", sizeof b);
-        str_cpy(b + 6, N_FMRATIO[(uint32_t)clamp(t->p[P_E3], 0, 15)], sizeof b - 6);
-        md_text(100, 10, &MD_F3, 2, b, C_INK);
-        cv_rect(100, 84, 136, 1, C_INK);                 /* the axis */
-        cv_rect(100 + 17, 84 - 50, 2, 50, C_INK);        /* the carrier (x: 17 px per f, 0 .. 8 f) */
-        for (k = 1; k <= 3u && h0 > 0; k++) {
-            int32_t up = (int32_t)(256u + k * r8), dn = (int32_t)(256u) - (int32_t)(k * r8), hk = h0 / (int32_t)k;
-            if (up * 17 / 256 < 136)
-                cv_rect(100 + up * 17 / 256, 84 - hk, 2, hk, C_INK);
-            dn = dn < 0 ? -dn : dn;
-            if (dn * 17 / 256 < 136)                     /* the lower sidebands: dithered */
-                cv_dither(100 + dn * 17 / 256, 84 - hk, 2, hk, C_INK);
-        }
-    }
-    if (mi == DM_ACID)
-        graph_acid(t, c);                            /* ACID: the filter and the note's shape */
-    if (mi == DM_KTRX)
-        graph_ktrx(t, c);                            /* KTRX: the pitch and the level */
 }
 
 /* a step's bar: hatched (every third row dark) when its PROB is not 100 %; RATCH > 1: that many ticks above */
@@ -848,25 +745,6 @@ static void graph_grid(const track_t *t, uint16_t c)
     }
 }
 
-/* STEP page, a gated model's track (ACID; spec §7, after upstream Felucca's graph_roll): a piano roll of the bank's
- * 16 steps. PR_ROWS semitone rows of PR_RH px, the highest on top; the C rows named on the left (C4 = NOTE 60) and
- * closed by a DIM line, beside a keyboard strip (the key sounding on this track: its row WHITE); step lines LINE, the
- * beats DIM. A note is a 9 px bar on its row (ACC: WHITE, the row's full height; else HI, 2 px), a RATCH step's in its
- * 2..4 parts; a TIE carries the bar of the note before through its column (from the step line: one long bar); a rest
- * is empty; SLIDE an AMB line from the bar's end into the next note (not out of a ratcheted step). A note outside the
- * view: a 1 px mark on the edge row; the key sounding outside it: the strip's edge row WHITE. Step record's cursor: a
- * WHITE frame; the playhead: a 1 px WHITE line. The view (proll.lo, the bottom row's note) is roll_view's */
-#define PR_ROWS 24                                      /* 2 octaves */
-#define PR_RH 4                                         /* px per row */
-#define PR_Y0 2                                         /* the top row (graph y) */
-#define PR_X0 38                                        /* the first step column */
-#define PR_CW 12                                        /* px per step */
-#define PR_KX 26                                        /* the keyboard strip, 9 px (labels clear of x 0) */
-static struct { uint8_t lo, trk; } proll;               /* the bottom row's note; the track it is for + 1 */
-static const uint8_t KEY_BLACK[12] = {0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0};
-
-static int32_t pr_row_y(int32_t n) { return PR_Y0 + ((int32_t)proll.lo + PR_ROWS - 1 - n) * PR_RH; }
-
 /* the step whose note sounds at si: si when ON, the ON step before a run of TIEs (NSTEP: none) */
 static uint32_t pr_src(const track_t *t, uint32_t si, uint32_t len)
 {
@@ -875,147 +753,6 @@ static uint32_t pr_src(const track_t *t, uint32_t si, uint32_t len)
     for (k = 0; k < len && st[si].tie; k++)
         si = (si + len - 1u) % len;
     return st[si].on && !st[si].tie ? si : NSTEP;
-}
-
-/* the bank's sounding notes into nn (a TIE: its source's, pr_src); their count */
-static uint32_t pr_notes(const track_t *t, int32_t *nn)
-{
-    const step_t *st = seq_steps(t);
-    uint32_t i, s, n = 0, len = view_len(t), base = ui.bank * 16u;
-    for (i = 0; i < 16u && base + i < len; i++)
-        if ((s = pr_src(t, base + i, len)) != NSTEP)
-            nn[n++] = 60 + st[s].nt;
-    return n;
-}
-static uint32_t pr_count(const int32_t *nn, uint32_t n, int32_t lo)   /* the notes in the window from lo */
-{
-    uint32_t k, c = 0;
-    for (k = 0; k < n; k++)
-        c += nn[k] >= lo && nn[k] < lo + PR_ROWS;
-    return c;
-}
-
-/* the view (proll.lo; draw_graph, when the graph changes, never on an idle frame): of the windows with a note on their
- * bottom row (16 x 16 compares at most), the one holding the most of the bank's sounding notes, the lowest of equals;
- * the view now kept while it holds as many. Step record: kept while it holds the cursor step's sounding note (a rest:
- * kept), else that window shifted only as far as the note needs. Neither the playhead nor a KEYS key moves it (a key
- * outside: graph_roll lights the strip's edge row). No notes: the track's last key note in the middle */
-static void roll_view(const track_t *t)
-{
-    int32_t nn[16], lo = 0, w, cn;
-    uint32_t n = pr_notes(t, nn), k, c, best = 0, s, len = view_len(t);
-    int cur = proll.trk == song.sel + 1u;
-    for (k = 0; k < n; k++) {
-        w = clamp(nn[k], 0, 128 - PR_ROWS);
-        c = pr_count(nn, n, w);
-        if (c > best || (c == best && w < lo)) {
-            best = c;
-            lo = w;
-        }
-    }
-    if (!n)
-        lo = 60 + t->key_nt - PR_ROWS / 2;
-    if (cur && pr_count(nn, n, proll.lo) >= best)
-        lo = proll.lo;                                /* as good as the best: no jump */
-    if (ui.srec) {
-        s = ui.sr_cur < len ? pr_src(t, ui.sr_cur, len) : NSTEP;
-        cn = s == NSTEP ? 0 : 60 + seq_steps(t)[s].nt;
-        if (cur && (s == NSTEP || (cn >= proll.lo && cn < proll.lo + PR_ROWS)))
-            lo = proll.lo;                            /* the cursor's note in the view, or a rest: no move */
-        else if (s != NSTEP && cn < lo)
-            lo = cn;
-        else if (s != NSTEP && cn >= lo + PR_ROWS)
-            lo = cn - PR_ROWS + 1;
-    }
-    proll.lo = (uint8_t)clamp(lo, 0, 128 - PR_ROWS);
-    proll.trk = (uint8_t)(song.sel + 1u);
-}
-
-/* a part of a bar: whole, or hatched (PROB: every other column, as step_bar's rows) */
-static void pr_part(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t c, int prob)
-{
-    int32_t i;
-    (void)c;
-    if (!prob) {
-        cv_rect(x, y, w, h, C_INK);
-        return;
-    }
-    for (i = 0; i < w; i += 2)
-        cv_rect(x + i, y, 1, h, C_INK);
-}
-
-/* a note's bar at row y in `hits` parts 1 px apart (RATCH; 1: whole), hatched when its PROB is not 100 % (prob); out
- * of the view: a 1 px mark on its edge */
-static void pr_bar(int32_t x, int32_t y, int32_t w, int acc, uint16_t c, uint32_t hits, int prob)
-{
-    int32_t k, pw, ybot = PR_Y0 + PR_ROWS * PR_RH, yy = acc ? y : y + 1, h = acc ? PR_RH : PR_RH - 2;
-    if (y < PR_Y0) {
-        yy = PR_Y0;
-        h = 1;
-    } else if (y >= ybot) {
-        yy = ybot - 1;
-        h = 1;
-    }
-    if (hits < 2u) {
-        pr_part(x, yy, w, h, c, prob);
-        return;
-    }
-    pw = (w - (int32_t)hits + 1) / (int32_t)hits;
-    for (k = 0; k < (int32_t)hits; k++)
-        pr_part(x + k * (pw + 1), yy, pw, h, c, prob);
-}
-
-static void graph_roll(const track_t *t, uint16_t c)
-{
-    const step_t *st = seq_steps(t);
-    uint32_t i, len = view_len(t), base = ui.bank * 16u, ncol = base < len ? (len - base < 16u ? len - base : 16u) : 0u;
-    int32_t r, ybot = PR_Y0 + PR_ROWS * PR_RH, gw = (int32_t)ncol * PR_CW + 1;
-    int32_t gx1 = PR_X0 + (int32_t)ncol * PR_CW, top = (int32_t)proll.lo + PR_ROWS - 1;
-    int32_t held = kz.key && kz.trk == song.sel ? 60 + t->key_nt : -1000;
-    char nb[8];
-    for (r = 0; r < PR_ROWS; r++) {                   /* rows: the keyboard strip (black keys, the key sounding), the
-                                                       * C rows named and closed by a dotted line */
-        int32_t n = top - r, y = PR_Y0 + r * PR_RH, lx;
-        uint32_t pc = (uint32_t)n % 12u;
-        if (n == held || (held > -1000 && ((r == 0 && held > top) || (r == PR_ROWS - 1 && held < proll.lo))))
-            cv_rect(PR_KX, y, 9, PR_RH - 1, C_INK);
-        else if (KEY_BLACK[pc])
-            cv_rect(PR_KX, y, 5, PR_RH - 1, C_INK);
-        if (pc == 0u) {
-            cv_hdot(PR_X0 + 1, PR_X0 + gw - 1, y + PR_RH - 1, C_INK);
-            note_text(nb, n);
-            lx = PR_KX - 2 - md_text_w(&MD_F3, 2, nb);
-            md_text(lx < 2 ? 2 : lx, y < 4 ? 0 : y - 4, &MD_F3, 2, nb, C_INK);
-        }
-    }
-    for (i = 0; i <= ncol; i += 4u)                   /* the beats: dotted lines */
-        cv_vdot(PR_X0 + (int32_t)i * PR_CW, PR_Y0, ybot - 1, C_INK);
-    for (i = 0; i < ncol; i++) {                      /* the notes */
-        uint32_t si = base + i, s = pr_src(t, si, len);
-        const step_t *own = &st[si], *ns = &st[(si + 1u) % len], *ss;
-        int32_t x = PR_X0 + (int32_t)i * PR_CW, y;
-        if (s == NSTEP)
-            continue;                                 /* a rest, empty, or a TIE after one */
-        ss = &st[s];
-        y = pr_row_y(60 + ss->nt);
-        if (s == si)
-            pr_bar(x + 2, y, 9, ss->acc, c, ss->rat + 1u, ss->cond != 0u);
-        else                                          /* a TIE: on through the step line (its note's PROB: hatched) */
-            pr_bar(x - 1, y, 12, ss->acc, c, 1u, ss->cond != 0u);
-        if (own->slide && (own->tie || !own->rat) && ns->on && !ns->tie && y >= PR_Y0 && y < ybot) {
-            int32_t ny = clamp(pr_row_y(60 + ns->nt), PR_Y0, ybot - PR_RH);
-            cv_line_dot(x + 11, y + 1, x + 14 < gx1 ? x + 14 : gx1, ny + 1, C_INK);   /* the slide into the next note
-                                                         * (out of the last column: to the grid's edge) */
-        }
-    }
-    for (i = 0; i < ncol; i++) {                      /* the playhead, step record's cursor */
-        uint32_t si = base + i;
-        int32_t x = PR_X0 + (int32_t)i * PR_CW;
-        if (song.playing && si == view_idx(t))
-            cv_rect(x + 6, PR_Y0, 1, ybot - PR_Y0, C_INK);
-        if (ui.srec && si == ui.sr_cur)
-            cv_frame(x, PR_Y0 - 2, PR_CW + 1, ybot - PR_Y0 + 4, C_INK);
-    }
 }
 
 /* GRIDS pages. MAP: the 5 x 5 node map (faint) with the X / Y point, and the three channels' 32 steps without
@@ -1269,7 +1006,7 @@ static void mix_row(uint32_t c, uint32_t bank, uint32_t ph)
     const track_t *t = &trk[c];
     uint32_t sel = c == song.sel, lvl = (uint32_t)t->p[P_LEVEL] & 127u, mute = !lvl || trk_silent(t);
     uint32_t arm = (song.rec >> c) & 1u, len = view_len(t), k;
-    const char *mn = N_MODEL[(uint32_t)t->p[P_MODEL] % NMODELS];
+    const char *mn = trk_name(t);
     uint16_t pen = sel ? C_BG : C_INK;
     char b[2] = {(char)('1' + c), 0};
     int32_t lw;
@@ -1347,7 +1084,7 @@ static void draw_mix(void)
         lv = mute ? 0u : lvl + 1u;
         mk = mute || !mx.meter[c] ? 0u : (uint32_t)(mx.meter[c] * (MX_LW - 2) / MX_LW) + 1u;
         sig = 1u + sel + arm * 2u + mute * 4u + (uint32_t)song.playing * 8u + bank * 65536u +
-              (uint32_t)t->p[P_MODEL] * 7919u + steps_hash(t) * 131u;
+              (uint32_t)t->p[P_E4] * 7919u + steps_hash(t) * 131u;
         rg_region(0, (int32_t)MX_ROW_Y(c), 240, MX_RH);
         if (ui.force || sig != mx.sig[c]) {
             rg_whole();
@@ -1902,13 +1639,12 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_STEPS || pg->graph == GR_GRID)
         h ^= steps_hash(t) + (song.playing ? view_idx(t) + 1u : 0u) * 31u;
         h ^= (held_step() + 1u) * 977u;
-    if (pg->graph == GR_GRID)                         /* step record's cursor, the key sounding, KEYS (the roll's view
-                                                       * follows from these: draw_graph) */
+    if (pg->graph == GR_GRID)                         /* step record's cursor, the key sounding, KEYS */
         h ^= (ui.srec ? ui.sr_cur + 1u : 0u) * 1543u +
              (kz.key && kz.trk == song.sel ? (uint32_t)(t->key_nt + 61) : 0u) * 389u + (uint32_t)keys_mode() * 99991u;
     if (pg->graph == GR_MODEL) {
         char nb[9];
-        h ^= (uint32_t)song.g[G_BPM] * 40503u + vg.ok * 2654435761u;   /* ACID's gate: GATE of a step at the tempo; the
+        h ^= (uint32_t)song.g[G_BPM] * 40503u + vg.ok * 2654435761u;   /* SAMPL's gate: a step at the tempo; the
                                                                           * rendered hit done */
         preset_name_of(preset_of(t), nb);             /* the preset's line (its user slot may change) */
         h = str_hash(h ^ t->pre_ed * 7919u, nb);
@@ -2012,7 +1748,7 @@ static void draw_mute(void)
     int32_t x, w;
     char b[24];
     for (k = 0; k < NTRK; k++)
-        sig = (sig ^ ((uint32_t)(trk[k].p[P_MUTE] != 0) + (uint32_t)trk[k].p[P_MODEL] * 2u)) * 16777619u;
+        sig = (sig ^ ((uint32_t)(trk[k].p[P_MUTE] != 0) + (uint32_t)trk[k].p[P_E4] * 2u)) * 16777619u;
     if (ui.force) {                                   /* the ground between the two canvases (y 22..145, 164..225) */
         static const uint8_t BAND[3][2] = {{H_HEAD, MU_Y}, {MU_Y + 124u, 164u}, {226u, 239u}};
         for (k = 0; k < 3u; k++) {
@@ -2040,7 +1776,7 @@ static void draw_mute(void)
         int32_t bx = (int32_t)MU_BX(k), by = (int32_t)(MU_BY(k) - MU_Y);
         uint32_t wait = (song.mute_q >> k) & 1u;
         int on = !trk[k].p[P_MUTE] ^ (wait && blink);
-        const char *mn = N_MODEL[(uint32_t)trk[k].p[P_MODEL] % NMODELS];
+        const char *mn = trk_name(&trk[k]);
         uint16_t pen = on ? C_BG : C_INK;
         int hushed = on && song.solo && !((song.solo >> k) & 1u);   /* (another track's SOLO) */
         if (on)
@@ -2256,9 +1992,10 @@ static void scope_paint(int fresh)
 }
 
 /* the page's graph in the canvas or a window of it, with ZOOM and the frame's edges; 1: something in the band above
- * the graph proper (the canvas from row 0). whole: the graph changed (the roll's view is chosen again) */
+ * the graph proper (the canvas from row 0). whole: the graph changed (unused since the piano roll went) */
 static uint32_t graph_paint(int whole)
 {
+    (void)whole;
     const page_t *pg = cur_page();
     const track_t *t = TSEL;
     uint16_t c = C_INK;
@@ -2273,15 +2010,7 @@ static uint32_t graph_paint(int whole)
         graph_steps(t, c);
         break;
     case GR_GRID:
-        if (trk_model(t)->gate && !view_src(t)) {
-            if (whole)
-                roll_view(t);                         /* (the graph changed: the view chosen again) */
-            graph_roll(t, c);
-            if (!ui.srec && held_line(t, -18))      /* a held step's line in the band above the roll (screen y
-                                                       * 74..97, blitted this frame; the next one clears it) */
-                top = 1;
-        } else
-            graph_grid(t, c);
+        graph_grid(t, c);
         break;
     case GR_FX:
         graph_fx(t, c);
@@ -2414,8 +2143,8 @@ static void draw_graph(void)
     }
 }
 
-/* the footer's note (spec §7): step record's cursor step, else the step held on the grid, in the steps the roll and
- * the grid show (a song's row while a song runs): "C#3", + " ACC" " SLD"; a TIE the note it holds (pr_src) "C#3 TIE",
+/* the footer's note (spec §7): step record's cursor step, else the step held on the grid, in the steps the grid shows
+ * (a song's row while a song runs): "C#3", + " ACC"; a TIE the note it holds (pr_src) "C#3 TIE",
  * after a rest "TIE"; 0 (b "") when neither, or the step is empty */
 static int foot_note(char *b)
 {
@@ -2445,8 +2174,6 @@ static int foot_note(char *b)
     note_text(b, 60 + s->nt);
     if (s->acc)
         str_cpy(b + str_len(b), " ACC", 6);
-    if (s->slide)
-        str_cpy(b + str_len(b), " SLD", 6);
     return 1;
 }
 
@@ -2465,7 +2192,7 @@ static void draw_foot(void)
     char left[24], right[16], fn[16], ml[32], b[24], pn[10];   /* pn: a preset (8), "*" */
     const track_t *t = TSEL;
     const page_t *pg = cur_page();
-    const char *mn = N_MODEL[(uint32_t)t->p[P_MODEL] % NMODELS];
+    const char *mn = trk_name(t);
     uint32_t sig, i, on = 0, acc = 0, n = 0, len = view_len(t), ph = 99u, lmask;
     int32_t x0, x1;
     int note = foot_note(fn);                        /* the held / cursor step's note */
@@ -2595,7 +2322,7 @@ static void draw_foot(void)
         } else {
             md_text(6, 8, &MD_F3, 2, left, C_BG);
             if (note)
-                md_text(120, 8, &MD_F3, 2, fn, C_BG);     /* "C#3 ACC SLD" */
+                md_text(120, 8, &MD_F3, 2, fn, C_BG);     /* "C#3 ACC" */
             else if (right[0])
                 md_text(234 - md_text_w(&MD_F3, 2, right), 8, &MD_F3, 2, right, C_BG);
         }
@@ -2935,7 +2662,7 @@ static void draw_columns(void)
         return;
     }
     if (pg->scope == SC_GRID && ui.srec) {             /* step record: STEP NOTE TIME FLAG of the cursor step */
-        static const char *const TM[3] = {"NOTE", "TIE", "REST"}, *const FL[4] = {"-", "ACC", "SLD", "A+S"};
+        static const char *const TM[3] = {"NOTE", "TIE", "REST"}, *const FL[2] = {"-", "ACC"};
         const step_t *st = &TSEL->step[ui.sr_cur % NSTEP];
         char u[8];
         fmt_int(val, (int32_t)ui.sr_cur + 1);
@@ -2945,7 +2672,7 @@ static void draw_columns(void)
         note_text(val, 60 + st->nt);
         draw_column(1, "NOTE", val, "", HOT(1u), (st->nt - NT_MIN) * 1000 / (NT_MAX - NT_MIN));
         draw_column(2, "TIME", TM[srec_time(st)], "", HOT(2u), -1);
-        draw_column(3, "FLAG", FL[st->acc | st->slide << 1], "", HOT(3u), -1);
+        draw_column(3, "FLAG", FL[st->acc], "", HOT(3u), -1);
         return;
     }
     if (pg->scope == SC_GRID) {                         /* BANK; the rest: the grid on the keys */

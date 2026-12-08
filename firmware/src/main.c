@@ -95,7 +95,7 @@ static void fm1_fault(const fm1_crash_t *c)
     fm1_reboot();
 }
 
-/* power-on: the drum kit (drum_core.c KIT_DEF), empty patterns */
+/* power-on: the drum kit (drum_core.c drum_tracks_init: SAMPL on every track, KIT_SET), empty patterns */
 static void felucca_init(void)
 {
     drum_boot_init();

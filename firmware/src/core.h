@@ -139,18 +139,17 @@ typedef struct {
     void (*trigger)(struct track *t, dvoice_t *v);
     void (*render)(struct track *t, dvoice_t *v, int32_t *out, uint32_t n);
     uint8_t weight;              /* what a voice counts toward DRUM_MAXV: 0 / 1 = 1, 2 = a heavy model (M1-C) */
-    void (*glide)(struct track *t, dvoice_t *v);         /* ACID: the voice moves to the track's note, no restart */
-    void (*gate)(struct track *t, dvoice_t *v, int open); /* ACID: 0 = the gate closes (release) */
 } dmodel_t;
 
 /* ------------------------------------------------------------ track --- */
 typedef struct {                 /* one sequencer step (4 B, stored as is); all zero = a plain step, off, at C4 */
     uint8_t on : 1, acc : 1;     /* hit; accent (velocity 127, else 96) */
-    uint8_t slide : 1, tie : 1;  /* ACID: glide into the next note / hold the sounding note through this step */
+    uint8_t : 1, tie : 1;        /* (SLIDE's bit, unused: FMPC-1 has no gated model) / TIE: a SAMPL note held through
+                                  * this step */
     uint8_t rat : 2;             /* RATCH: hits - 1 (0..3) */
     uint8_t : 2;
     uint8_t cond;                /* PROB: 0 = 100 %, 1..20 = 0..95 %, 21 = 1-SHOT, 22..56 = A/B (params.c cond_*) */
-    int8_t nt;                   /* NOTE - 60 (C4 = 0): a drum's transpose, ACID's note (NT_MIN..NT_MAX) */
+    int8_t nt;                   /* NOTE - 60 (C4 = 0): the hit's transpose, a CHOP track's chop (NT_MIN..NT_MAX) */
     union {                      /* MICRO (spec 2026-10-31 §1): the hit moved by micro / 100 of a step, -50..+50 (seq.c
                                   * step_micro); the byte was the spare one (rsv, 0 before): its old name kept */
         int8_t micro;
@@ -160,7 +159,6 @@ typedef struct {                 /* one sequencer step (4 B, stored as is); all 
 #define MICRO_MAX 50
 #define NT_MIN (-60)
 #define NT_MAX 67
-#define GATE_HELD 0xFFFFFFFFu     /* track_t.gate_n: the gate stays open, the next step decides (seq.c acid_step) */
 
 typedef struct { uint32_t ph, sub; int32_t out, from, to; uint8_t fresh; } lfo_state_t;   /* lfo.c: phase, sub-phase,
                                                                            * outputs, restarted */
@@ -187,8 +185,6 @@ typedef struct track {
     /* sequencer */
     step_t step[NSTEP];
     int8_t nt;                   /* the playing note's offset from C4 (the step's, 0 for MIDI, keys): models read TUNE through dm_tune */
-    uint32_t gate_n;             /* ACID: samples until its gate closes, GATE_HELD while the next step decides, 0 closed */
-    uint8_t slide_in;            /* ACID: the previous step slides into this one */
     int8_t rat_nt;               /* RATCH: the roll's note (a live hit between its hits leaves it) */
     int8_t key_nt;               /* the note KEYS played or recorded last on this track (0 = C4): a new step's (§2) */
     uint32_t seq_pos;            /* samples into the current step */
@@ -219,8 +215,6 @@ typedef struct track {
     int32_t fenv;                /* its envelope, Q24 (a hit: 1 << 24) */
     uint8_t fvel, fmode, fring;  /* the hit's velocity, the TYPE running (a change: from silence), ringing */
     int32_t srr_h, srr_a;        /* SRR (insert.c track_srr): the held sample, what is left of it (Q8 samples) */
-    int32_t wow;                 /* ACID: the accent smoother, Q24 (accented notes charge it, track_render decays it
-                                  * every block: it carries over consecutive accents, as the 303's) */
     uint16_t pre;                /* presets.c: the preset id the voice was loaded from (PRE_NONE: none; projects: FDRD) */
     uint8_t pre_ed;              /* .. a SOUND knob moved since (preset_touch) */
 } track_t;

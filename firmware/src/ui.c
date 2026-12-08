@@ -424,9 +424,9 @@ static void bank_fix(void)                             /* LEN shortened (knob, p
         bank_set((int32_t)bank_count() - 1);
 }
 
-/* the NOTE of a step the grid keys turn on (spec §2, user 2026-10-10): a gated (ACID) track's last KEYS / recorded
- * note; a drum's C4 (its steps transposed only by KEYS record, step record's NOTE or the roll) */
-static int8_t new_step_nt(const track_t *t) { return trk_model(t)->gate ? t->key_nt : 0; }
+/* the NOTE of a step the grid keys turn on (spec §2, user 2026-10-10): C4 (a step is transposed only by KEYS record or
+ * step record's NOTE) */
+static int8_t new_step_nt(const track_t *t) { (void)t; return 0; }
 
 /* a step key down this long is a hold, not a tap (owner 2026-10-23: holding a step is for editing it, never toggles
  * it). 0.3 s: a deliberate tap on these keys is well under it (~0.1 s down), a hold to edit is felt as one past it,
@@ -468,10 +468,10 @@ static void step_hold_on(uint32_t k)
         return;
     s = &TSEL->step[ui.step_si[k]];
     if (!s->on) {
-        s->nt = new_step_nt(TSEL);                    /* spec §2: ACID's last played / recorded note, a drum's C4 */
+        s->nt = new_step_nt(TSEL);                    /* spec §2: C4 */
         s->on = 1;
         s->acc = 0;
-        s->tie = 0;                                   /* a TIE step turned on plays (acid_step reads TIE first) */
+        s->tie = 0;                                   /* a TIE step turned on plays (step_fire reads TIE first) */
     }
 }
 
@@ -489,8 +489,8 @@ static void step_tap(uint32_t k)
     } else {
         s->on = 1;
         s->acc = 0;
-        s->tie = 0;                                   /* a TIE step turned on plays (acid_step reads TIE first) */
-        s->nt = new_step_nt(TSEL);                    /* spec §2: ACID's last played / recorded note, a drum's C4 */
+        s->tie = 0;                                   /* a TIE step turned on plays (step_fire reads TIE first) */
+        s->nt = new_step_nt(TSEL);                    /* spec §2: C4 */
     }
 }
 
@@ -653,46 +653,9 @@ static void drum_boot_init(void)
         project_boot();                                /* the last saved project (project.c; no IRQ enable) */
 }
 
-/* the MODEL knob's list (fix 8, owner 2026-10-21): MD -> MODERN -> CLASSIC, as the preset banks; within MD and CLASSIC
- * the enum's order, MODERN as its bank (ACID, SMPL last). Only the order shown: the models keep their numbers (projects
- * store them, dmodels.c) */
-static const uint8_t MODEL_LIST[NMODELS] = {
-    DM_KTRX, DM_SDTRX, DM_XTTRX, DM_XCTRX, DM_CPTRX, DM_RSTRX, DM_CBTRX, DM_CHTRX, DM_OHTRX, DM_CYTRX, DM_MATRX, DM_CLTRX,
-    DM_B2TRX, DM_BDEFM, DM_SDEFM, DM_XTEFM, DM_CPEFM, DM_RSEFM, DM_CBEFM, DM_HHEFM, DM_CYEFM,
-    DM_KBOOM, DM_KPUNC, DM_SSNAP, DM_SCRAK, DM_HMETL, DM_HNOIS, DM_MEMB, DM_FM, DM_ACID, DM_SMPL,
-    DM_K808, DM_K909, DM_S808, DM_S909, DM_C808, DM_C909, DM_HATC, DM_HATO, DM_CYMB, DM_COWB, DM_TOM, DM_CONGA, DM_RIM,
-    DM_CLAVE,
-};
-static uint32_t model_list_idx(uint32_t m)           /* m's place in MODEL_LIST, from 0 (0: not in it) */
-{
-    uint32_t i;
-    for (i = 0; i < NMODELS && MODEL_LIST[i] != m; i++)
-        ;
-    return i == NMODELS ? 0u : i;
-}
-static uint32_t model_list_next(uint32_t m, int32_t dir)   /* the model after / before m in MODEL_LIST, wrapping */
-{
-    return MODEL_LIST[(model_list_idx(m) + (dir > 0 ? 1u : NMODELS - 1u)) % NMODELS];
-}
-
-/* the next / previous model on the selected track (MODEL_LIST's order), with its default sound; with the audio IRQ off,
- * so the ISR never renders a model with another model's parameters */
-static void model_step(int32_t dir)
-{
-    uint32_t m = model_list_next((uint32_t)TSEL->p[P_MODEL] % NMODELS, dir);
-    int capped = m == DM_ACID && acid_tracks(TSEL) >= ACID_MAXTRK;   /* ACID on 2 tracks at most: the list skips it */
-    if (capped)
-        m = model_list_next(m, dir);
-    fm1_irq_off();
-    drum_set_model(TSEL, m);
-    motion_rebase(song.sel);                        /* motion.c: the new sound is the base */
-    fm1_irq_on();
-    if (capped)
-        ui_message("ACID: 2 TRACKS MAX");
-    else
-        ui_say("MODEL ", N_MODEL[m]);
-    ui.force = 1;
-}
+/* the MODEL list (the editor's order, editor.c): FMPC-1's one model */
+static const uint8_t MODEL_LIST[NMODELS] = {DM_SMPL};
+static uint32_t model_list_idx(uint32_t m) { (void)m; return 0; }   /* m's place in MODEL_LIST, from 0 */
 
 /* HOME: KNOB k edits the selected model's macro k (TUNE DECAY TONE CHAR) */
 static const param_desc_t *home_param(uint32_t k, int16_t **vp)

@@ -65,7 +65,6 @@ static __attribute__((noinline)) int cue_switch(uint32_t x, uint32_t k)
     if (song.playing) {
         seq_restart(x, cue.b24);
         chain.cut = 1;                             /* (seq_tick: the block's rest after x) */
-        acid_gates_close();
     }
     if (cue.fade == 1u) {                          /* this block: the old voices were cut before it renders */
         if (cue.done & CUE_SW_SLOT && mix_fade == 0) {

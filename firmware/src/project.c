@@ -949,14 +949,13 @@ static void proj_steps_to(step_t *d, const step_t *st)
         t->acc = q->acc ? 1u : 0u;
         t->cond = (uint8_t)(q->cond < COND_MAX ? q->cond : COND_MAX);
         t->rat = (uint8_t)(q->rat < 3u ? q->rat : 3u);
-        t->slide = q->slide;
         t->tie = q->tie;
         t->nt = (int8_t)clamp(q->nt, NT_MIN, NT_MAX);
         t->micro = (int8_t)clamp(q->micro, -MICRO_MAX, MICRO_MAX);
     }
 }
 /* every track's sound, presets, model and steps (variation 1) from record p, values back inside their ranges, the
- * caps (RESON on 4 tracks, ACID 2, CHORD 2, MODAL 2). cue_in 1 (a PASTE onto the loaded slot): the mutes kept, an LFO's
+ * caps (RESON on 4 tracks, CHORD 2, MODAL 2). cue_in 1 (a PASTE onto the loaded slot): the mutes kept, an LFO's
  * knobs settled first (lfo.c: the block's restore would put the old ones back) */
 static __attribute__((noinline)) void proj_tracks_in(const project_t *p, int cue_in)
 {
@@ -987,13 +986,6 @@ static __attribute__((noinline)) void proj_tracks_in(const project_t *p, int cue
     for (k = 0, i = 0; k < NTRK; k++)                   /* RESON on 4 tracks at most: the first four keep it */
         if (trk[k].p[P_RMODEL] != RS_OFF && ++i > RS_MAXTRK)
             trk[k].p[P_RMODEL] = RS_OFF;
-    for (k = 0, i = 0; k < NTRK; k++)                   /* ACID on 2 tracks at most: the first two keep it, the
-                                                         * others get their power-on kit model (with its sound) */
-        if ((uint32_t)trk[k].p[P_MODEL] == DM_ACID && ++i > ACID_MAXTRK) {
-            int16_t note = trk[k].p[P_NOTE];
-            drum_set_model(&trk[k], KIT_DEF[k][0]);
-            trk[k].p[P_NOTE] = note;
-        }
     for (k = 0, i = 0; k < NTRK; k++)                   /* CHORD on 2 of them at most: the first two keep it */
         if (trk[k].p[P_RMODEL] == RS_CHORD && ++i > 2u)
             trk[k].p[P_RMODEL] = RS_STRNG;
@@ -1163,7 +1155,7 @@ static int cue_out_fits(const var_bank_t *b, uint32_t copy)
 /* record p's tracks' knobs, in their ranges, the caps applied (as proj_tracks_in leaves them) -> o; presets -> pre */
 static void cue_stage_knobs(const project_t *p, int16_t o[NTRK][P_COUNT], uint16_t *pre, uint8_t *pre_ed)
 {
-    uint32_t i, k, nr = 0, na = 0, nc = 0, nm = 0;
+    uint32_t i, k, nr = 0, nc = 0, nm = 0;
     for (k = 0; k < NTRK; k++) {
         const proj_trk_t *s = &p->t[k];
         uint32_t m = (uint32_t)clamp(s->p[P_MODEL], 0, NMODELS - 1);
@@ -1178,14 +1170,6 @@ static void cue_stage_knobs(const project_t *p, int16_t o[NTRK][P_COUNT], uint16
         pre_ed[k] = p->pre_ed[k] ? 1u : 0u;
         if (o[k][P_RMODEL] != RS_OFF && ++nr > RS_MAXTRK)
             o[k][P_RMODEL] = RS_OFF;
-        if (m == DM_ACID && ++na > ACID_MAXTRK) {     /* (as drum_set_model without a preset: its edit defaults) */
-            m = KIT_DEF[k][0];
-            o[k][P_MODEL] = (int16_t)m;
-            for (i = 0; i < 8u; i++)
-                o[k][P_E0 + i] = DMODELS[m].edit[i].def;
-            pre[k] = (uint16_t)PRE_NONE;
-            pre_ed[k] = 0;
-        }
         if (o[k][P_RMODEL] == RS_CHORD && ++nc > 2u)
             o[k][P_RMODEL] = RS_STRNG;
         if (o[k][P_RMODEL] == RS_MODAL && ++nm > RS_MAXMODAL)

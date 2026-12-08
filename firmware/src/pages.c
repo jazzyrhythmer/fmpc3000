@@ -71,14 +71,13 @@ static const page_t PAGES[] = {
  * and TRACKS (HOME's TRACKS mode) HOME's; ENV and SCL are free */
 static const uint8_t FAM_BTN[FAM_COUNT] = {B_HOME, B_EDIT, B_EDIT, B_FX, B_SEQ, B_GLO, B_SAVE, B_ARP, B_LFO, B_HOME};
 
-/* the EDIT list of track t: MODEL, its model's TUNE DECAY TONE and 4th knob, its extra knobs, then LVL PAN NOTE
- * CHOKE PRIO (at most 16: 14); the SAMPLE model's then PLAY CUT, and ATK SUS REL LOOP on a page of their own (the 5th:
- * 0xFF, an empty column, up to it); returns how many (SND_N at most) */
+/* the EDIT list of track t (FMPC-1: no MODEL, the page starts at TUNE): the model's TUNE DECAY TONE and 4th knob, its
+ * extra knobs, then LVL PAN NOTE CHOKE PRIO; the SAMPLE model's then PLAY CUT (SOUND 4/5: PRIO PLAY CUT), and ATK SUS
+ * REL LOOP on a page of their own (the 5th: 0xFF, an empty column, up to it); returns how many (SND_N at most) */
 static uint32_t snd_list(const track_t *t, uint8_t *ids)
 {
     const dmodel_t *m = &DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS];
     uint32_t n = 0, k;
-    ids[n++] = P_MODEL;
     for (k = 0; k < 8u; k++)
         if (k < 4u || (m->edit[k].label && m->edit[k].label[0] != '-'))
             ids[n++] = (uint8_t)(P_E0 + k);
@@ -88,7 +87,7 @@ static uint32_t snd_list(const track_t *t, uint8_t *ids)
     ids[n++] = P_CHOKE;
     ids[n++] = P_PRIO;
     if ((uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL) {
-        ids[n++] = P_SPLAY;                         /* (SOUND 4/5: CHOKE PRIO PLAY CUT) */
+        ids[n++] = P_SPLAY;                         /* (SOUND 4/5: PRIO PLAY CUT) */
         ids[n++] = P_SCUT;
         while (n < 16u)
             ids[n++] = 0xFFu;

@@ -16,11 +16,11 @@
  * into the bank as motion events. "FDRE" (the 14th): the globals (with the COMP's GHOST and the reverb TYPE), the selected track, per track every
  * parameter and its 64 steps (with PROB / RATCH, each step's note offset, SLIDE and TIE (ACID), DUCK, the COMP settings,
  * the LFOs and their 4 DEST slots, RESON, the FILTER, PRIO), the motion
- * (motion.c, 128 events), the song and the project's name (song.c), each track's preset id and edited mark (presets.c).
+ * (motion.c, 128 events), the song and the project's name (song.c); FDRD's presets: none (FMPC-1 has no presets).
  * M1's "FDR1", M2's "FDR2", M3's "FDR3", the LFOs' "FDR4" RESON's "FDR5", GHOST's "FDR6", the sound pack's
  * "FDR7", motion's "FDR8", the song's "FDR9", the FILTER's "FDRA", ACID's "FDRB", PRIO's "FDRC" and the presets' "FDRD"
  * records (in flash) are converted on load (the FILTER OFF, the steps at NOTE C4 with no SLIDE / TIE, PRIO HIGH, no
- * preset, not edited (FDRD: as stored); CHOKE as stored; an LFO's DEST and DEPTH are DEST slots 1 / 2 with sources LFO 1
+ * preset, not edited (FDRD's too: FMPC-1 has none); CHOKE as stored; an LFO's DEST and DEPTH are DEST slots 1 / 2 with sources LFO 1
  * / LFO 2 (the same ids), slots 3 / 4 off). An older image in a RAM slot (FDRA, FDRB: 3672 B a slot, FDRC: 3688 B,
  * FDRD: 3712 B, FDRE's are 3840 B) is never read as one: the slots are filled from flash at boot. FDRE fills a flash
  * sector's payload (3840 B, ST_PAYLOAD_MAX): a larger record needs another layout. The parameters after its block
@@ -78,12 +78,20 @@ typedef struct {
     uint8_t rsv_mo[504 - NTRK * (PROJ_XP + PROJ_XP2 + PROJ_XP3)];   /* FDRF: reserved, 0 */
     chain_config_t song;                        /* FDR9: the song (song.c) */
     char name[NAME_LEN];                        /* FDR9: the name (NAME_SET, 0-padded; "" = none) */
-    uint16_t pre[NTRK];                         /* FDRD: each track's preset: a factory one's uid, 0x8000 | a user
-                                                 * slot, PRE_NONE none (presets.c preset_rec_enc: not the id) */
-    uint8_t pre_ed[NTRK];                       /* FDRD: .. edited since (0 / 1) */
+    uint16_t rsv_pre[NTRK];                     /* FDRD: each track's preset; FMPC-1 (no presets): none, PROJ_PRE_NONE */
+    uint8_t rsv_pre_ed[NTRK];                   /* FDRD: .. edited since; FMPC-1: 0 */
     uint32_t sum;
 } project_t;
 typedef char project_size[sizeof(project_t) == 3840u ? 1 : -1];
+#define PROJ_PRE_NONE 0xFFFFu                   /* FDRD's "no preset" (an older firmware reads the track as none) */
+static void proj_pre_none(project_t *q)            /* FDRD's presets: none, not edited (FMPC-1 has no presets) */
+{
+    uint32_t k;
+    for (k = 0; k < NTRK; k++) {
+        q->rsv_pre[k] = (uint16_t)PROJ_PRE_NONE;
+        q->rsv_pre_ed[k] = 0;
+    }
+}
 static int16_t proj_xp_get(const project_t *p, uint32_t k, uint32_t id)   /* track k's parameter id past the block */
 {
     return (int16_t)(TP[id].def + (int8_t)(id < P_SATK ? p->xp[k][id - P_NSTORED]
@@ -373,19 +381,15 @@ static void proj_old_bank(project_t *q, lk_bank_t *b, const motion_store_t *m)
 }
 static void proj_old_done(project_t *q)            /* a converted record: no presets, not edited; its sum */
 {
-    uint32_t k;
     proj_xp_move(q);
-    for (k = 0; k < NTRK; k++) {
-        q->pre[k] = (uint16_t)PRE_NONE;
-        q->pre_ed[k] = 0;
-    }
+    proj_pre_none(q);
     q->sum = proj_sum(q);
 }
 
 /* an old record (proj_old, version ver) -> q: what it has; the rest at the defaults (v1: PROB 100 %, 1 hit,
  * SRC STEP, Grids; v1 / v2: COMP off, DUCK off; v1..v3: the LFOs off; v1..v4: RESON off; v1..v5: GHOST KEEP;
  * v1..v6: reverb TYPE ROOM; v1..v7: no motion; v1..v8: no song, no name; v1..v9: the FILTER OFF; v1..v10: the steps
- * at NOTE C4, no SLIDE / TIE; v1..v11: PRIO HIGH; v1..v12: no preset, not edited; all: CHOKE as stored, an LFO's DEST
+ * at NOTE C4, no SLIDE / TIE; v1..v11: PRIO HIGH; all: no preset, not edited (FMPC-1); all: CHOKE as stored, an LFO's DEST
  * and DEPTH DEST slot 1 / 2 (sources LFO 1 / 2: their defaults), slots 3 / 4 off) */
 static void proj_from_old(project_t *q, lk_bank_t *b, uint32_t ver)
 {
@@ -423,14 +427,7 @@ static void proj_from_old(project_t *q, lk_bank_t *b, uint32_t ver)
         proj_old_bank(q, b, &o->motion);
         q->song = o->song;
         memcpy(q->name, o->name, NAME_LEN);
-        if (ver == 12u) {
-            proj_old_done(q);
-            return;
-        }
-        memcpy(q->pre, o->pre, sizeof q->pre);      /* FDRD: its presets as stored */
-        memcpy(q->pre_ed, o->pre_ed, sizeof q->pre_ed);
-        proj_xp_move(q);
-        q->sum = proj_sum(q);
+        proj_old_done(q);                           /* (FDRD's presets: none, FMPC-1) */
         return;
     }
     if (ver >= 8u) {                                 /* FDR8 / FDR9: the tracks without the FILTER; FDRA / FDRB: without
@@ -664,9 +661,8 @@ static __attribute__((noinline)) void proj_image(project_t *p, uint32_t slot, in
         }
         for (i = P_NSTORED; i < P_COUNT; i++)           /* KEYF, SRR, the INSERT, ATK .. LOOP: past the block */
             proj_xp_set(p, k, i, motion_rest(k, i));
-        p->pre[k] = (uint16_t)preset_rec_enc(trk[k].pre);   /* (stable: a uid / a user slot, presets.c) */
-        p->pre_ed[k] = trk[k].pre_ed;
     }
+    proj_pre_none(p);                                   /* (FDRD's presets: none) */
     lk_slot[slot & 3u] = mo.b;                          /* the bank: the motion and the locks (sealed: proj_seal) */
     memset(p->rsv_mo, 0, sizeof p->rsv_mo);
     p->song = chain.cfg;
@@ -755,17 +751,15 @@ static int live_globals_edited(void)
             return 1;
     return 0;
 }
-/* the live state's fingerprint: what a write-back would store (the knobs at rest, the steps, the presets' marks, the
+/* the live state's fingerprint: what a write-back would store (the knobs at rest, the steps, the
  * lock bank, the song, the variation playing; not the globals, not the name: RENAME keeps that in step) */
 static uint32_t live_sum(void)
 {
     uint32_t h = 2166136261u, k, i;
     const uint8_t *b;
-    for (k = 0; k < NTRK; k++) {
+    for (k = 0; k < NTRK; k++)
         for (i = 0; i < P_COUNT; i++)
             h = (h ^ (uint16_t)motion_rest(k, i)) * 16777619u;
-        h = (h ^ trk[k].pre ^ (uint32_t)trk[k].pre_ed << 16) * 16777619u;
-    }
     for (k = 0; k < NTRK; k++)
         for (b = (const uint8_t *)trk[k].step, i = 0; i < sizeof trk[k].step; i++)
             h = (h ^ b[i]) * 16777619u;
@@ -927,16 +921,6 @@ static void project_save(uint32_t slot)
     project_save_go(slot);
 }
 
-/* a stored preset reference (decoded: presets.c preset_rec_dec) of a track with model m: none, or a factory preset of
- * another voice (a uid retouched by another firmware), is none; a user slot's is kept as it is (its slot may hold
- * another voice by now: shown as none, presets.c preset_of) */
-static uint32_t preset_ref(uint32_t id, uint32_t m)
-{
-    if (id >= PRE_NID || (id < PRE_NFACT && PRE_FACTORY[id].model != m))
-        return PRE_NONE;
-    return id;
-}
-
 /* steps st into d, values in their ranges (garbage cannot index a table or divide by zero) */
 static void proj_steps_to(step_t *d, const step_t *st)
 {
@@ -954,7 +938,7 @@ static void proj_steps_to(step_t *d, const step_t *st)
         t->micro = (int8_t)clamp(q->micro, -MICRO_MAX, MICRO_MAX);
     }
 }
-/* every track's sound, presets, model and steps (variation 1) from record p, values back inside their ranges, the
+/* every track's sound, model and steps (variation 1) from record p, values back inside their ranges, the
  * caps (RESON on 4 tracks, CHORD 2, MODAL 2). cue_in 1 (a PASTE onto the loaded slot): the mutes kept, an LFO's
  * knobs settled first (lfo.c: the block's restore would put the old ones back) */
 static __attribute__((noinline)) void proj_tracks_in(const project_t *p, int cue_in)
@@ -972,14 +956,12 @@ static __attribute__((noinline)) void proj_tracks_in(const project_t *p, int cue
             const param_desc_t *d = i >= P_E0 && i <= P_E7 ? &DMODELS[m].edit[i - P_E0] : &TP[i];
             t->p[i] = (int16_t)knob_in(d, i < P_NSTORED ? s->p[i] : proj_xp_get(p, k, i));
         }
-        smpl_knobs_conv(&t->p[P_E0], m);                /* (presets.c: a KEY stored before SLOT) */
+        smpl_knobs_conv(&t->p[P_E0], m);                /* (smp_conv.c: a KEY stored before SLOT) */
         layer_knobs_conv(t->p);
         if (cue_in)
             t->p[P_MUTE] = mute;                        /* (a cue: the mutes stay the performance's) */
         t->p[P_MODEL] = (int16_t)m;
         t->model = (uint8_t)m;
-        t->pre = (uint16_t)preset_ref(preset_rec_dec(p->pre[k]), m);
-        t->pre_ed = p->pre_ed[k] ? 1u : 0u;
         t->key_nt = 0;                                  /* no last KEYS note carried over (spec §2) */
         proj_steps_to(t->step, s->step);
     }
@@ -1152,8 +1134,8 @@ static int cue_out_fits(const var_bank_t *b, uint32_t copy)
         used = used - var_entry(b, copy) + need;
     return used <= VAR_CAP && used + CUE_MARGIN <= VAR_CAP;
 }
-/* record p's tracks' knobs, in their ranges, the caps applied (as proj_tracks_in leaves them) -> o; presets -> pre */
-static void cue_stage_knobs(const project_t *p, int16_t o[NTRK][P_COUNT], uint16_t *pre, uint8_t *pre_ed)
+/* record p's tracks' knobs, in their ranges, the caps applied (as proj_tracks_in leaves them) -> o */
+static void cue_stage_knobs(const project_t *p, int16_t o[NTRK][P_COUNT])
 {
     uint32_t i, k, nr = 0, nc = 0, nm = 0;
     for (k = 0; k < NTRK; k++) {
@@ -1166,8 +1148,6 @@ static void cue_stage_knobs(const project_t *p, int16_t o[NTRK][P_COUNT], uint16
         smpl_knobs_conv(&o[k][P_E0], m);
         layer_knobs_conv(o[k]);
         o[k][P_MODEL] = (int16_t)m;
-        pre[k] = (uint16_t)preset_ref(preset_rec_dec(p->pre[k]), m);
-        pre_ed[k] = p->pre_ed[k] ? 1u : 0u;
         if (o[k][P_RMODEL] != RS_OFF && ++nr > RS_MAXTRK)
             o[k][P_RMODEL] = RS_OFF;
         if (o[k][P_RMODEL] == RS_CHORD && ++nc > 2u)
@@ -1235,7 +1215,7 @@ static int cue_stage(uint32_t s, uint32_t v)
         }
         if (!lk_valid(&lk_slot[s], s))
             lk_empty(s);
-        cue_stage_knobs(&proj_slot[s], g->p, cue.stg_pre, cue.stg_pre_ed);
+        cue_stage_knobs(&proj_slot[s], g->p);
         if (v && var_unused(nb, v)) {                 /* never used: a copy of its last-played one (or variation 1) */
             uint32_t need;
             w = cue.last[s] != v && cue.last[s] && !var_unused(nb, cue.last[s]) ? cue.last[s] : 0u;
@@ -1289,7 +1269,7 @@ static __attribute__((noinline)) void mem_swap(void *a, void *b, uint32_t n)   /
 }
 /* the ISR at the boundary (or the main loop, stopped, the IRQ off): the staged state in, the outgoing one into the
  * staging area (cue_poll files it): swaps only. A slot: the knobs (mutes kept) and the steps, the lock bank with the
- * slot's, the presets; its variations' bank (staged in the one not playing) plays */
+ * slot's; its variations' bank (staged in the one not playing) plays */
 static __attribute__((noinline)) int proj_cue_apply(void)
 {
     cue_stage_t *g = cue_stg();
@@ -1322,15 +1302,11 @@ static __attribute__((noinline)) int proj_cue_apply(void)
                 lfo_restore_track(t);
             lock_release(k);                          /* the knobs as set: the outgoing image's (motion.c) */
             motion_restore(k);
-            cue.out_pre[k] = t->pre;
-            cue.out_pre_ed[k] = t->pre_ed;
             mute = t->p[P_MUTE];
             drum_cut(t);
             mem_swap(t->p, g->p[k], sizeof g->p[k]);
             t->p[P_MUTE] = mute;                      /* (the mutes are the performance's) */
             t->model = (uint8_t)t->p[P_MODEL];
-            t->pre = cue.stg_pre[k];
-            t->pre_ed = cue.stg_pre_ed[k];
             t->key_nt = 0;
             mem_swap(t->step, g->st[k], sizeof t->step);
         }
@@ -1352,7 +1328,7 @@ static __attribute__((noinline)) int proj_cue_apply(void)
     return 0;
 }
 /* main loop, after a switch: the outgoing state (in the staging area) filed — the variation it played packed into its
- * bank (variation 1: into its record), a slot's knobs, steps, presets, lock bank, song and name into its record */
+ * bank (variation 1: into its record), a slot's knobs, steps, lock bank, song and name into its record */
 static void cue_file_out(void)
 {
     cue_stage_t *g = cue_stg();
@@ -1377,8 +1353,6 @@ static void cue_file_out(void)
                 memcpy(p->t[k].step, g->st[k], sizeof p->t[k].step);
             for (i = P_NSTORED; i < P_COUNT; i++)      /* KEYF, SRR, the INSERT, ATK .. LOOP: past the block */
                 proj_xp_set(p, k, i, g->p[k][i]);
-            p->pre[k] = (uint16_t)preset_rec_enc(cue.out_pre[k]);
-            p->pre_ed[k] = cue.out_pre_ed[k];
             var_sp[k] = g->st[k];
             for (j = 0; j < 4u; j++)
                 var_tm[k][j] = g->p[k][CHAIN_TIMING[j]];
@@ -1870,135 +1844,6 @@ static void learn_save(void)
 #endif
 }
 
-/* the user presets (presets.c upr): their own flash object OBJ_UPRESET0 + 1 (storage.c's second user-preset object,
- * unused before; 0xDE000..0xDFFFF; MIDI LEARN's map keeps OBJ_UPRESET0): "UPR2", 96 slots {used, model, k[8], f[23]}
- * and UPR1's moves mv[32] (3204 B). "UPR1" (0.20.0 .. 2026-11-01: 128 slots {used, model, k[8]}, 1284 B) is moved into
- * it at boot (preset_user_boot) and written at once. Another record there (none, Felucca's presets, another version)
- * reads as no user preset; a slot that is not used 1 / 3 or names no model is empty, its knobs are put inside the
- * model's ranges, its FX inside theirs. A storage.c save is two copies and a commit record: a power cut keeps the last
- * record whole */
-static void upr_write(void)                         /* the bank to flash: now when stopped, else at the next STOP */
-{
-    if (transport_busy()) {
-        upr_pending = 1;
-        return;
-    }
-    upr_pending = 0;
-#if FELUCCA_FLASH
-    if (!flash_ok)
-        return;
-    upr.magic = UPR_MAGIC;
-    if (st_save(OBJ_UPRESET0 + 1u, &upr, sizeof upr))
-        ui_message("SAVE ERROR");
-#endif
-}
-/* t's voice and FX (presets.c UPR_FX) into user slot (0..95, over what it holds): in the list at once, in flash as
- * upr_write. 0, -1 a bad slot. The knobs as set: while MOTION plays the track, its base (motion.c), not the value motion
- * moved a knob to. The track is not changed (the caller points its reference at PRE_NFACT + slot) */
-static int preset_user_save(uint32_t slot, const track_t *t)
-{
-    static int16_t kv[P_COUNT];                     /* (static: off the main path's deepest stack) */
-    uint32_t k = (uint32_t)(t - trk), id;
-    if (slot >= PRE_NUSER || ui_locked())
-        return -1;
-    for (id = 0; id < P_COUNT; id++)                /* motion's base, a lock's value under it (motion.c) */
-        kv[id] = k < NTRK ? motion_rest(k, id) : t->p[id];
-    upr_set(slot, (uint32_t)t->p[P_MODEL], kv);
-    upr_write();
-    return 0;
-}
-static void preset_user_delete(uint32_t slot)       /* user slot emptied (tracks loaded from it keep their knobs) */
-{
-    if (slot >= PRE_NUSER || !upr_used(slot) || ui_locked())
-        return;
-    memset(&upr.s[slot], 0, sizeof upr.s[slot]);
-    upr_write();
-}
-#if FELUCCA_FLASH
-/* an older bank (o: UPR1's payload) into upr (cleared): slots 1..96 where they were, the used ones of 97..128 into the
- * lowest empty slots (upr.mv: where each went, projects' references follow; named by the new slot, presets.c
- * upr_name), what finds none dropped (upr_lost: N PRESETS LOST, once). Each the voice only (UPR_VOICE: it never held
- * FX, it loads as a factory preset does; its f[] the FX's power-on values) */
-static void upr_migrate(const uint8_t *o)
-{
-    uint32_t i, j, k, to = 0;
-    for (i = 0; i < UPR_NOLD; i++) {
-        const uint8_t *q = o + 4u + 10u * i;          /* {used, model, k[8]} */
-        upr_slot_t *u;
-        if (q[0] != 1u || q[1] >= NMODELS)
-            continue;
-        if (i < PRE_NUSER) {
-            j = i;
-        } else {
-            while (to < PRE_NUSER && upr_used(to))     /* (1..96 placed first: theirs are taken) */
-                to++;
-            if (to >= PRE_NUSER) {
-                if (upr_lost < 255u)
-                    upr_lost++;
-                continue;
-            }
-            j = to;
-            upr.mv[i - PRE_NUSER] = (uint8_t)(j + 1u);
-        }
-        u = &upr.s[j];
-        u->used = UPR_USED | UPR_VOICE;
-        u->model = q[1];
-        for (k = 0; k < 8u; k++)
-            u->k[k] = (int8_t)knob_in(&DMODELS[u->model].edit[k], (int8_t)q[2u + k]);   /* (a KEY note kept: converted
-                                                                                         * when loaded, presets.c) */
-        for (k = 0; k < UPR_NFX; k++)
-            u->f[k] = (int8_t)TP[UPR_FX[k]].def;
-    }
-}
-#endif
-static void preset_user_boot(void)                  /* persist_boot (after flash_ok): the bank from flash */
-{
-    memset(&upr, 0, sizeof upr);
-    upr_pending = 0;
-    upr_lost = 0;
-#if FELUCCA_FLASH
-    {
-        uint32_t i, k;
-        int got = flash_ok ? st_load(OBJ_UPRESET0 + 1u, &upr, sizeof upr) : -1;
-        if (got == (int)UPR1_SIZE && upr.magic == UPR1_MAGIC) {
-            memset(&upr, 0, sizeof upr);
-            upr_migrate(st_buf);                        /* (st_load leaves the payload in st_buf: storage.c) */
-            if (upr_lost)
-                persist_note |= PN_UPR;
-            upr_write();                                /* (stopped: now; the moves stay as made) */
-            return;
-        }
-        if (got != (int)sizeof upr || upr.magic != UPR_MAGIC) {
-            memset(&upr, 0, sizeof upr);
-            return;
-        }
-        for (i = 0; i < PRE_NUSER; i++) {
-            upr_slot_t *u = &upr.s[i];
-            if (!upr_used(i) || u->model >= NMODELS) {
-                memset(u, 0, sizeof *u);
-                continue;
-            }
-            for (k = 0; k < 8u; k++)
-                u->k[k] = (int8_t)((uint32_t)knob_in(&DMODELS[u->model].edit[k], upr_knob(u, k)) |
-                                   (u->model == DM_SMPL && upr_kbit(k) ? (uint8_t)u->k[k] & 0x80u : 0u));   /* (their
-                                                                                    * bit kept; a KEY note kept: converted
-                                                                                    * when loaded, presets.c) */
-            for (k = 0; k < UPR_NFX; k++)                /* (ATK .. LOOP's bits kept: presets.c upr_env) */
-                upr_fxset(u, k, clamp(upr_fxv(u, k), TP[UPR_FX[k]].min, TP[UPR_FX[k]].max),
-                          u->model == DM_SMPL ? upr_fxbit(u, k) : 0u);
-        }
-        for (i = 0; i < UPR_NOLD - PRE_NUSER; i++)
-            if (upr.mv[i] > PRE_NUSER)
-                upr.mv[i] = 0;
-    }
-#endif
-}
-static void preset_user_tick(void)                  /* the main loop (settings_poll): a change left for the STOP */
-{
-    if (upr_pending && !transport_busy())
-        upr_write();
-}
-
 /* the stored lowcut word's bits 0..7 (bits 8..31: btset.bt_hi): 0..1 SPEAKER EQ, 2..4 the last project (2 set, 3..4
  * its slot), 5..6 METRO (spec 2026-10-11 §9), 7 BACKLIGHT not OFF (§12; its level: the palette word's bits 9..11,
  * fixes 2026-10-21 item 9, settings_save). An older firmware reads SPEAKER EQ FLAT from a record with any of 2..7 set */
@@ -2107,8 +1952,6 @@ static void persist_boot(void)                    /* before settings_init / pane
     usbaud = 0;                                       /* USB AUDIO 2 CH, as well */
 #endif
     memset(ml_map, 0, sizeof ml_map);                 /* MIDI LEARN: nothing learned, as well */
-    memset(&upr, 0, sizeof upr);                      /* no user preset, as well (presets.c) */
-    upr_pending = 0;
 #if !FELUCCA_FLASH
     {
         uint32_t i;
@@ -2188,7 +2031,6 @@ static void persist_boot(void)                    /* before settings_init / pane
         persist_saved = p;
     }
     learn_load();                                     /* MIDI LEARN's map (its own object) */
-    preset_user_boot();                               /* the user presets (theirs) */
     {   /* the slots, their banks and variations (after the clamps): flash is the truth (spec 2026-10-26: edits live in
          * RAM until SAVE), so every slot is its flash record again, whatever .noinit kept */
         uint32_t i;
@@ -2349,7 +2191,6 @@ static void settings_poll(void)                    /* every UI frame: a settings
         settings_save();
     if (ui.ml.save && !transport_busy())             /* .. and MIDI LEARN's map */
         learn_save();
-    preset_user_tick();                              /* .. and the user presets */
 }
 
 #if FELUCCA_FLASH

@@ -438,9 +438,7 @@ static void t_project(void)
     check("loaded: not marked as edited", !slot_dirty(0));
     {                                               /* a cue into the slot stages the same knobs (project.c) */
         static int16_t o[NTRK][P_COUNT];
-        static uint16_t pre[NTRK];
-        static uint8_t pe[NTRK];
-        cue_stage_knobs(&proj_slot[0], o, pre, pe);
+        cue_stage_knobs(&proj_slot[0], o);
         check("a cue's staged knobs: converted as a LOAD's", !memcmp(o[0], trk[0].p, sizeof o[0]) &&
                                                                !memcmp(o[1], trk[1].p, sizeof o[1]) &&
                                                                o[2][P_LKEY] == trk[2].p[P_LKEY]);
@@ -463,32 +461,6 @@ static void t_project(void)
         check(k ? "loaded track 2 plays as before, bit for bit" : "loaded track 1 plays as before, bit for bit",
               !memcmp(a[k], b, sizeof b));
     }
-    }
-}
-
-/* the user bank's old KEY / END converted when loaded (the factory SAMPLE presets went with the built-in sets) */
-static void t_presets(void)
-{
-    fresh();
-    fx_slots_default();
-    upr.magic = UPR_MAGIC;
-    upr.s[5].used = UPR_USED;
-    upr.s[5].model = DM_SMPL;
-    {
-        static const int8_t K[8] = {-2, 100, 127, 0, 0, 63, 0, 0};   /* chop 4 (CHORDS), key 63 = its root */
-        memcpy(upr.s[5].k, K, 8);
-    }
-    st_save(OBJ_UPRESET0 + 1u, &upr, sizeof upr);
-    power_cycle();
-    check("the user bank's old KEY kept through the boot's clamps (63), END 0 read as 127", upr.s[5].k[5] == 63 &&
-                                                                                                upr.s[5].k[7] == 127);
-    {
-        preset_t pr;
-        host_init();
-        preset_get(PRE_NFACT + 5u, &pr);
-        preset_apply(&trk[0], &pr, PRE_NFACT + 5u);
-        check("a user preset from before SLOT loads as SLOT (chop 4), TUNE -2, END 127",
-              trk[0].p[P_E5] == SMP_SLOT_V(smp_slot_of(0, 63)) && trk[0].p[P_E0] == -2 && trk[0].p[P_E7] == 127);
     }
 }
 
@@ -637,7 +609,6 @@ int main(void)
     fx_slots_default();
     t_conv();
     t_project();
-    t_presets();
     t_locks();
     fresh();
     fx_slots_default();

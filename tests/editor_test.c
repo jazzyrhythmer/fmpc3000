@@ -241,7 +241,7 @@ static void t_info(void)
           "sizes, the state block",
           rc_is(f, 0, 0) && ends_ok(f, &r) && !strcmp(magic, "HORTATOR") && !strcmp(fw, "DEV") && v[0] == 1u &&
               v[1] == ED_PROTO_MINOR && ED_PROTO_MINOR == 3u && v[2] == (ED_CAP_LIVE | ED_CAP_UPR2) && v[3] == 8u && v[4] == 64u && v[5] == P_COUNT && v[6] == G_COUNT &&
-              v[7] == NMODELS && v[8] == PRE_NFACT && v[9] == 96u && v[10] == 3u && v[11] == 4u && v[12] == 8u &&
+              v[7] == NMODELS && v[8] == 0u && v[9] == 0u && v[10] == 0u && v[11] == 4u && v[12] == 8u &&
               v[13] == 640u && v[14] == 0u && f->b[f->n - 1u - ED_STATE_N + 1u] == ED_NONE &&
               f->b[f->n - 1u - ED_STATE_N + 5u] == song.sel);
     rq_begin(ED_INFO, 3);
@@ -427,29 +427,10 @@ static void t_get_set(void)
     trk[3].p[P_LKEY] = (int16_t)SMP_SLOT_V(12);
     req_knob(ED_SET, ED_SC_TRACK, 3, P_LSET, 1);
     check("SET the LAYER's SET to an empty user slot: its SLOT back to 1", trk[3].p[P_LKEY] == SMP_SLOT_V(0));
-    trk[1].pre_ed = 0;
-    req_knob(ED_SET, ED_SC_TRACK, 1, P_E1, trk[1].p[P_E1] == 10 ? 11 : 10);
-    check("SET a SOUND knob: the track's preset marked edited", trk[1].pre_ed == 1u);
-    {                                                 /* the FX a user preset holds (presets.c preset_marks) */
-        static int16_t kv[P_COUNT];
-        memcpy(kv, trk[1].p, sizeof kv);
-        upr_set(5, (uint32_t)trk[1].p[P_MODEL], kv);
-        trk[1].pre = (uint16_t)(PRE_NFACT + 5u);
-        trk[1].pre_ed = 0;
-        req_knob(ED_SET, ED_SC_TRACK, 1, P_FCUT, trk[1].p[P_FCUT] == 40 ? 41 : 40);
-        check("SET FILTER CUT on a track loaded from a user preset with FX: edited", trk[1].pre_ed == 1u);
-        trk[1].pre_ed = 0;
-        req_knob(ED_SET, ED_SC_TRACK, 1, P_SLCR, trk[1].p[P_SLCR] ? 0 : 1);
-        req_knob(ED_SET, ED_SC_TRACK, 1, P_LEVEL, trk[1].p[P_LEVEL] == 90 ? 91 : 90);
-        check(".. the SLICER, LEVEL: not edited", trk[1].pre_ed == 0u);
-        upr.s[5].used = UPR_USED | UPR_VOICE;           /* a voice-only (migrated) preset */
-        req_knob(ED_SET, ED_SC_TRACK, 1, P_DLY, trk[1].p[P_DLY] == 30 ? 31 : 30);
-        check(".. a voice-only user preset: DLY not edited", trk[1].pre_ed == 0u);
-        trk[1].pre = 0;                                 /* a factory preset */
-        req_knob(ED_SET, ED_SC_TRACK, 1, P_FCUT, trk[1].p[P_FCUT] == 50 ? 51 : 50);
-        check(".. a factory preset: FILTER CUT not edited", trk[1].pre_ed == 0u);
-        memset(&upr.s[5], 0, sizeof upr.s[5]);
-        trk[1].pre = PRE_NONE;
+    {
+        int16_t e1 = trk[1].p[P_E1] == 10 ? 11 : 10;
+        req_knob(ED_SET, ED_SC_TRACK, 1, P_E1, e1);
+        check("SET a SOUND knob: set", trk[1].p[P_E1] == e1);
     }
     {
         int16_t e1 = TSEL->p[P_E1];
@@ -502,8 +483,6 @@ static void t_dump_select(void)
     uint32_t ok, i, n;
     ed_reset();
     trk[3].p[P_LEVEL] = 77;
-    trk[3].pre = 5;
-    trk[3].pre_ed = 1;
     f = req1(ED_SELECT, 3);
     ok = rc_is(f, 0, 0) && f->b[7] == 3u && song.sel == 3u;
     f = req1(ED_SELECT, 0x7F);
@@ -512,7 +491,7 @@ static void t_dump_select(void)
     check("SELECT 8: rc 1 detail 45", rc_is(req1(ED_SELECT, 8), 1, ED_D_RANGE) && song.sel == 3u);
     f = req1(ED_DUMP, 0x7F);
     r = rd_of(f, 7);
-    ok = rd_b(&r) == 3u && rd_b(&r) == (uint32_t)trk[3].p[P_MODEL] && rd_u14(&r) == 5u && rd_b(&r) == 1u;
+    ok = rd_b(&r) == 3u && rd_b(&r) == (uint32_t)trk[3].p[P_MODEL] && rd_u14(&r) == ED_U14_NONE && rd_b(&r) == 0u;
     n = rd_b(&r);
     ok &= n == P_COUNT;
     for (i = 0; i < n; i++)
@@ -521,12 +500,8 @@ static void t_dump_select(void)
     ok &= n == G_COUNT;
     for (i = 0; i < n; i++)
         ok &= rd_v14(&r) == song.g[i];
-    check("DUMP 7F: the selected track's model, preset, edited, its pcount values, then the gcount globals",
-          ok && ends_ok(f, &r));
-    trk[2].pre = PRE_NONE;
-    f = req1(ED_DUMP, 2);
-    r = rd_of(f, 9);
-    check("DUMP of a track with no preset: 3FFF", rc_is(f, 0, 0) && rd_u14(&r) == ED_U14_NONE);
+    check("DUMP 7F: the selected track's model, no preset (3FFF), not edited, its pcount values, then the gcount "
+          "globals", ok && ends_ok(f, &r));
     check("DUMP 8: rc 1 detail 45", rc_is(req1(ED_DUMP, 8), 1, ED_D_RANGE));
 }
 static void t_framing(void)

@@ -119,7 +119,7 @@ static void same_as_full(const char *what)
     release_all();
     keys(0);
     settle(120);
-    for (i = 0; i < 4000u && (ui.pr.pop || ui.msg_t || ui.bpm_t || ui.hot_t); i++)   /* (PRESETS' popup: 1.5 s) */
+    for (i = 0; i < 4000u && (ui.msg_t || ui.bpm_t || ui.hot_t); i++)
         frame();
     settle(60);
     vs_full(what);
@@ -167,28 +167,6 @@ static void msg_tempo(void)
     settle(2);
     vs_full("a message, TEMPO up, BPM changes: the message over it");
     same_as_full("after the message and TEMPO");
-}
-
-/* PRESETS' popup up on HOME (y 61..180, over the strip's last rows 61..68): the strip's changes (a knob's cell, LEV's
- * level) leave the popup as it is */
-static void popup_strip(void)
-{
-    uint32_t i;
-    start(1, 0);
-    turn(EN_PRESET, 1);
-    settle(2);
-    check("HOME: PRESETS' popup up", pp_on());
-    for (i = 0; i < 6u; i++) {
-        TSEL->p[P_LEVEL] = (int16_t)(30 + i * 15u);   /* LEV's marker */
-        frame();
-        turn(EN_K1, 1);                               /* a knob's cell */
-        frame();
-        turn(EN_K1 + 2, -1);
-        frame();
-    }
-    check("HOME: PRESETS' popup still up", pp_on());
-    vs_full("HOME, PRESETS' popup up, the strip's level and knobs moving: the popup over the strip");
-    same_as_full("HOME after PRESETS' popup");
 }
 
 /* random use (knobs, SELECT, the preset knob, buttons, keys, SMC knob clicks, messages, start / stop, FX held:
@@ -328,7 +306,7 @@ static void sentinel(void)
             for (h = 0; h < 2u; h++)
                 for (l = 0; l < 2u; l++)
                     for (z = 0; z < 2u; z++)
-                        for (x = 0; x < 8u; x++) {   /* x: a message, TEMPO, PRESETS' popup */
+                        for (x = 0; x < 4u; x++) {   /* x: a message, TEMPO */
                             settings.palette = THEME_TAG | th;
                             theme_set(settings.palette);
                             ui.page = (uint8_t)p;
@@ -341,13 +319,11 @@ static void sentinel(void)
                             if (x & 1u)
                                 str_cpy(ui.msg, "HELLO THERE", sizeof ui.msg);
                             ui.bpm_t = x & 2u ? 20 : 0;
-                            ui.pr.pop = (uint8_t)(x >> 2 & 1u);
-                            ui.pr.pop_id = (uint16_t)preset_of(TSEL);
                             snprintf(b, sizeof b, "theme %u page %u home %u layer %u zoom %u popups %u", (unsigned)th,
                                      (unsigned)p, (unsigned)h, (unsigned)l, (unsigned)z, (unsigned)x);
                             no_holes(b);
                         }
-    ui.msg_t = ui.bpm_t = 0, ui.layer = 0, ui.home = 0, ui.pr.pop = 0, settings.zoom = 0;
+    ui.msg_t = ui.bpm_t = 0, ui.layer = 0, ui.home = 0, settings.zoom = 0;
     settings.palette = THEME_TAG | 0u;
     theme_set(settings.palette);
     ui.mute = 1;
@@ -364,15 +340,11 @@ static void sentinel(void)
         }
     ui.confirm = 0;
     ui.msg_t = 0;
-    ui.pr.lst = 1;                                    /* PRESETS' list, NAME: their own screens */
-    ui.pr.sig = 0;
-    no_holes("the PRESETS list");
-    ui.pr.lst = 0;
-    name_open(NK_RENAME, 0);
+    name_open(NK_RENAME, 0);                          /* NAME: its own screen */
     no_holes("NAME");
     name_close();
     snprintf(b, sizeof b, "a full repaint draws every pixel (%u pages x home x PERFORM x ZOOM x popups x %u themes, "
-             "MUTE, confirms, lists)", (unsigned)NPAGES, (unsigned)NTHEMES);
+             "MUTE, confirms, NAME)", (unsigned)NPAGES, (unsigned)NTHEMES);
     check(b, fails == f0);
 }
 
@@ -562,7 +534,6 @@ int main(void)
 
     trig_banks();
     msg_tempo();
-    popup_strip();
     sentinel();
 
     for (i = 1; i <= 24u; i++)

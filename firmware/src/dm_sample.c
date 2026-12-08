@@ -7,7 +7,7 @@
  * a zone with data of its own (zones sharing their data, offset length and rate, are one sample: PERC's 24 zones are
  * 16 samples), played at its root (TUNE pitches it). Stored as SMP_SLOT_V(i) = i - 16 (-16..-1): a value >= 0 is a
  * KEY from before SLOT (a MIDI note: the zone covering it, pitched by note - root), played as it always was; the
- * loads convert those (presets.c smp_slot_conv), LOCK / MOTION events keep theirs.
+ * loads convert those (smp_conv.c smp_slot_conv), LOCK / MOTION events keep theirs.
  * START / END (P_E6 / P_E7): the sample from (n * START) >> 7 to (n * (END + 1)) >> 7, END below START as START; END 0
  * (a SAMPLE stored before START / END: its "-" knob) as 127. The decoder's state at a START comes from a table:
  * gen_seek.py's for the built-in samples (flash), worked out in the main loop for each user slot's first sample

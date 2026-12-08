@@ -208,12 +208,10 @@ static void test_knobs(void)
     trk[0].p[P_E1] = 127;
     in(cc(17, 10));
     check("knob 2 clamped at the top", trk[0].p[P_E1] == 127);
-    trk[0].pre_ed = 0;
     in(cc(17, 3));
-    check("knob 2 turned on at the top (nothing changed): the preset not marked edited (review fix 4)",
-          trk[0].p[P_E1] == 127 && !trk[0].pre_ed);
+    check("knob 2 turned on at the top: nothing changed", trk[0].p[P_E1] == 127);
     in(cc(17, 0x41));
-    check("knob 2 down 1: edited", trk[0].p[P_E1] == 126 && trk[0].pre_ed);
+    check("knob 2 down 1", trk[0].p[P_E1] == 126);
     host_smpl(&trk[1]);
     trk[1].p[P_E2] = 40;
     trk[1].p[P_E3] = 64;

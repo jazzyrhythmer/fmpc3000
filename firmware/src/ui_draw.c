@@ -32,7 +32,6 @@ static struct {
     rc_t dmg;                    /* the screen rect a popup left / uncovered this frame (w 0: none) */
     rc_t ex[3];                  /* the popups up (drawn this frame, or there): no window covers them */
     uint8_t nex;
-    uint8_t noex;                /* windows not less rg.ex (PRESETS' popup drawn whole: over the others, as before) */
     uint8_t thaw;                /* a popup came / went this frame: the graph draws as it is now (round the popups) */
     int16_t rx, ry, rw, rh;      /* the region planned (screen) */
     uint8_t n;                   /* its windows (its canvas's coordinates) */
@@ -83,7 +82,7 @@ static void rg_region(int32_t x, int32_t y, int32_t w, int32_t h)  /* plan a reg
     rg.n = 0;
 }
 
-/* a window, in the region's coordinates: less the popups up (rg.ex; unless rg.noex), each one splitting a piece in up
+/* a window, in the region's coordinates: less the popups up (rg.ex), each one splitting a piece in up
  * to four (above, below, left, right) */
 static void rg_add(int32_t x, int32_t y, int32_t w, int32_t h)
 {
@@ -94,7 +93,7 @@ static void rg_add(int32_t x, int32_t y, int32_t w, int32_t h)
         return;
     a.x = (int16_t)(a.x + rg.rx), a.y = (int16_t)(a.y + rg.ry);
     p[0] = a;
-    for (k = 0; k < (rg.noex ? 0u : rg.nex); k++) {
+    for (k = 0; k < rg.nex; k++) {
         rc_t e = rg.ex[k];
         for (i = m = 0; i < n; i++) {
             rc_t c = p[i], o = e;
@@ -122,18 +121,6 @@ static void rg_add(int32_t x, int32_t y, int32_t w, int32_t h)
 }
 
 static void rg_whole(void) { rg_add(0, 0, rg.rw, rg.rh); }
-
-static void rg_clip_h(int32_t h)                     /* the windows planned, less the region's rows from h */
-{
-    uint32_t i, n = 0;
-    rc_t c = {0, 0, rg.rw, (int16_t)h};
-    for (i = 0; i < rg.n; i++) {
-        rc_t a = rg.win[i];
-        if (rc_cut(&a, c))
-            rg.win[n++] = a;
-    }
-    rg.n = (uint8_t)n;
-}
 
 static void rg_damaged(void)                         /* the region's part in the damage */
 {
@@ -579,21 +566,7 @@ static void graph_wave(const track_t *t)
             cv_rect(100 + (int32_t)x, VG_CY - vg.cmx[x], 1, vg.cmx[x] - vg.cmn[x] + 1, C_INK);
 }
 
-/* the track's preset (spec 2026-10-19 presets): "PRESET K909", "*" (amber) once a SOUND knob moved since; "PRESET -"
- * with none (or its user slot emptied, or holding another voice now: presets.c preset_of). At (x, y): an inverted
- * PRESET tab (label), the name in F3 at 2x, the mark after it */
-static void preset_line(const track_t *t, int32_t x, int32_t y, int label)
-{
-    char nb[9];
-    preset_name_of(preset_of(t), nb);
-    if (label)
-        x += cv_tab(x, y, "PRESET", C_INK, C_BG) + 4;
-    x = md_text(x, y + 2, &MD_F3, 2, nb, C_INK);
-    if (t->pre_ed)
-        md_text(x + 2, y + 2, &MD_F3, 2, "*", C_INK);
-}
-
-/* the selected track's model: its preset in the band above (preset_line); left, the name in F3 4x (5 glyphs, 76 px,
+/* the selected track's model: left, the name in F3 4x (5 glyphs, 76 px,
  * end at x 80 at most), its place in the MODEL list under it ("#01/01", MODEL_LIST), voices, choke group, the layer
  * under that; right (x 100..235) the rendered hit (graph_wave) */
 static void graph_model(const track_t *t, uint16_t c)
@@ -602,7 +575,6 @@ static void graph_model(const track_t *t, uint16_t c)
     uint32_t mi = (uint32_t)t->p[P_MODEL] % NMODELS, n = model_list_idx(mi) + 1u;
     char b[16], nb[8];
     int32_t y = 50;
-    preset_line(t, 4, 2 - G_OY, 1);
     nb[0] = '#';
     nb[1] = (char)('0' + n / 10u);
     nb[2] = (char)('0' + n % 10u);
@@ -1642,13 +1614,9 @@ static uint32_t graph_signature(void)
     if (pg->graph == GR_GRID)                         /* step record's cursor, the key sounding, KEYS */
         h ^= (ui.srec ? ui.sr_cur + 1u : 0u) * 1543u +
              (kz.key && kz.trk == song.sel ? (uint32_t)(t->key_nt + 61) : 0u) * 389u + (uint32_t)keys_mode() * 99991u;
-    if (pg->graph == GR_MODEL) {
-        char nb[9];
+    if (pg->graph == GR_MODEL)
         h ^= (uint32_t)song.g[G_BPM] * 40503u + vg.ok * 2654435761u;   /* SAMPL's gate: a step at the tempo; the
                                                                           * rendered hit done */
-        preset_name_of(preset_of(t), nb);             /* the preset's line (its user slot may change) */
-        h = str_hash(h ^ t->pre_ed * 7919u, nb);
-    }
     if (pg->graph == GR_GRIDS) {
         for (i = G_GMODE; i <= G_GLEN3; i++)
             h = (h ^ (uint32_t)song.g[i]) * 16777619u;
@@ -2004,7 +1972,7 @@ static uint32_t graph_paint(int whole)
     switch (pg->graph) {
     case GR_MODEL:
         graph_model(t, c);
-        top = 1;                                      /* (the preset's line in the band above) */
+        top = 1;                                      /* (the band above too: blank since the preset's line went) */
         break;
     case GR_STEPS:
         graph_steps(t, c);
@@ -2189,7 +2157,7 @@ static struct {
 } ft;
 static void draw_foot(void)
 {
-    char left[24], right[16], fn[16], ml[32], b[24], pn[10];   /* pn: a preset (8), "*" */
+    char left[24], right[16], fn[16], ml[32], b[24];
     const track_t *t = TSEL;
     const page_t *pg = cur_page();
     const char *mn = trk_name(t);
@@ -2219,14 +2187,6 @@ static void draw_foot(void)
             str_cpy(right + str_len(right), "/", 4);
             fmt_int(right + str_len(right), (int32_t)np);
         }
-    }
-    pn[0] = 0;
-    if (!ui.home && !ui.layer && pg->graph == GR_MIX && !note) {   /* TRACKS: the selected track's preset ("K909*") */
-        preset_name_of(preset_of(t), pn);
-        if (t->pre_ed)
-            str_cpy(pn + str_len(pn), "*", 2);
-        if (!right[0])
-            str_cpy(right, pn, sizeof right);
     }
     if (note)
         right[0] = 0;
@@ -2428,8 +2388,7 @@ static const char *abbr4(const char *l, char *b)
 
 /* HOME's LEV column (x 63..86, y 17..67; the user, 2026-10-19: a level meter): the selected track's live level as the
  * solid bar (its peak since the last frame, falling 1 px a frame), the level setting a 10 px marker wider than it;
- * redrawn when either changes (again: the strip was just redrawn under it). PRESETS' popup up (from y 61): only the
- * rows above it */
+ * redrawn when either changes (again: the strip was just redrawn under it) */
 static void draw_home_lev(int again)
 {
     track_t *t = TSEL;
@@ -2445,7 +2404,7 @@ static void draw_home_lev(int again)
     if (!again && !ui.force && sig == ui.lev_sig)
         return;
     ui.lev_sig = sig;
-    cv_begin_at(24, !ui.force && pp_on() ? (uint32_t)(Y_GRAPH - Y_KNOB) : 51u, Y_KNOB, C_BG);
+    cv_begin_at(24, 51u, Y_KNOB, C_BG);
     md_text(12 - md_text_w(&MD_F3, 2, "LEV") / 2, 2, &MD_F3, 2, "LEV", C_INK);
     if (m)
         cv_rect(9, 49 - m, 6, m, C_INK);
@@ -2552,9 +2511,6 @@ static void draw_home_strip(void)
         hs.cell[c] = sig;
         hs.lfo[c] = (int16_t)md[c];
     }
-    if (!ui.force && pp_on())                         /* PRESETS' popup over the strip's last rows (y 61..68): the
-                                                       * rows above it (a full repaint draws the popup over them) */
-        rg_clip_h(Y_GRAPH - Y_KNOB);
     for (i = 0; i < rg.n; i++) {
         rg_win(i, Y_KNOB, C_BG);
         cv_rect(0, 0, 1, 52, C_INK);
@@ -2792,10 +2748,6 @@ __attribute__((always_inline)) static inline void ui_draw(void)
         draw_name();
         return;
     }
-    if (pl_on()) {                                    /* the PRESETS list (ui_preset.c): its own screen */
-        draw_plist();
-        return;
-    }
     if (ui.mute) {                                    /* GLO held: the MUTE screen */
         draw_mute();
         return;
@@ -2822,9 +2774,6 @@ __attribute__((always_inline)) static inline void ui_draw(void)
         rg_damage(msgp.x, MSG_Y, msgp.w, MSG_H);
     rg.thaw = rg.dmg.w != 0;                          /* (a popup came and went, another one still up: the graph as it
                                                        * is now round it, as the full repaint once did) */
-    if (rg.dmg.w && pp_on())                          /* PRESETS' popup up (over the HOME strip's last rows): all, as
-                                                       * before */
-        ui.force = 1;
     if (ui.force)
         rg.dmg.w = 0, rg.thaw = 0;
     if (ui.msg_t)                                     /* the popups up: no window covers them */
@@ -2840,10 +2789,7 @@ __attribute__((always_inline)) static inline void ui_draw(void)
     felucca_dbg.stage = 4;
     draw_columns();
     felucca_dbg.stage = 5;
-    if (pp_on())
-        draw_popup();                                 /* PRESETS turned: the popup in the graph's place */
-    else
-        draw_graph();
+    draw_graph();
     draw_msg(draw_tempo());                           /* (the message over TEMPO) */
     if (ui.msg_t)
         ui.msg_t--;

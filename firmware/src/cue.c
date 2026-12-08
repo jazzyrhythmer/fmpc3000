@@ -26,8 +26,6 @@ static struct {
     uint8_t stg, stg_slot, stg_var;        /* what the main loop staged (project.c STG_*), for slot / variation */
     uint8_t out, out_var, from;            /* the switch's outgoing state, in the staging area for cue_poll to file:
                                             * its kind, its variation, (a slot switch) the slot it left */
-    uint16_t stg_pre[NTRK], out_pre[NTRK]; /* the tracks' presets: the staged slot's, the outgoing one's */
-    uint8_t stg_pre_ed[NTRK], out_pre_ed[NTRK];
     uint8_t fade;                          /* 0 none, 1 fading out to the boundary, 2 ramping back up (a cancel) */
     uint16_t fg;                           /* the fade's gain at the next block's start (Q15) */
 } cue;

@@ -301,8 +301,6 @@ static void drum_kit_sound(track_t *t, uint32_t k)
         t->p[i] = TP[i].def;
     t->p[P_SPLAY] = 1;                                  /* CHOP */
     t->p[P_SCUT] = 1;                                   /* ON */
-    t->pre = (uint16_t)PRE_NONE;
-    t->pre_ed = 0;
 }
 
 static void drum_tracks_init(void)

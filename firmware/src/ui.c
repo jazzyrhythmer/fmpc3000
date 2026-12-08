@@ -34,13 +34,7 @@ static void draw_name(void);
 static void panel_setup(void);
 static void learn_save(void);              /* project.c: MIDI LEARN's map to flash (deferred while playing) */
 static void ml_line(char *b);              /* ui_learn.c: MIDI LEARN's footer line */
-static int pp_on(void);                    /* ui_preset.c: the PRESETS popup shows */
-static int pl_on(void);                    /* .. the PRESETS list shows */
-static void draw_popup(void);
-static void draw_plist(void);
 static void draw_tools(void);              /* ui_tools.c: the TOOLS screen (SEQ held) */
-static int preset_user_save(uint32_t slot, const track_t *t);   /* project.c: the user presets' flash record */
-static void preset_user_delete(uint32_t slot);
 
 #define CONFIRM_DISCARD 7u             /* ui.confirm: DISCARD EDITS? (LOAD of a slot with unsaved edits) */
 #define CONFIRM_OVERWRITE 8u           /* .. OVERWRITE B*? (SAVE onto a slot, not the loaded one, with unsaved edits) */
@@ -135,22 +129,6 @@ static struct {
         uint8_t act;             /* .. or, not 0, an action (midi_learn.c ML_A_*: a CC or a note awaited) */
         uint8_t save;            /* the map changed while playing: saved once stopped (project.c learn_save) */
     } ml;
-    struct {                     /* PRESETS (ui_preset.c): never stored */
-        uint8_t pop, pop_trk;    /* the popup shows, for that track */
-        uint8_t lst;             /* the list shows */
-        uint8_t arm;             /* the list: 1 SAVE over / 2 DELETE armed, on arm_id (the button again acts) */
-        uint8_t e_st;            /* EDIT: 1 pressed (may become a hold), 2 the hold acted / dead until let go */
-        uint8_t e_page, e_home, e_hmode, e_snd, e_lay;   /* the page EDIT's press left (the hold puts it back) */
-        uint16_t pop_id, cur, arm_id;   /* the popup's preset; the list's cursor */
-        uint16_t shown[5];       /* the popup's rows, top to bottom (the preset in the middle) */
-        uint32_t now, pop_t0, arm_t0, e_t0, sig;
-        uint8_t pv, pv_trk;      /* the list: track pv_trk auditions the cursor's preset (its own sound in sv_*) */
-        uint8_t sv_model, sv_ed; /* .. that sound: MODEL, the 8 SOUND knobs (motion's base while it plays), the preset */
-        uint16_t sv_pre;         /*    and its edited mark, put back unless LOAD keeps the audition */
-        int16_t sv_k[14];        /* (P_E0..P_E7, then ATK SUS REL LOOP PLAY CUT: presets.c preset_put) */
-        int8_t sv_f[UPR_NFX];    /* .. its FX (presets.c UPR_FX), put back when pv_fx: an audition changed them */
-        uint8_t pv_fx;
-    } pr;
 } ui;
 
 static const page_t *cur_page(void) { return &PAGES[ui.page]; }
@@ -175,10 +153,10 @@ static void ui_say(const char *a, const char *b)     /* transient message in the
 
 static void ui_message(const char *s) { ui_say(s, ""); }
 
-/* the web editor restores a project or the user presets (editor_backup.c ed_restoring: from BEGIN to COMMIT / ABORT /
- * the idle timeout / update traffic): the device's own PLAY, cue keys, LOAD, SAVE, PASTE, NAME and preset save /
- * delete are refused meanwhile, as other refusals are (a message), so nothing touches the RAM homes the restore stages
- * in. ED_RESTORE_LOCK (felucca.c, the editor's host tests): the editor's restore is built in; else never locked */
+/* the web editor restores a project (editor_backup.c ed_restoring: from BEGIN to COMMIT / ABORT / the idle timeout /
+ * update traffic): the device's own PLAY, cue keys, LOAD, SAVE, PASTE and NAME are refused meanwhile, as other
+ * refusals are (a message), so nothing touches the RAM homes the restore stages in. ED_RESTORE_LOCK (felucca.c, the
+ * editor's host tests): the editor's restore is built in; else never locked */
 #ifdef ED_RESTORE_LOCK
 static int ed_restoring(void);                      /* editor_backup.c (edb.on: no copy of it here) */
 #define UI_RESTORING() ed_restoring()
@@ -226,8 +204,6 @@ static int step_keys(void) { return seq_keys() || env_steps(); }
  * TRACKS, NAME), 2 TRACKS armed (hits and recording, as 0), 3 KEYS */
 static uint8_t seq_mode_now(void)
 {
-    if (pl_on())                                       /* the PRESETS list: the keys play (and pick the track) */
-        return 0u;
     if (keys_mode())
         return 3u;
     return (uint8_t)(step_keys() || comp_mode() ? 1u : mix_mode() ? (song.rec ? 2u : 1u) : 0u);

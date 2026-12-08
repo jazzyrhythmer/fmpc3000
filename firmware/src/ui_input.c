@@ -36,7 +36,7 @@ static uint32_t cur_fam(void) { return ui.home ? FAM_HOME : cur_page()->fam; }
 static uint8_t acc_oct;
 /* the black keys cue variations (2026-10-27): the first 8 black keys from F#3 (key index from F3: F#3 G#3 A#3 C#4 D#4
  * F#4 G#4 A#4) queue variations 1..8 of the playing slot (project.c cue_var) on HOME (both modes) and the SEQ pages
- * (STEP, PATTERN, MOTION, SONG), STEPS on or off; not under KEYS, the menu, a dialog, NAME, the PRESETS list, the MUTE
+ * (STEP, PATTERN, MOTION, SONG), STEPS on or off; not under KEYS, the menu, a dialog, NAME, the MUTE
  * screen or PERFORM, nor on the other pages (the black keys keep their jobs there). Their LEDs there: the playing
  * variation lit, a queued one blinking, the rest dark (no dim level: the dim layers are MENU BACKLIGHT's). SAVE held
  * (the cue map, every page it opens on): the same keys, of the queued slot if one is (cue_keys) */
@@ -46,7 +46,7 @@ static const uint8_t CUE_BK[8] = {1, 3, 5, 8, 10, 13, 15, 17};
 #define CUE_BK_MASK 0x2A52Au                        /* (their bits) */
 static int cue_bk_page(void)
 {
-    return !ui.menu && !ui.confirm && !ui.mute && !ui.layer && !ui.fx_t0 && !name_on() && !pl_on() && !keys_mode() &&
+    return !ui.menu && !ui.confirm && !ui.mute && !ui.layer && !ui.fx_t0 && !name_on() && !keys_mode() &&
            (ui.home || cur_page()->fam == FAM_SEQ || cur_page()->fam == FAM_MIX);
 }
 /* things the boot found that the first frames say, once each (project.c persist_boot): USR2 / USR3 shortened to 48 KiB,
@@ -60,8 +60,6 @@ static uint8_t persist_note;
 static uint8_t lk_lost;                             /* project.c: slots whose lock bank was lost (LOCKS LOST, once) */
 #define PN_VARS 32u                                 /* a slot's variations lost (spec 2026-10-26 cue / variations) */
 static uint8_t var_lost;                            /* project.c: slots whose variations were lost (VARIATIONS LOST) */
-#define PN_UPR 64u                                  /* an older user bank moved into 96 slots dropped some (2026-11-01) */
-static uint8_t upr_lost;                            /* project.c upr_migrate: how many (N PRESETS LOST, once) */
 static void persist_note_show(void)                 /* every frame: with no message up, the lowest note's, once */
 {
     if (!persist_note || ui.msg_t)
@@ -85,18 +83,6 @@ static void persist_note_show(void)                 /* every frame: with no mess
         if (var_lost)
             ui_message("VARIATIONS LOST");
         var_lost = 0;
-    } else if (persist_note & PN_UPR) {             /* "3 PRESETS LOST", "1 PRESET LOST" */
-        char nb[4];
-        uint32_t n = 0;
-        persist_note &= (uint8_t)~PN_UPR;
-        if (upr_lost >= 100u)
-            nb[n++] = (char)('0' + upr_lost / 100u);
-        if (upr_lost >= 10u)
-            nb[n++] = (char)('0' + upr_lost / 10u % 10u);
-        nb[n++] = (char)('0' + upr_lost % 10u);
-        nb[n] = 0;
-        ui_say(nb, upr_lost == 1u ? " PRESET LOST" : " PRESETS LOST");
-        upr_lost = 0;
     } else {
         persist_note &= (uint8_t)~PN_USR3F;
         ui_message("USR3 CLAMP FAILED");
@@ -104,7 +90,7 @@ static void persist_note_show(void)                 /* every frame: with no mess
 }
 /* fixes 2026-10-21 item 2: the keys show the selected track (its white key lit, as the keys select it there) on the
  * HOME screen and every page of the EDIT (SOUND, LAYER), FX and LFO families; not under KEYS (the keyboard's), the
- * menu, NAME, the PRESETS list, the MUTE screen or PERFORM (ui_leds tests those first) */
+ * menu, NAME, the MUTE screen or PERFORM (ui_leds tests those first) */
 static int track_keys(void)
 {
     uint32_t f = cur_fam();
@@ -117,8 +103,7 @@ static int track_keys(void)
 
 /* fixes 2026-10-21 item 5 (upstream Felucca's breath, #119): the OCT LEDs, OCT_LIT_* lit, OCT_BR_* breathing (dark ..
  * ~60 % and back, led_dim.c: it would do something if pressed); a way back (NO, CANCEL, BACK) lit; elsewhere dark.
- * NAME: OCT- cancels, OCT+ writes; the PRESETS list: OCT+ LOAD, OCT- DELETE where it would (a used user slot); a
- * dialog: OCT- NO, OCT+ YES; the menu and the Bluetooth page: OCT- BACK, OCT+ OK (ABOUT: OCT- back alone); MIDI LEARN:
+ * NAME: OCT- cancels, OCT+ writes; a dialog: OCT- NO, OCT+ YES; the menu and the Bluetooth page: OCT- BACK, OCT+ OK (ABOUT: OCT- back alone); MIDI LEARN:
  * OCT- CLEAR, OCT+ DONE; KEYS: lit off octave 0, as before (where it is); the steps: each breathes while there is a
  * bank that way, OCT+ lit while held (its accent: item 1); SOUND: OCT+ (LAYER); LAYER: OCT- (back to SOUND); the LFO
  * pages: OCT+ (a RATE MODE) */
@@ -134,9 +119,6 @@ static uint32_t oct_leds(void)
         return (ui.bank + 1u < bank_count() ? OCT_BR_UP : 0u) | (ui.bank ? OCT_BR_DN : 0u);
     if (name_on())
         return OCT_LIT_DN | OCT_BR_UP;
-    if (pl_on())
-        return OCT_BR_UP | (preset_bank_of(ui.pr.cur) == PB_USER && upr_used(ui.pr.cur - PRE_NFACT) ? OCT_BR_DN
-                                                                                                          : 0u);
     if (ui.confirm)
         return OCT_LIT_DN | OCT_BR_UP;
     if (ui.menu)
@@ -263,9 +245,6 @@ static void ui_leds(void)
         uint32_t m = name_leds(fm1_ticks());
         for (k = 0; k < 27u; k++)
             led_put(nl, 14u + k, (int)((m >> k) & 1u));
-    } else if (pl_on()) {                             /* the PRESETS list: the keys play (lit while held) */
-        for (k = 0; k < 27u; k++)
-            led_put(nl, 14u + k, (int)((fm1_in.notes >> k) & 1u));
     } else if (ui.layer) {                            /* PERFORM: effects and REPEAT STEP's track keys blink, held
                                                        * lit, unavailable dark; the rate keys: the selected one lit */
         int blink = (int)((fm1_ticks() / (250u * 1000u * FM1_TICKS_PER_US)) & 1u);
@@ -609,13 +588,10 @@ static void edit_param(uint32_t slot, int32_t steps)
         }
     }
 
-    if (pg->scope == SC_TRACK && vp >= TSEL->p && vp < TSEL->p + P_COUNT && preset_marks(TSEL, (uint32_t)(vp - TSEL->p)) &&
-        v != *vp)
-        preset_touch(TSEL);                           /* presets.c: the preset edited (not a turn at its limit) */
     *vp = (int16_t)v;
     if (pg->scope == SC_TRACK && vp >= TSEL->p && vp < TSEL->p + P_COUNT) {
         fm1_irq_off();
-        smp_set_moved(TSEL, (uint32_t)(vp - TSEL->p));   /* presets.c: a SET keeps its SLOT inside its samples */
+        smp_set_moved(TSEL, (uint32_t)(vp - TSEL->p));   /* smp_conv.c: a SET keeps its SLOT inside its samples */
         fm1_irq_on();
         motion_capture(TSEL, (uint32_t)(vp - TSEL->p));   /* motion.c: recorded when armed and playing */
         ml_knob(song.sel, (uint32_t)(vp - TSEL->p));      /* (MIDI LEARN: picked) */
@@ -731,7 +707,7 @@ static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, int hold_ok
 #define FX_DOWN 1u
 #define FX_OPEN 2u
 #define FX_DEAD 4u
-static int fx_allowed(void) { return !ui.menu && !ui.confirm && !name_on() && !ui.mute && !ui.tools && !pl_on(); }
+static int fx_allowed(void) { return !ui.menu && !ui.confirm && !name_on() && !ui.mute && !ui.tools; }
 /* fixes 2026-10-21 item 7: PERFORM has KNOB 1..4 (fx_layer reads them; set each pass): the page's loop leaves them
  * alone, so detents that come in after fx_layer's read wait for its next one instead of reaching the page under it.
  * 1 PERFORM's; 2 the pass it stops being (FX let go): the detents read then are still the macros', the page's loop
@@ -806,7 +782,7 @@ static void fx_layer(uint32_t now, int home_tap)
 #define GLO_OPEN 2u
 #define GLO_DEAD 4u
 #define GLO_PLAIN 8u
-static int glo_dead(void) { return ui.menu || ui.confirm || name_on() || pl_on() || ui.tools; }
+static int glo_dead(void) { return ui.menu || ui.confirm || name_on() || ui.tools; }
 static void mute_keys(uint32_t hits)                   /* the keys the ISR gave the MUTE screen */
 {
     uint32_t k;
@@ -888,12 +864,12 @@ static void glo_input(uint32_t now, uint32_t notes)
  * pressed with a key, the cue map: white keys 1..4 queue slots A..D, the black keys F#3 .. A#4 (CUE_BK) variations 1..8
  * (project.c cue_slot / cue_var; 2026-10-27: no longer white keys 5..12), the top line CUE A1 / CUE>B3; its release
  * then does nothing else. Every key pressed with SAVE is the map's until let go (seq.c keyboard_block, mute_mask: no note, no MIDI, nothing recorded). Pressed in the menu, a
- * confirm, NAME, the PRESETS list or the MUTE screen: dead until let go; with the PERFORM layer up or FX held: a plain
+ * confirm, NAME or the MUTE screen: dead until let go; with the PERFORM layer up or FX held: a plain
  * button (the release opens the projects page) */
 /* FILL (spec 2026-10-26): REC held FILL_HOLD_MS on any page but SEQ's (STEP, PATTERN, MOTION, SONG: there REC held is
  * their confirm) plays a fill while held (seq.c fill_on: FILL steps play, !FILL ones not), the top line FILL; its
  * release then is no tap (rec_t0's bit 1: btn_hold). A shorter press is the tap, on the release, as before. Not in the
- * menu, a confirm, NAME, the PRESETS list, the MUTE screen or MIDI LEARN. A learned REC and the SMC's REC are taps */
+ * menu, a confirm, NAME, the MUTE screen or MIDI LEARN. A learned REC and the SMC's REC are taps */
 #define FILL_HOLD_MS 400u
 static void rec_fill(uint32_t now)
 {
@@ -903,7 +879,7 @@ static void rec_fill(uint32_t now)
         return;
     }
     if (!fill_on && ui.rec_t0 && !(ui.rec_t0 & 2u) && cur_fam() != FAM_SEQ && !ui.menu && !ui.confirm &&
-        !name_on() && !pl_on() && !ui.mute && !ui.tools && !ui.ml.on &&
+        !name_on() && !ui.mute && !ui.tools && !ui.ml.on &&
         now - (ui.rec_t0 & ~3u) >= FILL_HOLD_MS * 1000u * FM1_TICKS_PER_US) {
         fill_on = 1;
         ui.rec_t0 |= 2u;                                /* (no tap on the release) */
@@ -915,7 +891,7 @@ static void rec_fill(uint32_t now)
 #define CUE_OPEN 2u
 #define CUE_DEAD 4u
 #define CUE_PLAIN 8u
-static int cue_dead(void) { return ui.menu || ui.confirm || name_on() || pl_on() || ui.mute || ui.tools; }
+static int cue_dead(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.tools; }
 static int cue_owns_keys(void)                         /* SAVE held (GLO not): the keys pressed now are the map's */
 {
     return ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u) && !((fm1_in.buttons >> panel.btn[B_GLO]) & 1u) &&
@@ -1075,8 +1051,6 @@ static void srec_knob(uint32_t k, int32_t s)
     }
 }
 
-#include "ui_preset.c"                             /* PRESETS: the encoder's popup, the list on a long EDIT */
-
 /* fixes 2026-10-21 item 1: OCT+ let go where it was pressed on the steps: alone (no step key accented with it), and the
  * keys still the steps, the next bank; anything else (an accent, another page, the menu, a dialog, the MUTE screen or
  * PERFORM up while it was held: acc_oct 2, ui_input) nothing */
@@ -1105,7 +1079,7 @@ static void acc_oct_poll(void)
 {
     if (!acc_oct || ((fm1_in.buttons >> panel.btn[B_OCTUP]) & 1u))
         return;
-    if (acc_oct == 1u && step_keys() && !ui.confirm && !name_on() && !pl_on() && !ui.mute && !ui.layer && !fx_knobs) {
+    if (acc_oct == 1u && step_keys() && !ui.confirm && !name_on() && !ui.mute && !ui.layer && !fx_knobs) {
         if (seq_keys())
             bank_set((int32_t)ui.bank + 1);
         else
@@ -1165,10 +1139,10 @@ static void ocd_poll(uint32_t now)
     ui.ocd_t0 = 0;
 }
 /* ENV (spec 2026-10-24): a tap toggles STEPS / TRACKS on its release, unless OCT+- changed the bank while it was held
- * or it was pressed under the menu, NAME, the PRESETS list, the MUTE screen, PERFORM or a dialog */
+ * or it was pressed under the menu, NAME, the MUTE screen, PERFORM or a dialog */
 static void env_poll(uint32_t now, uint32_t pressed)
 {
-    int busy = ui.menu || name_on() || pl_on() || ui.mute || ui.tools || ui.layer || fx_knobs || ui.confirm;
+    int busy = ui.menu || name_on() || ui.mute || ui.tools || ui.layer || fx_knobs || ui.confirm;
     if ((pressed >> panel.btn[B_ENV]) & 1u)
         ui.env_t0 = ((now | 1u) & ~2u) | (busy ? 2u : 0u);   /* (the clock's own bit 1 cleared: it is the flag) */
     if (ui.env_t0 && !((fm1_in.buttons >> panel.btn[B_ENV]) & 1u)) {
@@ -1214,7 +1188,6 @@ static void ui_input(void)
 #endif
     acc_oct_poll();                                     /* OCT+ let go on the steps: the next bank (item 1) */
     env_poll(now, pressed);                             /* ENV: STEPS / TRACKS */
-    pre_frame(now);                                     /* PRESETS: EDIT's hold, the popup's time (ui_preset.c) */
 #if FELUCCA_BLE
     bt_autostart();                                     /* AUTOSTART: BLUETOOTH ON once, 5 s after power-on (the
                                                          * main loop's UI only: gate 3 CALLERS) */
@@ -1272,11 +1245,6 @@ static void ui_input(void)
     if (name_on()) {                                  /* NAME owns the panel: OCT+ / OCT- / HOME / PLAY, the keys, K1 K2 */
         ui.srec = 0;                                    /* (step record ends) */
         name_input(pressed, notes, now, home);
-        return;
-    }
-    if (pl_on()) {                                    /* the PRESETS list owns the panel (ui_preset.c) */
-        ui.srec = 0;
-        preset_list_input(pressed, notes, home);
         return;
     }
     if (home == BT_HOLD) {                              /* HOME held: open the menu, or leave it */
@@ -1382,11 +1350,8 @@ static void ui_input(void)
         b = panel_btn_of(id);
         if (ui.srec && b == B_EDIT) {                   /* step record: a rest, the cursor on */
             srec_rest();
-            ui.pr.e_st = 2;                             /* (held: no PRESETS list) */
             continue;
         }
-        if (b == B_EDIT)
-            edit_down(now);                             /* PRESETS: held, the list (ui_preset.c edit_hold) */
         switch (b) {
         case B_PLAY:
             play_press();
@@ -1443,9 +1408,6 @@ static void ui_input(void)
         }
     }
     ocd_poll(now);                                      /* locks: OCT- with a step held */
-    edit_hold(now);                                     /* EDIT held: the PRESETS list */
-    if (pl_on())
-        return;
     song.seq_mode = seq_mode_now();                   /* seq.c: whose the keys are (KEYS may have changed) */
     if (ui.srec && !srec_ok())
         ui.srec = 0;                                    /* KEYS off, another page, the transport started */
@@ -1488,12 +1450,7 @@ static void ui_input(void)
         for (k = 0; k < 8u; k++)
             if (((notes >> CUE_BK[k]) & 1u) && !ui_locked())
                 (void)cue_var(k);
-    if ((s = panel_enc(EN_PRESET)) != 0 && (fx_knobs || ui.layer)) {
-        /* PERFORM up: no preset loaded under it (item 7; the turn dropped) */
-    } else if (s) {                                     /* PRESETS: each detent the next / previous preset, loaded */
-        for (; s; s += s > 0 ? -1 : 1)                  /* (ui_preset.c: the popup) */
-            preset_popup_turn(s > 0 ? 1 : -1);
-    }
+    (void)panel_enc(EN_PRESET);                         /* PRESETS: nothing in FMPC-1 Plan 1 (Plan 3: the slot) */
     if ((s = panel_enc(EN_ALGO)) != 0 && (fx_knobs || ui.layer)) {
         /* PERFORM up: no track change under it (item 7; the turn dropped) */
     } else if (s) {
@@ -1542,10 +1499,7 @@ static void ui_input(void)
             int16_t *vp;
             const param_desc_t *d = home_param(k, &vp);
             if (d->max > d->min) {
-                int32_t v = knob_turn(EN_K1 + k, d, *vp, s);
-                if (v != *vp)
-                    preset_touch(TSEL);                 /* (TUNE DECAY TONE CHAR: the voice edited; not at a limit) */
-                *vp = (int16_t)v;
+                *vp = (int16_t)knob_turn(EN_K1 + k, d, *vp, s);
                 if (vp >= TSEL->p && vp < TSEL->p + P_COUNT) {
                     motion_capture(TSEL, (uint32_t)(vp - TSEL->p));
                     ml_knob(song.sel, (uint32_t)(vp - TSEL->p));   /* (MIDI LEARN: picked) */

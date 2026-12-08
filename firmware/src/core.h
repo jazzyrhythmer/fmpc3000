@@ -215,8 +215,6 @@ typedef struct track {
     int32_t fenv;                /* its envelope, Q24 (a hit: 1 << 24) */
     uint8_t fvel, fmode, fring;  /* the hit's velocity, the TYPE running (a change: from silence), ringing */
     int32_t srr_h, srr_a;        /* SRR (insert.c track_srr): the held sample, what is left of it (Q8 samples) */
-    uint16_t pre;                /* presets.c: the preset id the voice was loaded from (PRE_NONE: none; projects: FDRD) */
-    uint8_t pre_ed;              /* .. a SOUND knob moved since (preset_touch) */
 } track_t;
 
 typedef struct {

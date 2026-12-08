@@ -141,7 +141,7 @@ enum { ED_PART_RECORD, ED_PART_LOCKS, ED_PART_VARS, ED_PART_N };         /* REST
 
 /* --------------------------------------------------------------- objects --- */
 enum { ED_OBJ_PRESETS = 0, ED_OBJ_PROJECT = 1, ED_OBJ_LOCKS = 5, ED_OBJ_VARS = 9, ED_OBJ_N = 13 };   /* + slot */
-#define ED_BF_UNSAVED 0x01u         /* BACKUP_LIST flags: RAM differs from flash (slot_dirty / upr_pending) */
+#define ED_BF_UNSAVED 0x01u         /* BACKUP_LIST flags: RAM differs from flash (slot_dirty) */
 #define ED_BF_LOST 0x02u            /*   the record links an object no flash copy matches */
 #define ED_BF_OLD 0x04u             /*   a record in an older format (converted at load) */
 #define ED_SZ_PRESETS 3204u         /* upr_rec_t ("UPR2"; "UPR1", 1284 B, before minor 2) */

@@ -9,14 +9,16 @@
  *   variations the copy its flash record links), straight through XIP: st_buf is left alone (a queued cue is staged
  *   there). Unsaved RAM changes are only flagged.
  * - A restore stages into the RAM homes the device has (no new buffers): the record -> proj_slot[s], the lock bank ->
- *   lk_slot[s], the variations -> the park var_buf[var_play ^ 1], the user presets -> upr. COMMIT checks the CRCs and
+ *   lk_slot[s], the variations -> the park var_buf[var_play ^ 1]. COMMIT checks the CRCs and
  *   the boot checks, re-seals a project for its target slot and writes it in SAVE's order (variations, lock bank, then
  *   the record: storage.c's A/B copies keep the old or the new project whole), stopped only. ABORT, the idle timeout
  *   and update traffic (ed_backup_drop) reload the homes from flash.
- * - RESTORING (BEGIN to its end, edb.on): ui.c ui_locked (ed_restoring) refuses the device's own PLAY, cue keys, LOAD, SAVE, PASTE, NAME
- *   and preset save / delete, the TOOLS screen's edits (pastes, DUPLICATE, CLEAR) and a held step's KNOB 1-4 (main
+ * - RESTORING (BEGIN to its end, edb.on): ui.c ui_locked (ed_restoring) refuses the device's own PLAY, cue keys, LOAD, SAVE, PASTE, NAME,
+ *   the TOOLS screen's edits (pastes, DUPLICATE, CLEAR) and a held step's KNOB 1-4 (main
  *   loop only, as the keys are read); live recording records nothing (seq.c REC_LOCKED); editor writes get rc 6
- *   detail 40. */
+ *   detail 40.
+ * - FMPC-1 (Plan 1 Task 3): no presets. Object 0 (a Hortator user bank "UPR2" in flash) is still listed and read; a
+ *   RESTORE of it (kind 0) is out of range. */
 #include "editor_proto.h"
 #define ED_HAS_BACKUP 1
 #ifndef EDB_MS
@@ -52,7 +54,6 @@ static const uint16_t EDB_RSZ[17] = {0, sizeof proj_old.v1, sizeof proj_old.v2, 
 _Static_assert(sizeof proj_old <= sizeof(project_t) && sizeof proj_old.vf == sizeof(project_t),
                "every record format fits proj_slot[s]");
 _Static_assert(PROJ_MAGIC == 0x47524446u, "FDRG is the current record (EDB_FDRG)");
-_Static_assert(sizeof upr == ED_SZ_PRESETS && UPR_MAGIC == 0x32525055u, "the user presets are \"UPR2\" (ED_SZ_PRESETS)");
 static uint32_t edb_fmt(uint32_t m)                 /* a record magic's format: 1..16, 0 not "FDR1".."FDRG" */
 {
     uint32_t v = m >> 24;
@@ -159,10 +160,9 @@ static void edb_obj(uint32_t obj, edb_obj_t *o)
         *o = x[(obj - 1u) / 4u];
         return;
     }
-    memset(o, 0, sizeof *o);                        /* the user presets (preset_user_boot's record) */
-    o->flags = upr_pending ? ED_BF_UNSAVED : 0u;
+    memset(o, 0, sizeof *o);                        /* a user bank "UPR2" (Hortator's: flash only) */
     b = edb_current(OBJ_UPRESET0 + 1u, &h, &copy);
-    if (b && h.len == sizeof upr && !memcmp(b, "UPR2", 4))
+    if (b && h.len == ED_SZ_PRESETS && !memcmp(b, "UPR2", 4))
         edb_found(o, b, &h, copy);
 }
 /* the storage heads backup object obj's bytes depend on (its own object's two copies; a lock bank's / variations'
@@ -190,16 +190,12 @@ static uint32_t edb_heads(uint32_t obj)
 /* the RAM home of a restore's part, and its size */
 static uint8_t *edb_home(uint32_t part)
 {
-    if (edb.kind == ED_RK_PRESETS)
-        return (uint8_t *)&upr;
     return part == ED_PART_RECORD ? (uint8_t *)&proj_slot[edb.slot]
            : part == ED_PART_LOCKS ? (uint8_t *)&lk_slot[edb.slot]
                                    : (uint8_t *)&var_buf[edb.park];
 }
 static uint32_t edb_home_n(uint32_t part)
 {
-    if (edb.kind == ED_RK_PRESETS)
-        return sizeof upr;
     return part == ED_PART_RECORD ? sizeof(project_t) : part == ED_PART_LOCKS ? sizeof(lk_bank_t) : sizeof(var_bank_t);
 }
 
@@ -208,10 +204,6 @@ static void edb_end(void)
 {
     uint32_t s = edb.slot, bit = 1u << s;
     edb.on = 0;                                     /* (ui.c ui_locked: the device's keys again) */
-    if (edb.kind == ED_RK_PRESETS) {
-        preset_user_boot();
-        return;
-    }
     proj_fetch(s);                                  /* the record and its lock bank */
     proj_dirty &= (uint8_t)~bit;
     if (!edb.ld)
@@ -242,8 +234,6 @@ static int edb_write(void)
     uint32_t s = edb.slot;
     project_t *q = &proj_slot[s];
     var_bank_t *vb = &var_buf[edb.park];
-    if (edb.kind == ED_RK_PRESETS)
-        return st_save(OBJ_UPRESET0 + 1u, &upr, sizeof upr);
     if (edb.ver < EDB_FDRF)                         /* an older record: as it is, converted at load */
         return st_save(OBJ_PROJECT0 + s, q, edb.size[ED_PART_RECORD]);
     /* FDRG, or FDRF (an editor file from before NUDGE: the same layout, its magic kept, converted at load as flash's
@@ -269,18 +259,8 @@ static int edb_valid(void)
     const project_t *q = &proj_slot[edb.slot];
     const lk_bank_t *b = &lk_slot[edb.slot];
     const var_bank_t *v = &var_buf[edb.park];
-    uint32_t i;
     if (memcmp(edb_home(ED_PART_RECORD), &edb.magic, 4))
         return 0;
-    if (edb.kind == ED_RK_PRESETS) {
-        for (i = 0; i < PRE_NUSER; i++)             /* used 0, 1 (the voice and its FX), 3 (the voice only) */
-            if ((upr.s[i].used && !upr_used(i)) || (upr.s[i].used && upr.s[i].model >= NMODELS))
-                return 0;
-        for (i = 0; i < UPR_NOLD - PRE_NUSER; i++)  /* UPR1's moves: a slot of the bank or none */
-            if (upr.mv[i] > PRE_NUSER)
-                return 0;
-        return 1;
-    }
     if (edb_rec_ver(edb_home(ED_PART_RECORD), edb.size[ED_PART_RECORD]) != edb.ver)
         return 0;
     if (edb.ver < EDB_FDRF)
@@ -315,7 +295,7 @@ static void edb_begin(const uint8_t *a, uint32_t n)
     s = a[2];
     m = ed_get_u35(a + 3);
     v = edb_fmt(m);
-    if (kind > ED_RK_PROJECT || s > 3u || (kind == ED_RK_PRESETS && s))
+    if (kind != ED_RK_PROJECT || s > 3u)            /* (kind 0, the user presets: none in FMPC-1) */
         EDB_NO(ED_RESTORE, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
     if (!edb_can_write(kind))
         return;
@@ -324,31 +304,28 @@ static void edb_begin(const uint8_t *a, uint32_t n)
         edb.crc[i] = ed_get_u35(a + 10u + 7u * i);
         edb.got[i] = edb.last[i] = 0;
     }
-    if (kind == ED_RK_PROJECT && !v && (m & 0xFFFFFFu) == 0x524446u && (m >> 24) > 'G')
+    if (!v && (m & 0xFFFFFFu) == 0x524446u && (m >> 24) > 'G')
         EDB_NO(ED_RESTORE, ED_E_REFUSED, ED_D_NEWER, "UPDATE THE FM-1 FIRST");
-    if (kind == ED_RK_PRESETS ? m != UPR_MAGIC || edb.size[0] != sizeof upr || edb.size[1] || edb.size[2]
-                              : !v || edb.size[0] != EDB_RSZ[v] || (v < EDB_FDRF && (edb.size[1] || edb.size[2])) ||
-                                    (edb.size[1] && edb.size[1] != sizeof(lk_bank_t)) ||
-                                    (edb.size[2] && (edb.size[2] < ED_SZ_VARS_MIN || edb.size[2] > VAR_BYTES)))
+    if (!v || edb.size[0] != EDB_RSZ[v] || (v < EDB_FDRF && (edb.size[1] || edb.size[2])) ||
+        (edb.size[1] && edb.size[1] != sizeof(lk_bank_t)) ||
+        (edb.size[2] && (edb.size[2] < ED_SZ_VARS_MIN || edb.size[2] > VAR_BYTES)))
         EDB_NO(ED_RESTORE, ED_E_REFUSED, ED_D_BAD_OBJECT, "NOT A HORTATOR OBJECT");
     cue_cancel();
     c = var_who[var_play ^ 1u];                     /* the park: another slot's unsaved variations are kept */
-    if (kind == ED_RK_PROJECT && edb.size[ED_PART_VARS] && c && c - 1u != s && ((var_dirty >> (c - 1u)) & 1u)) {
+    if (edb.size[ED_PART_VARS] && c && c - 1u != s && ((var_dirty >> (c - 1u)) & 1u)) {
         char msg[] = "SAVE A FIRST";
         msg[5] = (char)('A' + c - 1u);
         EDB_NO(ED_RESTORE, ED_E_REFUSED, ED_D_CUE_PARK + c - 1u, msg);
     }
-    edb.on = 1;                                     /* ui.c: PLAY, cue, LOAD, SAVE, preset save refused on the device */
+    edb.on = 1;                                     /* ui.c: PLAY, cue, LOAD, SAVE refused on the device */
     edb.kind = (uint8_t)kind;
     edb.slot = (uint8_t)s;
     edb.magic = m;
     edb.ver = (uint8_t)v;
     edb.park = (uint8_t)(var_play ^ 1u);
-    edb.ld = kind == ED_RK_PROJECT && var_who[var_play] == s + 1u;
+    edb.ld = var_who[var_play] == s + 1u;
     edb.t = EDB_MS();
-    if (kind == ED_RK_PRESETS)
-        upr_pending = 0;                            /* (a change left for the STOP: replaced) */
-    else if (c && (c - 1u == s || edb.size[ED_PART_VARS]))
+    if (c && (c - 1u == s || edb.size[ED_PART_VARS]))
         var_who[edb.park] = 0;                      /* the park: the target's dropped, or this restore's now */
     for (i = 0; i < ED_PART_N; i++)
         if (edb.size[i])

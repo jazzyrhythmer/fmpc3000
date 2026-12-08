@@ -82,8 +82,6 @@ static void smc_knob(uint32_t k, int32_t delta)
     if (!d->label || !d->label[0] || d->label[0] == '-' || d->max <= d->min)
         return;                                       /* the model has no such knob */
     v = param_turn(d, TSEL->p[P_E0 + k], delta);
-    if (v != TSEL->p[P_E0 + k])
-        preset_touch(TSEL);                           /* presets.c: the voice edited (not a turn at its limit) */
     TSEL->p[P_E0 + k] = (int16_t)v;
     motion_capture(TSEL, P_E0 + k);
     param_format(d, TSEL->p[P_E0 + k], val, &unit);

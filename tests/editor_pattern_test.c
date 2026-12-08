@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Drum machine fork: 2026 DEADACTIVE */
-/* The web editor's PRESETS / PATTERNS commands (firmware/src/editor_pattern.c, web/EDITOR_PROTOCOL.md §2.3 / §2.4)
+/* The web editor's PATTERNS commands (FMPC-1: no presets) (firmware/src/editor_pattern.c, web/EDITOR_PROTOCOL.md §2.3 / §2.4)
  * with the firmware's real project / cue / lock code on a host flash (tests/flash_host.h), built with ASan + UBSan.
  * editor.c's framing API is a capture here: every reply and push is checked as a frame (F0 .. F7, 7-bit, <= 400 B)
  * and parsed back. The hooks are called directly, as editor.c's dispatch calls them. */
@@ -251,72 +251,20 @@ static int run_until_var(uint32_t v)                  /* playing: blocks (and th
     return var_cur == v;
 }
 
-/* ---- NAMES */
-static void names(void)
+/* ---- NAMES, PRESET_LOAD: FMPC-1 has no presets: not this file's commands (editor.c: NOT IN THIS FIRMWARE), the
+ * tracks untouched */
+static void presets_gone(void)
 {
-    uint32_t ok = 1, b, first, got, id;
+    uint32_t ok = 1, k;
+    static int16_t p[NTRK][P_COUNT];
+    static const uint8_t z[8] = {0};
     fresh();
-    for (b = 0; b < 3u; b++) {
-        uint32_t tot = PRE_BANK_START[b + 1u] - PRE_BANK_START[b], n, i, o;
-        id = PRE_BANK_START[b];
-        for (first = 0, got = 0; first < tot && got < 200u; first += n) {
-            OK(RQ(ED_NAMES, b, first) == ED_OK && R[7] == b && str_eq((const char *)R + 8, N_PBANK[b]));
-            o = 8u + str_len(N_PBANK[b]) + 1u;
-            OK(R[o] == tot && R[o + 1u] == first && RL <= ED_REPLY_MAX);
-            n = R[o + 2u];
-            OK(n > 0u);
-            if (!n)
-                break;
-            for (o += 3u, i = 0; i < n; i++, id++) {
-                OK(u14at(o) == id && R[o + 2u] == PRE_FACTORY[id].model && str_eq((const char *)R + o + 3u, PRE_FACTORY[id].name));
-                o += 3u + str_len(PRE_FACTORY[id].name) + 1u;
-            }
-            OK(o + 1u == RL);
-            got++;
-        }
-        OK(id == PRE_BANK_START[b + 1u] && got >= (tot ? 1u : 0u));   /* (FMPC-1: SAMPL's presets only, a bank may be
-                                                                        * empty; a full one cut where it is full) */
-    }
-    OK(RQ(ED_NAMES, 0, 60) == ED_OK && R[8 + str_len(N_PBANK[0]) + 1 + 2] == 0u);   /* past the end: an empty list */
-    OK(refused(RQ(ED_NAMES, 3, 0), ED_E_BAD, ED_D_RANGE));     /* the user bank: backup object 0 */
-    OK(refused(RQ(ED_NAMES, 0), ED_E_BAD, ED_D_LENGTH));
-    check("NAMES: each factory bank in order, cut to fit a reply, from first; the user bank and bad lengths refused",
-          (int)ok);
-}
-
-/* ---- PRESET_LOAD */
-static void preset_load_cmd(void)
-{
-    uint32_t ok = 1, id = PRE_NFACT - 1u, i;            /* (the last factory preset: SAMPL's banks only) */
-    const preset_t *p = &PRE_FACTORY[id];
-    three_slots();
-    OK(RQ(ED_PRESET_LOAD, 2, LO(id), HI(id)) == ED_OK && R[7] == 2u && u14at(8) == id && R[10] == p->model);
-    OK(trk[2].pre == id && !trk[2].pre_ed && trk[2].p[P_MODEL] == p->model);
-    for (i = 0; i < 8u; i++)
-        OK(trk[2].p[P_E0 + i] == clamp(p->k[i], DMODELS[p->model].edit[i].min, DMODELS[p->model].edit[i].max));
-    song.sel = 5;
-    OK(RQ(ED_PRESET_LOAD, ED_NONE, 0, 0) == ED_OK && R[7] == 5u && trk[5].pre == 0u);   /* 7F: the selected track */
-    upr.s[0].used = 0;
-    OK(refused(RQ(ED_PRESET_LOAD, 1, LO(PRE_NFACT), HI(PRE_NFACT)), ED_E_REFUSED, ED_D_PRESET_EMPTY));
-    upr_set(1, DM_SMPL, trk[3].p);
-    trk[3].p[P_FCUT] = 33;                            /* the FX the user preset holds (presets.c UPR_FX) */
-    trk[3].p[P_DLY] = 77;
-    trk[3].p[P_ITYPE] = 2;
-    upr_set(1, DM_SMPL, trk[3].p);
-    trk[1].p[P_FCUT] = 100;
-    trk[1].p[P_DLY] = 0;
-    trk[1].p[P_ITYPE] = 0;
-    trk[1].p[P_LEVEL] = 55;
-    OK(RQ(ED_PRESET_LOAD, 1, LO(PRE_NFACT + 1u), HI(PRE_NFACT + 1u)) == ED_OK && trk[1].pre == PRE_NFACT + 1u &&
-       trk[1].p[P_MODEL] == DM_SMPL && trk[1].p[P_FCUT] == 33 && trk[1].p[P_DLY] == 77 && trk[1].p[P_ITYPE] == 2 &&
-       trk[1].p[P_LEVEL] == 55 && !trk[1].pre_ed);
-    upr.s[1].used = UPR_USED | UPR_VOICE;            /* a voice-only (migrated) user preset: the track's FX stay */
-    trk[1].p[P_FCUT] = 100;
-    OK(RQ(ED_PRESET_LOAD, 1, LO(PRE_NFACT + 1u), HI(PRE_NFACT + 1u)) == ED_OK && trk[1].p[P_FCUT] == 100);
-    OK(refused(RQ(ED_PRESET_LOAD, 0, LO(PRE_NID), HI(PRE_NID)), ED_E_BAD, ED_D_RANGE));
-    OK(refused(RQ(ED_PRESET_LOAD, 8, 0, 0), ED_E_BAD, ED_D_RANGE));
-    check("PRESET_LOAD: a factory / user preset onto a track as the PRESETS list loads it (7F: the selected one; a user "
-          "preset's FX too, a voice-only one leaves them); an empty user slot, bad ids refused", (int)ok);
+    for (k = 0; k < NTRK; k++)
+        memcpy(p[k], trk[k].p, sizeof p[k]);
+    OK(rq(ED_NAMES, z, ED_LEN_NAMES) == -1 && rq(ED_PRESET_LOAD, z, ED_LEN_PRESET_LOAD) == -1);
+    for (k = 0; k < NTRK; k++)
+        OK(!memcmp(p[k], trk[k].p, sizeof p[k]));
+    check("NAMES, PRESET_LOAD: left to editor.c (no presets), no track changed", (int)ok);
 }
 
 /* ---- STEPS_GET */
@@ -762,13 +710,13 @@ static void dispatch(void)
     static const uint8_t z[8] = {0};
     three_slots();
     OK(rq(ED_INFO, z, 0) == -1 && rq(ED_BACKUP_LIST, z, 0) == -1 && rq(ED_SET, z, 6) == -1 && rq(ED_TEXT, z, 6) == -1);
-    for (c = ED_NAMES; c <= ED_SAVE; c++)             /* one byte short (STEPS_SET: under its minimum) */
-        OK(refused(rq(c, z, c == ED_STEPS_SET ? 4u : (uint32_t)(c == ED_NAMES ? 1 : c == ED_PRESET_LOAD ? 2 : c == ED_STEPS_GET ? 2 : c == ED_LOCKS_GET ? 3 : c == ED_LOCK_EDIT ? 5 : c == ED_CUE ? 1 : 0)),
+    for (c = ED_STEPS_GET; c <= ED_SAVE; c++)         /* one byte short (STEPS_SET: under its minimum) */
+        OK(refused(rq(c, z, c == ED_STEPS_SET ? 4u : (uint32_t)(c == ED_STEPS_GET ? 2 : c == ED_LOCKS_GET ? 3 : c == ED_LOCK_EDIT ? 5 : c == ED_CUE ? 1 : 0)),
                    ED_E_BAD, ED_D_LENGTH));
     OK(refused(rq(ED_SAVE, z, 2), ED_E_BAD, ED_D_LENGTH));
     restoring = 1;                                    /* reads go on while a restore runs */
-    OK(RQ(ED_STEPS_GET, ED_NONE, 0, 0) == ED_OK && RQ(ED_LOCKS_GET, ED_NONE, 0, 0, 0) == ED_OK && RQ(ED_NAMES, 1, 0) == ED_OK);
-    OK(refused(RQ(ED_PRESET_LOAD, 0, 0, 0), ED_E_BUSY, ED_D_RESTORING));
+    OK(RQ(ED_STEPS_GET, ED_NONE, 0, 0) == ED_OK && RQ(ED_LOCKS_GET, ED_NONE, 0, 0, 0) == ED_OK);
+    OK(refused(RQ(ED_SAVE, 0), ED_E_BUSY, ED_D_RESTORING));
     restoring = 0;
     check("dispatch: other commands left to editor.c; every pattern command's length checked; reads answered while "
           "RESTORING, writes refused", (int)ok);
@@ -776,8 +724,7 @@ static void dispatch(void)
 
 int main(void)
 {
-    names();
-    preset_load_cmd();
+    presets_gone();
     steps_get();
     steps_set_live();
     steps_set_switch_stopped();

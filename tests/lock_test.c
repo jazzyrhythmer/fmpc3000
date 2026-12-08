@@ -459,7 +459,7 @@ static void lock_stop_releases(void)
     stop();
     check("lock: STOP during the locked step puts the knob's value back", trk[0].p[P_E1] == 64);
 }
-static void lock_preset_rest(void)                  /* (what project.c preset_user_save stores: tests/preset_test.c) */
+static void lock_preset_rest(void)                  /* (the knob at rest under a lock: what a save stores, motion_rest) */
 {
     int ok;
     fresh();

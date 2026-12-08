@@ -1633,7 +1633,8 @@ static int old_formats_play_same(void)
 
 
 /* ---- FDRE (fixes 2026-10-21 item 3): the LFO DEST slots. An FDRD record's per-LFO DEST and DEPTH are slots 1 and 2
- * (sources LFO 1 and LFO 2), slots 3 and 4 off: it plays as its FDRE save, its motion and presets kept */
+ * (sources LFO 1 and LFO 2), slots 3 and 4 off: it plays as its FDRE save, its motion kept; a preset reference it
+ * holds is none (FMPC-1: no presets) */
 static void fdrd_of_live(project_vd_t *v)
 {
     uint32_t i, k;
@@ -1647,8 +1648,7 @@ static void fdrd_of_live(project_vd_t *v)
         for (i = 0; i <= P_PRIO; i++)
             v->t[k].p[i] = trk[k].p[i];
         memcpy(v->t[k].step, trk[k].step, sizeof v->t[k].step);
-        v->pre[k] = (uint16_t)preset_rec_enc(trk[k].pre);
-        v->pre_ed[k] = trk[k].pre_ed;
+        v->pre[k] = (uint16_t)PROJ_PRE_NONE;
     }
     v->motion = mo_legacy();
     v->song = chain.cfg;
@@ -1658,7 +1658,7 @@ static void fdrd_of_live(project_vd_t *v)
 static int fdrd_lfo_converts(void)
 {
     static project_vd_t v;
-    uint32_t k, ok = 1, ref, h, pre;
+    uint32_t k, ok = 1, ref, h;
     memset(hflash, 0xFF, sizeof hflash);
     host_init();
     persist_boot();
@@ -1673,12 +1673,12 @@ static int fdrd_lfo_converts(void)
     trk[0].p[P_LFO2 + LF_WAVE] = LW_SAW;
     trk[3].p[P_LFO2 + LF_DEST] = 10;                 /* T4: LFO 2 alone, on PAN */
     trk[3].p[P_LFO2 + LF_DEPTH] = 64;
-    pre = preset_first_of((uint32_t)trk[2].p[P_MODEL]);   /* a factory preset reference, edited */
-    trk[2].pre = (uint16_t)pre;
-    trk[2].pre_ed = 1;
     motion_add(0, 2, P_LFO1 + LF_DEPTH, 12);         /* motion on LFO 1's DEPTH: slot 1's now */
     name_set(chain.name, "LFO OLD");
     fdrd_of_live(&v);
+    v.pre[2] = 148;                                  /* a factory preset reference (Hortator's uid), edited */
+    v.pre_ed[2] = 1;
+    v.sum = proj_hash(&v, sizeof v - 4u);
     st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
     project_save(0);                                 /* the same state as FDRE */
     memset(proj_slot, 0, sizeof proj_slot);
@@ -1692,7 +1692,8 @@ static int fdrd_lfo_converts(void)
               trk[k].p[P_LS4DEST] == 0 && trk[k].p[P_LS4DEPTH] == 0;
     ok &= trk[0].p[P_LFO1 + LF_DEST] == 3 && trk[0].p[P_LFO1 + LF_DEPTH] == 40 && trk[0].p[P_LFO2 + LF_DEST] == 9 &&
           trk[0].p[P_LFO2 + LF_DEPTH] == -30 && trk[3].p[P_LFO2 + LF_DEST] == 10 && trk[3].p[P_LFO2 + LF_DEPTH] == 64;
-    ok &= pre != PRE_NONE && trk[2].pre == pre && trk[2].pre_ed == 1u && mo.b.count == 1u && (mo.b.key[0] & 127u) == P_LFO1 + LF_DEPTH &&
+    ok &= proj_slot[1].rsv_pre[2] == PROJ_PRE_NONE && !proj_slot[1].rsv_pre_ed[2] && mo.b.count == 1u &&
+          (mo.b.key[0] & 127u) == P_LFO1 + LF_DEPTH &&
           str_eq(chain.name, "LFO OLD");
     if (h != ref || !ok)
         printf("     FDRD -> FDRE: play %08x (FDRE save %08x), fields %u\n", h, ref, ok);
@@ -2398,8 +2399,7 @@ static void fdre_of_live(project_ve_t *v)            /* the live state as 0.23.3
         memcpy(v->t[i].step, trk[i].step, sizeof trk[i].step);
         for (j = P_NSTORED; j < P_COUNT; j++)        /* (FDRE / FDRF: the parameters past the block in steps 0..6) */
             v->t[i].step[j - P_NSTORED].rsv = proj_xp_enc(j, trk[i].p[j]);
-        v->pre[i] = (uint16_t)preset_rec_enc(trk[i].pre);
-        v->pre_ed[i] = trk[i].pre_ed;
+        v->pre[i] = (uint16_t)PROJ_PRE_NONE;
     }
     v->motion = mo_legacy();
     v->song = chain.cfg;

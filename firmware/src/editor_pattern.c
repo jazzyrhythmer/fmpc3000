@@ -4,8 +4,9 @@
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments); the commands are Hortator's own. */
 /* Hortator editor protocol 1, the PRESETS and PATTERNS capabilities (web/EDITOR_PROTOCOL.md §2.3, §2.4): NAMES,
  * PRESET_LOAD, STEPS_GET, STEPS_SET, LOCKS_GET, LOCK_EDIT, CUE, SAVE and the pushes STEPS_CHANGED / LOCKS_CHANGED.
- * Main loop only (editor.c's ed_service): every change goes through the paths the device's own UI takes — presets.c
- * preset_load, motion.c lock_set / lock_clear_*, project.c cue_slot / cue_var / project_save_go —, steps are written
+ * FMPC-1 (Plan 1 Task 3): no presets: NAMES and PRESET_LOAD are not this file's (editor.c: NOT IN THIS FIRMWARE).
+ * Main loop only (editor.c's ed_service): every change goes through the paths the device's own UI takes — motion.c
+ * lock_set / lock_clear_*, project.c cue_slot / cue_var / project_save_go —, steps are written
  * with the audio IRQ off. No buffer of its own: a variation is read straight from its bank (RAM, or flash through
  * XIP) into the reply. RAM: the push shadows, 32 B.
  * Switch-to-edit (spec owner decision 3): STEPS_SET of a variation of the loaded slot that is not playing presses that
@@ -145,58 +146,6 @@ static uint32_t edp_var_skip(const var_bank_t *b, uint32_t q, uint32_t n, uint32
         q += 3u + ((b->d[q] >> 6) & 1u);
     }
     return q <= end ? q : 0u;
-}
-
-/* NAMES: bank, first */
-static int edp_names(uint32_t cmd, const uint8_t *a)
-{
-    uint32_t b = a[0], first = a[1], tot, i, n, room;
-    if (b >= PB_USER)
-        return edp_fail(cmd, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
-    tot = PRE_BANK_START[b + 1u] - PRE_BANK_START[b];
-    ed_reply(cmd, ED_OK);
-    ed_b(b);
-    ed_str(N_PBANK[b]);
-    ed_b(tot);
-    ed_b(first);
-    room = ed_room() - 1u;                       /* (the list's count) */
-    for (n = 0, i = first; i < tot; i++, n++) {
-        uint32_t need = 2u + 1u + str_len(PRE_FACTORY[PRE_BANK_START[b] + i].name) + 1u;
-        if (need > room)
-            break;
-        room -= need;
-    }
-    ed_b(n);
-    for (i = first; n; i++, n--) {
-        const preset_t *p = &PRE_FACTORY[PRE_BANK_START[b] + i];
-        ed_u14(PRE_BANK_START[b] + i);
-        ed_b(p->model);
-        ed_str(p->name);
-    }
-    ed_send();
-    return 1;
-}
-
-/* PRESET_LOAD: track (7F: selected), id u14 — as the PRESETS list's load */
-static int edp_preset_load(uint32_t cmd, const uint8_t *a)
-{
-    uint32_t k = a[0] == ED_NONE ? song.sel : a[0], id = ed_get_u14(a + 1);
-    preset_t p;
-    if (edp_busy(cmd))
-        return 1;
-    if (k >= NTRK || id >= PRE_NID)
-        return edp_fail(cmd, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
-    if (!preset_get(id, &p))
-        return edp_fail(cmd, ED_E_REFUSED, ED_D_PRESET_EMPTY, "EMPTY SLOT");
-    if (preset_load(&trk[k], id) < 0)
-        return edp_fail(cmd, ED_E_REFUSED, ED_D_ACID_CAP, "ACID ON 2 TRACKS");
-    ui.force = 1;
-    ed_reply(cmd, ED_OK);
-    ed_b(k);
-    ed_u14(id);
-    ed_b((uint32_t)trk[k].p[P_MODEL]);
-    ed_send();
-    return 1;
 }
 
 /* STEPS_GET: slot (7F: loaded), var, track — what the device would play; then the steps' NUDGE (minor 1) */
@@ -469,15 +418,11 @@ static int ed_pattern_cmd(uint32_t cmd, const uint8_t *a, uint32_t n)
     static const uint8_t LEN[ED_SAVE - ED_NAMES + 1] = {ED_LEN_NAMES, ED_LEN_PRESET_LOAD, ED_LEN_STEPS_GET,
                                                         ED_LEN_STEPS_SET_MIN, ED_LEN_LOCKS_GET, ED_LEN_LOCK_EDIT,
                                                         ED_LEN_CUE, ED_LEN_SAVE};
-    if (cmd < ED_NAMES || cmd > ED_SAVE)
-        return 0;
+    if (cmd < ED_NAMES || cmd > ED_SAVE || cmd == ED_NAMES || cmd == ED_PRESET_LOAD)
+        return 0;                                /* (NAMES, PRESET_LOAD: no presets in FMPC-1) */
     if (cmd == ED_STEPS_SET ? n < ED_LEN_STEPS_SET_MIN : n != LEN[cmd - ED_NAMES])
         return edp_fail(cmd, ED_E_BAD, ED_D_LENGTH, "BAD LENGTH");
     switch (cmd) {
-    case ED_NAMES:
-        return edp_names(cmd, a);
-    case ED_PRESET_LOAD:
-        return edp_preset_load(cmd, a);
     case ED_STEPS_GET:
         return edp_steps_get(cmd, a);
     case ED_STEPS_SET:

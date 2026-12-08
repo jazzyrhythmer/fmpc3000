@@ -253,6 +253,15 @@ static void fresh(void)
     memset(hflash, 0xFF, sizeof hflash);
     power_cycle();
 }
+/* a Hortator user bank in flash (its object, OBJ_UPRESET0 + 1): "UPR2", ED_SZ_PRESETS bytes, the rest fill (FMPC-1 has
+ * no presets: backup object 0 is flash's alone) */
+static void upr2_put(uint8_t fill)
+{
+    static uint8_t u[ED_SZ_PRESETS];
+    memset(u, fill, sizeof u);
+    memcpy(u, "UPR2", 4);
+    st_save(OBJ_UPRESET0 + 1u, u, sizeof u);
+}
 /* a project in slot s (SAVE): steps, a knob, two locks, variation 3 */
 static void make_project(uint32_t s, uint32_t seed)
 {
@@ -300,7 +309,6 @@ static int same_flash(const uint8_t *keep) { return !memcmp(keep, hflash, sizeof
 static void t_list_get(void)
 {
     static uint8_t buf[4096];
-    static int16_t kv[P_COUNT];
     uint32_t ok = 1, obj, i;
     fresh();
     ok &= list() == 0;
@@ -309,9 +317,7 @@ static void t_list_get(void)
     check("BACKUP_LIST, nothing saved: 13 objects, none present, one reply under 400 bytes", (int)ok);
 
     make_project(0, 5);
-    kv[P_E0] = 33;
-    upr_set(3, 2, kv);
-    upr_write();
+    upr2_put(33);
     ok = list() == 0 && rp_n <= ED_REPLY_MAX;
     ok &= L[0].present && L[0].size == ED_SZ_PRESETS && L[1].present && L[1].size == ED_SZ_PROJECT && L[5].present &&
           L[5].size == ED_SZ_LOCKS && L[9].present && L[9].size == proj_slot[0].var_len && !L[2].present &&
@@ -346,8 +352,7 @@ static void t_list_get(void)
     check("backups read flash through XIP: st_buf (a staged cue) untouched", (int)ok);
 
     trk[3].step[9].on ^= 1u;                          /* a live edit of the loaded slot A */
-    upr_pending = 1;
-    ok = list() == 0 && (L[0].flags & ED_BF_UNSAVED) && (L[1].flags & ED_BF_UNSAVED) && (L[5].flags & ED_BF_UNSAVED) &&
+    ok = list() == 0 && !(L[0].flags & ED_BF_UNSAVED) && (L[1].flags & ED_BF_UNSAVED) && (L[5].flags & ED_BF_UNSAVED) &&
          (L[9].flags & ED_BF_UNSAVED) && !(L[2].flags & ED_BF_UNSAVED);
     {
         st_hdr_t h;
@@ -355,9 +360,9 @@ static void t_list_get(void)
         st_current(OBJ_PROJECT0, &h);
         ok &= n == ED_SZ_PROJECT && !memcmp(buf, st_buf, h.len);
     }
-    upr_pending = 0;
     trk[3].step[9].on ^= 1u;
-    check("unsaved changes: flagged UNSAVED (the slot's three objects, the user bank), the backup is flash's", (int)ok);
+    check("unsaved changes: flagged UNSAVED (the slot's three objects; the user bank never: no presets), the backup "
+          "is flash's", (int)ok);
 
     ok = list() == 0;
     a_put(13); a_u14(0); a_u35(L[1].seq);
@@ -456,7 +461,7 @@ static void t_restore_refusals(void)
     ok &= rs_begin(2, 0, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;
     ok &= rs_begin(ED_RK_PROJECT, 4, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;
     ok &= rs_begin(ED_RK_PRESETS, 1, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;
-    ok &= rs_begin(ED_RK_PRESETS, 0, &o) == ED_E_REFUSED && rc_detail == ED_D_BAD_OBJECT;   /* (a project's magic) */
+    ok &= rs_begin(ED_RK_PRESETS, 0, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;   /* (FMPC-1: no user presets) */
     memcpy(bad, B[0], sizeof bad);
     x = o;
     x.d[0] = bad;
@@ -534,33 +539,20 @@ static void t_abort_timeout_drop(void)
     static uint8_t keep[sizeof hflash];
     static project_t p1;
     static lk_bank_t l1;
-    static upr_rec_t u;
-    static int16_t kv[P_COUNT];
-    robj_t o, pr;
+    robj_t o;
     uint32_t ok;
     fresh();
     make_project(0, 5);
     o = backup_project(0, B);
     make_project(1, 8);                               /* B: the target, loaded */
-    kv[P_E0] = 10;
-    upr_set(0, 1, kv);
-    upr_write();
-    preset_user_boot();                               /* (its knobs as the boot clamps them) */
     memcpy(keep, hflash, sizeof keep);
     p1 = proj_slot[1];
     l1 = lk_slot[1];
-    u = upr;
-    memset(&pr, 0, sizeof pr);
-    pr.d[0] = (const uint8_t *)&u;
-    pr.n[0] = sizeof u;
-    pr.crc[0] = st_crc32(&u, sizeof u) ^ 1u;
 
     ok = restore(ED_RK_PROJECT, 1, &o, 20, 0) == ED_OK && memcmp(&proj_slot[1], &p1, sizeof p1) &&
          rs_op(ED_RS_ABORT) == ED_OK && r_b() == ED_RS_ABORT && !ed_restoring() &&
          !memcmp(&proj_slot[1], &p1, sizeof p1) && !memcmp(&lk_slot[1], &l1, sizeof l1) && same_flash(keep);
-    ok &= restore(ED_RK_PRESETS, 0, &pr, 2, 0) == ED_OK && rs_op(ED_RS_ABORT) == ED_OK &&
-          !memcmp(&upr, &u, sizeof u) && same_flash(keep);
-    check("RESTORE ABORT: the RAM homes (record, lock bank; the user bank) reloaded from flash, nothing written", (int)ok);
+    check("RESTORE ABORT: the RAM homes (record, lock bank) reloaded from flash, nothing written", (int)ok);
 
     ok = restore(ED_RK_PROJECT, 1, &o, 5, 0) == ED_OK;
     host_ms += ED_RESTORE_IDLE_MS;
@@ -571,10 +563,6 @@ static void t_abort_timeout_drop(void)
     ed_backup_poll();
     ok &= !ed_restoring() && !memcmp(&proj_slot[1], &p1, sizeof p1) && !memcmp(&lk_slot[1], &l1, sizeof l1) &&
           same_flash(keep) && rs_op(ED_RS_COMMIT) == ED_E_BAD && rc_detail == ED_D_NOT_RESTORING;
-    ok &= restore(ED_RK_PRESETS, 0, &pr, 9, 0) == ED_OK;
-    host_ms += ED_RESTORE_IDLE_MS + 1u;
-    ed_backup_poll();
-    ok &= !ed_restoring() && !memcmp(&upr, &u, sizeof u);
     check("RESTORE idle 3 s: aborted (RESTORING shown until then), homes reloaded from flash, nothing written", (int)ok);
 
     ok = restore(ED_RK_PROJECT, 1, &o, 999, 0) == ED_OK;
@@ -590,8 +578,8 @@ static void t_abort_timeout_drop(void)
           "reloaded", (int)ok);
 }
 
-/* RESTORING on the device (ui.c ui_locked asks ed_restoring = edb.on): its own PLAY, cue keys, LOAD, SAVE, PASTE, NAME
- * and preset save / delete are refused with "RESTORING" and touch nothing (the staged homes, flash, the transport);
+/* RESTORING on the device (ui.c ui_locked asks ed_restoring = edb.on): its own PLAY, cue keys, LOAD, SAVE, PASTE and
+ * NAME are refused with "RESTORING" and touch nothing (the staged homes, flash, the transport);
  * COMMIT, ABORT, the idle timeout and update traffic release them */
 static int keys_refused(const uint8_t *keep, const project_t *staged)
 {
@@ -609,8 +597,6 @@ static int keys_refused(const uint8_t *keep, const project_t *staged)
     project_save_go(ld);
     project_paste(2);
     project_rename(ld, "X");
-    ok &= preset_user_save(0, &trk[0]) < 0;
-    preset_user_delete(0);
     ok &= !ui.confirm && proj_loaded() == (int32_t)ld && same_flash(keep) && transport_req == 0u &&
           !memcmp(&proj_slot[1], staged, sizeof *staged) && str_eq(ui.msg, "RESTORING");
     return (int)ok;
@@ -678,16 +664,13 @@ static void t_restoring_lock(void)
 {
     static uint8_t keep[sizeof hflash];
     static project_t staged;
-    static int16_t kv[P_COUNT];
     robj_t o;
     uint32_t ok;
     fresh();
     make_project(0, 5);
     o = backup_project(0, B);
     make_project(1, 8);                               /* B: the target, loaded */
-    kv[P_E0] = 10;
-    upr_set(0, 1, kv);
-    upr_write();
+    upr2_put(10);
     ok = keys_free();
     transport_req = 0;
     memcpy(keep, hflash, sizeof keep);
@@ -815,69 +798,29 @@ static void t_power_cut(void)
           "lock bank, variations)", ok && n > 20u && olds && news && host_fl_stray == 0);
 }
 
+/* FMPC-1 (Plan 1 Task 3): no presets. A Hortator user bank in flash is still listed and backed up (its bytes as
+ * stored); RESTORE of the user presets (kind 0) is out of range, nothing staged or written */
 static void t_presets(void)
 {
-    static upr_rec_t u, b;
+    static uint8_t keep[sizeof hflash], b[ED_SZ_PRESETS];
+    static uint8_t u[ED_SZ_PRESETS];
     robj_t o;
-    preset_t p;
-    const int8_t *f;
-    uint32_t ok, i;
+    uint32_t ok;
     st_hdr_t h;
     fresh();
-    memset(&u, 0, sizeof u);
-    u.magic = UPR_MAGIC;
-    u.s[0].used = UPR_USED | UPR_VOICE;              /* a voice-only slot (moved from UPR1) */
-    u.s[0].model = DM_SMPL;                          /* (FMPC-1: the one model) */
-    u.s[0].k[2] = 17;
-    for (i = 0; i < UPR_NFX; i++)
-        u.s[0].f[i] = (int8_t)TP[UPR_FX[i]].def;
-    u.s[95].used = UPR_USED;                         /* the last slot, with its FX */
-    u.s[95].model = NMODELS - 1u;
-    for (i = 0; i < UPR_NFX; i++)
-        u.s[95].f[i] = (int8_t)clamp(TP[UPR_FX[i]].min + 1, TP[UPR_FX[i]].min, TP[UPR_FX[i]].max);
-    u.mv[3] = 1;                                     /* old slot 100 moved into slot 1 */
+    upr2_put(7);
+    ok = list() == 0 && L[0].present && L[0].size == ED_SZ_PRESETS && !(L[0].flags & ED_BF_UNSAVED) &&
+         backup(0, b) == (int)sizeof b && st_current(OBJ_UPRESET0 + 1u, &h) >= 0 && !memcmp(b, st_buf, sizeof b);
+    check("a Hortator user bank (UPR2) in flash: listed, its backup = its bytes", (int)ok);
+    memcpy(u, b, sizeof u);
+    u[10] ^= 1u;
     memset(&o, 0, sizeof o);
-    o.d[0] = (const uint8_t *)&u;
+    o.d[0] = u;
     o.n[0] = sizeof u;
-    o.crc[0] = st_crc32(&u, sizeof u);
-    ok = sizeof u == ED_SZ_PRESETS && ED_SZ_PRESETS == 3204u;
-    ok &= restore(ED_RK_PRESETS, 0, &o, 999, 1) == ED_OK && r_b() == ED_RS_COMMIT && r_b() == ED_RK_PRESETS &&
-          st_current(OBJ_UPRESET0 + 1u, &h) >= 0 && h.len == sizeof u && !memcmp(st_buf, &u, sizeof u) &&
-          preset_get(PRE_NFACT + 0u, &p) && p.model == DM_SMPL && preset_get(PRE_NFACT + 95u, &p) &&
-          !preset_get(PRE_NFACT + 1u, &p) && backup(0, (uint8_t *)&b) == (int)sizeof b && !memcmp(&b, &u, sizeof u);
-    f = upr_fx(PRE_NFACT + 95u);
-    ok &= f && !memcmp(f, u.s[95].f, UPR_NFX) && !upr_fx(PRE_NFACT + 0u) && upr.mv[3] == 1u &&
-          preset_rec_dec_in(PRE_REC_USER | 99u, PRE_UID, PRE_NFACT) == PRE_NFACT + 0u;
-    ok &= list() == 0 && L[0].present && L[0].size == ED_SZ_PRESETS;
-    check("RESTORE user presets: the UPR2 record written as sent (a voice-only slot, a slot with FX, the moves), the "
-          "user bank reloaded, listed, its backup = the bytes", (int)ok);
-    u.s[4].used = 2;
-    o.crc[0] = st_crc32(&u, sizeof u);
-    ok = restore(ED_RK_PRESETS, 0, &o, 999, 1) == ED_E_REFUSED && rc_detail == ED_D_INVALID;
-    u.s[4].used = 1;
-    u.s[4].model = NMODELS;
-    o.crc[0] = st_crc32(&u, sizeof u);
-    ok &= restore(ED_RK_PRESETS, 0, &o, 999, 1) == ED_E_REFUSED && rc_detail == ED_D_INVALID;
-    u.s[4].used = 0;
-    u.s[4].model = 0;
-    u.mv[5] = PRE_NUSER + 1u;
-    o.crc[0] = st_crc32(&u, sizeof u);
-    ok &= restore(ED_RK_PRESETS, 0, &o, 999, 1) == ED_E_REFUSED && rc_detail == ED_D_INVALID && !ed_restoring() &&
-          upr.s[0].used == (UPR_USED | UPR_VOICE) && !upr.s[4].used && !upr.mv[5];
-    check("RESTORE user presets refused: a slot neither used, voice only nor empty, a model past the table, a move "
-          "past the bank (rc 2 26)", (int)ok);
-    {                                                 /* an older UPR1 record: not this firmware's object */
-        static uint8_t old[UPR1_SIZE];
-        uint32_t m = UPR1_MAGIC;
-        memset(old, 0, sizeof old);
-        memcpy(old, &m, 4);
-        memset(&o, 0, sizeof o);
-        o.d[0] = old;
-        o.n[0] = sizeof old;
-        o.crc[0] = st_crc32(old, sizeof old);
-        ok = restore(ED_RK_PRESETS, 0, &o, 999, 1) == ED_E_REFUSED && rc_detail == ED_D_BAD_OBJECT && !ed_restoring();
-        check("RESTORE an older UPR1 record: refused (rc 2 24), the page converts it first", (int)ok);
-    }
+    o.crc[0] = st_crc32(u, sizeof u);
+    memcpy(keep, hflash, sizeof keep);
+    ok = rs_begin(ED_RK_PRESETS, 0, &o) == ED_E_BAD && rc_detail == ED_D_RANGE && !ed_restoring() && same_flash(keep);
+    check("RESTORE user presets: out of range (no presets), nothing staged, flash untouched", (int)ok);
 }
 
 static void t_old_record(void)
@@ -957,11 +900,8 @@ static void t_backup_cost(int print_only)
     static uint8_t out[4096];
     uint64_t a, c, list_c, first = 0, rest = 0, max_rest = 0, first_max = 0;
     uint32_t s, v, k, i, obj, off, nfirst = 0, nrest = 0, ok = 1, bytes = 0;
-    static int16_t kv[P_COUNT];
     fresh();
-    for (i = 0; i < PRE_NUSER; i++)                     /* the user presets saved */
-        upr_set(i, 1, kv);
-    upr_write();
+    upr2_put(0x11);                                     /* a user bank (Hortator's, in flash) */
     for (s = 0; s < 4u; s++) {
         make_project(s, 3u + s);
         memset(&mo.b, 0, sizeof mo.b);

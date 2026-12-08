@@ -4,7 +4,7 @@
  * TL_HOLD_MS, or SEQ + a key at once: the TOOLS screen while SEQ is held, as GLO's MUTE screen; a SEQ tap still turns
  * the SEQ pages, on its release (it opened them on the press before). Every key pressed with SEQ is the screen's until
  * let go (seq.c keyboard_block, mute_mask: no note, no MIDI, nothing recorded). Pressed in the menu, a confirm, NAME,
- * the PRESETS list, the MUTE screen or the cue map: dead until let go; with the PERFORM layer up or FX held: a plain
+ * the MUTE screen or the cue map: dead until let go; with the PERFORM layer up or FX held: a plain
  * button (the release turns the pages). SEQ held at power-on is the safe start, as before (ui.c safe_start_check).
  * On the selected track (DUPLICATE: every track): the white keys the bank's 16 steps (OCT- / OCT+ the bank, as on
  * STEP), the black keys the tools (TL_K_*). A copied step is its whole step_t (on, accent, PROB, ratchet, note, slide /
@@ -324,7 +324,7 @@ static void tl_keys(uint32_t hits)
 }
 
 /* ---- SEQ: tap / hold */
-static int tools_dead(void) { return ui.menu || ui.confirm || name_on() || pl_on() || ui.mute || ui.cue_map; }
+static int tools_dead(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.cue_map; }
 static int tools_owns_keys(void)                       /* SEQ held (GLO not): the keys pressed now are the screen's */
 {
     return (((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u) || ui.seq_t0) &&

@@ -339,14 +339,12 @@ static int ed_set(uint32_t cmd, const ed_knob_t *x, uint32_t scope, uint32_t id,
             return 0;                      /* PATTERN while a song plays: its rows' */
     }
     fm1_irq_off();
-    if (preset_marks(t, id) && motion_rest(x->k, id) != v)
-        preset_touch(t);                   /* presets.c: the preset edited (a SOUND knob; its FX: a user one) */
     if ((mo.base_ok >> x->k) & 1u)
         mo.base[x->k][id] = (int16_t)v;    /* while motion plays: the new base */
     if (lock_held(x->k, id))
         mo.under[x->k][id] = (int16_t)v;   /* a locked step: what the knob goes back to */
     t->p[id] = (int16_t)v;
-    smp_set_moved(t, id);                  /* presets.c: a SET keeps its SLOT inside its samples */
+    smp_set_moved(t, id);                  /* smp_conv.c: a SET keeps its SLOT inside its samples */
     fm1_irq_on();
     return 0;
 }
@@ -385,9 +383,9 @@ static void ed_info(void)
     ed_b(P_COUNT);
     ed_b(G_COUNT);
     ed_b(NMODELS);
-    ed_u14(PRE_NFACT);
-    ed_u14(PRE_NUSER);
-    ed_b(PB_USER);
+    ed_u14(0);                             /* (FMPC-1: no presets: nfact 0, nuser 0, nbanks 0) */
+    ed_u14(0);
+    ed_b(0);
     ed_b(4);
     ed_b(VAR_N);
     ed_u14(ED_REQ_MAX);
@@ -570,8 +568,8 @@ static void ed_dump(uint32_t track)
     ed_reply(ED_DUMP, ED_OK);
     ed_b(k);
     ed_b((uint32_t)t->p[P_MODEL]);
-    ed_u14(t->pre == PRE_NONE ? ED_U14_NONE : t->pre);
-    ed_b(t->pre_ed ? 1u : 0u);
+    ed_u14(ED_U14_NONE);                   /* (FMPC-1: no preset, not edited) */
+    ed_b(0);
     ed_b(P_COUNT);
     for (i = 0; i < P_COUNT; i++)
         ed_v14(motion_rest(k, i));

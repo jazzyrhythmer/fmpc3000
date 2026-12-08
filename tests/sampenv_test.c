@@ -4,8 +4,8 @@
  * before, bit for bit; ATK ramps from silence; SUS holds the note while its gate is open (a step: one step, longer
  * through its TIE steps; the keys and MIDI: while held), then REL; LOOP FWD repeats START..END with a short crossfade
  * over the seam, PING-PONG goes back and forth, both exactly as the decoder plays the sample (the reverse leg decoded
- * forward chunk by chunk); a loop longer than PING-PONG holds plays FWD. Stored in projects (xp2), user presets (the
- * FX bytes' spare top bit), LOCK / MOTION / MIDI LEARN. The firmware's real project.c / presets.c on a host flash. */
+ * forward chunk by chunk); a loop longer than PING-PONG holds plays FWD. Stored in projects (xp2), LOCK / MOTION /
+ * MIDI LEARN. The firmware's real project.c on a host flash. */
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
@@ -844,7 +844,7 @@ static void t_loopi_one_cut(void)
     }
 }
 
-/* ---------------------------------------------------------------- projects, presets, locks */
+/* ---------------------------------------------------------------- projects, locks */
 static void t_project(void)
 {
     fresh();
@@ -877,56 +877,6 @@ static void t_project(void)
                                                                              trk[2].p[P_SLOOP] == 0 &&
                                                                              trk[2].p[P_SPLAY] == 0 &&
                                                                              trk[2].p[P_SCUT] == 0);
-}
-static void t_presets(void)
-{
-    preset_t pr;
-    uint32_t i, same = 1;
-    upr_slot_t before;
-    fresh();
-    host_init();
-    host_smpl_def(&trk[0]);
-    preset_user_save(4, &trk[0]);                   /* the defaults: the slot as before (no bit set) */
-    before = upr.s[4];
-    for (i = 0; i < UPR_NFX; i++)
-        same &= upr_fxv(&upr.s[4], i) == upr.s[4].f[i];
-    check("a SAMPLE preset at the defaults: its bytes as before (the FX bytes' top bits 0)", same);
-    trk[0].p[P_SATK] = 127;
-    trk[0].p[P_SSUS] = 1;
-    trk[0].p[P_SREL] = 0;
-    trk[0].p[P_SLOOP] = 4;
-    trk[0].p[P_SPLAY] = 1;
-    trk[0].p[P_SCUT] = 1;
-    trk[0].p[P_E1] = 100;                            /* (DECAY, TONE: their bytes' top bits hold LOOP's 3rd bit, CUT) */
-    trk[0].p[P_E2] = 127;
-    trk[0].p[P_E3] = 127;                            /* (DRIVE: its byte's top bit holds PLAY) */
-    trk[0].p[P_FENV] = -64;
-    trk[0].p[P_REV] = 127;
-    preset_user_save(5, &trk[0]);
-    check("the record keeps its size (3204 B, 96 slots)", sizeof upr == 3204u);
-    power_cycle();
-    host_init();
-    host_smpl_def(&trk[3]);
-    preset_load(&trk[3], PRE_NFACT + 5u);
-    check("a SAMPLE user preset brings ATK SUS REL LOOP back (after a power cycle)",
-          trk[3].p[P_SATK] == 127 && trk[3].p[P_SSUS] == 1 && trk[3].p[P_SREL] == 0 && trk[3].p[P_SLOOP] == 4 &&
-              trk[3].p[P_SPLAY] == 1 && trk[3].p[P_SCUT] == 1 && trk[3].p[P_E3] == 127 && trk[3].p[P_E1] == 100 &&
-              trk[3].p[P_E2] == 127);
-    check(".. and its FX as saved (FENV -64, REV 127)", trk[3].p[P_FENV] == -64 && trk[3].p[P_REV] == 127);
-    preset_load(&trk[3], PRE_NFACT + 4u);
-    check("a SAMPLE preset saved at the defaults loads them", trk[3].p[P_SATK] == 0 && trk[3].p[P_SSUS] == 0 &&
-                                                                trk[3].p[P_SREL] == 40 && trk[3].p[P_SLOOP] == 0 &&
-                                                                trk[3].p[P_SPLAY] == 0 && trk[3].p[P_SCUT] == 0);
-    trk[3].p[P_SLOOP] = 1;
-    for (i = 0; i < PRE_NFACT; i++)
-        if (preset_get(i, &pr) && pr.model == DM_SMPL)
-            break;
-    preset_load(&trk[3], i);
-    check("a factory SAMPLE preset: ATK SUS REL LOOP at their defaults", trk[3].p[P_SLOOP] == 0 &&
-                                                                         trk[3].p[P_SREL] == 40);
-    check("ATK .. LOOP mark a preset edited (SOUND knobs)", preset_marks(&trk[3], P_SATK) &&
-                                                             preset_marks(&trk[3], P_SLOOP));
-    (void)before;
 }
 static void t_locks(void)
 {
@@ -961,7 +911,6 @@ int main(void)
     fresh();
     t_loopi_one_cut();
     t_project();
-    t_presets();
     t_locks();
     printf("sampenv_test: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;

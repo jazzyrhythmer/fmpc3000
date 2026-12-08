@@ -1294,6 +1294,28 @@ static void test_screens(void)
     snap("lfo_learned_msg");
 }
 
+/* FMPC-1 (Plan 1 Task 3): MODEL is never a target (one model, SAMPL; no preset to mark edited): a CC can not be learned
+ * to it, and an entry for it (a map stored by an older firmware) sets nothing; a MIDI note plays the track */
+static void test_model_not_a_target(void)
+{
+    uint32_t a;
+    fresh();
+    check("MODEL: not learnable (ml_learn refuses it)", ml_learn(20, 1, P_MODEL) == 2u && !cc_of(1, P_MODEL));
+    ml_put(0, 20, 1, P_MODEL + 1u);                  /* (as a stored map could hold it) */
+    usb_cc(0, 20, 127);
+    frames(2);
+    check("learned CC on MODEL: ignored, stays SAMPL", trk[1].p[P_MODEL] == DM_SMPL && trk[1].model == DM_SMPL);
+    ml_put(0, 0, 0, 0);
+    song.g[G_ROUTE] = RT_TRACK;                      /* (channel 1: track 1) */
+    a = hit_age(&trk[0]);
+    usb_note(0, 60, 100);                            /* (ASan: no table indexed past NMODELS) */
+    frames(2);
+    usb_noff(0, 60);
+    frames(2);
+    check("MIDI note on a track: it plays, no index past NMODELS (ASan)", hit_age(&trk[0]) != a &&
+          trk[0].p[P_MODEL] == DM_SMPL);
+}
+
 int main(void)
 {
     test_flow();
@@ -1314,6 +1336,7 @@ int main(void)
     test_act_stuck();
     test_v1_load();
     test_screens();
+    test_model_not_a_target();
     printf(fails ? "learn_test: %d FAILED\n" : "learn_test: all passed\n", fails);
     return fails ? 1 : 0;
 }

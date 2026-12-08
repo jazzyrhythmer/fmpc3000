@@ -1,9 +1,9 @@
 # Web editor
-<!--blurb: Edit the FM-1 from your browser over USB: sound, presets, projects, patterns and your own samples.-->
+<!--blurb: Edit the FM-1 from your browser over USB: sound, projects, patterns and your own samples.-->
 
 ## What it is
 
-The Hortator editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, loads presets, backs up and restores projects, edits patterns step by step, and loads your own sounds into the user sample slots. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
+The Hortator editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the user sample slots. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
 
 Open it at <https://deadactive.github.io/hortator/webapp/editor/> (the site's "Editor" link). Nothing is installed.
 
@@ -17,7 +17,7 @@ Open it at <https://deadactive.github.io/hortator/webapp/editor/> (the site's "E
 
 While connected, the **header bar** stays on top: the FM-1 and its firmware and port, PLAY or STOP, the four project slots A to D (`*` unsaved changes, a dashed box a queued slot, a dim one an empty slot), the variation (`VAR 3`, with an arrow to the queued slot or variation), a status (RESTORING, SONG, or busy), and the eight track buttons 1 to 8. A track button selects that track on the page and on the FM-1; selecting on the FM-1 moves it in the page too.
 
-The tabs are **Sound**, **Presets**, **Projects**, **Patterns** and **Samples**. The tab you used last opens next time. A tab appears only if the FM-1's firmware has what it needs.
+The tabs are **Sound**, **Projects**, **Patterns** and **Samples**. The tab you used last opens next time. A tab appears only if the FM-1's firmware has what it needs.
 
 ### Disconnect, reconnect, one tab
 
@@ -33,22 +33,9 @@ The Sound tab shows **the selected track's pages** (SOUND for its model, LAYER, 
 
 - It works **both ways**. Turn a knob on the FM-1 and it moves in the page (the value flashes). Move it in the page and the FM-1 plays it at once.
 - Choosing a track in the page selects it on the FM-1, and the other way round.
-- The heading shows the track, its model, and `(edited)` once a knob has moved since a preset loaded.
+- The heading shows the track, its model.
 - Changing MODEL, the resonator model or the INSERT type re-reads the track, because the knobs underneath change.
 - The pages are read from the FM-1, so a knob a newer firmware adds appears by itself.
-
-## Presets
-
-Left: the **151 factory presets** in three banks (ALL, MD, MODERN, CLASSIC), with a search box. Pick one and click **Load onto track N** (or double-click). A factory preset sets the sound only.
-
-Right: the **96 user presets** as a list, each with a number, a name (up to 24 characters), its model, a tag and buttons.
-
-- **+FX / SOUND tag.** A preset tagged +FX also sets the track's FX when loaded (the sends, FILTER, INSERT, SRR and RESON); SOUND loads the sound only. The **FX** button opens the preset's FX values for editing; untick "Loading it sets these FX" to make it sound-only.
-- **Save T3** (the button shows the selected track) puts that track's sound **and its FX** in the slot (it asks before replacing a used one). **Load** loads the slot onto the selected track. **x** deletes. The arrows or dragging reorder.
-- The list is edited in the page. Nothing reaches the FM-1 until you click **Write to FM-1** (the page counts the slots that differ, marked `*`). **Read FM-1** reads the list again; **Back up** saves it to a `.json` file; **Open file...** loads a file into the list (then Write to FM-1). A file can come from another FM-1.
-- The preset **names live in the page and its files**. The FM-1 itself keeps showing the model and number.
-- Writing needs the FM-1 **stopped**. A progress bar and **Cancel** show; a cancelled or failed write leaves the FM-1 with its old presets.
-- Older files and backups (128 presets, no FX) still open: presets past 96 move into the first empty slots, the way the FM-1 moves its own, and the page says how many did not fit. An FM-1 still on a firmware with 128 presets is read but not written: update it first.
 
 ## Projects
 
@@ -57,7 +44,7 @@ Four cards, **A to D**, show what is **saved in the FM-1's flash**: the name, th
 - **Back up** (on a card) saves one project, with its locks and variations, to a `hortator-project-A-<date>.json` file.
 - **Restore here...** reads a project file into that slot (it asks first and says what it replaces). A project file can come from another FM-1.
 - **Copy to...** copies a saved project to another slot.
-- **Back up all** saves everything the FM-1 loads after a power cycle: the 96 user presets (with their FX) and the four projects, in a `hortator-backup-<date>.json` file. **Restore all...** puts it back, replacing the user presets and the projects (it says which and asks first).
+- **Back up all** saves everything the FM-1 loads after a power cycle: the four projects, in a `hortator-backup-<date>.json` file. **Restore all...** puts it back, replacing the projects (it says which and asks first).
 - **Read again** reads the cards from the FM-1. **Abort** stops a running restore until it commits.
 
 A backup holds **what is saved**, not what is only in the FM-1's memory. A card marked "unsaved changes" tells you to **SAVE on the FM-1 first** (or use Save on FM-1 in the Patterns tab).
@@ -113,7 +100,7 @@ The cuts show on the waveform: click to add one, drag to move it, double-click t
 
 ## Limits and messages
 
-- **Stopped only:** user-preset writes, project restores and copies, and sample writes need the FM-1 stopped. Otherwise the FM-1 answers "Stop the FM-1 (PLAY), then try again. Nothing was written."
+- **Stopped only:** project restores and copies, and sample writes need the FM-1 stopped. Otherwise the FM-1 answers "Stop the FM-1 (PLAY), then try again. Nothing was written."
 - **Clock out:** while the FM-1 plays with SYNC (MIDI clock out) on, a big transfer could make the clock jitter. The page asks "Clock out may jitter during the transfer - stop first?" with **Stop**, **Continue** and **Cancel**. Stop asks you to press STOP on the FM-1 and starts the transfer when it stops.
 - **Another restore running:** "Writing <what> to the FM-1 (<owner> tab)": wait for it.
 - **FM-1 busy (update?):** the FM-1 answered nothing (an update, or the cable). The editor waits and asks again by itself; after about two minutes it stops, and you click **Reconnect**.

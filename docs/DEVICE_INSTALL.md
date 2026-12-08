@@ -84,11 +84,6 @@ For each: what you should see / hear. Note anything different (page, knob, what 
   tap opens the one last shown; on COMP, the HOME screen. Holding HOME still opens the menu.
 - The HOME screen: a white key plays its track and selects it (the knobs and T<n> follow). An LFO on one of the HOME
   knobs shows its live value as a small mark under that gauge, as on EDIT.
-- The demo kits: the kits in `tests/drumsim.c` (`KITS`) use other engines than the power-on kit. First set each
-  track's engine to the kit's (e.g. kit_808: K808 S808 C808 HATC HATO TOM COWB CYMB, with MODEL (KNOB 1) on
-  EDIT), then enter its pattern (one line of x / X per track) on the STEP grid and press PLAY at 120 BPM:
-  it sounds like `build/drum_renders/kit_808.wav`.
-- Live recording: on TRACKS a REC tap arms the selected track (`T3 REC ARMED`); on any other page (HOME, EDIT, FX,
   SEQ, GLOBAL ...) it is REC ALL (every track armed). The REC LED lights; play does not start: press PLAY; the page
   stays. Play the keys while running, on TRACKS or any page where the keys play: the steps appear. A REC tap again
   disarms. REC never opens TRACKS.
@@ -325,12 +320,8 @@ Report what you saw first; we'll go through it together.
 - Save, power off and on, load: the song and the name are there.
 
 ### PHYS (check on the FM-1)
-- A track to SKIN (SOUND, MODEL after HISS): TUNE / DECAY / TONE / HEAD on HOME. HEAD from a tom (0) to a tabla
-  (127); BEND drops the pitch after each hit; POS from the centre (round) to the rim; STICK the click of the strike.
-  Hit it fast: the head rings on, no clicks.
 - RESON MODAL (after CHORD) on a kick, a snare, a clap: STRCT from harmonic to bell, DECAY the ring time (as STRNG),
   TONE, POS. A third MODAL track is refused ("MODAL: 2 TRACKS MAX"); with CHORD full the MODEL knob skips to MODAL.
-- Four SKIN tracks and two MODAL RESONs playing: no dropouts (CPU on SYSTEM INFO).
 
 ### TOOLS (check on the FM-1)
 
@@ -392,168 +383,6 @@ Report what you saw first; we'll go through it together.
   FILTER settings.
 - `tools/fm1_bench.py --yes`: the five new cases (heavy+filter, heavy+comp, heavy-fx+comp, heavy+sidechain,
   heavy-fx+sidechain).
-
-### FM (check on the FM-1)
-
-- A track to MODEL FM: SOUND 1/4 MODEL TUNE DECAY INDEX, 2/4 RATIO MDEC SWEEP FBK, 3/4 VEL LVL PAN NOTE, 4/4
-  CHOKE; the graph shows RATIO and
-  the carrier with its sidebands (they move with RATIO and INDEX).
-- The five sounds of the WAVs (TUNE DECAY INDEX RATIO MDEC SWEEP FBK VEL; RATIO as shown):
-  bell 19 110 70 3.5 90 0 0 64; metallic tom -10 80 50 1.41 30 20 20 64; woodblock 12 25 40 2.76 10 0 0 64;
-  zap 12 50 90 1 25 110 0 64; FM kick -24 70 30 1 15 60 0 64.
-- RATIO's inharmonic steps (1.41 2.76 5.4 9.2) ring like metal; INDEX 0 is a pure sine; SWEEP drops the pitch
-  (zaps, toms); FBK adds grit up to noise; accented steps are brighter (VEL).
-- `tools/fm1_bench.py --yes`: the cases FM and FM+fx (8 tracks of the model).
-
-### BDTRX (check on the FM-1)
-
-- The MODEL list after ACID: BDTRX SDTRX TMTRX CGTRX CPTRX RSTRX CBTRX CHTRX OHTRX CYTRX SHTRX CLTRX B2TRX (B2TRX
-  last).
-- A track to MODEL BDTRX (after ACID): SOUND 1/4 MODEL TUNE DECAY SWEEP, 2/4 SDEC PUNCH NOISE SUB,
-  3/4 CLIP LVL PAN NOTE; the graph shows the pitch (falling from SWEEP over SDEC) and the level over 300 ms
-  (`build/ui_shots/ktrx/sound_1.png`, `sweep127.png`).
-- By ear against the A/B files (`~/Desktop/hortator-md/ktrx-ab`: the emulator, then BDTRX): the defaults a round
-  61 Hz kick with a short click; SWEEP up a deeper zap (SDEC longer); PUNCH a harder first cycle; NOISE a short hiss;
-  SUB a growl an octave down that fades; CLIP above 64 a buzzy square that gets quieter towards 127.
-- The demo WAVs (`build/drum_renders/ktrx_*.wav`; TUNE DECAY SWEEP SDEC PUNCH NOISE SUB CLIP): default 0 64 64 32 0 0 0
-  0; boom_sub -5 100 40 90 0 0 90 0; punch_noise 3 50 80 20 127 70 0 0; zap 7 60 127 50 0 0 0 0; clip 0 70 60 30 60
-  40 0 120.
-- `tools/fm1_bench.py --yes`: the cases BDTRX and BDTRX+fx (8 tracks of the model).
-
-### SDTRX (check on the FM-1)
-
-- A track to MODEL SDTRX: SOUND 1/4 MODEL TUNE DECAY SNAP, 2/4 TONE BUMP BENV CLIP, 3/4 - LVL PAN NOTE.
-- By ear against the A/B files (`~/Desktop/hortator-md/sdtrx-ab`: the emulator, then SDTRX): the defaults a tight
-  snare (a 342 Hz body with a metallic overtone, a bright noise burst); TONE towards 127 more of the metallic osc B;
-  BENV changes that overtone erratically (low at 40 and 120, very high at most values: the machine's own table) and
-  stretches BUMP's pitch blip; SNAP louder noise, above 64 a ringing 1.4 kHz part; CLIP above ~56 a square-ish body
-  that cleans up within ~250 ms whatever DECAY is. Every hit has the same noise (as the machine's).
-- The demo WAVs (`build/drum_renders/sdtrx_*.wav`; TUNE DECAY SNAP TONE BUMP BENV CLIP): default 0 64 64 64 0 64 0;
-  ring -3 100 40 100 60 40 0; crack 2 40 127 30 90 0 0; clip 0 64 80 64 0 64 120.
-- `tools/fm1_bench.py --yes`: the cases SDTRX and SDTRX+fx (8 tracks of the model).
-
-### B2TRX (check on the FM-1)
-
-- A track to MODEL B2TRX (the last model): SOUND 1/4 MODEL TUNE DECAY RAMP, 2/4 HOLD TICK NOISE DIRT,
-  3/4 DIST LVL PAN NOTE.
-- By ear against the A/B files (`~/Desktop/hortator-md/b2trx-ab`: the emulator, then B2TRX; the emulator's sine runs
-  free, B2TRX's starts at 0, so the first ~10 ms differ hit to hit there, not here): the defaults a plain 50 Hz sine
-  kick; RAMP a pitch drop from up to ~470 Hz; HOLD a held tone (seconds at the top; the voice still ends within 6 s:
-  a long DECAY shortens it); TICK a click pinned by the output's saturation; NOISE a short hiss; DIRT a bit-crushed
-  stair (3 levels from 104 up); DIST a square from ~56 up.
-- The demo WAVs (`build/drum_renders/b2trx_*.wav`; TUNE DECAY RAMP HOLD TICK NOISE DIRT DIST): default 0 64 0 0 0 0
-  0 0; boom -5 90 60 80 40 0 0 0; dirt 0 70 40 0 60 40 104 0; dist 3 64 90 20 80 0 0 64.
-- `tools/fm1_bench.py --yes`: the cases B2TRX and B2TRX+fx (8 tracks of the model).
-
-### TMTRX, CGTRX, CLTRX, RSTRX (check on the FM-1)
-
-- A track to MODEL TMTRX, CGTRX, CLTRX, RSTRX: TMTRX / CGTRX SOUND 1/4 MODEL TUNE DECAY
-  RAMP, 2/4 RDEC DAMP DIST DTYP; CLTRX 1/4 MODEL TUNE DECAY DUAL, 2/4 ENH TUNE2 CLICK; RSTRX 1/4 MODEL TUNE DECAY
-  DIST.
-- By ear against the A/B files (`~/Desktop/hortator-md/trx-xt-ab`, `trx-xc-ab`, `trx-cl-ab`, `trx-rs-ab`: the
-  emulator, then the model): TMTRX's defaults a round 145 Hz tom with a soft click, CGTRX a shorter 173 Hz conga;
-  RAMP a pitch drop at the start (RDEC slower); DAMP a duller body, a louder click; DIST a buzzier, quieter tone that
-  clears as it decays, DTYP (with DIST) hollower. CLTRX a short 2 kHz click-tone; TUNE2 away from 64 a second
-  pitch; DUAL a flam; ENH louder; CLICK a tick at the start. RSTRX a 258 Hz knock with a woody burst; DIST grittier,
-  most at low TUNE. A step's note moves the pitch by semitones.
-- The demo WAVs (`build/drum_renders/xttrx_*.wav`, `xctrx_*`, `cltrx_*`, `rstrx_*`; the knobs in order): xttrx
-  default 0 64 0 64 0 0 0; xttrx_fill the same, notes 7 .. -9; xttrx_ramp -5 90 110 40 0 0 0; xttrx_dist / xctrx_dist
-  0 80 30 64 40 110 127; xctrx_default the defaults; cltrx_default 0 64 0 0 64 0; cltrx_dual 0 80 64 90 100 127;
-  rstrx_default 0 64 0; rstrx_dist -5 90 127.
-- `tools/fm1_bench.py --yes`: the cases TMTRX, CGTRX, CLTRX, RSTRX and their +fx (8 tracks of the model).
-
-### CPTRX, SHTRX (check on the FM-1)
-
-- A track to MODEL CPTRX: SOUND 1/4 MODEL TUNE DECAY CLPY, 2/4 HARD RATE ROOM RSIZ, 3/4 RTUN LVL PAN
-  NOTE. MODEL SHTRX: 1/4 MODEL TUNE DECAY ATT, 2/4 REV DAMP RATL TONE, 3/4 HARD LVL PAN NOTE.
-- By ear against the A/B files (`~/Desktop/hortator-md/cptrx-ab`, `matrx-ab`: the emulator, then the model; the
-  machine's knobs: CP TONE t is TUNE (t - 64) x 12 / 50, MA SUS is DECAY, its RTYP left at 0). CPTRX: the defaults a
-  tight 4-clap; RATE spreads the claps (merged below ~16); DECAY longer claps up to a wash; CLPY louder first claps;
-  HARD a ringing, louder clap; TUNE brighter / darker; ROOM 0 dry, up a short resonant tail (RSIZ longer, RTUN
-  brighter). SHTRX: the defaults a 0.1 s shake; DECAY longer; ATT a swell in; REV a dip and a second shake; DAMP
-  sparser grains; RATL a growing rattle; TONE and TUNE brighter.
-- The demo WAVs (`build/drum_renders/cptrx_*.wav`, TUNE DECAY CLPY HARD RATE ROOM RSIZ RTUN: default 0 64 64 64 64 0
-  64 64; room -3 70 90 80 56 110 100 60; snap 6 20 40 100 30 0 64 64; wide -6 110 127 40 110 60 80 40.
-  `matrx_*.wav`, TUNE DECAY ATT REV DAMP RATL TONE HARD: default 0 64 0 0 0 0 64 64; shaker 0 30 0 0 60 0 90 80; swell
-  -2 90 70 60 30 90 50 64; rattle 3 127 10 0 100 127 40 30).
-- `tools/fm1_bench.py --yes`: the cases CPTRX, CPTRX+fx, SHTRX and SHTRX+fx (8 tracks of the model).
-
-### CBTRX, CHTRX, OHTRX, CYTRX (check on the FM-1)
-
-- MODEL CBTRX, CHTRX, OHTRX, CYTRX. CBTRX SOUND 1/4 MODEL TUNE DECAY ENH, 2/4 DAMP TONE BUMP PTCH;
-  CHTRX / OHTRX 1/4 MODEL TUNE DECAY GAP, 2/4 HPF LPF MTAL; CYTRX 1/4 MODEL TUNE DECAY RICH, 2/4 TOP TTUN SIZE PEAK.
-- By ear against the A/B files (`~/Desktop/hortator-md/trx-cb-ab`, `trx-ch-ab`, `trx-oh-ab`, `trx-cy-ab`: the
-  emulator, then the float model; the voices here follow the float models): CBTRX's defaults a short bright cowbell;
-  ENH a ringing, beating bell; DAMP a pure tone (B alone); TONE the low or the high tone; BUMP a slight pitch blip.
-  CHTRX a tight metallic hat (MTAL 0 pure noise, 127 pure metal), DECAY its body, GAP its tail; OHTRX the same, long:
-  DECAY above ~82 fades out, dips to silence and swells back (the machine does that). CYTRX a cymbal: RICH from thin
-  to dense, PEAK a ringing 5 kHz bell, SIZE smaller (brighter) up, TOP / TTUN the bright top that fades first.
-- Choke: with CHOKE 1 on both tracks (EDIT, the last SOUND page; no voice starts in a choke group any more), a closed
-  hat cuts a ringing open hat.
-- TUNE and a step's note move the oscillators by semitones (TUNE 0: the measured pitches).
-- The demo WAVs (`build/drum_renders/`; knobs in page order): cbtrx_default 0 64 0 0 64 0 64; cbtrx_enh 0 80 64 0 90
-  40 64; cbtrx_damp -5 50 0 100 64 0 64; chtrx_default 0 64 64 0 127 64; chtrx_metal 0 30 40 64 100 127; chtrx_noise 0
-  20 30 100 127 0; ohtrx_default 0 64 64 0 127 64; ohtrx_dip 0 127 64 0 127 100; cytrx_default 0 64 64 64 64 64 0;
-  cytrx_peak 0 100 100 90 80 64 100; cytrx_small -3 40 127 127 127 20 30; trx_hats_choke (CHTRX on track 1 cut by,
-  and cutting, OHTRX on track 2; both CHOKE 1).
-- `tools/fm1_bench.py --yes`: the cases CBTRX, CHTRX, OHTRX, CYTRX and their +fx (8 tracks of the model).
-
-### BDEFM, TMEFM (check on the FM-1)
-
-- MODEL BDEFM, TMEFM (after B2TRX): SOUND 1/4 MODEL TUNE DECAY RAMP, 2/4 RDEC MOD MFRQ MDEC, 3/4 MFB (TMEFM: CLIC)
-  LVL PAN NOTE.
-- By ear against the A/B files (`~/Desktop/hortator-md/efm-bd-ab`, `efm-xt-ab`: the emulator, then the model):
-  BDEFM's defaults a thump whose pitch rises from 0 Hz to 103 Hz with a bright FM edge; RAMP 16 a steady pitch, above
-  it a drop (RDEC slower); MOD brighter, MFRQ moves the overtones, MDEC keeps them longer; MFB grittier, noise-like
-  from ~40 (the machine's own chaos: the character, not the same noise). TMEFM's defaults a quieter rising tom with
-  grit; MOD 0 a clean tom (exact); CLIC towards 127 a click at the hit. TMEFM's FM (MOD above 0) is an approximation:
-  the machine's FM tom is not understood, the model gives its kind of grit, not its tone. A step's note moves the
-  pitch by semitones.
-- The demo WAVs (`build/drum_renders/bdefm_*.wav`, `xtefm_*`; TUNE DECAY RAMP RDEC MOD MFRQ MDEC MFB / CLIC):
-  bdefm_default 0 64 0 64 64 64 64 0; boom -12 100 48 40 24 16 30 0; zap -5 80 127 30 64 32 40 0; grit 0 70 32 50 80
-  40 50 96. xtefm_default the same defaults; clean_fill 0 90 32 50 0 64 64 64, notes 7 .. -9; grit 3 80 64 40 40 40
-  60 127.
-- `tools/fm1_bench.py --yes`: the cases BDEFM, TMEFM and their +fx (8 tracks of the model).
-
-### SDEFM, CPEFM, RSEFM (check on the FM-1)
-
-- The MODEL list after B2TRX: SDEFM CPEFM RSEFM. SDEFM SOUND 1/4 MODEL TUNE DECAY NOIS, 2/4 NDEC MOD MFRQ MDEC,
-  3/4 HPF LVL PAN NOTE; CPEFM 1/4 MODEL TUNE DECAY CLPS, 2/4 CDEC MOD MFRQ MDEC, 3/4 HPF; RSEFM 1/4 MODEL TUNE DECAY
-  MOD, 2/4 HPF SNAR SPTC SDEC, 3/4 SMOD.
-- By ear against the A/B files (`~/Desktop/hortator-md/efm-sd-ab`, `efm-cp-ab`, `efm-rs-ab`: the emulator, then the
-  float model; the voices here follow the float models, their FM noise another fixed sequence of the same colour):
-  SDEFM's defaults a hissy 290 Hz snare; MOD 0 a pure tone, up more hiss and spread; MDEC longer hiss; MFRQ low a
-  broad bump; NOIS a separate burst (different on every hit), NDEC longer; HPF thinner. CPEFM: a buzzy 820 Hz clap,
-  CLPS more claps (none below 8), CDEC slower claps; MOD 0 a pure tone. RSEFM: a 976 Hz rim with a snare-like second
-  voice (SNAR 0 the rim alone; SPTC its pitch, SMOD its hiss); MOD a noisier rim. Every hit of a patch sounds the same
-  (SDEFM's NOIS aside). DECAY 127 rings long (1.6 s decay) and fades out by 6 s.
-- TUNE and a step's note move the pitches by semitones (TUNE 0: the measured pitches).
-- The demo WAVs (`build/drum_renders/`; knobs in page order): sdefm_default 0 64 64 64 64 64 64 0; sdefm_ring -3 96
-  30 50 24 32 90 0; sdefm_crush 2 50 110 80 127 100 40 24; cpefm_default 0 64 64 64 64 64 64 0; cpefm_wide -5 80 127
-  100 90 16 100 0; cpefm_tone -12 50 32 40 0 64 64 0 (notes); rsefm_default 0 64 64 0 64 64 64 64; rsefm_rim 0 40 20
-  16 0 64 64 64 (notes); rsefm_snare -2 50 100 32 127 40 80 127.
-- `tools/fm1_bench.py --yes`: the cases SDEFM, CPEFM, RSEFM and their +fx (8 tracks of the model).
-
-### CBEFM, HHEFM, CYEFM (check on the FM-1)
-
-- MODEL CBEFM, HHEFM, CYEFM (after B2TRX). CBEFM SOUND 1/4 MODEL TUNE DECAY SNAP, 2/4 FB MOD MFRQ MDEC; HHEFM 1/4
-  MODEL TUNE DECAY TREM, 2/4 TFRQ MOD MFRQ MDEC, 3/4 FB; CYEFM 1/4 MODEL TUNE DECAY FB, 2/4 HPF MOD MFRQ MDEC.
-- By ear against the A/B files (`~/Desktop/hortator-md/efm-cb-ab`, `efm-hh-ab`, `efm-cy-ab`: the emulator, then the
-  float model; the voices here follow the float models): CBEFM's defaults a bright two-tone FM cowbell (410 + 607 Hz);
-  SNAP a sharper attack that drops ~14 dB in its first 40 ms; FB a buzzier, saw-like tone (chaotic noise near 127);
-  MOD / MFRQ / MDEC the FM's brightness, its sidebands' spacing and how long the brightness lasts. HHEFM a buzzy FM hat
-  (the carrier restarts at a random phase every 32 samples); DECAY from a tick to a long open hat; TREM / TFRQ a
-  tremolo from slow swells to a fast flutter; FB first stalls the tone to a 1.4 kHz buzz, then turns to noise from ~40.
-  CYEFM a dense FM cymbal; FB brighter and rougher; HPF thinner (off at 0); MOD 127 a dense, aliased wash; MFRQ the
-  sideband spacing; MDEC how long the brightness lasts (up to seconds).
-- Choke: HHEFM and HATO / OHTRX in the same CHOKE group (set on each track; no voice starts in one): HHEFM cuts a
-  ringing open hat and is cut by it.
-- TUNE and a step's note move every frequency by semitones (TUNE 0: the machines' PTCH 64).
-- The demo WAVs (`build/drum_renders/`; knobs in page order): cbefm_default 0 64 0 0 64 64 64; cbefm_snap 0 96 96 0 80
-  64 40; cbefm_fb -5 70 40 40 40 32 80; hhefm_default 0 64 0 64 64 64 64 0; hhefm_trem 0 110 100 100 64 64 64 0;
-  hhefm_fb 0 40 0 64 32 96 64 16; cyefm_default 0 64 0 0 64 64 64; cyefm_bright 0 100 24 64 96 20 100; cyefm_short 3 40
-  8 96 32 127 32; efm_hats_choke (HHEFM on track 1 cut by, and cutting, HATO on track 2; both CHOKE 1).
-- `tools/fm1_bench.py --yes`: the cases CBEFM, HHEFM, CYEFM and their +fx (8 tracks of the model).
 
 ### Fixes after 0.16.0 (check on the FM-1)
 
@@ -805,8 +634,7 @@ ACC`).
   a few seconds after it ends (or after a cancelled update).
 - ROUT SEL: a keyboard on the drum channel (CH) plays the selected track chromatically, C4 its normal pitch; select
   another track (ALGORITHM): the keyboard now plays that one. Other channels play nothing.
-- ROUT TRACK: a DAW sending channel 1 to track 1 ... channel 8 to track 8; C4 normal pitch, C5 an octave up (a tuned
-  track: TOM, ACID). Channel 10 plays nothing. White keys on the FM-1: the DAW sees notes on channels 1 to 8 at C4;
+- ROUT TRACK: a DAW sending channel 1 to track 1 ... channel 8 to track 8; C4 normal pitch, C5 an octave up. Channel 10 plays nothing. White keys on the FM-1: the DAW sees notes on channels 1 to 8 at C4;
   record them and play them back: the same tracks sound.
 - REC armed track while playing with ROUT TRACK or SEL: a played note is recorded with its pitch (STEP REC / the step
   shows the NOTE).
@@ -920,8 +748,7 @@ Two FM-1s for the move test, or one FM-1 and two slots. Note the times with a st
 - Remote cue: while playing, click variation 3 in Patterns: it blinks in the page and on the FM-1's key, and switches
   at the pattern's end; click slot B: the same, as SAVE + white key 2 does. A refusal (an empty slot, VARIATIONS FULL)
   shows the FM-1's own message.
-- Step and lock edits: click steps on and off, set NOTE, PROB, RATCH, ACC, FILL / !FILL (SLIDE / TIE on an ACID
-  track): the FM-1 plays them at once and its step pages show them. Edit a step in variation 4 while variation 1
+- Step and lock edits: click steps on and off, set NOTE, PROB, RATCH, ACC, FILL / !FILL (TIE): the FM-1 plays them at once and its step pages show them. Edit a step in variation 4 while variation 1
   plays: the FM-1 switches to 4 at the pattern's end and the edit lands there. Set a lock on a step in the page: the
   step plays with it on the FM-1; clear it, then clear a whole track's locks. SAVE from the page, power-cycle: kept.
 - NUDGE edit: select a step in the page, move NUDGE to +25: the FM-1 plays it late and its STEP page (the step held)
@@ -1008,23 +835,11 @@ SAMPL track on SET USR2, SLOT 1, and a second SAMPL track on USR2 too.
 
 ### SAMPLE SLOT, START, END and the LAYER's names (check on the FM-1)
 
-Before installing, on the old firmware: save a project with a SAMPL track on PERC KEY 38 (snare), one on KEY 50 (the
-high tom, pitched up), one on KEY 20 (silent), and a K909 track with LAYER LSET PERC, LKEY 36, LLVL up; note how
-each sounds. If you have a sample in USR1, add a SAMPL track on USR1 KEY 48.
-
-- EDIT on a SAMPL track: SOUND 2 reads SET SLOT START END. SLOT shows `1/16`..`16/16`, one sample a detent (kick,
-  rim, snare, clap, low tom, closed hat, open hat, high tom, crash, ride, tambourine, cowbell, conga, shaker, claves,
-  wood block), each at its own pitch; it stops at 1 and 16. SLOT 6 is a closed hat (not reachable before).
-- SET to USR1 with one sample: SLOT `1/1`; to an empty USR slot: `--`, a hit plays nothing. Back to PERC: SLOT 1.
 - START up: the hit starts later into the sample, no click beyond the sample's own; END down: it stops earlier.
   END below START: a short blip. START 0, END 127: as before. Lock START on a step (hold the step, turn it): only that
   step starts late. MIDI LEARN a CC to START: `T1 START`.
 - LAYER (EDIT, OCT+): SET SLOT LEVEL TUNE / DECAY, labels whole in their columns. MIDI LEARN on them: `T1 L.SLOT`,
   `T1 L.TUNE`. The LFO DEST list on a SAMPL track names SLOT, START, END.
-- LOAD the old project: the snare track shows SLOT `3/16`, the tom track SLOT `8/16` with TUNE +2 higher than it was,
-  the KEY 20 track SLOT `1/16` (it now plays the kick), the layer SLOT `1/16`; each sounds as noted (the KEY 20 one
-  now sounds). The USR1 track: SLOT `1/1`, the same pitch as before (TUNE moved), unless TUNE had no room (then SLOT
-  shows `1/1` and still sounds as before). No `*` on the slot after loading.
 - A web editor on the SAMPL track: SLOT, START, END with the FM-1's texts (`3/16`).
 
 ### SAMPLE ATK, SUS, REL, LOOP (check on the FM-1)

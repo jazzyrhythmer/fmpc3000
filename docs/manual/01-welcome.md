@@ -3,7 +3,7 @@
 
 ## What Hortator is
 
-Hortator is drum-machine firmware for the **M-VAVE FM-1**. It turns the FM-1 into a self-contained groovebox: eight drum tracks, a step sequencer, a Grids pattern generator, a ducking compressor, two LFOs per track, per-track effects, live performance effects, USB audio and MIDI, all on the FM-1's own keys, knobs and screen, and, from 1.0.0, a browser editor over USB for sound, presets, projects, patterns and your own samples. This manual is for version **1.0.1**.
+Hortator is drum-machine firmware for the **M-VAVE FM-1**. It turns the FM-1 into a self-contained groovebox: eight drum tracks, a step sequencer, a Grids pattern generator, a ducking compressor, two LFOs per track, per-track effects, live performance effects, USB audio and MIDI, all on the FM-1's own keys, knobs and screen, and, from 1.0.0, a browser editor over USB for sound, projects, patterns and your own samples. This manual is for version **1.0.1**.
 
 It is built by DEADACTIVE on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita. On a Roman galley the *hortator* beat the drum that kept the rowers in time; Felucca is a Nile sailing boat; this is its drummer.
 

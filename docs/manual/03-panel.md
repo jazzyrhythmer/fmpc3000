@@ -14,7 +14,7 @@ Pressing a section button opens its first page. Pressing it again (it wraps to t
 | **MASTER** | The volume: the speaker, the headphones and USB audio. |
 | **SELECT** | Turns the pages of a section and moves the menu's cursor. On HOME's TRACKS mode it sets the tempo instead (`CLK USB` / `CLK TRS` when following a clock). |
 | **ALGORITHM** | Picks the selected track (T1 to T8), on any page. In MIDI LEARN it picks NEXT / PREV TRACK. |
-| **PRESETS** | Loads the next or previous preset onto the selected track at each detent; a popup shows the bank and the presets around it. A factory preset sets the sound only; a USER preset also sets the track's FX. |
+| **PRESETS** | Reserved: it will select the sample slot (coming next). It does nothing for now. |
 | **KNOB 1 to KNOB 4** | Edit the four values on the screen, one knob per column. Knob turns can be recorded as MOTION. |
 
 ## Buttons
@@ -22,7 +22,7 @@ Pressing a section button opens its first page. Pressing it again (it wraps to t
 | Button | Opens |
 | --- | --- |
 | **HOME** | Two modes: **TRACKS** (KNOB 1 TRACK, 2 LEVEL, 3 LEN, 4 PAN; the selected track's steps on the keys) and **HOME** (the scope, the track's first four knobs, the keys play the tracks; SELECT goes on to the compressor's pages). A tap on HOME switches between them; from any other screen it opens the one last shown. Power-on: TRACKS. **Hold HOME** for the device menu. |
-| **EDIT** | The selected track's sound: its model and knobs. **Hold EDIT** (about 0.4 s) for the PRESETS list. |
+| **EDIT** | The selected track's sound and knobs. |
 | **SEQ** | The steps on the white keys, then PATTERN, MOTION and SONG (a short tap turns pages, on its release). **Hold SEQ** (0.4 s, or press a key with it) for the step TOOLS screen. |
 | **FX** | The track's FILTER, FX (the sends), INSERT (with SRR), SLICER and RESON: 8 pages. **Hold FX** for PERFORM. |
 | **ARP** | Grids, the map of drum patterns. |

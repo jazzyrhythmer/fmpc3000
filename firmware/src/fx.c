@@ -631,6 +631,7 @@ static __attribute__((noinline)) void dly_pp(const int32_t *dly_in, int32_t *wet
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240, dmix = song.g[G_DMIX] * 258;
     int32_t c2 = 2 * col - ((col * col) >> 15), mo = -(int32_t)(d & 1u);   /* (odd d: the left a half entry on) */
     int32_t lp1 = dpp.lp1, lp2 = dpp.lp2, s0 = dpp.s;
+    perf_dub_dly(&fb, &dmix);                           /* (PERFORM DUB's, perform.c) */
     for (i = 0; i < n; i += 2u, w++) {
         int32_t a = dly_buf[(w - e) & DLY_HM], b = dly_buf[(w - e + 1u) & DLY_HM], h1 = (b - a) >> 1;
         int32_t s1, l0, l1, r0, r1;
@@ -691,6 +692,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     int32_t dmix = song.g[G_DMIX] * 258;
     int32_t cdepth = song.g[G_CDEPTH] * 6, rt;
     uint32_t cinc = LFO_INC[song.g[G_CRATE] & 127] / CTL;
+    perf_dub_dly(&fb, &dmix);                           /* (PERFORM DUB's, perform.c) */
     dpp.side = 0;
     if (song.g[G_DMODE] | dpp.mode | dpp.clr)
         dly_alt(cho_in, dly_in, wet, n);                /* PING-PONG, a mode change's clearing (the chorus too) */

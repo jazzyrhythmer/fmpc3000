@@ -538,7 +538,7 @@ static void test_avail(void)
     check("40 BPM: REPEAT 1/8 and REVERSE unavailable (longer than the 743 ms loop), 1/16 available",
           !((perf_avail() >> PF_R8) & 1u) && !((perf_avail() >> PF_REV) & 1u) && ((perf_avail() >> PF_R16) & 1u));
     pf_fresh(41);
-    check("41 BPM: every effect available", (perf_avail() & 1023u) == 1023u);
+    check("41 BPM: every effect available", (perf_avail() & (PF_BIT(PF_T1) - 1u)) == PF_BIT(PF_T1) - 1u);
     pf_fresh(41);
     sig_noise();
     hold(PF_R8);
@@ -573,27 +573,198 @@ static void test_freeze(void)
     check("FREEZE: keeps sounding what it caught after the input stopped", rms(Y, 20000u, 40000u) > 1000.0);
 }
 
-static void test_oct(void)
+/* Plan 2 Task 4 (Skiff's PERFORM FX): VINYL GATE DUB FLANGER PHASER (black keys), THROW REVERB / DELAY (B4 C5) */
+static const uint8_t NEW_FX[7] = {PF_VIN, PF_GATE, PF_DUB, PF_FLG, PF_PHS, PF_TRV, PF_TDL};
+static const char *const NEW_NAME[7] = {"VINYL", "GATE", "DUB", "FLANGER", "PHASER", "THROW REVERB", "THROW DELAY"};
+static void kit_sends(void)                          /* the kit, its delay and reverb sends at 40 */
 {
-    static const uint32_t E[2] = {PF_OUP, PF_ODN};
-    uint32_t j, i, cx, cs;
-    for (j = 0; j < 2u; j++) {
+    uint32_t i;
+    kit();
+    for (i = 0; i < 3u; i++)
+        trk[i].p[P_DLY] = trk[i].p[P_REV] = 40;
+}
+static void test_new_keys(void)
+{
+    uint32_t j, i, b, n = 2u * 4u * 22050u / CTL * CTL;   /* two bars at 120 BPM */
+    char what[96];
+    for (j = 0; j < 7u; j++) {                       /* the whole mix: the kit with its sends, the key held from beat 3 */
+        int32_t pk = 0, dpk = 0;
+        uint32_t diff = 0;
         pf_fresh(120);
-        sig_sine(441.0, 8000.0);
-        hold(E[j]);
-        fx_run(0, NS);
-        for (i = 0; i < NS; i++) {                   /* the shifted copy: out - 0.5625 the live mix */
-            int32_t h = X[i] >> 1;
-            Y[i] -= h + (h >> 3);
+        kit_sends();
+        transport_req = 1;
+        render_mix(ML, MR, n);
+        pf_fresh(120);
+        kit_sends();
+        transport_req = 1;
+        for (b = 0; b < n; b += CTL) {
+            if (b == n / 4u / CTL * CTL)
+                hold(NEW_FX[j]);
+            render_mix(NL + b, NR + b, CTL);
         }
-        cx = crossings(X, 8192u, 8192u + 44100u);
-        cs = crossings(Y, 8192u, 8192u + 44100u);
-        printf("      %s: crossings %u (input %u)\n", j ? "OCT DN" : "OCT UP", cs, cx);
-        check(j ? "OCT DN: the shifted copy an octave down (half the crossings, +-15 %)" :
-                  "OCT UP: the shifted copy an octave up (twice the crossings, +-15 %)",
-              j ? cs * 100u >= cx * 50u * 85u / 100u && cs * 100u <= cx * 50u * 115u / 100u :
-                  cs * 100u >= cx * 200u * 85u / 100u && cs * 100u <= cx * 200u * 115u / 100u);
+        let_go(NEW_FX[j]);
+        for (i = 0; i < n; i++) {
+            diff += NL[i] != ML[i] || NR[i] != MR[i];
+            pk = abs(NL[i]) > pk ? abs(NL[i]) : pk;
+            dpk = abs(ML[i]) > dpk ? abs(ML[i]) : dpk;
+        }
+        printf("      %s: %u samples differ from dry, peak %d (dry %d)\n", NEW_NAME[j], diff, (int)pk, (int)dpk);
+        snprintf(what, sizeof what, "%s held in the mix: a render different from dry, bounded", NEW_NAME[j]);
+        check(what, diff > n / 8u && pk <= 32767 && pk > dpk / 8);
     }
+    for (j = 0; j < 7u; j++) {                       /* the master path alone (perf_block), a loud noise: bounded */
+        int32_t pk = 0;
+        uint32_t diff = 0;
+        if (NEW_FX[j] == PF_DUB || NEW_FX[j] == PF_TRV || NEW_FX[j] == PF_TDL)
+            continue;                                /* (the send effects: perf_pre, test_throw_keys, test_dub) */
+        pf_fresh(120);
+        sig_noise();
+        for (i = 0; i < NS; i++)
+            X[i] *= 12;                              /* +-98304: past full scale (the master's headroom) */
+        hold(NEW_FX[j]);
+        fx_run(0, NS);
+        for (i = 0; i < NS; i++) {
+            diff += Y[i] != X[i];
+            pk = abs(Y[i]) > pk ? abs(Y[i]) : pk;
+        }
+        printf("      %s alone on a loud noise: peak %d (input 98304)\n", NEW_NAME[j], (int)pk);
+        snprintf(what, sizeof what, "%s on the master: different from dry, bounded (within 2 x the input)", NEW_NAME[j]);
+        check(what, diff > NS / 2u && pk <= 2 * 98304);
+    }
+}
+
+/* the largest step from one sample to the next in [from, to) */
+static int32_t max_step(const int32_t *a, uint32_t from, uint32_t to)
+{
+    int32_t m = 0;
+    uint32_t i;
+    for (i = from; i < to; i++)
+        m = abs(a[i] - a[i - 1u]) > m ? abs(a[i] - a[i - 1u]) : m;
+    return m;
+}
+/* VINYL, FLANGER and PHASER are buffer effects: the last pressed plays. Review Focus 4: a switch (a press, a release)
+ * steps in its first 64 samples no more than the effects step by themselves (drum_test's GHOST switch pattern) */
+static void test_mdl_switch(void)
+{
+    static const uint8_t A[3] = {PF_VIN, PF_FLG, PF_PHS}, B[3] = {PF_FLG, PF_PHS, PF_VIN};
+    uint32_t c, i, s1 = 22016u, s2 = 44032u, s3 = 66048u;
+    char what[96];
+    for (c = 0; c < 3u; c++) {
+        int32_t dref, d1, d2, d3;
+        pf_fresh(120);
+        sig_sine(220.0, 8000.0);
+        hold(A[c]);
+        fx_run(0, s1);
+        dref = max_step(Y, 2048u, s1);
+        hold(B[c]);                                  /* the second pressed: it plays */
+        fx_run(s1, s2);
+        snprintf(what, sizeof what, "%s held after %s: %s plays", NEW_NAME[B[c] == PF_VIN ? 0 : B[c] == PF_FLG ? 3 : 4],
+                 NEW_NAME[A[c] == PF_VIN ? 0 : A[c] == PF_FLG ? 3 : 4], NEW_NAME[B[c] == PF_VIN ? 0 : B[c] == PF_FLG ? 3 : 4]);
+        check(what, pf.src == B[c]);
+        i = (uint32_t)max_step(Y, s1 + 1024u, s2);
+        dref = (int32_t)i > dref ? (int32_t)i : dref;
+        d1 = max_step(Y, s1, s1 + 64u);
+        let_go(B[c]);                                /* let go: the one held before again */
+        fx_run(s2, s3);
+        check("the second let go: the first plays again", pf.src == A[c]);
+        d2 = max_step(Y, s2, s2 + 64u);
+        let_go(A[c]);
+        fx_run(s3, NS);
+        d3 = max_step(Y, s3, s3 + 64u);
+        printf("      switch %u: steady step %d; the first 64 samples after the press %d, the release %d, the last "
+               "let go %d\n", c, (int)dref, (int)d1, (int)d2, (int)d3);
+        check("switching buffer effects: no click (the first 64 samples step at most 2 x steady + 64)",
+              d1 <= 2 * dref + 64 && d2 <= 2 * dref + 64 && d3 <= 2 * dref + 64);
+    }
+    pf_fresh(120);                                   /* silence in: VINYL crackles, FLANGER is silent */
+    memset(X, 0, sizeof X);
+    hold(PF_VIN);
+    fx_run(0, s1);
+    check("VINYL on silence: its crackle", max_step(Y, 1u, s1) > 0);
+    hold(PF_FLG);
+    fx_run(s1, s2);
+    for (c = 1, i = s1 + 1024u; i < s2; i++)
+        c &= Y[i] == 0;
+    check("VINYL then FLANGER held: only FLANGER heard (no crackle once VINYL faded out)", c && pf.src == PF_FLG);
+    let_go(PF_FLG);
+    fx_run(s2, s3);
+    check("FLANGER let go: VINYL again (its crackle)", pf.src == PF_VIN && max_step(Y, s2 + 1024u, s3) > 0);
+}
+
+/* GATE: the mix shut in the second half of each 1/16 (DEPTH 100 %: silent) */
+static void test_gate(void)
+{
+    uint32_t q;
+    pf_fresh(120);
+    sig_sine(441.0, 8000.0);
+    hold(PF_GATE);
+    fx_run(0, NS);
+    q = beat_samples() / 4u;
+    check("GATE: open in a 1/16's first half, shut in its second",
+          rms(Y, 4u * q + 256u, 4u * q + q / 2u - 256u) > 4000.0 && rms(Y, 4u * q + q / 2u + 256u, 5u * q - 256u) < 8.0);
+}
+
+/* THROW REVERB (B4) / THROW DELAY (C5): the dry mix into the reverb's / delay's send while held, gliding back */
+static void send_block(int32_t *ml, int32_t *mr, int32_t *sd, int32_t *sr)
+{
+    uint32_t i;
+    for (i = 0; i < CTL; i++) {
+        ml[i] = mr[i] = 10000;
+        sd[i] = sr[i] = 0;
+    }
+    if (perf_begin(CTL))
+        perf_pre(ml, mr, sd, sr, CTL);
+}
+static void test_throw_keys(void)
+{
+    static int32_t ml[CTL], mr[CTL], sd[CTL], sr[CTL];
+    uint32_t k, j, back;
+    for (j = 0; j < 2u; j++) {
+        uint32_t e = j ? PF_TDL : PF_TRV;
+        int32_t *on = j ? sd : sr, *off = j ? sr : sd;
+        pf_fresh(120);
+        hold(e);
+        for (k = 0; k < 8u; k++)                     /* 256 samples: the share ramped up */
+            send_block(ml, mr, sd, sr);
+        check(j ? "THROW DELAY held: the dry mix into the delay's send, not the reverb's" :
+                  "THROW REVERB held: the dry mix into the reverb's send, not the delay's",
+              on[CTL - 1] > 9900 && !off[CTL - 1]);
+        let_go(e);
+        for (back = 0, k = 1; k <= 16u && !back; k++) {
+            send_block(ml, mr, sd, sr);
+            if (!on[CTL - 1])
+                back = k;
+        }
+        printf("      %s let go: the send back to 0 in %u blocks\n", j ? "THROW DELAY" : "THROW REVERB", back);
+        check("let go: the send glides back to 0 within SL_RAMP / CTL + 1 blocks", back && back <= SL_RAMP / CTL + 1u &&
+              on[0] > 0);
+        for (k = 0; k < 4u; k++)
+            fx_run(0, CTL);
+        check("then the layer idle again", !pf.busy);
+    }
+}
+
+/* DUB (A#4): the dry mix into the delay, its feedback and return up while held (fx.c fx_buses: perf_dub_dly) */
+static void test_dub(void)
+{
+    static int32_t ml[CTL], mr[CTL], sd[CTL], sr[CTL];
+    int32_t fb = 0, mix = 0;
+    uint32_t k;
+    pf_fresh(120);
+    hold(PF_DUB);
+    for (k = 0; k < 400u; k++)                       /* 0.3 s */
+        send_block(ml, mr, sd, sr);
+    perf_dub_dly(&fb, &mix);
+    check("DUB held: the dry mix into the delay, its feedback and return raised", sd[CTL - 1] > 9900 && !sr[CTL - 1] &&
+          fb > 25000 && mix > 0);
+    let_go(PF_DUB);
+    for (k = 0; k < 2000u && pf.busy; k++) {         /* (as mix_block: perf_pre, then perf_block) */
+        send_block(ml, mr, sd, sr);
+        perf_block(ml, mr, CTL);
+    }
+    fb = mix = 0;
+    perf_dub_dly(&fb, &mix);
+    check("DUB let go: the feedback back to the song's, then idle", !fb && !mix && !pf.busy);
 }
 
 static void test_filters(void)
@@ -807,19 +978,19 @@ static void test_sixteenth_clock(void)
 
 static void test_key_map(void)
 {
-    static const uint8_t BLACK[10] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22};
-    static const uint8_t WANT[10] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_TAPE, PF_LPF, PF_HPF, PF_FRZ, PF_OUP, PF_ODN};
+    static const uint8_t BLACK[11] = {1, 3, 5, 8, 10, 13, 15, 17, 20, 22, 25};
+    static const uint8_t WANT[11] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_TAPE, PF_VIN, PF_GATE, PF_DUB, PF_FLG, PF_PHS,
+                                     PF_FRZ};
     static const uint8_t WHITE[8] = {0, 2, 4, 6, 7, 9, 11, 12};
     uint32_t i, ok = 1;
-    for (i = 0; i < 10u; i++)
+    for (i = 0; i < 11u; i++)
         ok &= perf_key(BLACK[i]) == WANT[i];
-    check("keys: the black keys F#3 .. D#5 play REPEAT 1/8 1/16 1/32 REVERSE TAPE LPF HPF FREEZE OCT UP OCT DN", ok);
+    check("keys: the black keys F#3 .. F#5 play REPEAT 1/8 1/16 1/32 REVERSE TAPE VINYL GATE DUB FLANGER PHASER FREEZE", ok);
     for (ok = 1, i = 0; i < 8u; i++)
         ok &= perf_key(WHITE[i]) == PF_T1 + i && WHITE[i] == KEY_TRK_KEY[i];
     check("keys: the white track keys F3 .. F4 repeat tracks 1..8", ok);
-    check("keys: F#5 and the white keys G4 .. C5 do nothing",
-          perf_key(25) == PF_N && perf_key(14) == PF_N && perf_key(16) == PF_N && perf_key(18) == PF_N &&
-          perf_key(19) == PF_N);
+    check("keys: the white keys G4 A4 B4 C5: LPF, HPF, THROW REVERB, THROW DELAY",
+          perf_key(14) == PF_LPF && perf_key(16) == PF_HPF && perf_key(18) == PF_TRV && perf_key(19) == PF_TDL);
     for (ok = 1, i = 0; i < 4u; i++)
         ok &= perf_key(STEP_KEY[12u + i]) == PF_N && perf_rate_key(STEP_KEY[12u + i]) == i;
     check("keys: D5 E5 F5 G5 (the last four white keys) the rates 1/4 1/8 1/16 1/32, no effect",
@@ -920,7 +1091,11 @@ int main(void)
     test_avail();
     test_tape();
     test_freeze();
-    test_oct();
+    test_new_keys();
+    test_mdl_switch();
+    test_gate();
+    test_throw_keys();
+    test_dub();
     test_filters();
     test_crush();
     test_throw();

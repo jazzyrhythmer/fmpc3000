@@ -80,9 +80,9 @@ static const act_t FX[] = {                               /* FILTER's CUT swept,
     {4.4f, 'K', 1, 0, 0}, {5.1f, 'u', 1, 0, 0},           /* REPEAT 1/8 */
     {5.3f, 'K', 8, 0, 0}, {6.0f, 'u', 8, 0, 0},           /* REVERSE */
     {6.2f, 'K', 10, 0, 0}, {6.9f, 'u', 10, 0, 0},         /* TAPE STOP */
-    {7.1f, 'K', 13, 0, 0}, {7.2f, 's', EN_K1, -6, 10}, {8.0f, 'u', 13, 0, 0},   /* LPF, its FILTER macro */
-    {8.2f, 'K', 17, 0, 0}, {8.9f, 'u', 17, 0, 0},         /* FREEZE */
-    {9.1f, 'K', 20, 0, 0}, {9.8f, 'u', 20, 0, 0},         /* OCT UP */
+    {7.1f, 'K', 13, 0, 0}, {7.2f, 's', EN_K1, -6, 10}, {8.0f, 'u', 13, 0, 0},   /* VINYL, the FILTER macro */
+    {8.2f, 'K', 25, 0, 0}, {8.9f, 'u', 25, 0, 0},         /* FREEZE */
+    {9.1f, 'K', 20, 0, 0}, {9.8f, 'u', 20, 0, 0},         /* FLANGER */
     {10.0f, 'U', B_FX, 0, 0},
 };
 #define CLIP(name, s, a) {name, s, a, sizeof a / sizeof a[0]}

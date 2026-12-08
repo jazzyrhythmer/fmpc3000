@@ -945,6 +945,44 @@ static void test_act_learn(void)
     check("(let go: nothing held)", !perf_held);
 }
 
+/* Plan 2 Task 4: a new PERFORM key learned and played back: FX + F#4 (VINYL, a black key) and FX + B4 (THROW REVERB,
+ * a white key) picked while learning, bound to a CC and a note, held by them as by their keys; saved and loaded */
+#define KEY_FS4 13u
+#define KEY_B4 18u
+static void test_act_learn_new(void)
+{
+    char ln[32];
+    fresh();
+    learn_toggle();
+    fx_key(KEY_FS4);
+    ml_line(ln);
+    check("FX held + F#4 while learning: FX VINYL picked, not played", ui.ml.act == ML_A_FX + PF_VIN && !perf_held &&
+          same(ln, "FX VINYL: SEND CC/NOTE"));
+    send_cc(26, 127);
+    check("CC26 -> FX VINYL", ml_src_of(0, ML_A_FX + PF_VIN) == 27u && same(ui.msg, "CC26 -> FX VINYL") && !perf_held);
+    send_cc(26, 0);
+    fx_key(KEY_B4);
+    check("FX held + B4: FX T.RVB (THROW REVERB) picked", ui.ml.act == ML_A_FX + PF_TRV && !perf_held);
+    send_note(43, 100);
+    check("NOTE43 -> FX T.RVB", ml_src_of(0, ML_A_FX + PF_TRV) == SRC_NOTE(43u) && same(ui.msg, "NOTE43 -> FX T.RVB"));
+    usb_noff(0, 43);
+    frames(1);
+    learn_toggle();
+    frames(1);
+    power_cycle();                                   /* (saved with the learned map, loaded again) */
+    send_cc(26, 127);
+    check("after a power cycle, CC26 >= 64: VINYL held (as its key)", perf_held == PF_BIT(PF_VIN));
+    frames(4);
+    check(".. and playing (the buffer effect picked)", pf.src == PF_VIN);
+    send_cc(26, 0);
+    check("CC26 < 64: let go", !perf_held);
+    send_note(43, 100);
+    check("NOTE43: THROW REVERB held", perf_held == PF_BIT(PF_TRV));
+    usb_noff(0, 43);
+    frames(2);
+    check("its note off: let go", !perf_held);
+}
+
 /* bindings made directly: NOTE36 PLAY, CC20 REC, CC21 NEXT, NOTE40 PREV, CC22 R1/16, NOTE41 T3's REPEAT STEP, CC23 FILTER,
  * CC24 THROW, CC25 PLAY (a second test) */
 static void act_map(void)
@@ -1030,7 +1068,7 @@ static void test_act_trigger(void)
     a = hit_age(&trk[2]);
     send_note(41, 100);
     check("NOTE41: T3 repeats its step while held (the id once T3's mute)", perf_held == PF_BIT(PF_T1 + 2u) &&
-          ML_A_FX + PF_T1 + 2u == 0x9Cu && hit_age(&trk[2]) != a);
+          ML_A_FX + PF_T1 + 2u == 0xA1u && hit_age(&trk[2]) != a);
     usb_noff(0, 41);
     frames(2);
     check("its note off: open again", !perf_held);
@@ -1331,6 +1369,7 @@ int main(void)
     test_inputs();
     test_storage();
     test_act_learn();
+    test_act_learn_new();
     test_act_trigger();
     test_act_render();
     test_act_stuck();

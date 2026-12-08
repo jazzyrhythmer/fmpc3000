@@ -3,11 +3,13 @@
  * Drum machine fork: 2026 DEADACTIVE (8 tracks, the drum firmware's key map and 1/16, no GLO layer) */
 /* PERFORM: the effects of the FX hold layer, on the master. A key pressed while FX is held belongs to the
  * layer (seq.c keyboard_block): it plays no note, sends no MIDI, records nothing, and holds its effect until
- * it is let go (ui_input.c fx_layer opens the layer, ui_draw.c shows the map). The keys (user, 2026-10-07):
- *   the black keys from F#3: REPEAT 1/8 1/16 1/32, REVERSE, TAPE STOP, LPF, HPF, FREEZE, OCT UP, OCT DN (F#5: none);
+ * it is let go (ui_input.c fx_layer opens the layer, ui_draw.c shows the map). The keys (user, 2026-10-07; FMPC-1
+ * Plan 2 Task 4, 2026-12-08: Skiff's effects, OCT UP / DN gone):
+ *   the black keys from F#3: REPEAT 1/8 1/16 1/32, REVERSE, TAPE STOP, VINYL, GATE, DUB, FLANGER, PHASER, FREEZE (F#5);
  *   the white keys F3 .. F4 (the track keys): REPEAT STEP of tracks 1..8 while held (user, 2026-11-01: they muted
- *   before; MIDI LEARN's ids kept, PF_T1 + k); the white keys D5 E5 F5 G5 (the last four): its rate 1/4 1/8 1/16 1/32,
- *   a tap selects (perf_rate, not saved: 1/16 at power-on); G4 .. C5: none.
+ *   before); G4 LPF, A4 HPF (the sweeps), B4 THROW REVERB, C5 THROW DELAY; the white keys D5 E5 F5 G5 (the last
+ *   four): REPEAT STEP's rate 1/4 1/8 1/16 1/32, a tap selects (perf_rate, not saved: 1/16 at power-on). (The ids
+ *   grew: MIDI LEARN's maps were reset by Plan 1, midi_learn.c pins the new ones.)
  * REPEAT STEP (seq.c rep_*): sequencer retriggers, no audio buffer. While a track key is held its track plays the step
  * under its playhead at the press again and again (its note, 127 with its accent else 96; no PROB, no RATCH; a step
  * off, a TIE or a track following Grids: the track's last note at 96), its own steps (and Grids' hits) paused, its
@@ -17,29 +19,29 @@
  * tempo, the first at once. A rate change applies from the next grid point. Several tracks at once.
  * REPEAT and REVERSE start with the Grids clock's next 1/16 (seq.c seq_16th: the block its hits sound from; at once
  * while stopped); the others at once; all end when let go, with a 2.9 ms ramp. Effects of different kinds stack;
- * of the buffer ones (REPEAT, REVERSE, TAPE STOP, FREEZE, OCT UP, OCT DN) the last pressed plays, and letting it
- * go returns to the one held before.
- * OCT UP / OCT DN: a harmonizer, the mix an octave up / down beside itself (after the author's earlier
- * fxHarmonizer, the classic rotating-delay shifter): two read taps of a delay sweep 128 .. 2176 samples, half a
- * sweep apart, at the speed that makes the pitch 2x / 0.5x; a raised-cosine cross-fade (the sine table) hides each
- * tap's jump back; reads between samples, linear. Left and right apart, at 44.1 kHz in the loop's frames (4096 of
- * them). Out: 0.56 the live mix + 0.7 the shifted one. While it plays, DEPTH (KNOB 4) is its SHIMMER instead of
- * the level: the shifted sound fed back into its own delay (0 .. 0.82, through the soft clip).
+ * of the buffer ones (REPEAT, REVERSE, TAPE STOP, FREEZE, VINYL, FLANGER, PHASER) the last pressed plays, and letting
+ * it go returns to the one held before.
+ * (Skiff phase 9, ported) GATE: the mix chopped on the 1/16s (perf_gate). DUB: the dry mix into the delay, its
+ * feedback up (perf_dub). FLANGER, VINYL: the mix through a short delay that moves, in the buffer (perf_mdl).
+ * PHASER: Skiff's four first-order allpasses (its chorus bus's PHASER) on the master, swept by a sine over two bars.
+ * THROW REVERB / DELAY: the dry mix into the reverb's / delay's send while held (as KNOB 3 THROW at 100, one bus).
  * The buffer: the SLICER's recordings (sl_buf, 8 x 4096 int16 = 64 KB) borrowed as one stereo loop of 16384
  * frames at 22.05 kHz (743 ms). While borrowed, STUT tracks play live; their recordings are dropped afterwards. A
  * REPEAT 1/8 or REVERSE longer than the loop at the tempo (40 BPM) does nothing (the map shows it dimmed).
  * KNOB 1..4 with FX: the macros FILTER (the LPF / HPF), CRUSH, THROW (the dry mix into the delay and reverb
- * sends), DEPTH (the buffer effects' level; OCT UP / DN: the shimmer). They stay on after the PERFORM screen closes,
+ * sends), DEPTH (the buffer effects' level; GATE: how far it shuts). They stay on after the PERFORM screen closes,
  * until turned back to 0 on it (ui_input.c fx_layer); perf_kill (the menu, a dialog) stops only the buffer effects.
- * Chain: [REPEAT / REVERSE / TAPE / FREEZE / OCT] -> LPF -> HPF -> CRUSH, after the master level and before
- * master_out (the limiter); THROW acts before the buses (fx.c mix_block).
+ * Chain: [REPEAT / REVERSE / TAPE / FREEZE / VINYL / FLANGER / PHASER] -> LPF -> HPF -> CRUSH -> GATE, after the
+ * master level and before master_out (the limiter); THROW, DUB and the throws act before the buses (fx.c mix_block).
  * Idle (no key, no knob, no ramp left) every stage is skipped: the output is bit-identical. */
-enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_OUP, PF_ODN, PF_T1, PF_N = PF_T1 + NTRK };
+enum { PF_R8, PF_R16, PF_R32, PF_REV, PF_LPF, PF_HPF, PF_TAPE, PF_FRZ, PF_VIN, PF_GATE, PF_DUB, PF_FLG, PF_PHS, PF_TRV,
+       PF_TDL, PF_T1, PF_N = PF_T1 + NTRK };
 #define PF_BIT(e) (1u << (e))
 #define PF_REPEAT 0x7u                                         /* the three REPEAT rates */
 #define PF_Q (PF_REPEAT | PF_BIT(PF_REV))                      /* start on the 1/16 */
-#define PF_HARM (PF_BIT(PF_OUP) | PF_BIT(PF_ODN))
-#define PF_BUF (PF_REPEAT | PF_BIT(PF_REV) | PF_BIT(PF_TAPE) | PF_BIT(PF_FRZ) | PF_HARM)
+#define PF_BUF (PF_REPEAT | PF_BIT(PF_REV) | PF_BIT(PF_TAPE) | PF_BIT(PF_FRZ) | PF_BIT(PF_VIN) | PF_BIT(PF_FLG) | \
+                PF_BIT(PF_PHS))
+#define PF_SEND (PF_BIT(PF_DUB) | PF_BIT(PF_TRV) | PF_BIT(PF_TDL))   /* into the sends (perf_pre) */
 #define PF_TRK (((1u << NTRK) - 1u) << PF_T1)            /* REPEAT STEP's tracks (seq.c rep_keys) */
 enum { PR_4, PR_8, PR_16, PR_32, PR_N };                 /* REPEAT STEP's rates (D5 E5 F5 G5) */
 #define PB_FRAMES (NTRK * SL_LEN / 2u)        /* stereo frames in sl_buf: 16384, 743 ms at 22.05 kHz */
@@ -47,12 +49,13 @@ enum { PR_4, PR_8, PR_16, PR_32, PR_N };                 /* REPEAT STEP's rates 
 #define PB_TAPE 32000u                        /* TAPE STOP takes 1 beat, at most this (it lags a quarter of it) */
 #define PB_FREC 4096u                         /* FREEZE: frames it records (186 ms) */
 #define PB_GRAIN 2048u                        /* .. its two overlapping grains, samples (46 ms) */
-#define HB_MASK 4095u                         /* OCT UP / DN: the delay's frames (of the loop's 8192) */
-#define HB_BASE 128u                          /* .. the taps' shortest delay, samples; the sweep: 2048 */
-#define HB_FB 269                             /* .. KNOB 4 (0 .. 100) -> the shimmer, Q15: 0 .. 0.82 */
+#define HB_MASK 4095u                         /* FLANGER, VINYL: the delay's frames (pb_dtap) */
+#define MD_FB 18000                           /* FLANGE: its feedback, Q15 (0.55) */
+#define DUB_FB 30800                          /* DUB: the delay's feedback while held, Q15 (0.94; FEEDBACK's most: 0.84) */
+#define PH_FB 16384                           /* PHASER: its feedback, Q15 (0.5) */
 #define PF_TOP (63 << 8)                      /* filter cutoff index, Q8 (PF_SVF): the LPF's open end */
 #define PF_LOW (14 << 8)                      /* .. the LPF sweep's end, the HPF sweep's (and K1's) top */
-enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_HARM };
+enum { BM_NONE, BM_LOOP, BM_TAPE, BM_FRZ, BM_FLG, BM_VIN, BM_PHS };
 
 static volatile uint32_t perf_mask;   /* main: the FX button's bit while its layer may own keys, 0 = none */
 #define PERF_PAGE 0x80000000u                 /* perf_mask: the PERFORM page is open (MENU PERFORM PAGE): keys are
@@ -96,8 +99,7 @@ static struct {
     uint32_t xrp, xlen, xn;            /* the loop it switched from, faded over xn samples */
     uint32_t tv, dv, tpos;             /* TAPE: speed Q16, its step, read position Q16 frames */
     uint32_t gp[2], gs[2];             /* FREEZE: grain positions (samples), starts (frames) */
-    uint32_t hph, hinc;                /* OCT UP / DN: tap A's place in the sweep (Q32), its step a sample */
-    int32_t hfb;                       /* .. the shimmer now, Q15 (glides to KNOB 4's a block at a time) */
+    uint32_t hph, hinc;                /* FLANGER, VINYL, PHASER: the sweep's place (Q32), its step a sample */
     int32_t w, tw, hl, hr;             /* the buffer's share and its target, Q15; the first of a pair */
     /* the filters, CRUSH, THROW */
     int32_t lc, hc, la, ha;            /* cutoffs (Q8 index) and shares (Q15) of LPF and HPF */
@@ -107,6 +109,12 @@ static struct {
     int32_t cw, cc, chl, chr;          /* CRUSH share, amount, held sample */
     uint32_t cn;
     int32_t td;                        /* THROW: the share of the dry mix sent, Q15 */
+    uint32_t gph, gp0;                 /* GATE: samples since the 1/16 began (the Grids clock's), this block's first */
+    int32_t gc;                        /* .. how far it shuts now, Q15 (0 = open) */
+    int32_t dd, dfb, trv, tdl;         /* DUB: the share sent, the delay's feedback (0: the song's); THROW REVERB, DELAY */
+    int32_t vl[2], ck;                 /* VINYL: the low-pass, the crackle's pop */
+    uint32_t seed;                     /* .. its random */
+    int32_t ps[2][4], py[2], pa;       /* PHASER: the allpasses' states, the fed back, the coefficient (Q15) */
 } pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP};
 
 /* the loop length of a REPEAT / REVERSE (1/8) at the tempo, 44.1 kHz samples; 0 = not one */
@@ -137,9 +145,12 @@ static void perf_press(uint32_t e, int down)
     perf_held = perf_kh | perf_mh;
 }
 
-/* the layer's keys (user, 2026-10-07): the black keys from F#3 the effects in this order, the white keys F3 .. F4
- * (seq.c KEY_TRK_KEY) REPEAT STEP of tracks 1..8 (2026-11-01), D5 .. G5 its rates; the rest none. Key 0 = F3 */
-static const uint8_t PF_BLACK[10] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_TAPE, PF_LPF, PF_HPF, PF_FRZ, PF_OUP, PF_ODN};
+/* the layer's keys (user, 2026-10-07; Plan 2 Task 4): the black keys from F#3 the effects in this order, the white
+ * keys F3 .. F4 (seq.c KEY_TRK_KEY) REPEAT STEP of tracks 1..8 (2026-11-01), G4 .. C5 PF_WHITE, D5 .. G5 the rates.
+ * Key 0 = F3 */
+static const uint8_t PF_BLACK[11] = {PF_R8, PF_R16, PF_R32, PF_REV, PF_TAPE, PF_VIN, PF_GATE, PF_DUB, PF_FLG, PF_PHS,
+                                     PF_FRZ};
+static const uint8_t PF_WHITE[4] = {PF_LPF, PF_HPF, PF_TRV, PF_TDL};
 static int key_black(uint32_t k) { return (int)((0x54Au >> ((k + 5u) % 12u)) & 1u); }
 static uint32_t key_place(uint32_t k)                 /* k's place among the keys of its colour, from F3 */
 {
@@ -151,7 +162,7 @@ static uint32_t key_place(uint32_t k)                 /* k's place among the key
 static uint32_t perf_key(uint32_t k)                  /* the effect of key k in the layer, PF_N none */
 {
     uint32_t p = key_place(k);
-    return key_black(k) ? (p < 10u ? PF_BLACK[p] : PF_N) : p < NTRK ? PF_T1 + p : PF_N;
+    return key_black(k) ? (p < 11u ? PF_BLACK[p] : PF_N) : p < NTRK ? PF_T1 + p : p < NTRK + 4u ? PF_WHITE[p - NTRK] : PF_N;
 }
 /* REPEAT STEP's rate of key k in the layer: the last four white keys D5 E5 F5 G5 (seq.c STEP_KEY 12..15) 1/4 1/8 1/16
  * 1/32 (PR_*), PR_N none */
@@ -189,6 +200,9 @@ static uint32_t perf_pick(uint32_t a)
     return best;
 }
 
+/* PHASER's coefficient at the sweep's place (Skiff fx.c cho_mode, DEPTH at its most): a = -0.95 .. -0.06, Q15 */
+static int32_t phs_a(void) { return -31130 + mulq15((osc_sine(pf.hph) + 32768) >> 1, 29035); }
+
 static void perf_buf_start(uint32_t e)
 {
     if (!sl_lent) {
@@ -208,12 +222,19 @@ static void perf_buf_start(uint32_t e)
         pf.tv = 65536;
         pf.dv = 65536u / t + 1u;
         pf.tpos = 0;
-    } else if (e == PF_OUP || e == PF_ODN) {    /* (wr: the frame written next, len: frames written) */
-        pf.mode = BM_HARM;
+    } else if (e == PF_FLG || e == PF_VIN) {      /* (wr: the frame written next, len: frames written) */
+        pf.mode = e == PF_FLG ? BM_FLG : BM_VIN;
         pf.len = 0;
         pf.hph = 0;
-        pf.hinc = e == PF_OUP ? 0u - (1u << 21) : 1u << 20;   /* the delay: -1 / +0.5 sample a sample */
-        pf.hfb = 0;
+        pf.hinc = e == PF_FLG ? 0xFFFFFFFFu / (8u * beat_samples()) : 54052u;   /* a bar each way; 0.555 Hz */
+        pf.vl[0] = pf.vl[1] = pf.ck = 0;
+    } else if (e == PF_PHS) {
+        pf.mode = BM_PHS;
+        pf.hph = 0;
+        pf.hinc = 0xFFFFFFFFu / (8u * beat_samples());   /* the sweep: two bars */
+        memset(pf.ps, 0, sizeof pf.ps);
+        pf.py[0] = pf.py[1] = 0;
+        pf.pa = phs_a();
     } else if (e == PF_FRZ) {
         pf.mode = BM_FRZ;
         pf.gp[0] = 0;
@@ -268,11 +289,14 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     uint32_t fx = perf_held & ~PF_TRK, held = perf_kill || !fx ? 0u : fx & perf_avail();   /* (idle: no divide) */
     uint32_t q, k, on16 = seq_16th();                 /* (read every block: it is this block's) */
     int32_t m;
-    if (!held && !pf.busy && !(perf_k[0] | perf_k[1] | perf_k[2])) {   /* idle */
+    if (!held && !pf.busy && !(perf_k[0] | perf_k[1] | perf_k[2])) {   /* idle: GATE's clock only */
+        pf.gph = on16 ? n : pf.gph + n;
         perf_act = 0;
         return 0;
     }
     pf.P = beat_samples() >> 2;
+    pf.gp0 = on16 ? 0u : pf.gph % pf.P;             /* GATE's place: the 1/16 began with this block, or runs on */
+    pf.gph = pf.gp0 + n;
     pf.act &= held;                                 /* let go: at once */
     pf.act |= held & ~PF_Q;
     pf.act0 = pf.act;
@@ -284,6 +308,8 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
         pf.act |= q;
     }
     perf_act = pf.act;
+    pf.dfb += clamp(((pf.act >> PF_DUB) & 1u ? DUB_FB : 0) - pf.dfb, -24, 120);   /* DUB's feedback: up in 0.2 s, down
+                                                                                   * in 0.9 s (the echoes ring out) */
     /* the filters: LPF from open down over a bar while its key is held, KNOB 1 left; HPF up, KNOB 1 right */
     m = perf_k[0];
     {
@@ -315,7 +341,36 @@ static __attribute__((noinline)) int perf_begin(uint32_t n)
     return 1;
 }
 
-/* before the buses: THROW (KNOB 3) adds the dry mix to the delay and reverb sends */
+/* (Skiff phase 9) DUB (A#4): the dry mix into the delay's send, whole, while held (2.9 ms in and out); meanwhile the
+ * delay's feedback up to DUB_FB, its return up to MIX's default (perf_begin; fx.c fx_buses): the echoes pile up, and
+ * ring out after it is let go. THROW REVERB (B4) / THROW DELAY (C5): the dry mix into the reverb's / delay's send,
+ * whole, while held (2.9 ms in and out) */
+static __attribute__((noinline)) void perf_dub(const int32_t *ml, const int32_t *mr, int32_t *sd, int32_t *sr,
+                                               uint32_t n)
+{
+    uint32_t i;
+    int32_t t = (pf.act >> PF_DUB) & 1u ? 32768 : 0, tr = (pf.act >> PF_TRV) & 1u ? 32768 : 0;
+    int32_t td = (pf.act >> PF_TDL) & 1u ? 32768 : 0;
+    for (i = 0; i < n; i++) {
+        int32_t x = (ml[i] + mr[i]) >> 1;
+        pf.dd += clamp(t - pf.dd, -SL_SLOPE, SL_SLOPE);
+        pf.trv += clamp(tr - pf.trv, -SL_SLOPE, SL_SLOPE);
+        pf.tdl += clamp(td - pf.tdl, -SL_SLOPE, SL_SLOPE);
+        sd[i] += mulq16(x, (uint32_t)pf.dd << 1) + mulq16(x, (uint32_t)pf.tdl << 1);
+        sr[i] += mulq16(x, (uint32_t)pf.trv << 1);
+    }
+}
+/* the delay's feedback and return (fx.c), Q15: the song's, or DUB's while they are more (its return at MIX's default:
+ * DUB is heard with the delay's MIX at 0 too) */
+static void perf_dub_dly(int32_t *fb, int32_t *mix)
+{
+    if (*fb < pf.dfb)
+        *fb = pf.dfb;
+    if (*mix < pf.dfb * 3 / 4)
+        *mix = pf.dfb * 3 / 4;
+}
+
+/* before the buses: THROW (KNOB 3) adds the dry mix to the delay and reverb sends; DUB and the throws (perf_dub) */
 static __attribute__((noinline)) void perf_pre(const int32_t *ml, const int32_t *mr, int32_t *sd, int32_t *sr,
                                                uint32_t n)
 {
@@ -329,6 +384,8 @@ static __attribute__((noinline)) void perf_pre(const int32_t *ml, const int32_t 
             sr[i] += x;
         }
     }
+    if (pf.dd | pf.trv | pf.tdl || (pf.act & PF_SEND))
+        perf_dub(ml, mr, sd, sr, n);
 }
 
 /* x towards y by w (Q15, 32768 = y) */
@@ -397,11 +454,11 @@ static inline void perf_grain(uint32_t g, int32_t *yl, int32_t *yr)
     pf.gp[g] = p + 1u < PB_GRAIN ? p + 1u : 0u;
 }
 
-/* OCT UP / DN: the tap at sweep place ph, both channels (as stored: half the level); silence before the
- * delay has that much in it */
-static inline void hb_tap(uint32_t ph, int32_t *l, int32_t *r)
+/* the buffer's delay at d (Q16 samples: FLANGER, VINYL), both channels (as stored: half the level); silence before
+ * the delay has that much in it */
+static inline void pb_dtap(uint32_t d, int32_t *l, int32_t *r)
 {
-    uint32_t d = (HB_BASE << 16) + (ph >> 5), di = d >> 16;   /* the delay, Q16: 128 .. 2176 samples */
+    uint32_t di = d >> 16;
     int32_t f = (int32_t)((d >> 1) & 0x7FFFu);
     const int16_t *p, *q;
     if (di + 1u > pf.len) {
@@ -413,35 +470,79 @@ static inline void hb_tap(uint32_t ph, int32_t *l, int32_t *r)
     *l = p[0] + (((q[0] - p[0]) * f) >> 15);
     *r = p[1] + (((q[1] - p[1]) * f) >> 15);
 }
-/* OCT UP / DN on one sample: yl / yr the harmonized mix (see the top). noinline: perf_block's loop keeps its
- * code layout (target_budget.py: a block placed out of line looks like a loop round the per-sample code) */
-static __attribute__((noinline)) void perf_harm(int32_t l, int32_t r, int32_t *yl, int32_t *yr)
+
+/* PHASER on one channel (Skiff fx.c cho_mode's, at an eighth: its states within +-65535 and |a| <= 31130 keep each
+ * product under 2^31): (a + z^-1) / (1 + a z^-1) four times, fed back; the allpassed sound, an eighth */
+static inline int32_t phs_ch(int32_t x, int32_t *s, int32_t *y)
 {
-    int32_t wa = (32768 - osc_sine(pf.hph + 0x40000000u)) >> 1, al, ar, bl, br, sl_, sr_;   /* A's share, Q15 */
-    hb_tap(pf.hph, &al, &ar);
-    hb_tap(pf.hph + 0x80000000u, &bl, &br);
-    sl_ = (al * wa + bl * (32768 - wa)) >> 15;
-    sr_ = (ar * wa + br * (32768 - wa)) >> 15;
-    l >>= 1;                                        /* (stored at half: headroom, as the loop's frames) */
-    r >>= 1;
-    {
-        int32_t xl = l, xr = r;
-        if (pf.hfb) {                               /* the shimmer: back into the delay, soft-clipped */
-            xl += softclip(mulq15(sl_, pf.hfb));
-            xr += softclip(mulq15(sr_, pf.hfb));
-        }
-        if (pf.len < (uint32_t)SL_RAMP) {           /* the recording fades in (2.9 ms): no step where it */
-            xl = (xl * (int32_t)pf.len) >> SL_RAMP_LOG2;   /* begins, for a tap to read across */
-            xr = (xr * (int32_t)pf.len) >> SL_RAMP_LOG2;
-        }
-        pb_put(pf.wr & HB_MASK, xl, xr);
+    uint32_t k;
+    x = (x >> 3) + mulq15(*y, PH_FB);
+    for (k = 0; k < 4u; k++) {                      /* w = x - a w1, y = a w + w1 */
+        int32_t w = clamp(x - mulq15(s[k], pf.pa), -65535, 65535);
+        x = mulq15(w, pf.pa) + s[k];
+        s[k] = w;
     }
+    *y = clamp(x, -16384, 16384);
+    return *y;
+}
+
+/* (Skiff phase 9) FLANGE / VINYL on one sample: the mix into the buffer at 44.1 kHz and back from a delay that
+ * moves. FLANGE: 0.3 .. 6 ms, a triangle from the press, a bar each way, fed back (MD_FB), out with the mix (a comb
+ * that sweeps: the jet). VINYL: 0.3 .. 2.6 ms on a sine at 0.555 Hz (a record's turn at 33: a wow of +-0.4 %),
+ * through a low-pass at ~4.5 kHz, with crackle (~21 pops a second, a few samples each). PHASER: the mix and its
+ * allpassed self, a half each (the notches). noinline: perf_block's loop keeps its code layout */
+static __attribute__((noinline)) void perf_mdl(int32_t l, int32_t r, int32_t *yl, int32_t *yr)
+{
+    int32_t al, ar, xl, xr, flg = pf.mode == BM_FLG;
+    uint32_t t = pf.hph < 0x80000000u ? pf.hph : ~pf.hph;   /* (FLANGE's triangle, 0 .. 2^31) */
+    if (pf.mode == BM_PHS) {
+        *yl = (l >> 1) + (phs_ch(l, pf.ps[0], &pf.py[0]) << 2);
+        *yr = (r >> 1) + (phs_ch(r, pf.ps[1], &pf.py[1]) << 2);
+        return;
+    }
+    l >>= 1;                                        /* (stored at half: headroom) */
+    r >>= 1;
+    pb_dtap(flg ? (13u << 16) + (t >> 15) * 252u : (14u << 16) + (uint32_t)(osc_sine(pf.hph) + 32768) * 100u, &al, &ar);
+    xl = flg ? l + mulq15(al, MD_FB) : l;
+    xr = flg ? r + mulq15(ar, MD_FB) : r;
+    if (pf.len < (uint32_t)SL_RAMP) {               /* the recording fades in (2.9 ms): no step where it begins, for
+                                                     * a tap to read across */
+        xl = (xl * (int32_t)pf.len) >> SL_RAMP_LOG2;
+        xr = (xr * (int32_t)pf.len) >> SL_RAMP_LOG2;
+    }
+    pb_put(pf.wr & HB_MASK, xl, xr);
     pf.wr++;
     if (pf.len <= HB_MASK)
         pf.len++;
     pf.hph += pf.hinc;
-    *yl = l + (l >> 3) + ((sl_ * 45875) >> 15);     /* 0.56 live + 0.7 shifted (x2: stored at half) */
-    *yr = r + (r >> 3) + ((sr_ * 45875) >> 15);
+    if (flg) {
+        *yl = l + al;                               /* (the mix and the delay, a half each: stored at half) */
+        *yr = r + ar;
+        return;
+    }
+    pf.vl[0] += mulq15(al - pf.vl[0], 15500);       /* VINYL: the low-pass, */
+    pf.vl[1] += mulq15(ar - pf.vl[1], 15500);
+    pf.seed = pf.seed * 1664525u + 1013904223u;     /* the crackle: a pop now and then, */
+    if (!(pf.seed >> 21))
+        pf.ck = (int32_t)(pf.seed << 11) >> 20;
+    *yl = (pf.vl[0] + pf.ck) << 1;
+    *yr = (pf.vl[1] + pf.ck) << 1;
+    pf.ck = pf.ck * 3 / 4;                          /* .. dying in a few samples */
+}
+
+/* (Skiff phase 9) GATE (G#4): the mix chopped on the Grids clock's 1/16s, open their first half, shut the second
+ * (2.9 ms edges); DEPTH (KNOB 4) how far it shuts (0: silence). After CRUSH */
+static __attribute__((noinline)) void perf_gate(int32_t *bl, int32_t *br, uint32_t n)
+{
+    uint32_t i, p = pf.gp0, h = pf.P >> 1, on = (pf.act >> PF_GATE) & 1u;
+    int32_t shut = 32768 - perf_k[3] * 327;
+    for (i = 0; i < n; i++) {
+        pf.gc += clamp((on && p >= h ? shut : 0) - pf.gc, -SL_SLOPE, SL_SLOPE);
+        bl[i] = mulq16(bl[i], (uint32_t)(32768 - pf.gc) << 1);
+        br[i] = mulq16(br[i], (uint32_t)(32768 - pf.gc) << 1);
+        if (++p >= pf.P)
+            p = 0;
+    }
 }
 
 /* the buffer effect faded out: the next one, or the buffer back. Once per effect, out of the per-sample loop
@@ -515,11 +616,12 @@ static inline void perf_buf(int32_t *pl, int32_t *pr)
             yr >>= 10;
             on = 1;
         }
-    } else if (pf.mode == BM_HARM) {
-        perf_harm(l, r, &yl, &yr);
-        on = 2;                                     /* (KNOB 4 is the shimmer: the level stays full) */
+    } else {                                        /* FLANGE, VINYL, PHASER (perf_mdl: one call here, perf_block's
+                                                     * loop keeps its layout) */
+        perf_mdl(l, r, &yl, &yr);
+        on = 1;
     }
-    pf.tw = on && pf.src != PF_N ? on == 2 ? 32768 : 32768 - perf_k[3] * 327 : 0;
+    pf.tw = on && pf.src != PF_N ? 32768 - perf_k[3] * 327 : 0;
     pf.w += clamp(pf.tw - pf.w, -SL_SLOPE, SL_SLOPE);
     if (pf.w) {
         *pl = pf_mix(l, yl, pf.w);
@@ -540,9 +642,6 @@ static inline int32_t pf_svf(int32_t x, int32_t *z, const int16_t *c, int hp)
 
 static __attribute__((noinline)) void perf_switch(uint32_t a) { perf_buf_select(perf_pick(a)); }
 
-/* the UI: OCT UP / DN is the buffer effect playing (KNOB 4 is its shimmer, the card says so) */
-static int perf_harm_on(void) { return (PF_HARM >> perf_pick(perf_act)) & 1u; }
-
 /* after the master level: the buffer effect, LPF, HPF, CRUSH on l / r (stereo, Q15) */
 static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint32_t n)
 {
@@ -555,7 +654,10 @@ static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint3
     hold = sh - 3u;
     if (pf.split)
         perf_switch(a);
-    pf.hfb += clamp(perf_k[3] * HB_FB - pf.hfb, -512, 512);   /* OCT UP / DN's shimmer glides (~40 ms) */
+    if (pf.mode == BM_PHS) {                        /* PHASER: the sweep a block at a time (Skiff's) */
+        pf.hph += pf.hinc * n;
+        pf.pa = phs_a();
+    }
     for (i = 0; i < n; i++) {
         int32_t l = bl[i], r = br[i];
         if (i == pf.split) {
@@ -599,6 +701,8 @@ static __attribute__((noinline)) void perf_block(int32_t *bl, int32_t *br, uint3
         bl[i] = l;
         br[i] = r;
     }
+    if (((pf.act >> PF_GATE) & 1u) || pf.gc)
+        perf_gate(bl, br, n);
     pf.busy = pf.act || pf.mode != BM_NONE || pf.w || pf.la || pf.ha || pf.cw || pf.td || perf_k[0] ||
-              perf_k[1] || perf_k[2];
+              perf_k[1] || perf_k[2] || pf.gc || pf.dd || pf.dfb || pf.trv || pf.tdl;
 }

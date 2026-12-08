@@ -365,8 +365,10 @@ static const struct { const char *name; uint32_t held; int8_t k[4]; } PF_DEMO[] 
     {"pf_repeat_8.wav", 1u << PF_R8, {0}}, {"pf_repeat_16.wav", 1u << PF_R16, {0}},
     {"pf_repeat_32.wav", 1u << PF_R32, {0}}, {"pf_reverse.wav", 1u << PF_REV, {0}},
     {"pf_tape_stop.wav", 1u << PF_TAPE, {0}}, {"pf_lpf.wav", 1u << PF_LPF, {0}}, {"pf_hpf.wav", 1u << PF_HPF, {0}},
-    {"pf_freeze.wav", 1u << PF_FRZ, {0}}, {"pf_oct_up.wav", 1u << PF_OUP, {0}}, {"pf_oct_dn.wav", 1u << PF_ODN, {0}},
-    {"pf_oct_up_shimmer.wav", 1u << PF_OUP, {0, 0, 0, 60}}, {"pf_repeat_step_t3.wav", 1u << (PF_T1 + 2u), {0}},
+    {"pf_freeze.wav", 1u << PF_FRZ, {0}}, {"pf_vinyl.wav", 1u << PF_VIN, {0}}, {"pf_gate.wav", 1u << PF_GATE, {0}},
+    {"pf_dub.wav", 1u << PF_DUB, {0}}, {"pf_flanger.wav", 1u << PF_FLG, {0}}, {"pf_phaser.wav", 1u << PF_PHS, {0}},
+    {"pf_throw_reverb.wav", 1u << PF_TRV, {0}}, {"pf_throw_delay.wav", 1u << PF_TDL, {0}},
+    {"pf_repeat_step_t3.wav", 1u << (PF_T1 + 2u), {0}},
     {"pf_crush.wav", 0, {0, 80, 0, 0}}, {"pf_throw.wav", 0, {0, 0, 100, 0}}, {"pf_filter_knob.wav", 0, {-70, 0, 0, 0}},
 };
 static uint32_t pf_cur;

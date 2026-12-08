@@ -1870,15 +1870,18 @@ static uint32_t graph_signature(void)
     return h;
 }
 
-/* PERFORM (perform.c), while FX is held: the black keys' effects in two rows of five (as on the keys: 1/8 1/16 1/32
- * REV TAPE, LPF HPF FRZ OCT+ OCT-), the white track keys' REPEAT STEP (T1 .. T8), its rates (the keys D5 .. G5: 1/4
- * 1/8 1/16 1/32) beside RPT; held: lit, running: inverted, unavailable at the tempo: dim, the rate selected: lit */
-static const char *const PF_NAME[PF_T1] = {"R1/8", "R1/16", "R1/32", "REV", "LPF", "HPF", "TAPE", "FRZ", "OCT+", "OCT-"};
+/* PERFORM (perform.c), while FX is held: five rows of keys in their order on the keyboard: the black keys' effects
+ * (1/8 1/16 1/32 REV TAPE, VINYL GATE DUB FLNGR PHASR), then the white keys G4 .. C5 (LPF HPF T.RVB T.DLY) with the
+ * last black key (FRZ), the white track keys' REPEAT STEP (T1 .. T8), its rates (the keys D5 .. G5: 1/4 1/8 1/16 1/32)
+ * beside RPT; held: lit, running: inverted, unavailable at the tempo: dim, the rate selected: lit */
+static const char *const PF_NAME[PF_T1] = {"R1/8", "R1/16", "R1/32", "REV", "LPF", "HPF", "TAPE", "FRZ", "VINYL",
+                                           "GATE", "DUB", "FLNGR", "PHASR", "T.RVB", "T.DLY"};
 static const char *const PR_NAME[PR_N] = {"1/4", "1/8", "1/16", "1/32"};
-#define PF_CH 27                                      /* a cell's height; the rows 29 apart */
+#define PF_CH 21                                      /* a cell's height; the rows 23 apart */
+#define PF_ROW(r) (3 + (r) * 23)
 static void perf_cell(int32_t x, int32_t y, int32_t w, const char *s, uint32_t st)   /* st: 0 off 1 held 2 run 3 dim */
 {
-    int32_t tx = x + (w - md_text_w(&MD_F3, 2, s)) / 2, ty = y + (PF_CH - 10) / 2;
+    int32_t tx = x + (w - md_text_w(&MD_F3, 2, s)) / 2, ty = y + (PF_CH - 10) / 2;   /* (5 above, 6 below) */
     if (st == 1u || st == 2u) {                      /* held / running: solid, the name in BG */
         cv_rect(x, y, w, PF_CH, C_INK);
         md_text(tx, ty, &MD_F3, 2, s, C_BG);
@@ -1903,18 +1906,18 @@ static void graph_perf(void)
         cv_oy = 0;
         cv_rect(0, 0, 1, H_GRAPH, C_INK);
         cv_rect(239, 0, 1, H_GRAPH, C_INK);
-        for (i = 0; i < 10u; i++) {
-            uint32_t e = PF_BLACK[i];
-            perf_cell(4 + (int32_t)(i % 5u) * 47, i < 5u ? 3 : 32, 44, PF_NAME[e],
+        for (i = 0; i < 15u; i++) {                  /* 10 black, the 4 white G4 .. C5, F#5 */
+            uint32_t e = i < 10u ? PF_BLACK[i] : i < 14u ? PF_WHITE[i - 10u] : PF_BLACK[10];
+            perf_cell(4 + (int32_t)(i % 5u) * 47, PF_ROW((int32_t)(i / 5u)), 44, PF_NAME[e],
                       !((ok >> e) & 1u) ? 3u : (act >> e) & 1u ? 2u : (held >> e) & 1u ? 1u : 0u);
         }
         for (i = 0; i < NTRK; i++) {
             char n[3] = {'T', (char)('1' + i), 0};
-            perf_cell(4 + (int32_t)i * 29, 61, 27, n, (held >> (PF_T1 + i)) & 1u);
+            perf_cell(4 + (int32_t)i * 29, PF_ROW(3), 27, n, (held >> (PF_T1 + i)) & 1u);
         }
-        md_text(4 + (44 - md_text_w(&MD_F3, 2, "RPT")) / 2, 90 + (PF_CH - 10) / 2, &MD_F3, 2, "RPT", C_INK);
+        md_text(4 + (44 - md_text_w(&MD_F3, 2, "RPT")) / 2, PF_ROW(4) + (PF_CH - 10) / 2, &MD_F3, 2, "RPT", C_INK);
         for (i = 0; i < PR_N; i++)
-            perf_cell(4 + (int32_t)(i + 1u) * 47, 90, 44, PR_NAME[i], i == rate);
+            perf_cell(4 + (int32_t)(i + 1u) * 47, PF_ROW(4), 44, PR_NAME[i], i == rate);
         cv_blit(0, Y_GRAPH);
     }
 }
@@ -2007,7 +2010,7 @@ static void draw_mute(void)
     md_text((int32_t)k + 12, 44, &MD_F3, 2, solo_mom ? "F# SOLO MOM" : "F# SOLO TGL", C_INK);
     cv_blit(0, 164);
 }
-/* PERFORM: KNOB 1..4 FILTER CRUSH THROW DEPTH (SHIMMER while OCT UP / DN plays) */
+/* PERFORM: KNOB 1..4 FILTER CRUSH THROW DEPTH */
 static void perf_columns(void)
 {
     char val[12];
@@ -2020,14 +2023,8 @@ static void perf_columns(void)
     fmt_int(val, perf_k[2]);
     draw_column(2, "THROW", perf_k[2] ? val : "OFF", perf_k[2] ? "%" : "", perf_k[2] ? HOT(2u) : CV_DIM,
                 perf_k[2] * 10);
-    if (perf_harm_on()) {
-        fmt_int(val, perf_k[3]);
-        draw_column(3, "SHIMR", perf_k[3] ? val : "OFF", perf_k[3] ? "%" : "", perf_k[3] ? HOT(3u) : CV_DIM,
-                    perf_k[3] * 10);
-    } else {
-        fmt_int(val, 100 - perf_k[3]);
-        draw_column(3, "DEPTH", val, "%", HOT(3u), (100 - perf_k[3]) * 10);
-    }
+    fmt_int(val, 100 - perf_k[3]);
+    draw_column(3, "DEPTH", val, "%", HOT(3u), (100 - perf_k[3]) * 10);
 }
 
 /* MOTION: the selected track's LEN steps, 16 a row; a step holding events lit (grey with PLAY OFF), the

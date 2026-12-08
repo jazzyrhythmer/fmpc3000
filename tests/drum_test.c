@@ -595,6 +595,7 @@ static void test_stress(void)
 }
 
 static int kit_filter;                               /* kit_cost: the FILTER on all 8 (test_cost) */
+static uint32_t kit_perf = PF_N;                     /* kit_cost: a PERFORM key held (PF_*; PF_N none) */
 static int kit_keyf;                                 /* kit_cost: RESON KEYF 100 %, its 2 steps 2 octaves apart (every
                                                       * hit retunes the ringing lines: they glide most of the time) */
 /* the cost of 8 tracks of SAMPL kept busy (1/32 at 240 BPM, DECAY 127, every FX), with or without layers */
@@ -638,6 +639,7 @@ static double kit_cost(int layers, int reson)
         }
     }
     song.g[G_BPM] = 240;
+    perf_press(kit_perf, 1);                         /* (PF_N: none) */
     transport_req = 1;
     render_mix(0, 0, SECS(0.5));
     i0 = instr_now();
@@ -761,6 +763,26 @@ static void test_cost(void)
     if (i0 && getenv("COST_UPDATE")) {               /* host cost depends on the compiler: re-record for this one */
         cost_ref_update("extreme_reson_max", rworst);
         cost_ref_update("extreme_filter_max", c);
+    }
+    {                                                /* Plan 2 Task 4: the worst new PERFORM effect held on the
+                                                     * worst kit stays within extreme_max (no COST_UPDATE for it) */
+        static const uint8_t PE[7] = {PF_VIN, PF_GATE, PF_DUB, PF_FLG, PF_PHS, PF_TRV, PF_TDL};
+        static const char *const PN[7] = {"VINYL", "GATE", "DUB", "FLANGER", "PHASER", "THROW REVERB", "THROW DELAY"};
+        double pw = 0;
+        uint32_t pi = 0;
+        for (k = 0; k < 7u; k++) {
+            kit_perf = PE[k];
+            c = kit_cost((int)wl_, 0);
+            printf("     extreme kit with PERFORM %s held: %.0f\n", PN[k], c);
+            if (c > pw) {
+                pw = c;
+                pi = k;
+            }
+        }
+        kit_perf = PF_N;
+        printf("     the worst new PERFORM effect: %s, %.0f (extreme_max %.0f)\n", PN[pi], pw, emax);
+        check("cost: the extreme kit with the worst new PERFORM effect held within extreme_max", !i0 || emax == 0 ||
+                                                                                                pw <= emax);
     }
     printf("     realistic heavy kit: %.0f host instructions / sample (reference %.0f)\n", real, ref);
     printf("     extreme kit: %.0f (8 x SAMPL%s; limit %.0f, above the reference by design: device shedding)\n", worst,

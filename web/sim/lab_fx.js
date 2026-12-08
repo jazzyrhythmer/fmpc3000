@@ -4,16 +4,16 @@
 // Piece 7, effects per track and live: a groove of three DRUMS chops (1, 6, 4) whose second voice runs through its
 // track's chain (FILTER, RESON, DIST, SLICER, then the delay, reverb and chorus sends), each stage switchable with one knob;
 // stopped, the firmware renders a bar of it. Playing, the picture is the output as heard, scrolling, and the PERFORM
-// keys (the black keys with FX held, perform.c PF_BLACK) repeat, reverse, stop, filter, freeze or shift the whole mix
-// while held.
+// keys (the black keys with FX held, perform.c PF_BLACK) repeat, reverse, stop, wobble, gate, dub, flange, phase or
+// freeze the whole mix while held.
 import { el, knob, scope, INK } from './lab_ui.js';
 import * as draw from './lab_draw.js';
 
 const KEYS = [                                       // perform.c PF_BLACK: the black keys from F#3, in groups of 3 and 2
   ['R8', 'REPEAT 1/8'], ['R16', 'REPEAT 1/16'], ['R32', 'REPEAT 1/32'], ['REV', 'REVERSE'], ['TAPE', 'TAPE STOP'],
-  ['LPF', 'LPF'], ['HPF', 'HPF'], ['FRZ', 'FREEZE'], ['OUP', 'OCT UP'], ['ODN', 'OCT DN'],
+  ['VIN', 'VINYL'], ['GATE', 'GATE'], ['DUB', 'DUB'], ['FLG', 'FLANGER'], ['PHS', 'PHASER'], ['FRZ', 'FREEZE'],
 ];
-const GROUPS = [3, 2, 3, 2];
+const GROUPS = [3, 2, 3, 2, 1];
 const RIM = [0, 3, 6, 10, 11, 14];                   // the second voice's figure
 const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: SAMPLE3)
 

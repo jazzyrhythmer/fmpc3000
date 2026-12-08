@@ -4057,12 +4057,13 @@ static void test_perform_buttons(void)
     ui_host_init();
     press(B_FX);
     fx_hold_frames(500);
-    off = fb_count(x + 2u, y + 2u, 40, 23, C_INK);
+    off = fb_count(x + 2u, y + 2u, 40, PF_CH - 4, C_INK);   /* (inside the cell's frame) */
     perf_held |= 1u << PF_BLACK[1];
     ui.force = 1;
     fx_hold_frames(1);
-    on = fb_count(x + 2u, y + 2u, 40, 23, C_INK);
-    check("PERFORM: a button an outline, held: solid (ink with its name in BG)", ui.layer && off < 200u && on > 690u);
+    on = fb_count(x + 2u, y + 2u, 40, PF_CH - 4, C_INK);
+    printf("     PERFORM button R1/16: %u ink pixels inside, %u held (of %u)\n", off, on, 40u * (PF_CH - 4u));
+    check("PERFORM: a button an outline, held: solid (ink with its name in BG)", ui.layer && off < 200u && on > 480u);
     perf_held = 0;
     release_all();
     ui_frame();
@@ -5460,7 +5461,7 @@ static void test_perform_page(void)
 }
 
 /* PERFORM screens: the map held alone, with keys held (REPEAT 1/16 running, track 2 repeating), an unavailable REPEAT
- * (40 BPM), OCT UP with the SHIMMER knob */
+ * (40 BPM), Skiff's keys (Plan 2 Task 4: VINYL, GATE and THROW REVERB held, KNOB 4 DEPTH) */
 static void test_perform_screens(void)
 {
     ui_host_init();
@@ -5484,11 +5485,12 @@ static void test_perform_screens(void)
     ui.force = 1;
     snap_page("perform/bpm40");
     song.g[G_BPM] = 120;
-    keys(1u << 20);                                   /* C#5 OCT UP */
+    keys(1u << 13 | 1u << 15 | 1u << 18);             /* F#4 VINYL, G#4 GATE, B4 THROW REVERB */
     turn(EN_K4, 40);
     fx_hold_frames(2);
-    snap_page("perform/oct_shimmer");
-    check("OCT UP playing: KNOB 4 is SHIMMER", perf_harm_on() && perf_k[3] > 0);
+    snap_page("perform/skiff_keys");
+    check("VINYL, GATE and THROW REVERB held; KNOB 4 still DEPTH", perf_held == (PF_BIT(PF_VIN) | PF_BIT(PF_GATE) |
+          PF_BIT(PF_TRV)) && perf_k[3] > 0 && led_on(14u + 13u) && led_on(14u + 18u));
     keys(0);
     release_all();
     ui_frame();

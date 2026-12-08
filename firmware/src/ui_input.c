@@ -920,6 +920,8 @@ static void slots_input(uint32_t now, uint32_t notes)
         if (!(*t0 & (TL_OPEN | TL_DEAD | TL_PLAIN)) && !slots_dead())
             open_family(cur_fam() == FAM_LAY ? FAM_LAY : FAM_SND);   /* a tap: SOUND (in the layer: its pages) */
         *t0 = 0;
+        if (ui.slots)
+            ui.force = 1;                           /* the page back whole (HOME's scope, TRACKS' rows ..) */
         ui.slots = 0;
     }
     mute_mask = (mute_mask & ~bit) | (!(*t0 & (TL_DEAD | TL_PLAIN)) && !slots_dead() && !slots_plain() ? bit : 0u);

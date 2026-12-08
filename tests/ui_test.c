@@ -7907,6 +7907,52 @@ static void test_slot_edit_hold(void)
     check("EDIT tap again: the next SOUND page", ui.page == k + 1u && !ui.slots);
 }
 
+/* fix round 1: EDIT held shows the list on every page (HOME in the scope's place, TRACKS, MOTION, SONG: their own
+ * graphs drew instead before, the keys taken under them); its release repaints the page whole, nothing of it left */
+static void slots_from(int home, uint32_t graph, const char *what)
+{
+    static uint16_t was[240 * 240];
+    char b[96];
+    uint32_t i;
+    slot_preset_ready(0);
+    if (!home) {
+        for (i = 0; i < NPAGES && PAGES[i].graph != graph; i++)
+            ;
+        ui.home = 0;
+        ui.page = (uint8_t)i;
+    }
+    ui.force = 1;
+    ui_frame();
+    edit_hold_ms(600);
+    snprintf(b, sizeof b, "%s: EDIT held shows the SLOTS list", what);
+    check(b, ui.slots && graph_has_text("BLACK: CHOP") && graph_has_text("BASS") && graph_has_text("DRUMS"));
+    if (home)
+        snap_page("fixes/slots_home");
+    keys(1u << STEP_KEY[2]);                          /* white key 3 */
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    snprintf(b, sizeof b, "%s: SLOTS white key 3 sets USR3", what);
+    check(b, TSEL->p[P_E4] == 2);
+    quiet_all();
+    release_all();
+    for (i = 0; i < 60u; i++)                         /* (the meters settled: a partial repaint keeps a leftover) */
+        ui_frame();
+    memcpy(was, fb, sizeof was);
+    ui.force = 1;
+    ui_frame();
+    snprintf(b, sizeof b, "%s: EDIT let go: the page back whole (as a full repaint), no list left", what);
+    check(b, !ui.slots && ui.home == (home != 0) && !graph_has_text("BLACK: CHOP") && !memcmp(was, fb, sizeof was) &&
+             (home || cur_page()->graph == graph));
+}
+static void test_slots_any_page(void)
+{
+    slots_from(1, 0, "HOME");
+    slots_from(0, GR_MIX, "TRACKS");
+    slots_from(0, GR_MOTION, "MOTION");
+    slots_from(0, GR_SONG, "SONG");
+}
+
 static void test_slot_sound_page(void)
 {
     const page_t *pg;
@@ -7983,8 +8029,9 @@ static void test_slot_peaks(void)
     uint32_t c, ok = 1, flat = 1, i, k, x, y, x0 = 0, xt;
     uint32_t s, e, tl;
     slot_preset_ready(2);
-    for (i = 0; i < 8u; i++)
-        ui_frame();                                   /* (the main loop's: one slot a pass) */
+    for (i = 0; i < 400u && !(slot_peaks(0) && slot_peaks(1) && slot_peaks(2)); i++)
+        ui_frame();                                   /* (the main loop's: SP_BUDGET samples a pass) */
+    printf("      peaks of USR1..3 in %u passes\n", i);
     for (k = 0; k < 3u; k++) {
         pk = slot_peaks(k);
         ref_peaks(k, ref);
@@ -8029,8 +8076,17 @@ static void test_slot_peaks(void)
     check("SAMPLE page: the playhead inside chop 6 while it plays", trk_sounds(0) && i > s && i < e);
     slot_peaks_invalidate(2);
     check("slot peaks: invalidated, none until the main loop works them out again", slot_peaks(2) == 0);
-    ui_frame();
+    for (i = 0; i < 400u && !slot_peaks(2); i++)
+        ui_frame();
     check("slot peaks: .. and back", slot_peaks(2) != 0);
+    slot_preset_ready(0);                             /* USR1: 8 chops; chop 13 is none (plays nothing) */
+    tap(B_EDIT);
+    TSEL->p[P_SPLAY] = 1;
+    TSEL->key_nt = 12;
+    ui.force = 1;
+    ui_frame();
+    check("SAMPLE page: a chop past the slot's (13 of 8) reads CHOP --", graph_has_text("CHOP --") &&
+          !graph_has_text("CHOP 13"));
 }
 
 /* ------------------------------------------------- fixes 2026-10-21 (fix-keys: items 1 2 5 7 9) --- */
@@ -9268,6 +9324,7 @@ int main(void)
     test_slot_presets();
     test_slot_empty();
     test_slot_edit_hold();
+    test_slots_any_page();
     test_slot_sound_page();
     test_slot_names();
     test_slot_peaks();

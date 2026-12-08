@@ -675,10 +675,11 @@ static void graph_sample(const track_t *t)
     str_cpy(b + str_len(b), " HZ", 4);
     md_text(4, 48, &MD_F3, 2, b, C_INK);
     if (t->p[P_SPLAY] == 1) {
-        str_cpy(b, "CHOP ", sizeof b);
-        b[5] = (char)('0' + (hl + 1) / 10);
-        b[6] = (char)('0' + (hl + 1) % 10);
-        b[7] = 0;
+        str_cpy(b, "CHOP --", sizeof b);              /* (a chop the slot does not have: plays nothing) */
+        if ((uint32_t)hl < n) {
+            b[5] = (char)('0' + (hl + 1) / 10);
+            b[6] = (char)('0' + (hl + 1) % 10);
+        }
     } else {
         str_cpy(b, "KEY ", sizeof b);
         smp_slot_text(k, t->p[P_E5], b + 4);
@@ -1780,7 +1781,7 @@ static uint32_t graph_signature(void)
     uint32_t h = 2166136261u, i;
     if (ui.hot_t && settings.zoom)
         h = str_hash(str_hash(str_hash(h ^ 0x5555u, ui.focus_v), ui.focus_l), ui.focus_u);
-    if (ui.home)
+    if (ui.home && !ui.slots)
         return h ^ (ui.frame / 2u);                  /* scope: redraw every other frame */
     h ^= (uint32_t)pg->graph * 131u + song.sel * 7777u + ui.bank * 104729u + ui.slots * 0x27D4EB2Du;
     if (ui.slots) {                                   /* the SLOTS list: the slots, the tracks on them */
@@ -2262,6 +2263,19 @@ static void draw_graph(void)
                                                        * (no redraw-then-popup flicker); a popup coming / going: the
                                                        * graph as it is now, round the popups up (rg.ex) */
         return;
+    if (ui.slots) {                                     /* EDIT held: the SLOTS list over any page (HOME: in the
+                                                       * scope's place, y 69..180); its release repaints (ui_input.c
+                                                       * slots_input: ui.force) */
+        int32_t y = ui.home ? 69 : Y_GRAPH, h = ui.home ? 112 : H_GRAPH;
+        for (n = rg_plan(&ui.graph_sig, graph_signature(), 0, y, 240, h), i = 0; i < n; i++) {
+            rg_win(i, (uint32_t)y, C_BG);
+            graph_slots();
+            cv_blit(0, (uint32_t)y);
+        }
+        if (!ui.home)
+            ui.graph_top = 1;
+        return;
+    }
     if (ui.layer) {                                     /* PERFORM: the map */
         graph_perf();
         ui.graph_top = 1;

@@ -241,8 +241,8 @@ static void smp_slots_sync(void)
 /* ---- a slot's overview (Plan 2 R3 / R4: the SAMPLE page, the SLOTS list, the PRESETS popup; Task 6's CHOP EDIT).
  * The slot's timeline: its data in samples, zone z from off * 2 to off * 2 + n (each zone its own stream from predictor
  * 0 / index 0), slot_tl_len samples in all (0: an empty slot). Its peaks: SW_W columns over the timeline, each a byte,
- * the column's max level << 4 | its min's (0..15 of full scale each); worked out in the main loop (slot_peaks_poll: one
- * slot a pass, after a scan moved smp_user_gen, or slot_peaks_invalidate), read from flash like smp_seek_fill. In the
+ * the column's max level << 4 | its min's (0..15 of full scale each); worked out in the main loop (slot_peaks_poll: SP_BUDGET
+ * samples a pass, after a scan moved smp_user_gen, or slot_peaks_invalidate), read from flash like smp_seek_fill. In the
  * Bluetooth build's RAM-code spare as usr_seek (not zeroed: sp_ok says what holds) */
 #define SW_W 136u
 static int32_t smp_nib(const uint8_t *d, uint32_t pos, int32_t *p, int32_t *x);   /* (the LOOP's, below) */
@@ -274,48 +274,91 @@ static int slot_chop_bounds(uint32_t k, uint32_t i, uint32_t *s, uint32_t *e)
     *e = *s + z->n;
     return 1;
 }
-static void slot_peaks_invalidate(uint32_t k) { sp_ok &= (uint8_t)~(1u << (k & 3u)); }
-static uint32_t sp_lv(int32_t v) { return (uint32_t)((v * 15 + 16384) >> 15); }   /* 0..32767 -> 0..15 */
-static void slot_peaks_make(uint32_t k)             /* slot k's columns (each zone decoded once; a zone sharing an
-                                                     * earlier one's data skipped) */
+static struct {                                     /* the peaks being worked out: slot k, zone z, its sample j, the
+                                                     * decoder's state (slot_peaks_work, a budget a pass) */
+    uint8_t on, k;
+    uint16_t z;
+    uint32_t j;
+    int32_t p, x;
+} spb;
+#define SP_BUDGET 16384u                            /* samples a main-loop pass (~25 cycles each) */
+static void slot_peaks_invalidate(uint32_t k)
 {
-    int16_t mn[SW_W], mx[SW_W];
-    uint32_t tl = slot_tl_len(k), z, j, y, c;
-    const uint8_t *d = smp_slot_base(k);
-    memset(mn, 0, sizeof mn);
-    memset(mx, 0, sizeof mx);
-    for (z = 0; tl && z < usr_nz[k]; z++) {
-        const smp_zone_t *a = &usr_zone[k][z];
-        int32_t p = 0, x = 0;
-        uint32_t pos = a->off * 2u;
-        for (y = 0; y < z && !smp_same(&usr_zone[k][y], a); y++)
-            ;
-        if (y < z)
-            continue;
-        for (j = 0; j < a->n; j++, pos++) {
-            int32_t v = smp_nib(d, pos, &p, &x);
-            c = (uint32_t)(((uint64_t)pos * SW_W) / tl);
-            if (v < mn[c])
-                mn[c] = (int16_t)v;
-            if (v > mx[c])
-                mx[c] = (int16_t)v;
-        }
-    }
-    for (c = 0; c < SW_W; c++)
-        sp_pk[k][c] = (uint8_t)(sp_lv(mx[c]) << 4 | sp_lv(-(int32_t)mn[c] > 32767 ? 32767 : -(int32_t)mn[c]));
+    sp_ok &= (uint8_t)~(1u << (k & 3u));
+    if (spb.k == (k & 3u))
+        spb.on = 0;
 }
-/* main loop (ui_input, after smp_slots_sync): a slot whose peaks do not hold, one a pass */
+static uint32_t sp_lv(int32_t v) { return (uint32_t)((v * 15 + 16384) >> 15); }   /* 0..32767 -> 0..15 */
+static void sp_merge(uint32_t k, uint32_t c, int32_t mn, int32_t mx)   /* a column's extremes into its byte (levels:
+                                                                         * monotonic, so the max of the levels) */
+{
+    uint32_t o = sp_pk[k][c], hi = sp_lv(mx), lo = sp_lv(-mn > 32767 ? 32767 : -mn);
+    hi = hi > (o >> 4) ? hi : o >> 4;
+    lo = lo > (o & 15u) ? lo : o & 15u;
+    sp_pk[k][c] = (uint8_t)(hi << 4 | lo);
+}
+static uint32_t sp_col(uint32_t pos, uint32_t tl) { return (uint32_t)(((uint64_t)pos * SW_W) / tl); }
+static uint32_t sp_next(uint32_t c, uint32_t tl) { return (uint32_t)(((uint64_t)(c + 1u) * tl + SW_W - 1u) / SW_W); }
+/* slot k's columns, budget samples on (each zone decoded once; a zone sharing an earlier one's data skipped; a
+ * divide a column, not a sample): 1 when done */
+static int slot_peaks_work(uint32_t k, uint32_t budget)
+{
+    uint32_t tl = slot_tl_len(k), y, c, next, pos;
+    const uint8_t *d = smp_slot_base(k);
+    if (!spb.on || spb.k != k) {
+        memset(&spb, 0, sizeof spb);
+        spb.on = 1;
+        spb.k = (uint8_t)k;
+        memset(sp_pk[k], 0, SW_W);
+    }
+    while (tl && spb.z < usr_nz[k]) {
+        const smp_zone_t *a = &usr_zone[k][spb.z];
+        int32_t mn = 0, mx = 0, v;
+        if (!spb.j) {
+            for (y = 0; y < spb.z && !smp_same(&usr_zone[k][y], a); y++)
+                ;
+            if (y < spb.z || !a->n) {
+                spb.z++;
+                continue;
+            }
+            spb.p = spb.x = 0;
+        }
+        pos = a->off * 2u + spb.j;
+        c = sp_col(pos, tl);
+        next = sp_next(c, tl);
+        for (; spb.j < a->n && budget; spb.j++, pos++, budget--) {
+            if (pos >= next) {
+                sp_merge(k, c, mn, mx);
+                mn = mx = 0;
+                c = sp_col(pos, tl);
+                next = sp_next(c, tl);
+            }
+            v = smp_nib(d, pos, &spb.p, &spb.x);
+            mn = v < mn ? v : mn;
+            mx = v > mx ? v : mx;
+        }
+        sp_merge(k, c, mn, mx);
+        if (spb.j < a->n)
+            return 0;
+        spb.z++;
+        spb.j = 0;
+    }
+    spb.on = 0;
+    return 1;
+}
+/* main loop (ui_input, after smp_slots_sync): a slot whose peaks do not hold, SP_BUDGET samples a pass */
 static void slot_peaks_poll(void)
 {
     uint32_t k;
     if (sp_gen != smp_user_gen) {
         sp_gen = smp_user_gen;
         sp_ok = 0;
+        spb.on = 0;
     }
     for (k = 0; k < SMP_USER_SLOTS; k++)
         if (!((sp_ok >> k) & 1u) && usr_nz[k]) {
-            slot_peaks_make(k);
-            sp_ok |= (uint8_t)(1u << k);
+            if (slot_peaks_work(k, SP_BUDGET))
+                sp_ok |= (uint8_t)(1u << k);
             return;
         }
 }

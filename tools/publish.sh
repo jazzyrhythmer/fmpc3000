@@ -8,7 +8,7 @@
 # 2. pushes main and TAG to REMOTE (default: origin, github.com/DeadActive/hortator)
 # 3. a GitHub release "FMPC3000 <version>" on TAG: fmpc3000-<version>.fwsc, LICENSE, LICENSING.md, LICENSES.zip and
 #    the notes of CHANGELOG.md (a release already there: its files replaced)
-# 4. GitHub Pages: that build's site (landing page + simulator, web installer, editor) as the next commit of the
+# 4. GitHub Pages: that build's site (landing page, simulator/, web installer, editor, manual) as the next commit of the
 #    gh-pages branch (Pages turned on from it the first time)
 # BLE=1: two versions in one release (2026-10-09): the Bluetooth build too (FELUCCA_BLE=1, every BLE gate), as
 #    fmpc3000-<version>-bluetooth.fwsc in the release and a choice in the web installer. Off until Bluetooth part 2
@@ -46,7 +46,8 @@ if [ "$BLE" = 1 ]; then
 elif [ -e "$PKGB" ]; then
     echo "publish: a Bluetooth package without BLE=1"; exit 1
 fi
-[ -f "$S/build/site/fm1sim.wasm" ] || { echo "publish: the site has no landing page (simulator)"; exit 1; }
+[ -f "$S/build/site/index.html" ] && [ -f "$S/build/site/simulator/fm1sim.wasm" ] ||
+    { echo "publish: the site has no landing page or no simulator (simulator/)"; exit 1; }
 grep -q 'id="editor-src"' "$S/build/site/webapp/editor/index.html" 2>/dev/null ||
     { echo "publish: the site has no editor (webapp/editor/index.html, one file)"; exit 1; }
 

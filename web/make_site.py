@@ -4,9 +4,11 @@
 # Drum machine fork: 2026 DEADACTIVE
 """Make the site (GitHub Pages):
 
-  index.html                  the FMPC3000 landing page with the simulator, when tools/build_sim.sh has built
-                              build/sim (docs/SIMULATOR.md; + its scripts, fm1sim.wasm, the reel, version.json,
-                              source.tar.gz); a redirect to the installer otherwise
+  index.html                  the FMPC3000 landing page: web/site/ (its CSS, JS and boot animation, made by
+                              tools/site_boot.py) with the screens it names copied from docs/manual/img to
+                              assets/screens/; with a package its installer card and version are filled in
+  simulator/                  the simulator, when tools/build_sim.sh has built build/sim (docs/SIMULATOR.md; + its
+                              scripts, fm1sim.wasm, the reel, version.json, source.tar.gz)
   firmware/felucca-VER.fwsc   the package (+ LICENSE, LICENSING.md, LICENSES/: the package holds
                               JieLi SDK files under Apache-2.0, see LICENSING.md)
   firmware/felucca-VER-ble.fwsc  with a second package (the Bluetooth build, FELUCCA_BLE=1): the installer offers
@@ -19,6 +21,8 @@
   src/                        not touched
 
   web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR [build/felucca-ble-X.Y.fwsc]
+  web/make_site.py --preview OUT_DIR    no package: the landing page (installer "coming soon"), the editor, the
+                                        manual and the licence texts, to look at locally
 
 The package identity (FM-1_9xx) is read from the package; the device reports it
 after the install.
@@ -30,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from html import escape
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -153,8 +158,23 @@ def main(pkg, version, out, ble_pkg=None):
     shutil.copy(pkg, fw / name)
     if ble_pkg is not None:
         shutil.copy(ble_pkg, fw / ble_name)
+    licences(fw)
+    (ed / "index.html").write_text(editor_html(), encoding="utf-8")   # one file: modules, data and typeface inlined
+    shutil.rmtree(ed / "editor", ignore_errors=True)  # (what an older build put beside it)
+    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
+        (ed / f).unlink(missing_ok=True)
+    manual(out)
+    sim = sim_page(out)
+    landing(out, f'<a class="btn" href="webapp/installer/">INSTALL FMPC3000 {escape(version)} <span>→</span></a>', version,
+            bool(sim))
+    print(f"site: {out}: index.html (landing page{', ' + sim if sim else ''}), webapp/installer ({len(html)} B), "
+          f"webapp/editor, firmware/{name} ({len(raw)} B, {product})" + (f" + {ble_name}" if ble_pkg is not None else ""))
+
+
+def licences(fw):
+    """LICENSE, LICENSING.md and LICENSES/ (with an index: Pages lists no folders) into fw"""
     lic = HERE.parent / "LICENSES"                  # (upstream 1.0) the package holds JieLi SDK files (Apache-2.0):
-    (fw / "LICENSES").mkdir(exist_ok=True)          # their licence travels next to it, with the others we ship
+    (fw / "LICENSES").mkdir(parents=True, exist_ok=True)   # their licence travels next to it, with the others we ship
     names = sorted(f.name for f in lic.glob("*.txt"))
     for n in names:
         shutil.copy(lic / n, fw / "LICENSES" / n)
@@ -165,22 +185,67 @@ def main(pkg, version, out, ble_pkg=None):
         encoding="utf-8")
     for doc in ("LICENSE", "LICENSING.md"):
         shutil.copy(HERE.parent / doc, fw / doc)
-    (ed / "index.html").write_text(editor_html(), encoding="utf-8")   # one file: modules, data and typeface inlined
-    shutil.rmtree(ed / "editor", ignore_errors=True)  # (what an older build put beside it)
-    for f in ("fukiai.ttf", "FUKIAI-LICENSE.txt"):
-        (ed / f).unlink(missing_ok=True)
+
+
+def manual(out):
+    """manual/index.html: docs/manual/*.md (tools/build_manual.py)"""
     sys.path.insert(0, str(HERE.parent / "tools"))
     import build_manual
-    (out / "manual").mkdir(exist_ok=True)
+    (out / "manual").mkdir(parents=True, exist_ok=True)
     build_manual.build(out / "manual" / "index.html")
-    landing = sim_page(out)
-    if not landing:
-        (out / "index.html").write_text(
-            '<!doctype html><meta charset="utf-8"><title>FMPC3000</title>'
-            '<meta http-equiv="refresh" content="0; url=webapp/installer/">'
-            '<a href="webapp/installer/">FMPC3000 installer</a>\n', encoding="utf-8")
-    print(f"site: {out}: {landing or 'index.html (redirect)'}, webapp/installer ({len(html)} B), webapp/editor, "
-          f"firmware/{name} ({len(raw)} B, {product})" + (f" + {ble_name}" if ble_pkg is not None else ""))
+
+
+SITE = HERE / "site"
+SCREENS = HERE.parent / "docs" / "manual" / "img"
+
+
+def landing(out, install=None, version=None, sim=False):
+    """index.html and its files from web/site/; the screens it names (assets/screens/X.png) from docs/manual/img.
+    install: the installer button (a package), in place of the "coming soon" ones; version: the release's;
+    sim: the simulator was built (simulator/): its card links to it"""
+    page = (SITE / "index.html").read_text(encoding="utf-8")
+    for f in SITE.rglob("*"):
+        if f.is_file() and f.name != "index.html" and not f.name.startswith("."):
+            (out / f.relative_to(SITE)).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(f, out / f.relative_to(SITE))
+    shots = sorted(set(re.findall(r'src="assets/screens/([\w-]+\.png)"', page)))
+    (out / "assets" / "screens").mkdir(parents=True, exist_ok=True)
+    for n in shots:
+        if not (SCREENS / n).exists():
+            raise SystemExit(f"web/site/index.html names assets/screens/{n}: not in docs/manual/img")
+        shutil.copy(SCREENS / n, out / "assets" / "screens" / n)
+    if install:
+        for mark, new in (("INSTALL", install), ("VERSION", "RELEASE / " + escape(version)),
+                          ("NOTE", "Install at your own risk: keep M-VAVE's official updater at hand. "
+                                   "The installer runs in Chrome or Edge, over USB."),
+                          ("START", "Install it from the browser, then load your samples with the web editor."),
+                          ("INSTALL-CARD", '<article class="fm-card"><span class="mono">01 / INSTALL</span><h3>The web '
+                                           'installer</h3><p>In Chrome or Edge, with the FM-1 on a USB data cable. '
+                                           'Back up your projects first.</p><div class="fm-card-links">'
+                                           f'{install}</div></article>'),
+                          ("SIM-CARD", '<article class="fm-card"><span class="mono">04 / SIMULATOR</span><h3>The '
+                                       'firmware in your browser</h3><p>The real firmware, running in the page.</p>'
+                                       '<div class="fm-card-links"><a class="btn" href="simulator/">OPEN THE SIMULATOR '
+                                       '<span>→</span></a></div></article>' if sim else None)):
+            if new is None:
+                continue
+            page, n = re.subn(f"<!--{mark}-->.*?<!--/{mark}-->", lambda _: new, page, flags=re.S)
+            if not n:
+                raise SystemExit(f"web/site/index.html must contain <!--{mark}-->...<!--/{mark}-->; update make_site.py")
+    (out / "index.html").write_text(page, encoding="utf-8")
+    return shots
+
+
+def preview(out):
+    """no package: the landing page (the installer "coming soon"), the editor, the manual and the licence texts"""
+    out = Path(out)
+    (out / "webapp" / "editor").mkdir(parents=True, exist_ok=True)
+    (out / "webapp" / "editor" / "index.html").write_text(editor_html(), encoding="utf-8")
+    manual(out)
+    licences(out / "firmware")
+    shots = landing(out)
+    print(f"site preview: {out}: index.html ({len(shots)} screens), webapp/editor, manual, firmware/LICENSES "
+          "(no installer: no package)")
 
 
 SIM = HERE.parent / "build" / "sim"
@@ -189,12 +254,17 @@ SIM_PUBLISHED = (".html", ".js", ".css", ".wasm", ".gz", ".json",   # not reel.b
 
 
 def sim_page(out):
-    """the landing page with the simulator at the site's root, from build/sim (tools/build_sim.sh); '' when not built"""
+    """the simulator in simulator/, from build/sim (tools/build_sim.sh); '' when not built"""
     if not (SIM / "fm1sim.wasm").exists():
         return ""
     files = [f for f in SIM.iterdir() if f.is_file() and f.suffix in SIM_PUBLISHED]
+    (out / "simulator").mkdir(parents=True, exist_ok=True)
     for f in files:
-        shutil.copy(f, out / f.name)
+        shutil.copy(f, out / "simulator" / f.name)
+    page = out / "simulator" / "index.html"          # its links to the site's pages: one folder up
+    if page.exists():
+        page.write_text(re.sub(r'href="(webapp/|manual/)', r'href="../\1', page.read_text(encoding="utf-8")),
+                        encoding="utf-8")
     try:                                           # the page shows the version it was built from: say if it is not this tree's
         built = json.loads((SIM / "version.json").read_text(encoding="utf-8"))["commit"]
         here = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, capture_output=True, text=True).stdout.strip()
@@ -202,10 +272,13 @@ def sim_page(out):
             print(f"site: warning: build/sim was built from {built}, this tree is {here}: run tools/build_sim.sh first")
     except (OSError, KeyError, ValueError):
         pass
-    return f"index.html (landing page + simulator, {len(files)} files)"
+    return f"simulator/ ({len(files)} files)"
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in (4, 5):
+    if len(sys.argv) == 3 and sys.argv[1] == "--preview":
+        preview(sys.argv[2])
+    elif len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
-    main(*sys.argv[1:5])
+    else:
+        main(*sys.argv[1:5])

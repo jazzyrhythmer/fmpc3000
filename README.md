@@ -85,9 +85,9 @@ firmware ([below](#back-to-the-official-firmware)).
 - **Connections.** MIDI in over USB and the TRS jack, MIDI clock in (USB or TRS) and out (USB), MIDI THRU
   ([below](#midi)), and USB audio: the FM-1 records
   into a DAW over its USB cable, the master or, with MENU USB AUDIO 10 CH, the eight tracks on their own too
-  ([below](#usb-audio-2-or-10-channels)). On a computer or an iPad it shows up as **Hortator** (USB MIDI and audio, in a DAW
-  or AUM; earlier versions: Felucca); while an update is being written it shows up as **Felucca Update**
-  (the update loader, upstream Felucca's). The Bluetooth version adds Bluetooth MIDI ([below](#bluetooth-midi)): a BLE-MIDI
+  ([below](#usb-audio-2-or-10-channels)). On a computer or an iPad it shows up as **FMPC3000** (USB MIDI and audio, in a DAW
+  or AUM; Hortator: Hortator; earlier versions: Felucca; macOS (CoreMIDI) may keep showing an older cached name, such as Hortator or Felucca, for an FM-1 it has seen before); while an update is being written it
+  shows up as **Felucca Update** (the update loader, upstream Felucca's). The Bluetooth version adds Bluetooth MIDI ([below](#bluetooth-midi)): a BLE-MIDI
   keyboard or clock, or the M-VAVE SMC-Mixer as a mixer for the eight tracks.
 - **Projects.** Four slots, A to D, saved in the FM-1's flash; the last one saved loads at power-on.
 
@@ -499,11 +499,11 @@ only, so there is no TRS out):
 The FM-1 is a USB audio input as well as a MIDI port: a DAW, AUM or Audio MIDI Setup records it over the cable,
 16-bit, 44.1 kHz. MENU (hold HOME) **USB AUDIO** picks what it sends:
 
-- **2 CH** (the default): the master, stereo, exactly as before. The device is **Hortator**.
+- **2 CH** (the default): the master, stereo, exactly as before. The device is **FMPC3000**.
 - **10 CH MIX**: channels 1-8 the tracks **T1..T8**, one mono channel each: the track as the mix gets it (its RESON,
   FILTER, SRR, DIST, INSERT, SLICER, mute, COMP duck and LEVEL), before PAN, the CHOR / DLY / REV sends and the master's effects and
   limiter, at the MASTER level (or full level with USB LEVEL FIXED); channels 9-10 the master L R (with every effect,
-  as in 2 CH). The device is **Hortator 8ch**; hosts that read channel names show T1 .. T8, Main L, Main R.
+  as in 2 CH). The device is **FMPC3000 8ch**; hosts that read channel names show T1 .. T8, Main L, Main R.
 - **10 CH FX**: the same, but channels 9-10 carry only the **send effects**: what the chorus, delay and reverb return
   (THROW's share too), at the MASTER level. The FM-1's effect buses are mono, so L = R, except the delay in PING,
   whose echoes go left and right here too, and the HALL reverb, stereo here too. T1 .. T8 panned in the DAW plus this pair make the whole mix, each part on
@@ -521,7 +521,7 @@ KNOB 1 on the row steps 2 CH, 10 CH MIX, 10 CH FX; OCT+ steps on and wraps. MIX 
 (a 6 ms cross-fade, no reconnect: the same device). 2 CH <-> 10 CH reaches the computer when the menu closes: the
 FM-1 leaves USB for a second (`USB RECONNECT: 10 CH` in the top bar) and comes back as the other device. The
 sequencer and the sound play on; MIDI in and out work again once the computer has found the device (a DAW may list
-Hortator and Hortator 8ch as two devices: choose the one shown). Following **CLK USB**, the clock pauses with the
+FMPC3000 and FMPC3000 8ch as two devices: choose the one shown). Following **CLK USB**, the clock pauses with the
 cable (`CLK USB PAUSED`): the steps wait up to 2 s after the reconnect for the clock to come back, then stop as when
 the cable is pulled. A device setting: saved, not part of projects. A **safe start** (SEQ held at power-on) is always
 2 CH, and the installers and the editor find the FM-1 under both names.
@@ -761,7 +761,7 @@ FM-1's keys as live record does. While a dialog or NAME is on the screen, the mi
 1. Open the [installer](https://deadactive.github.io/hortator/webapp/installer/) in Chrome or Edge on a computer.
 2. Connect the FM-1 straight to the computer with a USB data cable. No probe or Transporter is needed.
 3. Press Install and keep the cable in until it says Done. The FM-1 restarts with the new firmware.
-4. After installing FMPC3000, recalibrate the panel (MENU, HARDWARE CALIBRATION) and redo MIDI LEARN: the first start re-initialises the data area and neither is read from Hortator. The USB name stays "Hortator", and ABOUT keeps `HORTATOR BY DEADACTIVE`.
+4. After installing FMPC3000, recalibrate the panel (MENU, HARDWARE CALIBRATION) and redo MIDI LEARN: the first start re-initialises the data area and neither is read from Hortator. The FM-1 now shows up over USB as "FMPC3000" (macOS may keep an older cached name such as "Hortator"), and ABOUT keeps `HORTATOR BY DEADACTIVE`.
 
 Releases are also on [GitHub](https://github.com/DeadActive/hortator/releases) as `fmpc3000-<version>.fwsc`, with
 what changed in each ([CHANGELOG.md](CHANGELOG.md)). `tools/fm1_install.py` installs a package from a terminal.

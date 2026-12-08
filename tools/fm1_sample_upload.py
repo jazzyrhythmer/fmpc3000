@@ -29,7 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sampleio as sio  # noqa: E402
 
 HDR = [0x7D, 0x48, 0x54]                            # F0 7D 48 54 cmd seq ... F7
-PORT = re.compile(r"hortator|felucca|fm-1", re.I)   # the name only says whom to ask: INFO's answer decides
+PORT = re.compile(r"fmpc3000|hortator|felucca|fm-1", re.I)   # the name only says whom to ask: INFO's answer decides
 INFO, SMP_INFO, SMP_BEGIN, SMP_DATA, SMP_END, SMP_READ, SMP_CLEAR, SMP_RENAME = 1, 21, 22, 23, 24, 25, 26, 27
 CAP_SAMPLES = 0x80
 SLOT_MAX = [0xB000 - 512, 0xC000 - 512, 0x4000 - 512, 0x11000 - 512]   # eng_sample.c SMP_SLOT

@@ -163,8 +163,8 @@ static void test_reconnect(void)
     c2 = trk[0].seq_cnt;
     check("  the sequencer ran on throughout (steps played before, during and after)", c1 > c0 && c2 > c1 &&
           song.playing);
-    check("  the host enumerates the other set: bcdDevice 3.83, \"Hortator 8ch\"",
-          product_is("Hortator 8ch") && !same_as_frozen());
+    check("  the host enumerates the other set: bcdDevice 3.83, \"FMPC3000 8ch\"",
+          product_is("FMPC3000 8ch") && !same_as_frozen());
     usb.config = 1;                                     /* the host configures it */
     mo = mo_w;
     midi_out_event(0x00403C99u);
@@ -184,7 +184,7 @@ static void test_reconnect(void)
     close_menu();
     frames(80, 15);
     check("back to 2 CH: off, on 1 s later; usb_app.c's descriptors byte for byte",
-          host_usb_offs == 2 && host_usb_ons == 2 && usb10 == 0 && same_as_frozen() && product_is("Hortator"));
+          host_usb_offs == 2 && host_usb_ons == 2 && usb10 == 0 && same_as_frozen() && product_is("FMPC3000"));
     transport_req = 2;
     render_mix(0, 0, CTL);
 }
@@ -282,7 +282,7 @@ static void test_power_on(void)
     usbaud = 1;                                         /* saved 10 CH */
     fm1_in.buttons = 0;
     drum_boot_init();
-    check("power-on with 10 CH saved: enumerates as 10 CH", usb10 == 1 && usb_fxpair == 0 && product_is("Hortator 8ch"));
+    check("power-on with 10 CH saved: enumerates as 10 CH", usb10 == 1 && usb_fxpair == 0 && product_is("FMPC3000 8ch"));
     setup();
     usbaud = UA_10FX;
     drum_boot_init();

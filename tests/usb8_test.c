@@ -177,7 +177,7 @@ static void test_descriptors(void)
     check("device descriptor = usb_app.c's but bcdDevice 3.83 (was 3.11; 3.82 had Main L R first)", l == 18 &&
           rn == 18 && ndiff == 1 && d[12] == 0x83 && r[12] == 0x11 && d[13] == 3);
     get_desc(0x0302, &d, &l);
-    check("product string \"Hortator 8ch\" (the installers match \"hortator\")", str_is(d, l, "Hortator 8ch"));
+    check("product string \"FMPC3000 8ch\" (the installers match \"fmpc3000\")", str_is(d, l, "FMPC3000 8ch"));
     {
         static const char *NAMES[UA8_NCH] = {"T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8", "Main L", "Main R"};
         int ok = 1;

@@ -181,12 +181,19 @@ async function updater() {
   ok(got === "FM-1_900" && dev.bad === 0 && steps.includes("write") && steps.at(-1) === "done",
     `fm1ota.js: install: running firmware -> loader -> Felucca (${dev.served} reads)`);
 
-  // the app's USB name is "Hortator" (older firmware: "Felucca"): an FM-1 running it is found, and found again after the update
-  const devH = new FakeFM1(image, { identity: "FM-1_900", name: "Hortator", after: "FM-1_901", afterName: "Hortator" });
+  // the app's USB name is "FMPC3000" (Hortator: "Hortator"; older firmware: "Felucca"): an FM-1 running it is found,
+  // and found again after the update
+  const devF = new FakeFM1(image, { identity: "FM-1_900", name: "FMPC3000", after: "FM-1_901", afterName: "FMPC3000" });
+  const gotF = await new Updater(devF.access).install(image, "FM-1_901").then((r) => r, (x) => x);
+  ok(gotF === "FM-1_901" && devF.bad === 0, "fm1ota.js: install: running FMPC3000 -> loader -> FMPC3000");
+  // an FM-1 still running Hortator: found, and found again as FMPC3000 after the install
+  const devH = new FakeFM1(image, { identity: "FM-1_900", name: "Hortator", after: "FM-1_901", afterName: "FMPC3000" });
   const gotH = await new Updater(devH.access).install(image, "FM-1_901").then((r) => r, (x) => x);
-  ok(gotH === "FM-1_901" && devH.bad === 0, "fm1ota.js: install: running Hortator -> loader -> Hortator");
-  // MENU > USB AUDIO 10 CH: the app's USB name is "Hortator 8ch" (and comes back as "Hortator" from a 2 CH build)
-  for (const [nm, back] of [["Hortator 8ch", "Hortator 8ch"], ["Hortator 8ch MIDI 1", "Hortator"], ["Hortator 8ch Port 1", "Hortator"]]) {
+  ok(gotH === "FM-1_901" && devH.bad === 0, "fm1ota.js: install: running Hortator -> loader -> FMPC3000");
+  // MENU > USB AUDIO 10 CH: the app's USB name is "FMPC3000 8ch" (and comes back as "FMPC3000" from a 2 CH build);
+  // Hortator's "Hortator 8ch" is found too
+  for (const [nm, back] of [["FMPC3000 8ch", "FMPC3000 8ch"], ["FMPC3000 8ch MIDI 1", "FMPC3000"], ["FMPC3000 8ch Port 1", "FMPC3000"],
+    ["FMPC3000 8ch:FMPC3000 8ch MIDI 1 20:0", "FMPC3000"], ["Hortator 8ch MIDI 1", "FMPC3000"]]) {
     const dev8 = new FakeFM1(image, { identity: "FM-1_900", name: nm, after: "FM-1_901", afterName: back });
     const got8 = await new Updater(dev8.access).install(image, "FM-1_901").then((r) => r, (x) => x);
     ok(got8 === "FM-1_901" && dev8.bad === 0, `fm1ota.js: install: running ${nm} (USB AUDIO 10 CH) -> loader -> ${back}`);

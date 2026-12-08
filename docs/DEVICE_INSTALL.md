@@ -40,9 +40,10 @@ Both directions now work on your FM-1, with firmware many people run.
 3. Connect the FM-1 (powered on, stock or Felucca) and run:
    `~/fm1-venv/bin/python tools/fm1_install.py build/felucca-UNTESTED.fwsc`
    Expected: it finds the FM-1, asks to confirm, writes, and the FM-1 restarts.
-   (The FM-1's USB name: **Hortator** while the drum firmware runs, in a DAW / AUM / the MIDI port list; older
-   drum builds and upstream Felucca: Felucca; while the update is written: **Felucca Update**. The installers and
-   the editor find each of them.)
+   (The FM-1's USB name: **FMPC3000** while the firmware runs, in a DAW / AUM / the MIDI port list; Hortator:
+   Hortator; older drum builds and upstream Felucca: Felucca; while the update is written: **Felucca Update**.
+   macOS (CoreMIDI) may keep an older cached name for an FM-1 it has seen. The installers and the editor find each
+   of them.)
 
    Or with the web installer: every `DRUM_PACKAGE=1 ./build.sh` also rebuilds a local copy of the site in
    `build/site` with that same package, labelled `drum-<version>+<commit>` (docs/VERSIONING.md; `-dirty` when the source had uncommitted
@@ -242,24 +243,24 @@ Report what you saw first; we'll go through it together.
 ### USB AUDIO 10 CH (check on the FM-1)
 
 - MENU > USB AUDIO shows 2 CH after the install (an older settings record reads 2 CH); Audio MIDI Setup lists
-  **Hortator**, 2 channels, as before.
+  **FMPC3000**, 2 channels, as before.
 - Set 10 CH MIX and close the menu (OCT-) while a pattern plays: `USB RECONNECT: 10 CH`; the sound and the steps go on;
-  about a second later Audio MIDI Setup lists **Hortator 8ch**, 10 channels, 44.1 kHz.
+  about a second later Audio MIDI Setup lists **FMPC3000 8ch**, 10 channels, 44.1 kHz.
 - In a DAW / AUM: 10 inputs (named T1 .. T8, Main L, Main R where the host shows names; T1 .. T8 on inputs 1-8, the
   master on 9-10). Record T1 .. T8 on eight mono tracks and the master on a stereo one for 5 minutes of a heavy kit:
   no tears or dropouts; each track on its own channel, nothing of the others in it; with the pans centred and no
   sends, the eight summed sound like the master.
   Optional: console `status`: `usb_audio_10ch 1`, `uac8_underruns 0`, `uac8_missed 0` (or a few), `uac8_rate_hz`
   near 44100.
-- MIDI from the DAW plays after the reconnect (choose the Hortator 8ch port if the DAW lists it as new). CLK USB: the
+- MIDI from the DAW plays after the reconnect (choose the FMPC3000 8ch port if the DAW lists it as new). CLK USB: the
   steps pause with the reconnect and go on with the DAW's clock; without it they stop 2 s after.
-- Power off and on: 10 CH is kept (Hortator 8ch). SAFE START (SEQ held): **Hortator**, 2 channels, and the installer
-  finds it there. The installer and the editor also find Hortator 8ch.
+- Power off and on: 10 CH is kept (FMPC3000 8ch). SAFE START (SEQ held): **FMPC3000**, 2 channels, and the installer
+  finds it there. The installer and the editor also find FMPC3000 8ch.
 - 10 CH FX (KNOB 1 once more, no reconnect: the DAW keeps recording): channels 9-10 now only the echoes and the
   reverb (nothing with every send at 0). T1 .. T8 panned like the FM-1 (DAW pan law 0 dB) + the FX pair sound like
   the master (not PERFORM's master effects, METRO, SPEAKER EQ or the limiter). Switching MIX <-> FX while playing:
   no click on channels 9-10. Power off and on: 10 CH FX kept.
-- Back to 2 CH, close the menu: Hortator again; the CPU meter as before 10 CH. Windows: note whether it accepts 10
+- Back to 2 CH, close the menu: FMPC3000 again; the CPU meter as before 10 CH. Windows: note whether it accepts 10
   CH (it may not).
 
 ### MIDI clock (check on the FM-1)
@@ -617,12 +618,12 @@ ACC`).
 
 - Old settings: after the update, GLO SYSTEM 2/7 shows SYNC OFF and ROUT NOTE on every project; GLOBAL 3/7 KNOB 3
   shows THRU OFF. Notes on the drum channel play as before.
-- SYNC USB into a DAW (Ableton: Preferences > Link/Tempo/MIDI, the Hortator input's Sync on, EXT on; Logic: Project
-  Settings > Synchronization > MIDI, sync to MIDI Clock from Hortator): CLK INT, SYNC USB, a 1/16 hat on the FM-1, PLAY.
+- SYNC USB into a DAW (Ableton: Preferences > Link/Tempo/MIDI, the FMPC3000 input's Sync on, EXT on; Logic: Project
+  Settings > Synchronization > MIDI, sync to MIDI Clock from FMPC3000): CLK INT, SYNC USB, a 1/16 hat on the FM-1, PLAY.
   The DAW starts on the FM-1's first beat and shows its BPM (try 97, 120, 180); a click in the DAW stays with the hat
   for 5+ minutes; STOP stops the DAW. Turn the BPM knob while playing: the DAW follows. SWING up on the FM-1: the
   DAW's tempo does not wobble. Tight? If the DAW plays a few ms early, set its sync delay.
-- AUM on an iPad (USB to the iPad): Settings > Sync > MIDI Clock receive from Hortator; AUM's transport starts and
+- AUM on an iPad (USB to the iPad): Settings > Sync > MIDI Clock receive from FMPC3000; AUM's transport starts and
   stops with PLAY / STOP, its tempo shows the FM-1's.
 - Heavy kit (SYSTEM CPU 50 % or more): the DAW's tempo display stays steady (± a little), no audible flam against
   the DAW's click.

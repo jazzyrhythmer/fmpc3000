@@ -7,9 +7,9 @@ The FM-1 is a USB audio input as well as a MIDI port: a DAW, AUM or Audio MIDI S
 
 | Mode | Channels | Device name |
 | --- | --- | --- |
-| **2 CH** (default) | the stereo master, exactly as before | Hortator |
-| **10 CH MIX** | channels 1-8 the tracks T1..T8, one mono channel each; channels 9-10 the master L R (with every effect) | Hortator 8ch |
-| **10 CH FX** | channels 1-8 the tracks T1..T8; channels 9-10 only the send effects (chorus, delay and reverb returns, THROW's share) | Hortator 8ch |
+| **2 CH** (default) | the stereo master, exactly as before | FMPC3000 |
+| **10 CH MIX** | channels 1-8 the tracks T1..T8, one mono channel each; channels 9-10 the master L R (with every effect) | FMPC3000 8ch |
+| **10 CH FX** | channels 1-8 the tracks T1..T8; channels 9-10 only the send effects (chorus, delay and reverb returns, THROW's share) | FMPC3000 8ch |
 
 Hosts that read channel names list T1..T8, Main L, Main R. (Before 1.0.0 the stereo pair came first on channels 1-2: if a DAW or AUM had its inputs set up for the old order, pick them again.) 2 CH and the Bluetooth version are unchanged.
 
@@ -28,7 +28,7 @@ COMP's ducking is a gain on each ducked track, so the T channels and their sends
 ## Switching
 
 - **MIX <-> FX** changes channels 9-10 at once (a 6 ms cross-fade, no reconnect: the same device).
-- **2 CH <-> 10 CH** reaches the computer when the menu closes: the FM-1 leaves USB for about a second (`USB RECONNECT: 10 CH` in the top bar) and comes back as the other device. The sequencer and sound play on. MIDI in and out work again once the computer has found the device (a DAW may list Hortator and Hortator 8ch as two devices: choose the one shown).
+- **2 CH <-> 10 CH** reaches the computer when the menu closes: the FM-1 leaves USB for about a second (`USB RECONNECT: 10 CH` in the top bar) and comes back as the other device. The sequencer and sound play on. MIDI in and out work again once the computer has found the device (a DAW may list FMPC3000 and FMPC3000 8ch as two devices: choose the one shown).
 - Following **CLK USB**, the clock pauses with the cable (`CLK USB PAUSED`); the steps wait up to 2 s after the reconnect, then stop as when the cable is pulled.
 - USB AUDIO is a **device setting**, saved, not part of projects. A **safe start** is always 2 CH, and the installers and the editor find the FM-1 under both names.
 

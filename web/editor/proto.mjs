@@ -368,11 +368,12 @@ export const timeoutOf = (cmd, args = {}) => (LONG.has(cmd) || (cmd === CMD.REST
 /* --------------------------------------------------------------- detection --- */
 /** a MIDI port by its name, only to choose whom to ask: "fm1" (an FM-1 name: ask it INFO), "update" (the loader's
  * update mode: send nothing), null (other gear: asked only when the user searches). The name proves nothing — macOS
- * keeps the name it first saw for a device, so a Hortator FM-1 can show up as "Felucca" — INFO's answer decides. */
+ * keeps the name it first saw for a device, so an FMPC3000 FM-1 can show up as "Hortator" or "Felucca" — INFO's
+ * answer decides. */
 export function classifyPort(name = "") {
-  if (/Update/i.test(name) && /Felucca|Hortator|FM-1/i.test(name)) return "update";
+  if (/Update/i.test(name) && /FMPC3000|Felucca|Hortator|FM-1/i.test(name)) return "update";
   if (/BLE|Bluetooth/i.test(name)) return null;
-  if (/Hortator|Felucca|FM-1/i.test(name)) return "fm1";
+  if (/FMPC3000|Hortator|Felucca|FM-1/i.test(name)) return "fm1";
   return null;
 }
 /** an INFO reply (or null: no reply after the tries) -> { ok } or { ok: false, why, message } */

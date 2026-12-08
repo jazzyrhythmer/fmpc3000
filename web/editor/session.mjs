@@ -4,8 +4,9 @@
 // Web MIDI connect and port handling after upstream Felucca's editor page (hugelton/Felucca 5d9694d,
 // web/editor.html; GPL-3.0-only, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments).
 //
-// Connecting (web/EDITOR_PROTOCOL.md §7): only ports named "Hortator" are asked anything, and only INFO until the
-// answer says Hortator editor protocol 1; a "Felucca" port, a stock FM-1 or other gear get nothing. A Session is one
+// Connecting (web/EDITOR_PROTOCOL.md §7): only ports named like an FM-1 ("FMPC3000", "Hortator", "Felucca", "FM-1")
+// are asked anything, and only INFO until the answer says Hortator editor protocol 1; a stock FM-1, Felucca or an
+// older Hortator never answers it, and other gear gets nothing unless the user searches. A Session is one
 // identified FM-1: its state block (STATE pushes, replies that carry it), the pushes as events, the WATCH keep-alive,
 // and the update silence (§4 rule 4: a request unanswered -> "FM-1 busy (update?)", nothing for the device's 10 s,
 // then one INFO at a time backing off 10 s -> 60 s, none after 2 min busy ("asleep": the user's Reconnect asks again;

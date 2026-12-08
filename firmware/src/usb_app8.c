@@ -8,7 +8,7 @@
  *   10 CH  ten channels: 1-8 the tracks T1..T8 mono (fx.c usb8_track_tap: each track as the dry mix gets it, before
  *          PAN, the sends and the master FX, at the master's level), 9-10 the master L R (MIX) or the send effects'
  *          return (FX; fx.c usb8_main: the same descriptors, so MIX <-> FX needs no reconnect); 16-bit, 44.1 kHz,
- *          920 B in the largest packet (under a full-speed isochronous endpoint's 1023 B); "Hortator 8ch", bcdDevice
+ *          920 B in the largest packet (under a full-speed isochronous endpoint's 1023 B); "FMPC3000 8ch", bcdDevice
  *          3.83, channel names T1..T8, Main L, Main R (strings 4..13: "Main", true of MIX and FX alike; a string cannot
  *          change while attached; 3.81 named them Master L / R, first; 3.82 Main L / R, first). Its own ring and
  *          packets (uac8_*), EP4 polled
@@ -278,7 +278,7 @@ static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, '
 static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-static const uint8_t STR2[] = {18, 3, 'H', 0, 'o', 0, 'r', 0, 't', 0, 'a', 0, 't', 0, 'o', 0, 'r', 0};
+static const uint8_t STR2[] = {18, 3, 'F', 0, 'M', 0, 'P', 0, 'C', 0, '3', 0, '0', 0, '0', 0, '0', 0};
 #endif
 /* USB8 { */
 #if USB8_OK
@@ -322,8 +322,8 @@ static const uint8_t CFG8_DESC[] = {                   /* CFG_DESC, but 10 chann
     7, 5, 0x83, 2, 64, 0, 0,                            /* EP3 IN bulk */
 };
 typedef char cfg8_len_ok[sizeof CFG8_DESC == CFG_LEN && sizeof CFG8_DESC == sizeof CFG_DESC ? 1 : -1];
-static const uint8_t STR8_2[] = {26, 3, 'H', 0, 'o', 0, 'r', 0, 't', 0, 'a', 0, 't', 0, 'o', 0, 'r', 0, ' ', 0,
-                                 '8', 0, 'c', 0, 'h', 0};                     /* "Hortator 8ch" */
+static const uint8_t STR8_2[] = {26, 3, 'F', 0, 'M', 0, 'P', 0, 'C', 0, '3', 0, '0', 0, '0', 0, '0', 0, ' ', 0,
+                                 '8', 0, 'c', 0, 'h', 0};                     /* "FMPC3000 8ch" */
 static const uint8_t STR8_ML[] = {14, 3, 'M', 0, 'a', 0, 'i', 0, 'n', 0, ' ', 0, 'L', 0};
 static const uint8_t STR8_MR[] = {14, 3, 'M', 0, 'a', 0, 'i', 0, 'n', 0, ' ', 0, 'R', 0};
 static uint8_t str8_trk[6] = {6, 3, 'T', 0, '1', 0};   /* "T1".."T8": the digit set per request (EP0: one at a time) */

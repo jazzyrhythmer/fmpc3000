@@ -416,7 +416,7 @@ projects, the variations or the lock banks.
 6. **Stopped-only flash writes.** SAVE, RESTORE BEGIN / COMMIT and the sample writes need the transport stopped (rc 3).
 7. **Nothing else goes out.** The page builds every frame with `proto.mjs encodeRequest`, which knows only this
    header and these commands: it cannot send `F0 00` (update), `F0 22 24 35 …` (keys) or another manufacturer's
-   header (a web test checks it). Nothing is sent before the user clicks Connect; only INFO to a "Hortator" port;
+   header (a web test checks it). Nothing is sent before the user clicks Connect; only INFO to an FM-1-named port (§7);
    nothing else until INFO answered.
 8. **MIDI clock.** Editor frames do not pause MIDI clock / THRU out; only update traffic does (3 s, as before). A
    306-byte frame holds clock out for ~7 ms (SysEx is never split): before a big transfer (Projects Back up / Back up all / Restore / Restore all / Copy, Patterns Copy) while the FM-1 plays with SYNC
@@ -580,9 +580,10 @@ firmware through `tests/editor_ids.c` → `device_data.json` → `test_editor.mj
 
 1. Nothing happens before the user clicks Connect (the browser asks for MIDI with SysEx).
 2. **A port's name does not identify the device; INFO's answer does.** The name only chooses whom to ask first: macOS
-   (CoreMIDI) keeps the name it first saw for a device, so a Hortator FM-1 that once ran Felucca or the stock firmware
-   shows up as "Felucca" or "FM-1" although its USB product string is "Hortator". Ports named like an FM-1
-   ("Hortator", "Felucca", "FM-1"; not Bluetooth ports): send INFO, one port at a time.
+   (CoreMIDI) keeps the name it first saw for a device, so an FMPC3000 FM-1 that once ran Hortator, Felucca or the
+   stock firmware may keep showing that older cached name ("Hortator", "Felucca" or "FM-1") although its USB product
+   string is "FMPC3000" ("FMPC3000 8ch" in USB AUDIO 10 CH). Ports named like an FM-1 ("FMPC3000", "Hortator",
+   "Felucca", "FM-1"; not Bluetooth ports): send INFO, one port at a time.
 3. Never asked: a port in update mode ("Felucca Update" — the loader): "The FM-1 is in update mode". Other gear: nothing
    is sent unless the user clicks **Search other MIDI ports**, which sends INFO (only) to every other port too. With
    no port to ask: "No FMPC3000 found", the installer link and that search button.

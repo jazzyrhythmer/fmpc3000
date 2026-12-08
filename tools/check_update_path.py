@@ -184,13 +184,13 @@ def selftest():
     finally:
         globals()["git"] = real
         globals()["worktree_text"] = real_wt
-    # usb_app.c: the recorded USB product string (frozen-base-9) and nothing else
+    # usb_app.c: the recorded USB product string (frozen-base-fmpc1; frozen-base-9 before) and nothing else
     ub = ("#ifdef FELUCCA_LOADER\n" + STR2_LOADER + "#else\n" + STR2_OLD + "#endif\n")
     named = ub.replace(STR2_OLD, STR2_NEW)
     cases = {"the new name": (named, True),
              "the new name and another change": (named.replace("#endif", "#endif /* x */"), False),
              "the loader's string changed": (ub.replace(STR2_LOADER, STR2_LOADER.replace("'F', 0", "'H', 0")), False),
-             "another name": (ub.replace(STR2_OLD, STR2_NEW.replace("'r', 0}", "'R', 0}")), False),
+             "another name": (ub.replace(STR2_OLD, STR2_NEW.replace("'0', 0}", "'1', 0}")), False),
              "the new name twice": (named.replace("#endif", STR2_NEW + "#endif"), False)}
     try:
         for what, (cur, ok) in cases.items():
@@ -281,14 +281,15 @@ HOOK_AFTER = "    fm1_input_tick();\n"
 HOOK_LINE = "    led_dim_tick();                             /* the dimmed LEDs (led_dim.c): the column the next tick lights */\n"
 
 
-# the one recorded change to usb_app.c a release may not have yet (user decision 2026-10-23, frozen-base-9): the app's
-# USB product string "Felucca" -> "Hortator" (STR2, the line after #else; the FELUCCA_LOADER string above it stays),
-# and nothing else. Once a release has it, usb_app.c must equal that release's again.
+# the one recorded change to usb_app.c a release may not have yet: the app's USB product string (STR2, the line after
+# #else; the FELUCCA_LOADER string above it, "Felucca Update", stays), and nothing else. Once a release has it,
+# usb_app.c must equal that release's again. History: "Felucca" -> "Hortator" (user decision 2026-10-23,
+# frozen-base-9; released in Hortator 0.23.3); "Hortator" -> "FMPC3000" (user decision 2026-12-08, frozen-base-fmpc1).
 USB_APP_C = "firmware/src/usb_app.c"
 STR2_LOADER = ("static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, "
                "'U', 0, 'p', 0,\n                               'd', 0, 'a', 0, 't', 0, 'e', 0};\n")
-STR2_OLD = "static const uint8_t STR2[] = {16, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0};\n"
-STR2_NEW = "static const uint8_t STR2[] = {18, 3, 'H', 0, 'o', 0, 'r', 0, 't', 0, 'a', 0, 't', 0, 'o', 0, 'r', 0};\n"
+STR2_OLD = "static const uint8_t STR2[] = {18, 3, 'H', 0, 'o', 0, 'r', 0, 't', 0, 'a', 0, 't', 0, 'o', 0, 'r', 0};\n"
+STR2_NEW = "static const uint8_t STR2[] = {18, 3, 'F', 0, 'M', 0, 'P', 0, 'C', 0, '3', 0, '0', 0, '0', 0, '0', 0};\n"
 
 
 # the one recorded change to storage.c a release may not have yet (user decision 2026-10-24, frozen-base-10, option D of
@@ -404,7 +405,7 @@ def source_note(base):
     """what gate 2a allowed beyond the release's sources ("" for nothing)"""
     changed = git("diff", "--name-only", base, "--", MAIN_C, USB_APP_C, STORAGE_C).split()
     return ((" + main.c's recorded backlight hook (frozen-base-8)" if MAIN_C in changed else "") +
-            (" + usb_app.c's recorded USB name Hortator (frozen-base-9)" if USB_APP_C in changed else "") +
+            (" + usb_app.c's recorded USB name FMPC3000 (frozen-base-fmpc1)" if USB_APP_C in changed else "") +
             (" + storage.c's recorded lock-bank objects (frozen-base-10)" if STORAGE_C in changed and
              "OBJ_LOCKS0" not in git("show", f"{base}:{STORAGE_C}") else "") +
             (" + storage.c's recorded variation objects (frozen-base-11)" if STORAGE_C in changed and

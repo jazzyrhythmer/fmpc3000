@@ -6,7 +6,7 @@
 1. Open the [web installer](https://deadactive.github.io/hortator/webapp/installer/) in **Chrome or Edge** on a computer.
 2. Connect the FM-1 straight to the computer with a USB **data** cable. No probe or Transporter is needed.
 3. Press **Install** and keep the cable in until it says *Done*. The FM-1 restarts with the new firmware.
-4. **After installing FMPC3000:** the first start re-initialises the data area (`FMPC3000 INIT`), so Hortator's projects and settings are gone. Run HARDWARE CALIBRATION again (MENU, or hold OCT- and OCT+ at power-on) and redo MIDI LEARN; those two were saved under Hortator and are not read. Then load your samples from the web editor. The USB name stays **Hortator** for now, and ABOUT keeps its credits line `HORTATOR BY DEADACTIVE`.
+4. **After installing FMPC3000:** the first start re-initialises the data area (`FMPC3000 INIT`), so Hortator's projects and settings are gone. Run HARDWARE CALIBRATION again (MENU, or hold OCT- and OCT+ at power-on) and redo MIDI LEARN; those two were saved under Hortator and are not read. Then load your samples from the web editor. The FM-1 now shows up over USB as **FMPC3000** (macOS may keep an older cached name such as Hortator), and ABOUT keeps its credits line `HORTATOR BY DEADACTIVE`.
 
 The site also carries the **web editor** (see Web editor): a firmware update always comes first, so while the installer runs the editor goes quiet and connects again afterwards.
 
@@ -38,7 +38,7 @@ fm1_install.py --info [--port NAME]
 
 ### Names on USB
 
-The running firmware appears as **Hortator** (earlier versions: Felucca), as **Hortator 8ch** in 10 CH USB audio, and as **Felucca Update** while an update is being written. The installers and tools find all of them, so updating from any earlier build works. The editor asks ports named Hortator, Felucca or FM-1 who they are (macOS keeps the first name it saw), and never sends anything to a port named "... Update".
+The running firmware appears as **FMPC3000** (Hortator: Hortator; earlier versions: Felucca), as **FMPC3000 8ch** in 10 CH USB audio, and as **Felucca Update** while an update is being written. The installers and tools find all of them, so installing over Hortator or any earlier build works. macOS (CoreMIDI) may keep an older cached name, such as Hortator or Felucca, for an FM-1 it has seen before; the installers and the editor find it under that name too. The editor asks ports named FMPC3000, Hortator, Felucca or FM-1 who they are, and never sends anything to a port named "... Update".
 
 ### Privacy
 

@@ -11,8 +11,11 @@ FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries
 - **Name: FMPC3000.** The start screen (`FMPC3000`, and `FMPC3000 INIT` on the first boot), ABOUT, the web editor, the
   installer, the landing page, the manual and the release files (`fmpc3000-X.Y.Z.fwsc`) say FMPC3000. The editor's
   downloads are `fmpc3000-project-…`, `fmpc3000-backup-…` and `fmpc3000-sample-…` (their contents, and the files
-  of earlier builds, are unchanged and still read). The USB name and the Bluetooth name are unchanged for now
-  (USB: Hortator / Hortator 8ch; Bluetooth: Felucca FM-1), and ABOUT keeps the credit `HORTATOR BY DEADACTIVE`.
+  of earlier builds, are unchanged and still read). The Bluetooth name is unchanged for now (Felucca FM-1), and ABOUT
+  keeps the credit `HORTATOR BY DEADACTIVE`.
+- **USB name: FMPC3000** (FMPC3000 8ch with USB AUDIO 10 CH; was Hortator / Hortator 8ch). The update loader is still
+  Felucca Update. The installers and the editor find an FM-1 under FMPC3000, Hortator, Felucca or FM-1, so installing
+  over Hortator works; macOS may keep showing an older cached name for an FM-1 it has seen before.
 - **Animated start screen**: FMPC3000 is spelled out a letter at a time, a yellow playhead sweeps under it, then
   "by Jazzy Rhythmer" (about a second; the sound engine already runs). Any key or button skips it.
 

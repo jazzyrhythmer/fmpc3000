@@ -182,15 +182,19 @@ def wire():
 
 def port_names():
     """the default port filter: the FM-1 under each firmware's USB name, as each OS names its MIDI port"""
-    mine = ["Hortator", "Hortator Port 1", "Hortator MIDI 1", "Hortator 1", "Hortator:Hortator MIDI 1 20:0",
+    mine = ["FMPC3000", "FMPC3000 Port 1", "FMPC3000 MIDI 1", "FMPC3000 1", "FMPC3000:FMPC3000 MIDI 1 20:0", "fmpc3000",
+            "FMPC3000 8ch", "FMPC3000 8ch MIDI 1", "FMPC3000 8ch Port 1",                 # USB AUDIO 10 CH
+            "FMPC3000 8ch:FMPC3000 8ch MIDI 1 20:0",
+            "Hortator", "Hortator Port 1", "Hortator MIDI 1", "Hortator 1", "Hortator:Hortator MIDI 1 20:0",
             "HORTATOR", "Felucca", "Felucca Port 1", "Felucca MIDI 1", "Felucca Update", "Felucca Update MIDI 1", "FM-1",
             "Hortator 8ch", "Hortator 8ch MIDI 1", "Hortator 8ch Port 1", "Hortator 8ch:Hortator 8ch MIDI 1 20:0"]   # USB AUDIO 10 CH
-    ok(all(I.PORT_RE.search(n) for n in mine), "port filter: Hortator / Felucca / Felucca Update in each OS's naming")
+    ok(all(I.PORT_RE.search(n) for n in mine), "port filter: FMPC3000 / Hortator / Felucca / Felucca Update in each OS's naming")
     ok(not any(I.PORT_RE.search(n) for n in ["IAC Driver Bus 1", "Network Session 1", "Launchpad X"]),
        "port filter: other gear is never probed")
-    ok(all(I.Updater(FakeFM1(b"", name=n), None).candidates(True) == [n] for n in ("Hortator MIDI 1", "Felucca Update",
-                                                                                "Hortator 8ch MIDI 1")),
-       "port filter: the installer's candidates include a Hortator port")
+    ok(all(I.Updater(FakeFM1(b"", name=n), None).candidates(True) == [n] for n in ("FMPC3000 MIDI 1", "FMPC3000 8ch MIDI 1",
+                                                                                "FMPC3000 8ch Port 1", "Hortator MIDI 1",
+                                                                                "Felucca Update", "Hortator 8ch MIDI 1")),
+       "port filter: the installer's candidates include an FMPC3000 / Hortator port")
 
 
 def installs():
@@ -207,11 +211,22 @@ def installs():
     rc, out, err = cli([p, "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and dev.upgrades == 1 and "update mode" in out, "install: device already in update mode -> finishes the write")
 
-    # the app's USB name is "Hortator" (older firmware: "Felucca"; the update loader: "Felucca Update")
-    dev = FakeFM1(image, identity="FM-1_900", name="Hortator", after_name="Hortator")
+    # the app's USB name is "FMPC3000" (Hortator: "Hortator"; older firmware: "Felucca"; the update loader: "Felucca Update")
+    dev = FakeFM1(image, identity="FM-1_900", name="FMPC3000", after_name="FMPC3000")
     rc, out, err = cli([p, "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and dev.upgrades == 2 and "done: the FM-1 runs FM-1_900" in out,
-       "install: running Hortator -> loader -> Hortator")
+       "install: running FMPC3000 -> loader -> FMPC3000")
+    # an FM-1 still running Hortator: found, through the loader, and found again as FMPC3000
+    dev = FakeFM1(image, identity="FM-1_900", name="Hortator", after_name="FMPC3000")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and dev.upgrades == 2 and "done: the FM-1 runs FM-1_900" in out,
+       "install: running Hortator -> loader -> FMPC3000")
+    # USB AUDIO 10 CH: "FMPC3000 8ch" (and Hortator's "Hortator 8ch"), back as "FMPC3000" from a 2 CH build
+    for nm in ("FMPC3000 8ch MIDI 1", "FMPC3000 8ch Port 1", "Hortator 8ch MIDI 1"):
+        dev = FakeFM1(image, identity="FM-1_900", name=nm, after_name="FMPC3000")
+        rc, out, err = cli([p, "--yes"], dev)
+        ok(rc == 0 and dev.bad == 0 and dev.upgrades == 2 and "done: the FM-1 runs FM-1_900" in out,
+           f"install: running {nm} (USB AUDIO 10 CH) -> loader -> FMPC3000")
 
     dev = FakeFM1(image)
     rc, out, err = cli([p], dev, answer=False)

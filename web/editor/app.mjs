@@ -2,7 +2,7 @@
 // Drum machine fork: 2026 DEADACTIVE
 // FMPC-1: 2026 FMPC-1 contributors
 // The editor page's shell (web/editor.html): Connect, the header bar, the tabs. Nothing is sent before Connect; the
-// session (session.mjs) asks only "Hortator" ports, only INFO, until one identifies itself. `?mock` runs the page
+// session (session.mjs) asks only FM-1-named ports ("FMPC3000", "Hortator", ...), only INFO, until one identifies itself. `?mock` runs the page
 // against the mock device (mock_device.mjs) for development; `?mock=auto` also connects at once.
 // The tabs, one module each: tab_sound.mjs (live sound), tab_patterns.mjs, tab_projects.mjs, tab_samples.mjs (the user
 // sample slots). FMPC-1 has no presets and one model (SAMPL): no Presets tab, no model picker.

@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # Drum machine fork: 2026 DEADACTIVE
-# Fetch the references: Mutable Instruments' drum code (MIT) for M1-C and Grids with avrlib (GPL-3.0-or-later)
-# for M2, Streams (MIT) for M3, for the host fidelity tests only:
+# Fetch the references: Mutable Instruments' Grids with avrlib (GPL-3.0-or-later) for M2, Streams (MIT) for M3
+# (Plaits' drum code for the synthesis models went with them: FMPC-1 is SAMPL only), for the host fidelity tests only:
 # never built into the firmware, never committed. Pinned commits, sparse, into build/drum_ref/eurorack
 # (stmlib inside it, where the sources include it from).
 #   tests/fetch_ref.sh       exit 0: the reference is there; exit 1: it cannot be fetched (offline)
@@ -18,7 +18,7 @@ D=build/drum_ref/eurorack
 rm -rf "$D"
 mkdir -p build/drum_ref
 git clone -q --filter=blob:none --no-checkout https://github.com/pichenettes/eurorack.git "$D" || exit 1
-git -C "$D" sparse-checkout set --no-cone '/plaits/dsp/' '/plaits/resources.h' '/plaits/resources.cc' '/grids/' '/streams/' || exit 1
+git -C "$D" sparse-checkout set --no-cone '/grids/' '/streams/' || exit 1
 git -C "$D" checkout -q "$EURO" || exit 1
 git clone -q --filter=blob:none --no-checkout https://github.com/pichenettes/stmlib.git "$D/stmlib" || exit 1
 git -C "$D/stmlib" checkout -q "$STM" || exit 1

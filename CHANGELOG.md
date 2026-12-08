@@ -29,6 +29,11 @@ FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries
 - **SHIFT**: a per-track nudge of the whole pattern (-50 to +50) on PATTERN (KNOB 4) and INSERT 2/2 (KNOB 3, with SRC moved to KNOB 4). Recording subtracts it.
 - **PERFORM**: new VINYL, GATE, DUB, FLANGER (from Skiff, GPL) and PHASER (fixed settings) on the black keys; LPF and HPF on G4 and A4, THROW REVERB on B4, THROW DELAY on C5. **OCT UP and OCT DN are removed**, with KNOB 4's shimmer.
 - **Look**: blue ground, white text, a yellow playhead, the original font. BLUE is the default colour.
+- **Flow fixes**: a button pressed to skip the start screen does nothing else when let go or held (HOME no longer
+  opens the menu, REC no longer arms, GLO / EDIT / FX / SEQ / SAVE open nothing), and a knob turned during it moves
+  nothing. While the SAMPLES list shows, GLO, SAVE, SEQ and FX do nothing (a white key there is always the list's, never
+  the cue map's), and REC does not start step record behind it. Leaving ABOUT after its logo moved no longer leaves the
+  top bar blank.
 - After installing, recalibrate the panel and redo MIDI LEARN. The USB name stays Hortator.
 
 ## 1.0.1 - 2026-11-03

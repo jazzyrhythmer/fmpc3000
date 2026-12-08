@@ -5,7 +5,7 @@
 
 Each of the eight tracks has its own pattern of up to **64 steps**, played on the 16 white keys in banks of 16 (bank 1 to 4). Each track also has its own **length**, **division** and **swing**, so tracks can run polyrhythms. The transport (PLAY) starts every track from its first step.
 
-Press [[SEQ]] for the sequencer. It has four pages, reached by pressing [[SEQ]] again or turning [[SELECT]]: **STEP 1/4**, **PATTERN 2/4**, **MOTION 3/4** and **SONG 4/4**. On every SEQ page (and on TRACKS when no track is armed, and anywhere in STEPS mode) the white keys are the selected track's steps. [[ALGORITHM]] picks the track.
+Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] again or turning [[SELECT]]: **STEP 1/5**, **PATTERN 2/5**, **PATTERN 3/5** (SWRES), **MOTION 4/5** and **SONG 5/5**. On every SEQ page (and on TRACKS when no track is armed, and anywhere in STEPS mode) the white keys are the selected track's steps. [[ALGORITHM]] picks the track.
 
 ## STEP: tapping in a pattern
 

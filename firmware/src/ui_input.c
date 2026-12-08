@@ -709,7 +709,7 @@ static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, int hold_ok
 #define FX_DOWN 1u
 #define FX_OPEN 2u
 #define FX_DEAD 4u
-static int fx_allowed(void) { return !ui.menu && !ui.confirm && !name_on() && !ui.mute && !ui.tools; }
+static int fx_allowed(void) { return !ui.menu && !ui.confirm && !name_on() && !ui.mute && !ui.tools && !ui.slots; }
 /* fixes 2026-10-21 item 7: PERFORM has KNOB 1..4 (fx_layer reads them; set each pass): the page's loop leaves them
  * alone, so detents that come in after fx_layer's read wait for its next one instead of reaching the page under it.
  * 1 PERFORM's; 2 the pass it stops being (FX let go): the detents read then are still the macros', the page's loop
@@ -784,7 +784,7 @@ static void fx_layer(uint32_t now, int home_tap)
 #define GLO_OPEN 2u
 #define GLO_DEAD 4u
 #define GLO_PLAIN 8u
-static int glo_dead(void) { return ui.menu || ui.confirm || name_on() || ui.tools; }
+static int glo_dead(void) { return ui.menu || ui.confirm || name_on() || ui.tools || ui.slots; }
 static void mute_keys(uint32_t hits)                   /* the keys the ISR gave the MUTE screen */
 {
     uint32_t k;
@@ -1015,6 +1015,25 @@ static void ced_open(uint32_t now)
     mute_mask |= MUTE_LATCH;
     grid_drop_holds();
 }
+/* a screen that owned the panel ended (CHOP EDIT, the start screen's animation): the buttons pressed in it, let go
+ * out here, are no tap and no hold (flow audit 2) */
+static void held_dead(void)
+{
+    if ((fm1_in.buttons >> panel.btn[B_GLO]) & 1u)
+        ui.glo_t0 = GLO_DOWN | GLO_DEAD;
+    if ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)
+        ui.cue_t0 = 1u | 4u;                            /* (CUE_DOWN | CUE_DEAD: defined below) */
+    if ((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u)
+        ui.seq_t0 = TL_DOWN | TL_DEAD;
+    if ((fm1_in.buttons >> panel.btn[B_FX]) & 1u)
+        ui.fx_t0 = FX_DOWN | FX_DEAD;
+    if ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u)
+        ui.edit_t0 = TL_DOWN | TL_DEAD;
+    if (ui.home_t0)
+        ui.home_t0 |= 2u;
+    if (ui.rec_t0)
+        ui.rec_t0 |= 2u;
+}
 static void ced_close(void)
 {
     ui.ced = 0;
@@ -1025,14 +1044,7 @@ static void ced_close(void)
     ui.home = ui.ce_home;
     ui.force = 1;
     mute_mask &= ~MUTE_LATCH;
-    if ((fm1_in.buttons >> panel.btn[B_GLO]) & 1u)       /* a button pressed in here, let go out there: no tap */
-        ui.glo_t0 = GLO_DOWN | GLO_DEAD;
-    if ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)
-        ui.cue_t0 = 1u | 4u;                            /* (CUE_DOWN | CUE_DEAD: defined below) */
-    if ((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u)
-        ui.seq_t0 = TL_DOWN | TL_DEAD;
-    if ((fm1_in.buttons >> panel.btn[B_FX]) & 1u)
-        ui.fx_t0 = FX_DOWN | FX_DEAD;
+    held_dead();
 }
 static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the panel */
 {
@@ -1241,7 +1253,7 @@ static void rec_fill(uint32_t now)
 #define CUE_OPEN 2u
 #define CUE_DEAD 4u
 #define CUE_PLAIN 8u
-static int cue_dead(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.tools; }
+static int cue_dead(void) { return ui.menu || ui.confirm || name_on() || ui.mute || ui.tools || ui.slots; }
 static int cue_owns_keys(void)                         /* SAVE held (GLO not): the keys pressed now are the map's */
 {
     return ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u) && !((fm1_in.buttons >> panel.btn[B_GLO]) & 1u) &&
@@ -1320,8 +1332,8 @@ static void play_press(void)
  * (FX held) end it. The ISR sounds the keys. */
 static int srec_ok(void)
 {
-    return keys_mode() && !ui.home && !ui.layer && cur_page()->scope == SC_GRID && !song.playing && !chain_busy() &&
-           !view_src(TSEL);
+    return keys_mode() && !ui.home && !ui.layer && !ui.slots && cur_page()->scope == SC_GRID && !song.playing &&
+           !chain_busy() && !view_src(TSEL);
 }
 static void srec_start(void)
 {
@@ -1548,8 +1560,13 @@ static void ui_input(void)
     int32_t s, dt;
     if (safe_start)                                     /* safe start: no pages, no edits */
         return;
-    if (boot_anim_input(pressed, notes))                /* the start screen's animation: a key skips it (ui_menu.c) */
+    if (boot_anim_input(pressed, notes)) {              /* the start screen's animation: a key skips it (ui_menu.c),
+                                                         * and does nothing else: held, no tap or hold after; a turn
+                                                         * dropped */
+        held_dead();
+        enc_drop();
         return;
+    }
 #if USB8_OK
     usb_mode_service();                                 /* MENU > USB AUDIO: the reconnect, once the menu closed */
 #endif

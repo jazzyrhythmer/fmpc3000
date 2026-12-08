@@ -1370,6 +1370,16 @@ static int hortator_flash(void)
     check("Hortator flash: projects read as empty", !project_used(0) && !project_used(3));
     check("Hortator flash: settings at defaults, theme BLUE", settings.palette == (THEME_TAG | 2u) &&
           settings.zoom == 0u && settings.accel == 1u && settings.lowcut == 0u && !lastp.set && !ui.confirm);
+    {                                                /* flow audit 2: its MIDI LEARN map (CC74 -> T1 DECAY) has a
+                                                      * Hortator commit record, not read: nothing bound, so no
+                                                      * Hortator PERFORM code (renumbered in Plan 2) reaches another
+                                                      * effect */
+        uint32_t i, n = 0;
+        for (i = 0; i < ML_N; i++)
+            n += ml_map[i].code != 0u;
+        check("Hortator flash: its MIDI LEARN map kept on flash but not read (nothing learned)", !n &&
+              rd32(0xDC000u) == 0x554C4546u);
+    }
     ok = persist_init == 1u && boot_ink_rows(208, 226) > 0u;   /* (main.c: the start screen after settings_init) */
     hortator_power_on();
     check("Hortator flash: FMPC3000 INIT on the first boot's start screen only",

@@ -10127,6 +10127,477 @@ static void test_ced_no_leaks(void)
           ok && !ui.ced && !song.playing && transport_req != 1 && song.sel == 0);
 }
 
+/* flow audit 2 (user 2026-12-09): every page or path FMPC3000 added: entry, every exit, conflicts. After each exit
+ * the state is clean: no overlay up, no modifier latched, no edit mode left, the page as it was */
+static int fa_clean(void)                              /* nothing up, nothing latched (CHOP EDIT, the list, MUTE,
+                                                        * TOOLS, the cue map, PERFORM, the menu, a dialog) */
+{
+    return !ui.ced && !ui.slots && !ui.mute && !ui.tools && !ui.cue_map && !ui.layer && !ui.menu && !ui.confirm &&
+           !(mute_mask & MUTE_LATCH) && !ui.srec && !kb_layer;
+}
+static void fa_boot(void)                             /* the start screen's animation running, as after power-on */
+{
+    ui_host_init();
+    fx_slots_default();
+    fm1_ms = 40000u;
+    draw_boot_title();
+    ui_frame();
+}
+static void fa_frames(uint32_t n, uint32_t held)      /* n frames (1 ms each) with buttons held */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        fm1_in.buttons |= held;
+        ui_frame();
+    }
+}
+static void test_flow_boot(void)
+{
+    static const struct { uint32_t b; const char *what; } B[7] = {
+        {B_HOME, "HOME"}, {B_REC, "REC"}, {B_GLO, "GLO"}, {B_EDIT, "EDIT"}, {B_FX, "FX"}, {B_SEQ, "SEQ"},
+        {B_SAVE, "SAVE"}};
+    uint32_t i, j, ok;
+    char w[120];
+    for (j = 0; j < 2u; j++)
+        for (i = 0; i < 7u; i++) {                    /* pressed to skip it: tapped (2 frames), or held 0.9 s */
+            uint32_t pg, home, hm;
+            fa_boot();
+            pg = ui.page, home = ui.home, hm = ui.hmode;
+            press(B[i].b);
+            fa_frames(j ? 900u : 2u, 1u << panel.btn[B[i].b]);
+            ok = !boot_anim.on && fa_clean() && ui.page == pg && ui.home == home;   /* (held: no screen either) */
+            release_all();
+            ui_frame();
+            ui_frame();
+            snprintf(w, sizeof w, "flow: %s %s to skip the start screen: skipped, nothing else while held or after "
+                     "(page, HOME, REC, no screen)", B[i].what, j ? "held 0.9 s" : "tapped");
+            check(w, ok && fa_clean() && ui.page == pg && ui.home == home && ui.hmode == hm && !ui.rec_all &&
+                         !song.rec && !song.playing);
+        }
+    fa_boot();
+    ok = ui.page;
+    turn(EN_SELECT, 2);
+    turn(EN_ALGO, 2);
+    turn(EN_K1, 3);
+    ui_frame();
+    fm1_ms += 1200u;                                   /* (it ends on its own) */
+    ui_frame();
+    ui_frame();
+    check("flow: SELECT, ALGORITHM, KNOB 1 turned during the start screen: no page, track or value moved after it",
+          !boot_anim.on && ui.page == ok && ui.home && song.sel == 0 && trk[0].p[P_LEVEL] == TP[P_LEVEL].def);
+    fa_boot();
+    ok = ui.env;
+    press(B_ENV);
+    ui_frame();
+    release_all();
+    ui_frame();
+    check("flow: ENV pressed to skip it: no STEPS / TRACKS toggle", !boot_anim.on && ui.env == ok);
+}
+static void test_flow_slots_overlays(void)
+{
+    uint32_t ok, q;
+    slot_preset_ready(2);                              /* the list up (EDIT held), then SAVE held + white key 2 */
+    edit_hold_ms(600);
+    q = ui.slots == 1u;
+    press(B_SAVE);
+    fa_frames(500, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_SAVE]);
+    keys(1u << STEP_KEY[1]);
+    fa_frames(2, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_SAVE]);
+    keys(0);
+    fa_frames(2, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_SAVE]);
+    ok = q && !ui.cue_map && TSEL->p[P_E4] == 1;
+    release_all();
+    ui_frame();
+    ui_frame();
+    check("flow: SAMPLES list + SAVE held + white key 2: the list's key (SAMPLE2), no cue map under the list",
+          ok && fa_clean());
+    slot_preset_ready(2);
+    edit_hold_ms(600);
+    press(B_FX);
+    fa_frames(500, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_FX]);
+    ok = ui.slots == 1u && !ui.layer;
+    release_all();
+    ui_frame();
+    ui_frame();
+    check("flow: SAMPLES list + FX held: the list stays, no PERFORM map under it; nothing after", ok && fa_clean() &&
+          !ui.layer);
+    slot_preset_ready(2);
+    edit_hold_ms(600);
+    press(B_GLO);
+    fa_frames(500, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_GLO]);
+    ok = ui.slots == 1u && !ui.mute;
+    release_all();
+    ui_frame();
+    ui_frame();
+    check("flow: SAMPLES list + GLO held: no MUTE screen; GLO let go: no GLOBAL page", ok && fa_clean() &&
+          cur_fam() != FAM_GLO);
+    slot_preset_ready(2);
+    edit_hold_ms(600);
+    press(B_SEQ);
+    fa_frames(500, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_SEQ]);
+    ok = ui.slots == 1u && !ui.tools;
+    release_all();
+    ui_frame();
+    ui_frame();
+    check("flow: SAMPLES list + SEQ held: no TOOLS screen; SEQ let go: no SEQ page", ok && fa_clean() &&
+          cur_fam() != FAM_SEQ);
+    slot_preset_ready(2);                              /* KEYS, STEP, stopped: a REC tap in the list */
+    open_step_page();
+    keys_toggle();
+    edit_hold_ms(600);
+    press(B_REC);
+    fa_frames(2, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_REC]);
+    fm1_in.buttons &= ~(1u << panel.btn[B_REC]);
+    fa_frames(2, 1u << panel.btn[B_EDIT]);
+    ok = ui.slots == 1u && !ui.srec;
+    release_all();
+    ui_frame();
+    check("flow: SAMPLES list + a REC tap (KEYS, STEP): no step record behind the list", ok && fa_clean());
+    slot_preset_ready(2);                              /* HOME held in the list: the menu; EDIT let go there */
+    edit_hold_ms(600);
+    press(B_HOME);
+    fa_frames(800, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_HOME]);
+    ok = ui.menu != 0;
+    fm1_in.buttons &= ~(1u << panel.btn[B_HOME]);
+    fa_frames(2, 1u << panel.btn[B_EDIT]);
+    release_all();
+    ui_frame();
+    q = !ui.slots && ui.menu;
+    hold(B_HOME);
+    check("flow: SAMPLES list + HOME held: the menu; EDIT let go in it: the list gone, no SOUND page; HOME held: out",
+          ok && q && fa_clean() && ui.home);
+}
+static void test_flow_ced_exits(void)
+{
+    uint32_t ok, pg;
+    slot_preset_ready(2);                              /* HOME held in CHOP EDIT: no menu; EDIT out: as it was */
+    ui_frame();
+    pg = ui.page;
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    press(B_HOME);
+    fa_frames(900, 1u << panel.btn[B_HOME]);
+    release_all();
+    ui_frame();
+    ok = ui.ced && !ui.menu;
+    tap(B_EDIT);
+    ui_frame();
+    check("flow: CHOP EDIT + HOME held: no menu, no HOME tap; EDIT out: the screen as before", ok && fa_clean() &&
+          ui.page == pg && ui.home);
+    slot_preset_ready(2);                              /* PLAY in it, out while playing, again: plays on */
+    ui_frame();
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    tap(B_PLAY);
+    ui_frame();
+    ok = ui.ced && (song.playing || transport_req == 1);
+    tap(B_EDIT);
+    ui_frame();
+    ok &= fa_clean() && (song.playing || transport_req == 1);
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    ok &= ui.ced && ui.ce_loop == 0u;
+    tap(B_PLAY);
+    tap(B_EDIT);
+    ui_frame();
+    check("flow: CHOP EDIT: PLAY there, out while playing, in again (LOOP off), STOP there, out: clean",
+          ok && fa_clean() && !song.playing);
+    slot_preset_ready(2);                              /* the slot emptied under it (an upload): out, clean */
+    ui_frame();
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    ok = ui.ced != 0;
+    usr_nz[2] = 0;
+    smp_user_gen++;                                   /* (as the editor's upload: the slot's lists again) */
+    ui_frame();
+    ui_frame();
+    check("flow: CHOP EDIT: its slot emptied (an upload): out, nothing latched", ok && fa_clean() && ui.home);
+    fx_slots_default();
+    slot_preset_ready(3);                              /* SAMPLE4 empty: the key again says EMPTY, no CHOP EDIT */
+    edit_hold_ms(600);
+    keys(1u << STEP_KEY[3]);
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    ok = !ui.ced && ui.slots == 1u && strstr(ui.msg, "EMPTY") != 0;
+    release_all();
+    ui_frame();
+    check("flow: an empty slot's key again: EMPTY, no CHOP EDIT; EDIT let go: clean", ok && fa_clean());
+    slot_preset_ready(2);                              /* ALGORITHM / PRESETS turned in it: dropped */
+    ui_frame();
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    turn(EN_ALGO, 2);
+    turn(EN_PRESET, 1);
+    ui_frame();
+    ok = song.sel == 0 && TSEL->p[P_E4] == 2;
+    tap(B_EDIT);
+    ui_frame();
+    ui_frame();
+    check("flow: CHOP EDIT: ALGORITHM and PRESETS turned there: dropped (track, slot), none after exit",
+          ok && fa_clean() && song.sel == 0 && TSEL->p[P_E4] == 2);
+}
+static void fa_open_page(uint32_t fam, uint32_t nth)   /* family fam's page nth (0..) */
+{
+    ui.page = (uint8_t)(page_first(fam) + nth);
+    ui.fam_last[fam] = ui.page;
+    ui.home = 0;
+    page_entered();
+    ui_frame();
+}
+static int fa_knob_moves(uint32_t k, uint32_t id)      /* KNOB k+1 moves the track's id (P_COUNT: none), nothing else */
+{
+    int16_t p0[P_COUNT];
+    uint32_t i, ok;
+    memcpy(p0, TSEL->p, sizeof p0);
+    turn(EN_K1 + k, 1);
+    ui_frame();
+    if (id == P_COUNT || TSEL->p[id] == p0[id]) {    /* (at its top: the other way) */
+        turn(EN_K1 + k, -2);
+        ui_frame();
+    }
+    for (ok = 1, i = 0; i < P_COUNT; i++)
+        ok &= i == id ? TSEL->p[i] != p0[i] : TSEL->p[i] == p0[i];
+    memcpy(TSEL->p, p0, sizeof p0);
+    return (int)ok;
+}
+static void test_flow_pages(void)
+{
+    uint32_t np, pos, k, ok;
+    char hd[16];
+    const param_desc_t *d;
+    int16_t *vp;
+    slot_preset_ready(0);
+    seq_open("PATTERN");
+    np = fam_pages(FAM_SEQ, &pos);
+    check("flow: SEQ: five pages; PATTERN 2/5 (LEN DIV SWG SHIFT): the knobs move what the labels say",
+          np == 5u && pos == 2u && fa_knob_moves(0, P_SLEN) && fa_knob_moves(1, P_SDIV) && fa_knob_moves(2, P_SSWING) &&
+              fa_knob_moves(3, P_SHIFT) && str_eq(page_desc(cur_page(), 3, &vp)->label, "SHIFT"));
+    tap(B_SEQ);
+    np = fam_pages(FAM_SEQ, &pos);
+    d = page_desc(cur_page(), 0, &vp);
+    check("flow: SEQ again: PATTERN 3/5, SWRES on KNOB 1 (the label, the value), KNOBS 2..4 move nothing",
+          str_eq(cur_page()->title, "PATTERN") && pos == 3u && str_eq(d->label, "SWRES") && fa_knob_moves(0, P_SWRES) &&
+              fa_knob_moves(1, P_COUNT) && fa_knob_moves(2, P_COUNT) && fa_knob_moves(3, P_COUNT));
+    for (ok = 1, k = 0; k < 3u; k++) {                 /* SEQ on: MOTION, SONG, STEP: PATTERN 3/5 is in the cycle */
+        tap(B_SEQ);
+        ok &= !ui.home && cur_fam() == FAM_SEQ;
+    }
+    np = fam_pages(FAM_SEQ, &pos);
+    sel(1);
+    sel(1);
+    k = ui.page;
+    sel(-1);
+    check("flow: SEQ cycles STEP PATTERN PATTERN MOTION SONG back to STEP; SELECT reaches PATTERN 3/5 both ways",
+          ok && pos == 1u && ui.page == page_first(FAM_SEQ) + 1u && k == page_first(FAM_SEQ) + 2u);
+    tap(B_FX);
+    fa_open_page(FAM_FX, 4);                           /* INSERT 2/2: MIX SRR SHIFT SRC */
+    fam_pages(FAM_FX, &pos);
+    check("flow: INSERT 5/8: MIX SRR SHIFT SRC, each knob moves its own (SHIFT the same value as PATTERN's)",
+          str_eq(cur_page()->title, "INSERT") && pos == 5u && fa_knob_moves(0, P_IMIX) && fa_knob_moves(1, P_SRR) &&
+              fa_knob_moves(2, P_SHIFT) && fa_knob_moves(3, P_SRC) &&
+              str_eq(page_desc(cur_page(), 2, &vp)->label, "SHIFT") &&
+              str_eq(page_desc(cur_page(), 3, &vp)->label, "SRC"));
+    ml_toggle();                                       /* MIDI LEARN: the changed knobs pick what they move */
+    turn(EN_K3, 1);
+    ui_frame();
+    ok = ui.ml.on && ui.ml.pick && ui.ml.id == P_SHIFT && !ui.ml.act;
+    ml_name(hd);
+    ok &= str_eq(hd, "T1 SHIFT");
+    seq_open("PATTERN");
+    tap(B_SEQ);
+    turn(EN_K1, 1);
+    ui_frame();
+    ml_name(hd);
+    ok &= ui.ml.id == P_SWRES && str_eq(hd, "T1 SWRES");
+    open_snd_page(0);
+    turn(EN_K1, 1);
+    ui_frame();
+    ml_name(hd);
+    ok &= ui.ml.id == P_E4 && str_eq(hd, "T1 SMPL");
+    turn(EN_K2, 1);
+    ui_frame();
+    ml_name(hd);
+    ok &= ui.ml.id == P_E5 && str_eq(hd, "T1 CHOP");
+    ml_toggle();
+    check("flow: MIDI LEARN picks INSERT SHIFT (T1 SHIFT), PATTERN 3/5 SWRES (T1 SWRES), SAMPLE's SMPL / CHOP", ok &&
+          !ui.ml.on);
+}
+static void test_flow_chops_edges(void)
+{
+    uint32_t i, ok, pg;
+    uint16_t norm[240 * 240];
+    chop_ready(3);                                     /* SAMPLE4 empty (N = 0): a step held + SELECT */
+    pg = ui.page;
+    grid_down(WHITE[2]);
+    chop_turn(3);
+    ok = TSEL->step[2].on && TSEL->step[2].nt == 0 && ui.page == pg;
+    grid_up(WHITE[2]);
+    ui_frame();
+    check("flow: step CHOP on an empty slot (N = 0): the step on at chop 0, no page turn, no tap after",
+          ok && TSEL->step[2].on && TSEL->step[2].nt == 0 && ui.page == pg);
+    slot_preset_ready(2);                              /* recording: REC ALL, playing, CHOP EDIT's keys */
+    ui_frame();
+    memset(TSEL->step, 0, sizeof TSEL->step);
+    tap(B_REC);
+    tap(B_PLAY);
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    ok = ui.ced && song.rec && (song.playing || transport_req == 1);
+    for (i = 0; i < 40u; i++) {
+        keys(i & 1u ? 0u : 1u << 3);                  /* a black key (chop 2) and a white key, again and again */
+        if (i & 2u)
+            keys(i & 1u ? 0u : 1u << STEP_KEY[5]);
+        render_mix(0, 0, CTL);
+        ui_frame();
+    }
+    keys(0);
+    ui_frame();
+    for (i = 0; i < NSTEP; i++)
+        ok &= !TSEL->step[i].on;
+    tap(B_EDIT);
+    ui_frame();
+    tap(B_PLAY);
+    check("flow: CHOP EDIT while playing with REC ALL: its keys record nothing; out: clean", ok && fa_clean());
+    slot_preset_ready(2);                              /* the track's slot changed under it (a CC, the editor) */
+    ui_frame();
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    TSEL->p[P_E4] = 0;
+    quiet_all();
+    keys(1u << 3);
+    ui_frame();
+    keys(0);
+    render_mix(0, 0, CTL);
+    ui_frame();
+    ok = ui.ced == 3u && ui.ce_sel == 1u && !trk_sounds(0);
+    tap(B_EDIT);
+    ui_frame();
+    check("flow: CHOP EDIT, the track moved to another slot under it: the screen stays on its slot, no audition of "
+          "the other one; EDIT out: clean", ok && fa_clean());
+    ui_host_init();                                    /* ABOUT: in, credits scrolled, back, in again, HOME held out */
+    hold(B_HOME);
+    for (i = 0; i < MI_ABOUT; i++)
+        sel(1);
+    tap(B_OCTUP);
+    sel(3);
+    ok = ui.menu == 2u && ui.about_top > 0u;
+    fm1_ms += 70u;
+    ui_frame();
+    tap(B_OCTDN);
+    ok &= ui.menu == 1u;
+    memcpy(norm, fb, sizeof norm);
+    ui.force = 1;
+    ui_frame();
+    ok &= !memcmp(norm, fb, sizeof norm);
+    tap(B_OCTUP);
+    ok &= ui.menu == 2u && ui.about_top == 0u;
+    fm1_ms += 70u;
+    ui_frame();
+    hold(B_HOME);
+    ui_frame();
+    memcpy(norm, fb, sizeof norm);
+    ui.force = 1;
+    ui_frame();
+    check("flow: ABOUT: OCT- back to the list (drawn whole), in again from the top, HOME held: out, the screen whole",
+          ok && !ui.menu && fa_clean() && ui.home && !memcmp(norm, fb, sizeof norm));
+}
+static void test_flow_perform(void)
+{
+    uint32_t ok, i;
+    slot_preset_ready(0);                              /* PHASER (A#4... the 10th black key, D#5) held with FX */
+    press(B_FX);
+    fx_hold_frames(2);
+    keys(1u << 22);
+    fx_hold_frames(2);
+    ok = ui.layer && ((perf_held >> PF_PHS) & 1u);
+    release_all();                                     /* FX let go first: the key's effect stays until let go */
+    ui_frame();
+    ok &= ((perf_held >> PF_PHS) & 1u) != 0u;
+    keys(0);
+    ui_frame();
+    ui_frame();
+    check("flow: PERFORM PHASER: FX + its key, FX let go first: on until the key is let go; then nothing latched",
+          ok && !perf_held && !kb_layer && fa_clean());
+    slot_preset_ready(0);                              /* PHASER held, HOME held (the menu): off there; all let go */
+    press(B_FX);
+    fx_hold_frames(2);
+    keys(1u << 22);
+    fx_hold_frames(2);
+    press(B_HOME);
+    for (i = 0; i < 800u; i++) {
+        fm1_in.buttons |= fx_bit() | 1u << panel.btn[B_HOME];
+        ui_frame();
+    }
+    ok = ui.menu && perf_kill && !ui.layer;
+    release_all();
+    keys(0);
+    ui_frame();
+    hold(B_HOME);
+    ui_frame();
+    check("flow: PERFORM PHASER held, HOME held: the menu, the effect off; let go, menu closed: nothing latched, no FX "
+          "page", ok && !ui.menu && !perf_held && !kb_layer && fa_clean() && !perf_kill && ui.home);
+}
+static int fa_whole(void)                              /* the screen as a full redraw draws it (nothing half-drawn) */
+{
+    static uint16_t was[240 * 240];
+    memcpy(was, fb, sizeof was);
+    ui.force = 1;
+    ui_frame();
+    return !memcmp(was, fb, sizeof was);
+}
+static void test_flow_redraw(void)
+{
+    uint32_t ok;
+    slot_preset_ready(2);                              /* SOUND 1/5 (the SAMPLE page) under each */
+    open_snd_page(0);
+    ui_frame();
+    edit_hold_ms(600);                                 /* the list, then EDIT let go */
+    ok = ui.slots == 1u;
+    release_all();
+    ui_frame();
+    ui_frame();
+    check("flow redraw: the SAMPLES list let go: the page whole", ok && fa_clean() && fa_whole());
+    ced_enter((uint32_t)TSEL->p[P_E4]);                /* CHOP EDIT, a chop picked, out */
+    keys(1u << 3);
+    ui_frame();
+    keys(0);
+    ui_frame();
+    ok = ui.ced != 0;
+    tap(B_EDIT);
+    ui_frame();
+    ui_frame();
+    check("flow redraw: CHOP EDIT left: the page whole", ok && fa_clean() && fa_whole());
+    tools_open();                                      /* TOOLS, CHOPS, let go */
+    ok = ui.tools;
+    seq_key(TK_CHOPS);
+    tools_close();
+    ui_frame();
+    check("flow redraw: TOOLS CHOPS, SEQ let go: the page whole", ok && fa_clean() && fa_whole());
+    TSEL->p[P_SPLAY] = 1;                              /* a step held + SELECT (its chop) on STEP, let go */
+    open_step_page();
+    grid_down(WHITE[1]);
+    chop_turn(2);
+    grid_up(WHITE[1]);
+    ui_frame();
+    quiet_all();                                      /* (the preview's voice ended; the popups gone: the graph
+                                                       * holds still under one by design) */
+    while (ui.msg_t || ui.chop_t)
+        ui_frame();
+    check("flow redraw: step CHOP turned, the key let go: the page whole", fa_clean() && fa_whole());
+    seq_open("PATTERN");                               /* PATTERN 3/5, then SEQ on to MOTION */
+    tap(B_SEQ);
+    turn(EN_K1, 1);
+    ui_frame();
+    tap(B_SEQ);
+    ui_frame();
+    check("flow redraw: PATTERN 3/5 (SWRES turned), SEQ on: MOTION whole", str_eq(cur_page()->title, "MOTION") &&
+          fa_whole());
+}
+static void test_flow_audit2(void)
+{
+    test_flow_redraw();
+    test_flow_perform();
+    test_flow_chops_edges();
+    test_flow_pages();
+    test_flow_boot();
+    test_flow_slots_overlays();
+    test_flow_ced_exits();
+}
+
 int main(void)
 {
     fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
@@ -10306,6 +10777,7 @@ int main(void)
     test_slot_edit_hold();
     test_chop_edit();
     test_ced_no_leaks();
+    test_flow_audit2();                              /* flow audit 2 (2026-12-09) */
     test_slot_trks_column();
     test_slots_any_page();
     test_slot_sound_page();

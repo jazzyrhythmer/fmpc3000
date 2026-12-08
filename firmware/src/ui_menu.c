@@ -204,6 +204,7 @@ static void draw_menu(void)
             cv_oy = -17;
             cv_pads(2, 18, fr, 1);
             cv_blit(82, 17);
+            cv_oy = 0;                              /* (the next drawing, the top bar's, at its own rows) */
         }
         return;
     }

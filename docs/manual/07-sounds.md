@@ -37,7 +37,7 @@ A lower rate in the editor fits a longer sound; a higher one a shorter. Each sam
 SOUND page 1 is the **SAMPLE page**: its knobs are **SMPL CHOP PLAY CUT**. The left of the graph names the sample (`1 NAME`), its chops and seconds, and the current chop; the right is the whole sample as a waveform, with a tick at each chop, the current chop inverted and a playhead while it sounds. An empty sample says `EMPTY`.
 
 - **PRESETS** picks the selected track's sample, SAMPLE1 to SAMPLE4 (it stops at the ends), on any page. A popup names it (`2 BASS  8 CHOPS`, or `4 EMPTY`) and the current chop plays.
-- **Hold EDIT** (0.4 s, or press a key with it), on any page, for the **SAMPLES list**: the four samples with name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`). The white keys 1 to 4 pick the sample for the selected track; the black keys preview its chops. Let go of EDIT and the page you were on returns. A tap on EDIT still opens SOUND.
+- **Hold EDIT** (0.4 s, or press a key with it), on any page, for the **SAMPLES list**: the four samples with name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`). The white keys 1 to 4 pick the sample for the selected track; the black keys preview its chops. Let go of EDIT and the page you were on returns. A tap on EDIT still opens SOUND. While the list shows, [[GLO]], [[SAVE]], [[SEQ]] and [[FX]] do nothing until let go (no MUTE screen, cue map, TOOLS or PERFORM under it).
 - Press the **selected sample's key again** in the list for **CHOP EDIT** (`ITS KEY AGAIN: CHOP EDIT`). An empty sample says `EMPTY` and stays on the list.
 
 ## SAMPL's knobs

@@ -3,7 +3,9 @@
 
 ## Before you start
 
-Install FMPC3000 (see Install, update and recovery) or open the web simulator. At power-on you see the start screen (FMPC3000 spelled out under a 4 x 4 grid of pads playing a beat, a yellow playhead under it, "by Jazzy Rhythmer"; about a second, any key skips it), then the **TRACKS** page. If a project was saved before, the last one saved loads (`LOADED` in the top bar, stopped).
+Install FMPC3000 (see Install, update and recovery) or open the web simulator. At power-on you see the start screen (FMPC3000 spelled out under a 4 x 4 grid of pads playing a beat, a yellow playhead under it, "by Jazzy Rhythmer"; about a second, any key skips it), then the **TRACKS** page. If a project was saved before, the last one saved loads (`LOADED` in a popup, stopped).
+
+![The start screen: FMPC3000 under the 4 x 4 pads, the yellow playhead, BY JAZZY RHYTHMER](img/02-start-screen.png)
 
 You do not need to remember button names yet: every section of the screen is reached by one button, and **HOME** always takes you back.
 

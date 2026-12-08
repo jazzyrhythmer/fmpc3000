@@ -19,7 +19,9 @@ A filter on every track, after RESON and before DIST. Each hit sweeps it by ENV 
 | 1/8 | **KNOB 2** | CUT | 30 Hz to 16 kHz, exponential (127 = 16 kHz) |
 | 1/8 | **KNOB 3** | RESO | 0 to 127 (0) |
 | 1/8 | **KNOB 4** | ENV | -64 to +63 (0): cutoff offset by the hit envelope times velocity |
-| 2/8 | **KNOB 1** | DECAY | 5 ms to 2 s (40, about 32 ms) |
+| 2/8 | **KNOB 1** | DECAY | 5 ms to 2 s (40, about 33 ms) |
+
+![FILTER 1/8: LP at 2.2 kHz, RESO 90, ENV 30](img/08-filter.png)
 
 LFO destinations F.CUT and F.RES move the filter.
 
@@ -32,6 +34,8 @@ LFO destinations F.CUT and F.RES move the filter.
 | **KNOB 3** | DLY | delay send |
 | **KNOB 4** | REV | reverb send |
 
+![FX 3/8: DST and the CHO, DLY, REV sends](img/08-fx.png)
+
 ## INSERT (4/8 and 5/8)
 
 An effect on every track, after DIST and before the SLICER.
@@ -42,9 +46,13 @@ An effect on every track, after DIST and before the SLICER.
 | --- | --- | --- | --- |
 | SOFT, HARD, FOLD, FUZZ | DRIVE (50 %) | TONE (cutoff, default 96) | LEVEL (dB, default 96) |
 | CRUSH | BITS (1 to 16, default 9) | RATE (689 Hz to 44 kHz, default about 11 kHz) | LPF (cutoff) |
-| PHASR, FLANG, CHOR | RATE (Hz) | DEPTH (default 75 %) | FDBK (75 %) |
+| PHASR, FLANG, CHOR | RATE (Hz) | DEPTH (default 76 %) | FDBK (76 %) |
+
+![INSERT 4/8: TYPE PHASR, its RATE DEPTH FDBK](img/08-insert.png)
 
 **5/8:** [[KNOB 1]] **MIX** (dry to wet, 100 % by default; for the swept types the wet is the effect added to the dry, so 100 % is the whole effect), [[KNOB 2]] **SRR**, [[KNOB 3]] **SHIFT** (the track early or late, -50 to +50; the same value as PATTERN's SHIFT, see *Sequencer*), [[KNOB 4]] **SRC** (the track's steps: STEP, or a Grids lane).
+
+![INSERT 5/8: MIX 100 %, SRR OFF, SHIFT 0, SRC STEP](img/08-insert-2.png)
 
 - A TYPE change fades over 3 ms, without a click. TYPE OFF, MIX 0 and SRR OFF leave the sound exactly as before.
 - A, B, C, MIX and SRR take MOTION, step locks, LFO DEST and MIDI LEARN (`T3 I.DRIVE`, `T3 SRR`). TYPE does not.
@@ -64,6 +72,8 @@ An insert after INSERT and before LEVEL, PAN and the sends. It chops the track w
 | **KNOB 2** | PAT | pattern 1 to 16 (1) |
 | **KNOB 3** | RATE | 1/8, 1/16 (default), 1/32, 8T, 16T, 32T |
 | **KNOB 4** | DEPTH | 0 to 100 % (100 %). GATE: how far a gated step closes. STUT: the repeat level |
+
+![SLICER 6/8: GATE, pattern 6, 1/16](img/08-slicer.png)
 
 Patterns (x = open or live, . = gated or repeated):
 
@@ -93,6 +103,8 @@ A resonator insert, before FILTER: the track rings through a string, pipe, chord
 | 8/8 | **KNOB 3** | POS | excitation position, % (50 %) |
 | 8/8 | **KNOB 4** | KEYF | KEYFOLLOW, 0 to 100 % (0 = off) |
 
+![RESON 7/8: STRNG at C3](img/08-reson.png)
+
 **KEYF** makes the ring follow the note of each hit from C4: at 100 % a step at C5 (or a KEYS note, or a ratchet's note) rings an octave above TUNE, at 50 % half an octave. MIDI notes play their track at C4, so they ring at TUNE. A new note under a ringing tail glides to it in a few ms, without a click. It works on every RESON model. KEYF 0 sounds as before.
 
 CHORD types (0 to 127 split into 20): OCT, 5TH, 4TH, MAJ, MIN, SUS2, SUS4, DIM, AUG, MAJ6, MIN6, MAJ7, MIN7, DOM7, M7b5, DIM7, 7SUS4, ADD9, QUART, CLUST.
@@ -111,6 +123,8 @@ Tap [[GLO]] and step to the delay pages. The page draws the echoes after a hit: 
 | 4/7 | **KNOB 4** | MIX | the return level, % (71 %) |
 | 5/7 | **KNOB 1** | MODE | **NORM** (default) or **PING** (ping-pong) |
 
+![DLY 4/7: TIME 1/8 (250 ms at 120), the echoes fading](img/08-delay.png)
+
 In PING the echoes alternate between left and right (the first on the left), with FDBK, COLR and the longest time working as in NORM; they are a little softer in the top end. Changing MODE clears the delay. MODE is saved with the project; older projects load NORM.
 
 ## Reverb (GLO REVERB 6/7)
@@ -121,6 +135,8 @@ In PING the echoes alternate between left and right (the first on the left), wit
 | **KNOB 2** | SIZE | % (71 %) |
 | **KNOB 3** | DAMP | % (47 %) |
 
+![REVERB 6/7: ROOM, SIZE 71 %, DAMP 47 %](img/08-reverb.png)
+
 **HALL** is a smooth, dense reverb in stereo; its tail is wide on headphones and fades to exact silence. SIZE sets its length (from about half a second to several seconds), DAMP how soon its top end fades. Switching TYPE fades the old tail out without a click. TYPE is saved with the project; older projects keep their ROOM or SPRNG. The ROOM tail also fades to true silence now. The page draws the tail over 4 seconds and its decay time (RT), with DAMP's faster-fading top end and the spring's drips.
 
 ## Chorus (GLO CHORUS 7/7)
@@ -129,6 +145,8 @@ In PING the echoes alternate between left and right (the first on the left), wit
 | --- | --- | --- |
 | **KNOB 1** | CRT | rate, 0.05 to 40 Hz, exponential (about 0.4 Hz) |
 | **KNOB 2** | CDP | depth, % (47 %) |
+
+![CHORUS 7/7: CRT .41 Hz, CDP 47 %](img/08-chorus.png)
 
 The page draws the sweep over 4 seconds, as fast as the rate and as deep as the depth, with the range of its delay in milliseconds.
 

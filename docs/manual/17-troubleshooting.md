@@ -11,7 +11,7 @@
 | `STOP TO EDIT` / `STOP TO LOAD` / `STOP TO SAVE` / `STOP TO PASTE` | You are playing a song or the transport is running. Stop first. |
 | A step does not toggle | It toggles on a short tap only: held 0.3 s or with a knob turned it does not toggle off. |
 | Knobs do nothing but the PERFORM macros | The PERFORM screen is up (FX held, or PAGE mode). Press a page button or [[HOME]]. |
-| A knob effect is stuck on | PERFORM FILTER, CRUSH, THROW or DEPTH stay on until turned to 0 (amber `FX` in the top bar). TOOLS `INIT*` switches them off. |
+| A knob effect is stuck on | PERFORM FILTER, CRUSH, THROW or DEPTH stay on until turned to 0 (an inverted `FX` in the top bar). TOOLS `INIT*` switches them off. |
 | LFO or lock seems to ignore a knob | MODEL, FILTER TYPE, INSERT TYPE, RESON MODEL, WAVE, DEST and SRC cannot be locked, recorded or learned (CUT cannot be locked either). |
 | `RESON: 4 TRACKS MAX` / `CHORD: 2 TRACKS MAX` / `MODAL: 2 TRACKS MAX` | The resonator limits. |
 | Red CPU icon | An audio block took over 85 %; a voice was stopped. Set less important tracks to PRIO LOW, reduce RESON or SLICER. |

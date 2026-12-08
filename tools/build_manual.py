@@ -8,8 +8,11 @@
 Each docs/manual/NN-slug.md is a section: its `# Title` line, then `##` subsections. The page shows one section
 at a time (#slug, #slug/sub), has a sidebar, previous / next links and a search over every paragraph, table row and
 heading (all in the page: no server). Markdown subset: # ## ### headings, paragraphs, - lists, 1. lists, > notes,
-| tables |, ``` code ```, **bold**, *italic*, `code`, [text](url), and [[KEY]] for a key / knob chip.
+| tables |, ``` code ```, **bold**, *italic*, `code`, [text](url), [[KEY]] for a key / knob chip, and
+![alt](img/NN-name.png) on a line of its own: a screen (docs/manual/img, made by tests/run_drum_tests.sh from
+tests/manual_test.c), embedded in the page as a data URI with its alt text as the caption.
 """
+import base64
 import html
 import json
 import re
@@ -100,6 +103,16 @@ def render(md):
             out.append(f"<{tag}>" + "".join(f"<li>{inline(x)}</li>" for x in items) + f"</{tag}>")
             for x in items:
                 rec(x)
+        elif re.match(r"!\[[^\]]*\]\([^)]+\)\s*$", ln):
+            m = re.match(r"!\[([^\]]*)\]\(([^)]+)\)", ln)
+            img = SRC / m.group(2)
+            if not img.is_file():
+                raise SystemExit(f"missing image {img} (run tests/run_drum_tests.sh)")
+            uri = "data:image/png;base64," + base64.b64encode(img.read_bytes()).decode()
+            alt = html.escape(m.group(1))
+            out.append(f'<figure><img src="{uri}" alt="{alt}" width="240" height="240">'
+                       f"<figcaption>{alt}</figcaption></figure>")
+            i += 1
         elif ln.startswith(">"):
             buf = []
             while i < len(lines) and lines[i].startswith(">"):
@@ -110,7 +123,7 @@ def render(md):
             rec(p)
         else:
             buf = []
-            while i < len(lines) and lines[i].strip() and not re.match(r"(#|\||```|- |\d+\. |>)", lines[i]):
+            while i < len(lines) and lines[i].strip() and not re.match(r"(#|\||```|- |\d+\. |>|!\[)", lines[i]):
                 buf.append(lines[i].strip())
                 i += 1
             p = " ".join(buf)
@@ -180,6 +193,9 @@ main i { color:var(--c5); font-style:normal; text-decoration:underline; text-dec
 code { color:var(--w); background:var(--c1); padding:0 6px; }
 kbd { font:12px/1 "Silkscreen", ui-monospace, monospace; letter-spacing:.04em; padding:3px 6px 2px; border:2px solid var(--c3); color:var(--c5); vertical-align:1px; white-space:nowrap; margin:0 1px; }
 pre { background:var(--c1); color:var(--c5); padding:16px; overflow:auto; line-height:24px; }
+figure { margin:16px 0 24px; }
+figure img { display:block; width:240px; height:240px; image-rendering:pixelated; border:2px solid var(--c2); }
+figcaption { color:var(--c3); margin-top:4px; max-width:72ch; }
 .note { border:2px dashed var(--c3); padding:8px 16px !important; color:var(--c4); }
 .tw { overflow-x:auto; margin:16px 0 24px; }
 table { border-collapse:collapse; min-width:100%; }

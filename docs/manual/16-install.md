@@ -52,6 +52,8 @@ Run the installer again with the newer version; it uses the same update path as 
 
 Power off, **hold SEQ**, power on and keep holding until the screen shows `SAFE START` (`NO AUDIO - USB UPDATE READY`). SEQ is read once, right after the start screen appears. No drum code runs, but USB answers, so you can update or go back to stock. A safe start loads no project, is always USB 2 CH, keeps every LED dark and skips Bluetooth autostart. Power off to leave.
 
+![Safe start: SAFE START, NO AUDIO - USB UPDATE READY](img/16-safe-start.png)
+
 Use it after a `FELUCCA CRASH` screen, repeated restarts or a blank screen.
 
 ## Back to the official firmware
@@ -67,6 +69,10 @@ If the FM-1 stops answering both the installer and M-UPGRADE, a Mac can put the 
 3. The tool backs up the whole flash, does a dry-run restore, then a restore with `--write`. It writes only 0x4000 to 0x93000 and never touches the boot area, the chip key or the data area (settings, presets, samples).
 4. Install FMPC3000 again from the web installer.
 
+![OCT- and OCT+ held: UPDATE MODE IN 3.., from 2 s](img/16-update-countdown.png)
+
+![At 5 s: UBOOT, the chip's boot mode](img/16-uboot.png)
+
 If the FM-1 reaches neither normal mode nor `WL80UBOOT`, only the FM-1 Transporter (an RP2040 board) can recover it.
 
 ## Building from source
@@ -74,7 +80,7 @@ If the FM-1 reaches neither normal mode nor `WL80UBOOT`, only the FM-1 Transport
 - The firmware and its package: `BUILDING.md` (`./build.sh`; `DRUM_PACKAGE=1 ./build.sh` for an installable package and the site).
 - The web simulator and landing page: `tools/build_sim.sh`. This manual: `tools/build_manual.py`.
 - Tests: `tests/run_tests.sh`, `tests/run_drum_tests.sh`. Versions and publishing: `docs/VERSIONING.md`, `tools/publish.sh`.
-- Versions are MAJOR.MINOR.PATCH from `VERSION.txt`. MINOR means a new feature or compatible project format; MAJOR means saved data no longer loads. MENU, ABOUT shows `DRUM-<version>` (`DRUM-1.0.1`).
+- Versions are MAJOR.MINOR.PATCH from `VERSION.txt`. MINOR means a new feature or compatible project format; MAJOR means saved data no longer loads. MENU, ABOUT shows `DRUM-<version>` (`DRUM-0.1.0`).
 
 ## Licence and credits
 

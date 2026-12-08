@@ -1,0 +1,127 @@
+# FMPC-1 Plan 2: Sample Workflow Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Turn the stripped FMPC-1 into the 4-slot sample-chop instrument: 4 slots (44/48/16/68K), easy slot selection, per-step chop editing, Skiff PERFORM FX and the blue MPC skin.
+
+**Architecture:** Smallest diffs on Hortator's existing structure (user direction 2026-12-08). Reuse existing screens, popups, lists, knobs and hold patterns. No new pages or subsystems except a PHASER effect and a font.
+
+**Tech Stack:** C (single TU `firmware/src/felucca.c`), host tests in `tests/`, web editor `web/editor/*.mjs` (tested with macOS `jsc`, no Node).
+
+**Spec:** `docs/superpowers/specs/2026-12-08-sample-chop-firmware-design.md` §5.2–5.6. This plan replaces the separate Plans 2–6 listed in the spec. Where the spec asks for more structure than a small diff allows, the rulings below decide.
+
+## Global Constraints
+
+- Licence GPL-3.0-only. New files carry `SPDX-License-Identifier: GPL-3.0-only` and `Copyright (C) 2026 FMPC-1 contributors`. Upstream copyright lines stay.
+- Never touch `firmware/loader/`, `tools/frozen_base.txt`, `storage.c`, or flash `0xE0000..` / `0xFC000..`.
+- Slots: USR1 44K `0xA0000`, USR2 48K `0xC8000`, USR3 16K `0xAB000`, USR4 68K `0xAF000`. Each slot sits inside one region.
+- Keep structure: every change reuses an existing function, page, popup or table. If a step seems to need a new screen, stop and report.
+- Testing (user direction): each task builds and runs only its own focused tests (seconds to minutes). The full `sh tests/run_drum_tests.sh` runs once, after Task 5.
+- Node is not installed and must not be installed. JS checks use `/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc`, as Plan 1 Task 6 did.
+
+## Rulings (scope cuts for "keep it small")
+
+- R1. Old Hortator sample data is not erased. `smp_user_scan` already rejects headers that don't fit the new slot size. A leftover valid sample at `0xC8000` simply shows up in USR2.
+- R2. `trk_name()` shows the slot's uploaded 8-character name (fallback `USR1..4`), not `NAME:chop`, because a CHOP track's chop varies per step. The held/current chop is shown in the footer.
+- R3. The SOUND page keeps its 4-knob pages. The first page becomes `SET  SLOT  PLAY  CUT` and the rest keep their order. The existing graph gets chop-boundary ticks; it does not get a new raw-waveform renderer.
+- R4. The SLOTS overview (EDIT hold) reuses `graph_slots` / `GR_SLOTS`, the 4-row list template.
+- R5. PERFORM ids grow. `midi_learn.c`'s `PF_T1`/`PF_N` static asserts are updated, which is fine because MIDI LEARN maps were already reset by Plan 1.
+- R6. Skin = colours + an accent colour + a new thin font drawn inside the old 6×10 cell with the same advance, so no layout moves. Boxed fields and soft-key tab restyling are dropped.
+
+## Review Focus
+
+1. Upload to each of the 4 slots writes only inside that slot. The editor's `var_blocked` / `lk_blocked` guards must follow the regions: the slot ending at `0xBFFFF` (USR4) is next to the variations, and the slot at `0xC8000` (USR2) is next to the lock banks.
+2. An empty slot selected on a track: SLOTS, the popup, the graph and TOOLS CHOPS must not divide by zero or read zones.
+3. Step-hold + SELECT on a non-CHOP (KEY) track changes the note, not a chop index past `nz`.
+4. PERFORM buffer effects share `sl_buf` with REPEAT/REVERSE/TAPE/FREEZE. Switching keys rapidly must not click or read stale state.
+5. MIDI LEARN for PERFORM keys still maps after the id change.
+
+---
+
+### Task 1: Four slots
+
+**Files:** `firmware/src/eng_sample.c` (constants ~38-67, `smp_zone*`), `editor_sample.c` (`eds_base`, slot checks, `eds_can_write`), `project.c` (USR clamp ~1490-1545), `dm_sample.c:177-182`, `params.c:83`, `ui.c:613`, `ui_draw.c:422`, host test `SMP_USER_XIP` overrides (`tests/boot_test.c`, `bt_devs_test.c`, `bench_host.c`, `tests/fixture_slots.h`), `web/editor/sample.mjs:19-22`, `tab_samples.mjs`, `mock_device.mjs`, `app.mjs:177`, `tools/gen_editor_data.sh` output.
+
+**Interfaces:** Produces `SMP_USER_SLOTS 4`, `static const struct { uint32_t base, size; } SMP_SLOT[4]` in eng_sample.c with the values from Global Constraints, `smp_user_base(k)` and `smp_user_size(k)` read from it, and `SMP_ALL_NAMES` = USR1..USR4. Every former `BASE + k*SIZE` uses `smp_user_base(k)`.
+
+- [ ] Test (`tests/drum_test.c` or the sample test that owns slots): for k = 0..3, base and size match the table, slots don't overlap, each lies inside `[0xA0000,0xC0000)` or `[0xC8000,0xD4000)`, and every base is 4K-aligned. Load `fx_slot_load` into slot 3 (68K) and slot 2 (16K), then render one chop from each (non-silent).
+- [ ] Test (`tests/editor_sample_test.c` or wherever `eds_*` is tested): an upload to each slot touches only that slot's range in the host flash log. USR4 is refused while variations are busy and USR2 while lock banks are busy (the old k==1 / k==2 guards now follow the regions).
+- [ ] Implement. `smp_zone`'s 2-bit slot field already covers 4.
+- [ ] Web: replace `SLOT_SIZE` with `[0xB000, 0xC000, 0x4000, 0x11000]`, 4 names, `k<4` loops, and the size text built from the table. Regenerate `device_data.json` and confirm `--check` passes. Run the editor tests under jsc.
+- [ ] Run the focused tests. Commit: `Samples: four slots 44/48/16/68K`.
+
+### Task 2: Slot selection
+
+**Files:** `ui_input.c` (PRESETS encoder ~1453, B_EDIT hold), `ui_draw.c` (`trk_name`, `graph_slots`/`GR_SLOTS`, `graph_model`, `draw_msg`), `pages.c` (`snd_list`), `dm_sample.c` (`DM_SMPL_DEF` order if needed).
+
+**Interfaces:** Produces `slot_step(int d)`, which moves the selected track's `P_E4` through 0..3 (no wrap, empty slots included) and previews the track's current chop. `trk_name(t)` returns the slot's uploaded name or `USR<n>`.
+
+- [ ] Tests (`tests/ui_test.c`):
+  - PRESETS +1 moves T1 from USR1 to USR2, and a popup shows the slot name and chop count.
+  - PRESETS on USR4 +1 stays at USR4.
+  - EDIT held for 600 ms opens a 4-row SLOTS list. White key 3 sets the selected track to USR3; a black key previews a chop (voice started). EDIT tap still opens the edit family as before.
+  - The first SOUND page labels read SET SLOT PLAY CUT.
+  - The mixer row shows the uploaded slot name (`CHORDS` from `fx_slots_default`).
+  - An empty slot shows `EMPTY` in the popup and nothing crashes (ASan/UBSan build as the suite uses).
+- [ ] Implement:
+  - The popup is `draw_msg`.
+  - The hold reuses the SEQ hold timing (`TL_HOLD_MS` pattern).
+  - The list reuses `graph_slots` rows: name, chops, seconds, and the tracks using the slot (`T1 T5`).
+  - `graph_model` draws one 1-px tick at each zone start over the existing wave area, scaled by `off / data_len`.
+- [ ] Run focused tests. Commit: `UI: PRESETS picks the slot; EDIT hold shows SLOTS`.
+
+### Task 3: Per-step chop
+
+**Files:** `ui_input.c` (SELECT ~1464, held steps ~1417), `ui.c` (`new_step_nt` ~405, `held_step`), `seq.c` (`midi_block` ~501: set `key_nt`), `ui_draw.c` (`graph_grid` ~674, `foot_note` ~2117), `ui_tools.c` (TOOLS key F#5 = `CHOPS`, `TOOL[]` label, `tl_keys`).
+
+**Interfaces:** Produces `step_chop_turn(int d)`. With one or more steps held, it adds `d` to each held step's `nt`, clamped to `0..nz-1` on PLAY CHOP tracks or the normal note range on KEY tracks. It sets the track's `key_nt` and previews. `new_step_nt()` returns the track's `key_nt`, the current chop. `tools_chops()` lays the slot's chops out across LEN.
+
+- [ ] Tests (`tests/ui_test.c` / `drum_test.c`):
+  - Hold step 5 and turn SELECT +4: step 5 `nt` == 4 and a voice starts. Two held steps both change.
+  - SELECT with no step held still turns pages (behaviour unchanged).
+  - After KEYS chop 6 is played, tapping an off step creates it with `nt` == 5. Tapping an on step turns it off.
+  - On a CHOP track, `nt` stops at `nz-1`. On a KEY track a held step's note moves by semitones.
+  - The grid draws the chop number under each on step (pixel probe).
+  - TOOLS CHOPS on a 16-chop slot with LEN 16 and in-order offsets fills steps 1..16 with chops 1..16. With offsets out of order it falls back to one step per chop. On an empty slot it changes nothing.
+  - MIDI note-in sets `key_nt`.
+- [ ] Implement. The footer shows `CHOP:05` while a step is held or after a chop is played.
+- [ ] Run focused tests. Commit: `Sequencer: per-step chop on SELECT, paint with current chop, TOOLS CHOPS`.
+
+### Task 4: PERFORM FX from Skiff
+
+**Files:** `firmware/src/perform.c` (enum ~50, `PF_BLACK` 143, `perf_key*`, `perf_buf_start`/`perf_buf_select`, `perf_block` 547), `fx.c` (`perf_pre`, delay hook for DUB), `midi_learn.c:31-32`, `ui_draw.c` (`PF_NAME`, `perf_cell`), `ui_learn.c:181-186`, `seq.c` (`perf_held >> PF_T1`). Reference: Skiff `scratchpad/skiff/firmware/src/perform.c` (`perf_mdl` ~519-557 VINYL/FLANGE, `perf_gate` 560-573, `perf_dub`/`perf_dub_dly` 338-349) and `fx.c:659-675` (phaser allpass).
+
+**Interfaces:**
+- Black keys from F#3: R1/8, R1/16, R1/32, REV, TAPE, VINYL, GATE, DUB, FLANGER, PHASER, FREEZE (F#5).
+- White keys: G4 LPF sweep, A4 HPF sweep, B4 THROW REVERB, C5 THROW DELAY. F3..F4 REPEAT STEP and D5..G5 rates are unchanged.
+- VINYL, FLANGER and PHASER are buffer effects under the existing last-pressed rule.
+- GATE and DUB are non-buffer effects held while pressed.
+- OCT UP/DN are removed.
+
+- [ ] Tests (`tests/perform_test.c` or the suite's perform test):
+  - Each new key produces a render different from dry and bounded with no NaN or overflow.
+  - VINYL then FLANGER held → only FLANGER is heard. Releasing FLANGER returns VINYL. The first 64 samples after each switch stay below a click threshold, using the existing fade test pattern.
+  - Holding THROW B4 raises the reverb send; after release it glides back within N blocks.
+  - The MIDI LEARN round-trip on a new PERFORM key works.
+  - The cost of the worst new effect is at most the existing `extreme_*` cost ref (no COST_UPDATE).
+- [ ] Implement:
+  - Port Skiff's code as-is (VINYL is Skiff's original: wow, flutter-free sine and crackle, user decision).
+  - PHASER is Skiff's 4-allpass running on the perform path.
+  - Add a `pb_dtap`-style interpolated tap only if `hb_tap` can't serve.
+  - Update the static asserts, names and LEDs.
+- [ ] Run focused tests. Commit: `PERFORM: Skiff VINYL GATE DUB FLANGER, new PHASER, throws on white keys`.
+
+### Task 5: Blue skin and font
+
+**Files:** `firmware/src/gfx.c:31-71` (`THEMES`, `theme_set`, add `C_ACC`), playhead sites (`ui_draw.c` `graph_grid` ~691, mixer ~998, `gfx.c` `cv_trigs` 396), `assets/fonts/md_font.txt`, `tools/gen_font.py` (only if a new glyph height needs it), `ui_draw.c:619` stale comment.
+
+**Interfaces:**
+- BLUE = bg `#1d3fb8`, ink `#ffffff`, accent `#ffd84a`.
+- The other themes set accent = ink.
+- `C_ACC` is used only for the playhead.
+- F3 glyphs are redrawn as a thin 1-px font that fits the old cell, so `md_text_w` and the advance are unchanged. It distinguishes 0/O, 5/S and 1/I. `BIG` digits are re-drawn bold.
+
+- [ ] Tests (`tests/ui_test.c`): with BLUE, a background pixel = `#1d3fb8` (RGB565) and the playhead cell outline = the accent colour. `md_text_w("TEMPO 120")` is unchanged from before. The glyph bitmaps for `0` and `O`, `5` and `S`, `1` and `I` differ. Re-take `build/ui_shots` and look at two screens.
+- [ ] Implement.
+- [ ] **Full run:** `sh tests/run_drum_tests.sh` → `ALL DRUM HOST TESTS PASSED`. Re-pin any screenshot or hash that changes only because of colour/font, and say which ones in the report. Run the editor JS tests under jsc.
+- [ ] Commit: `Skin: MPC blue, playhead accent, thin font`.

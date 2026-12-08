@@ -636,8 +636,7 @@ static int32_t slot_hl(const track_t *t)
     uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL, c = (uint32_t)(int32_t)t->key_nt & 15u;
     if (t->p[P_SPLAY] != 1)
         return smp_slot_of(k, t->p[P_E5]);
-    return usr_cuts[k].n && c >= usr_cuts[k].n ? (int32_t)usr_cuts[k].n - 1 : (int32_t)c;   /* (device cuts: past N
-                                                         * plays chop N, dm_sample.c smp_dchop) */
+    return usr_cuts[k].n && c >= usr_cuts[k].n ? -1 : (int32_t)c;   /* (device cuts: past N plays nothing) */
 }
 /* t's newest voice sounding on its slot: its timeline position (-1 none); read as it is (a frame's picture) */
 static int32_t slot_playhead(const track_t *t)

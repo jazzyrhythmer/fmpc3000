@@ -713,11 +713,16 @@ static void t_cuts_zones(void)                      /* the fixture's 16-chop set
     m = ref_seq(s + (((e - s) * 96u) >> 7), e, sqr);
     check("START 96 in a chop across a join: from the main loop's state, in the second zone, exactly", n == m &&
           !memcmp(sqa, sqr, sizeof(int32_t) * n));
-    chop_hit(2, 11, 0, 127);                         /* a step on chop 12 after N -> 8: chop 8 (clamped) */
+    chop_hit(2, 11, 0, 127);                         /* a step on chop 12 after N -> 8: silent, as without cuts */
+    n = voice_seq(sqa, 0x24000);
+    check("N 8: a hit on chop 12 plays nothing (no voice; final review I2)", n == 0u && !smpl_playable(&trk[0]));
+    chop_hit(2, 8, 0, 127);
+    check("N 8: chop 9, the first past N, plays nothing", voice_seq(sqa, 0x24000) == 0u);
+    chop_hit(2, 7, 0, 127);                          /* the last chop N still plays */
     n = voice_seq(sqa, 0x24000);
     chop_span(2, 7, &s, &e);
     m = ref_seq(s, e, sqr);
-    check("N 8: a hit on chop 12 plays chop 8 (clamped)", n == m && !memcmp(sqa, sqr, sizeof(int32_t) * n));
+    check("N 8: chop 8 (the last) plays", n == m && n && !memcmp(sqa, sqr, sizeof(int32_t) * n));
     check(".. the step edit's clamp follows slot_nchops", chop_clamp(&trk[0], 11) == 7 && chop_clamp(&trk[0], 3) == 3);
     {
         int32_t o;

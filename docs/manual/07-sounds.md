@@ -3,7 +3,7 @@
 
 ## How a track's sound works
 
-Press [[EDIT]] to open the selected track's sound. Every track plays SAMPL; the SOUND page shows its knobs, four per page, followed by LEVEL, PAN, NOTE, CHOKE and PRIO (SAMPL adds PLAY and CUT, and a fifth page with ATK SUS REL LOOP). Besides **TUNE** (-24 to +24 semitones) and **DECAY** there are its own knobs (all 0 to 127 unless stated). The first four knobs are the ones on HOME.
+Press [[EDIT]] to open the selected track's sound. Every track plays SAMPL; the SOUND page shows its knobs, four per page, five pages (listed below). Besides **TUNE** (-24 to +24 semitones) and **DECAY** there are its own knobs (all 0 to 127 unless stated). **TUNE**, **DECAY**, **TONE** and **DRIVE** (SOUND page 2 of 5) are the four on HOME.
 
 The SOUND page shows VOICES, CHOKE and `+ LAYER`, and on the right a graph: SAMPL shows its sample.
 
@@ -72,7 +72,7 @@ CHOP EDIT moves a sample's cut points on the FM-1 itself. Open it from the SAMPL
 - **EQUAL OFF, then SAVE** puts back the chops of the uploaded sound (the ones the editor made). A cut cannot come closer than 64 samples to its neighbour. If the sample's chops are not stored in order, START and END say `NOT IN ORDER: USE EQUAL`.
 - Unsaved edits stay in memory when you leave CHOP EDIT, until power-off. A new upload of that sample clears the device cuts (it writes the uploaded chops again); a RENAME keeps them. The editor's backup keeps the cuts and restores them. A cuts-bearing backup restored to older firmware fails (`BAD LENGTH`).
 - **START on device cuts.** With cuts made on the device, the SAMPLE page's START knob works fully for one chop of a sample at a time: two tracks on different chops of the same sample with START above 0 take turns, and a hit can wait. A device chop that crosses a join between two uploaded pieces plays one-shot, without LOOP.
-- If power fails during SAVE, the sample's start can be lost, as with a RENAME in the editor: upload it again.
+- If power fails during the write of SAVE, the whole sample can be lost (the slot then reads EMPTY), as with a RENAME in the editor: upload it again.
 - While CHOP EDIT is up, [[PLAY]], MIDI notes and a queued project cue keep working; the other buttons, ALGORITHM and PRESETS do nothing until you leave ([[SELECT]] picks chops instead of turning pages), and the LEDs stay as the page underneath had them.
 
 ## LAYER: a sample under any model

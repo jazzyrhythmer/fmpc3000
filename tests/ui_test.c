@@ -3549,9 +3549,9 @@ static void test_theme_stored(void)
         {2u, RGB(0x1d, 0x3f, 0xb8), RGB(0xff, 0xff, 0xff)},              /* CYAN */
         {3u, RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a)},              /* RED */
         {4u, RGB(0x17, 0x06, 0x05), RGB(0xf0, 0x53, 0x2f)},              /* MONO */
-        {THEME_TAG | 6u, RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a)},
-        {THEME_TAG | 15u, RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a)},
-        {0x2Au, RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a)},
+        {THEME_TAG | 6u, RGB(0x1d, 0x3f, 0xb8), RGB(0xff, 0xff, 0xff)},
+        {THEME_TAG | 15u, RGB(0x1d, 0x3f, 0xb8), RGB(0xff, 0xff, 0xff)},
+        {0x2Au, RGB(0x1d, 0x3f, 0xb8), RGB(0xff, 0xff, 0xff)},
     };
     uint32_t i, ok = 1, keep = settings.palette;
     for (i = 0; i < sizeof C / sizeof C[0]; i++) {
@@ -3562,7 +3562,7 @@ static void test_theme_stored(void)
             printf("      stored 0x%02x: the wrong theme\n", (unsigned)C[i].stored);
         }
     }
-    check("COLOR: every stored value of an older Hortator loads as the theme it was (0..4, 0x10..0x13; else MD RED)",
+    check("COLOR: every stored value of an older Hortator loads as the theme it was (0..4, 0x10..0x15; else BLUE, the default)",
           ok);
     for (ok = 1, i = 4u; i < 6u; i++) {
         settings.palette = THEME_TAG | i;
@@ -6744,6 +6744,29 @@ static void test_srec_knobs(void)
     tap(B_EDIT);
     check("step record: an EDIT tap writes a rest and moves on (no SOUND page)", !t->step[2].on && !t->step[2].tie &&
           ui.sr_cur == 3u && ui.srec && cur_page()->scope == SC_GRID);
+    {                                                /* final review (ledger P1 T3): EDIT held, 0.3 s and 0.5 s (past
+                                                      * the SAMPLES hold): the same rest, once; no SAMPLES list */
+        uint32_t ms, ok = 1, c0;
+        for (ms = 300; ms <= 500; ms += 200) {
+            uint32_t tm;
+            c0 = ui.sr_cur;
+            t->step[c0].on = 1;
+            t->step[c0].acc = 1;
+            press(B_EDIT);
+            ui_frame();
+            for (tm = 10; tm < ms; tm += 10) {
+                host_ticks += 10u * 1000u * FM1_TICKS_PER_US;
+                fm1_in.buttons |= 1u << panel.btn[B_EDIT];
+                ui_frame();
+            }
+            release_all();
+            ui_frame();
+            ok &= !t->step[c0].on && !t->step[c0].acc && ui.sr_cur == (c0 + 1u) % view_len(t) && ui.srec && !ui.slots &&
+                  cur_page()->scope == SC_GRID;
+        }
+        check("step record: EDIT held 0.3 s / 0.5 s is the rest too (once, the cursor on; no SAMPLES list)", ok);
+        ui.sr_cur = 3u;                              /* (back where the tap above left it) */
+    }
     keys(1u << 7);                                   /* C4 on step 4, held ... */
     ui_frame();
     srec_turn(0, -1);                                /* ... while KNOB 1 moves the cursor back */

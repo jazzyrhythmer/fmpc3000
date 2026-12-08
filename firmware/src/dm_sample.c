@@ -244,8 +244,8 @@ static int chop_span(uint32_t k, uint32_t i, uint32_t *s, uint32_t *e)
     *e = *s + z->n;
     return 1;
 }
-/* the device chop a SLOT value v (or a PLAY CHOP chop c >= 0) names on set: 0..N-1 (a chop past N: the last); -1 none
- * (no device cuts, a KEY from before SLOT: the zones') */
+/* the device chop a SLOT value v (or a PLAY CHOP chop c >= 0) names on set: 0..N-1; -1 none (no device cuts, a KEY from
+ * before SLOT: the zones'; a PLAY CHOP chop past N: silent as without cuts, smpl_zone) */
 static int32_t smp_dchop(uint32_t set, int32_t c, int32_t v)
 {
     uint32_t n;
@@ -256,9 +256,9 @@ static int32_t smp_dchop(uint32_t set, int32_t c, int32_t v)
     if (c < 0) {
         if (v >= 0)
             return -1;
-        c = v + (int32_t)SMP_SLOT_N;
+        return clamp(v + (int32_t)SMP_SLOT_N, 0, (int32_t)n - 1);   /* (the CHOP knob: clamped) */
     }
-    return clamp(c, 0, (int32_t)n - 1);
+    return c < (int32_t)n ? c : -1;
 }
 /* device chop i's first zone, as a voice's zone index (0xFFFF none) */
 static uint32_t chop_zone(uint32_t k, uint32_t i)
@@ -1117,7 +1117,7 @@ static int32_t smpl_chop(const track_t *t)          /* the hit's chop 0..15 (PLA
 {
     return t->p[P_SPLAY] == 1 ? (int32_t)(((uint32_t)(int32_t)t->nt) & 15u) : -1;
 }
-/* the device chop a hit of t plays (its set's cuts, Plan 2 R8: a chop past N the last), -1 none (no cuts: zones) */
+/* the device chop a hit of t plays (its set's cuts, Plan 2 R8), -1 none (no cuts, or a chop past N: zones, silent) */
 static int32_t smpl_dchop(const track_t *t) { return smp_dchop((uint32_t)t->p[P_E4], smpl_chop(t), t->p[P_E5]); }
 /* the zone a hit of t plays (0xFFFF none; a device chop: the zone it starts in) and its pitch from the root (1/16
  * semitones) */

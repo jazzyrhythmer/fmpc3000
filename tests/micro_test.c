@@ -422,8 +422,8 @@ static void shift_timing(void)
           TP[P_SHIFT].min == -MICRO_MAX && TP[P_SHIFT].max == MICRO_MAX && !strcmp(TP[P_SHIFT].label, "SHIFT"));
 }
 
-/* live recording keeps where played (Plan 2 R7): the recorded NUDGE = the played offset - the track's SHIFT, clamped;
- * SHIFT +-25, a hit on the grid (1/16): NUDGE -+25, and next time round it plays on the grid; OFF: offset - SHIFT */
+/* live recording keeps where played (Plan 2 R7): QUANT OFF: the recorded NUDGE = the played offset - the track's SHIFT,
+ * clamped; quantized (1/8 1/16 1/32): on the track's shifted grid, NUDGE 0, it plays at grid + SHIFT (final review I1) */
 static void shift_rec_one(int32_t sh)
 {
     uint32_t at[8], n;
@@ -437,8 +437,8 @@ static void shift_rec_one(int32_t sh)
     rec_to(S0[3] + 2u * CTL);
     song.rec = 0;
     n = hits_at(0, S0[16 + 4] - rec_now, at, 8);
-    snprintf(w, sizeof w, "SHIFT %+d: a hit on the grid records NUDGE %+d, plays back on the grid", (int)sh, (int)-sh);
-    check(w, trk[0].step[2].on && m == -sh && n == 1u && at[0] + rec_now / CTL == CEILB(S0[16 + 2]));
+    snprintf(w, sizeof w, "SHIFT %+d, QUANT 1/16: a hit on the grid records NUDGE 0, plays back at grid + SHIFT", (int)sh);
+    check(w, trk[0].step[2].on && m == 0 && n == 1u && at[0] + rec_now / CTL == CEILB(due(16 + 2, sh)));
 }
 static void shift_rec(void)
 {

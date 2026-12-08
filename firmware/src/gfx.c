@@ -30,7 +30,7 @@ typedef struct {
     uint16_t acc;              /* the accent: the playhead only (FMPC-1 Plan 2 R6; = ink but in BLUE) */
 } theme_t;
 static const theme_t THEMES[] = {
-    {"RED", RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a), RGB(0x38, 0x10, 0x0a)}, /* 0 MD RED (default) */
+    {"RED", RGB(0xe0, 0x47, 0x2b), RGB(0x38, 0x10, 0x0a), RGB(0x38, 0x10, 0x0a)}, /* 0 MD RED */
     {"RED INV", RGB(0x17, 0x06, 0x05), RGB(0xf0, 0x53, 0x2f), RGB(0xf0, 0x53, 0x2f)}, /* 1 RED ON BLACK */
     {"BLUE", RGB(0x1d, 0x3f, 0xb8), RGB(0xff, 0xff, 0xff), RGB(0xff, 0xd8, 0x4a)}, /* 2 WHITE ON MPC BLUE */
     {"GREEN", RGB(0xa3, 0xbf, 0x3c), RGB(0x1c, 0x2a, 0x08), RGB(0x1c, 0x2a, 0x08)}, /* 3 BLACK ON GREEN */
@@ -51,7 +51,7 @@ static uint32_t theme_index(uint32_t stored)
         return OLD[stored];
     if ((stored & ~0xFu) == THEME_TAG && (stored & 0xFu) < NTHEMES)
         return stored & 0xFu;
-    return 0;
+    return 2;                                       /* anything else: BLUE, the default (panel.c) */
 }
 
 /* the stored COLOR id one theme on (dir > 0) or back in the shown order, wrapping */

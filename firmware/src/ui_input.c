@@ -1509,8 +1509,6 @@ static void keys_chop_say(void)
     if (n == said)
         return;
     said = (uint8_t)n;
-    if (usr_cuts[k].n && c > all)
-        c = all;                                        /* (cuts made on the device: a chop past N plays chop N) */
     str_cpy(b, "CHOP ", sizeof b);
     fmt_int(b + 5, (int32_t)c);
     n = str_len(b);

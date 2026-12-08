@@ -318,8 +318,10 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
         m = clamp((off * 100 + (off < 0 ? -(int32_t)cur / 2 : (int32_t)cur / 2)) / (int32_t)cur, -MICRO_MAX, MICRO_MAX);
     else if (q == QUANT_32 && 4 * (off < 0 ? -off : off) > (int32_t)cur)
         m = off < 0 ? -MICRO_MAX : MICRO_MAX;
-    m = clamp(m - t->p[P_SHIFT], -MICRO_MAX, MICRO_MAX);   /* the track's SHIFT taken off (step_micro adds it back):
-                                                     * it plays where played (Plan 2 R7) */
+    if (q == QUANT_OFF)                             /* the track's SHIFT taken off (step_micro adds it back): it plays
+                                                     * where played (Plan 2 R7). Quantized: on the track's shifted
+                                                     * grid, NUDGE 0 (it plays at grid + SHIFT, on the groove) */
+        m = clamp(m - t->p[P_SHIFT], -MICRO_MAX, MICRO_MAX);
     if (ahead) {
         idx = (idx + 1u) % len;
         t->rskip = 1;                               /* it sounds now: that step must not hit again */

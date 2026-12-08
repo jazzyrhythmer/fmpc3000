@@ -9,11 +9,13 @@
  * Unity build order (felucca.c, inside #if FELUCCA_OTA, after project.c / motion.c / cue.c):
  *     #include "editor_proto.h"
  *     #include "editor_backup.c"     optional: defines ED_HAS_BACKUP 1   (LIST, GET, RESTORE)
- *     #include "editor_pattern.c"    optional: defines ED_HAS_PATTERN 1  (STEPS, LOCKS, CUE, SAVE, NAMES, PRESET_LOAD)
+ *     #include "editor_pattern.c"    optional: defines ED_HAS_PATTERN 1  (STEPS, LOCKS, CUE, SAVE)
  *     #include "editor_sample.c"     optional: defines ED_HAS_SAMPLES 1  (SMP_INFO .. SMP_RENAME)
  *     #include "editor.c"            the core: framing, dispatch, INFO .. WATCH, TEXT, pushes, the update-silence rule
  * editor.c calls the hooks below only when the file that defines them was included (#ifdef ED_HAS_*), and sets the
- * matching ED_CAP_* bits in INFO. The optional files use only the framing API below (editor.c defines it). */
+ * matching ED_CAP_* bits in INFO. The optional files use only the framing API below (editor.c defines it).
+ * FMPC-1: one model (SAMPL, NMODELS 1) and no presets: NAMES, PRESET_LOAD, backup object 0 and RESTORE kind 0 keep
+ * their wire ids and answer ED_RC_UNSUPPORTED; INFO never sets ED_CAP_PRESETS / ED_CAP_UPR2. */
 #ifndef EDITOR_PROTO_H
 #define EDITOR_PROTO_H
 #include <stdint.h>
@@ -26,7 +28,7 @@
 #define ED_MIN_FRAME 5u             /* header + cmd + seq; shorter frames are dropped unanswered */
 #define ED_PROTO_MAJOR 1u
 #define ED_PROTO_MINOR 3u           /* 1: NUDGE (ED_CAP_NUDGE: STEPS_GET / STEPS_SET carry each step's micro);
-                                     * 2: user presets "UPR2" (ED_CAP_UPR2: 96 slots with their FX);
+                                     * 2: Hortator's user presets "UPR2" (ED_CAP_UPR2; not in FMPC-1);
                                      * 3: the user sample slots (ED_CAP_SAMPLES: SMP_INFO .. SMP_RENAME) */
 #define ED_MAGIC "HORTATOR"         /* INFO's first field */
 #define ED_SEQ_PUSH 0x7Fu           /* a push's seq; requests use 0..126 */
@@ -46,7 +48,7 @@
 /* --------------------------------------------------------------- commands --- */
 enum {
     ED_INFO = 1, ED_PAGES, ED_DESC, ED_GET, ED_SET, ED_DUMP, ED_SELECT, ED_WATCH,   /* 1..8 */
-    ED_NAMES, ED_PRESET_LOAD,                                                       /* 9, 10 */
+    ED_NAMES, ED_PRESET_LOAD,                       /* 9, 10 (Hortator's presets: FMPC-1 ED_RC_UNSUPPORTED) */
     ED_STEPS_GET, ED_STEPS_SET, ED_LOCKS_GET, ED_LOCK_EDIT, ED_CUE, ED_SAVE,         /* 11..16 */
     ED_BACKUP_LIST, ED_BACKUP_GET, ED_RESTORE,                                      /* 17..19 */
     ED_TEXT,                                                                        /* 20 */
@@ -64,8 +66,6 @@ enum { ED_P_CHANGED = 0x40, ED_P_STATE, ED_P_STEPS_CHANGED, ED_P_LOCKS_CHANGED }
 #define ED_LEN_DUMP 1u
 #define ED_LEN_SELECT 1u
 #define ED_LEN_WATCH 1u
-#define ED_LEN_NAMES 2u             /* bank, first */
-#define ED_LEN_PRESET_LOAD 3u       /* track, id u14 */
 #define ED_LEN_STEPS_GET 3u         /* slot, var, track */
 #define ED_LEN_STEPS_SET_MIN 5u     /* slot, var, track, first, count; then count x 3; NUDGE: then count x 1 (micro) */
 #define ED_LEN_LOCKS_GET 4u         /* slot, track, first u14 */
@@ -88,29 +88,32 @@ enum { ED_P_CHANGED = 0x40, ED_P_STATE, ED_P_STEPS_CHANGED, ED_P_LOCKS_CHANGED }
 #define ED_SMP_HDR 480u             /* the slot header (eng_sample.c smp_user_hdr_t) END carries */
 
 /* ------------------------------------------------------------ result codes --- */
-enum { ED_OK, ED_E_BAD, ED_E_REFUSED, ED_E_STOP, ED_E_FLASH, ED_E_STALE, ED_E_BUSY };   /* rc 0..6 */
+enum { ED_OK, ED_E_BAD, ED_E_REFUSED, ED_E_STOP, ED_E_FLASH, ED_E_STALE, ED_E_BUSY,   /* rc 0..6 */
+       ED_RC_UNSUPPORTED };         /* rc 7 (FMPC-1): a Hortator command / object this firmware lacks (presets): nothing
+                                     * changes (detail 46) */
 /* detail codes (an error reply: rc, detail, message). 1..11: cue.c CUE_E_* as they are (CUE_E_PARK + c: SAVE c FIRST) */
 enum {
     ED_D_NONE = 0,
     ED_D_CUE_FULL = 1, ED_D_CUE_SONG = 2, ED_D_CUE_NOSLOT = 3, ED_D_CUE_EMPTY = 4, ED_D_CUE_PARK = 8,   /* + slot */
-    ED_D_EMPTY_SLOT = 16, ED_D_PRESET_EMPTY, ED_D_ACID_CAP, ED_D_NOT_LOCKABLE, ED_D_LOCKS_FULL, ED_D_VARS_FULL,
+    ED_D_EMPTY_SLOT = 16,                               /* 17, 18: Hortator's (a preset slot empty, ACID's limit) */
+    ED_D_NOT_LOCKABLE = 19, ED_D_LOCKS_FULL, ED_D_VARS_FULL,
     ED_D_NO_SLOT, ED_D_NEWER, ED_D_BAD_OBJECT, ED_D_CRC, ED_D_INVALID, ED_D_INCOMPLETE, ED_D_NO_FLASH, ED_D_BLOCKED,
     ED_D_NOT_PRESENT, ED_D_TOO_BIG,                     /* 16..31 (rc 2) */
     ED_D_CUE_FIRST = 32, ED_D_CHANGED, ED_D_ORDER,       /* rc 5 */
     ED_D_REFUSED_DATA = 35,                              /* rc 2: a sample piece the update loader's sweep could take */
     ED_D_RESTORING = 40, ED_D_NOT_RESTORING,             /* rc 6 / rc 1 */
     ED_D_STOP = 42,                                      /* rc 3 */
-    ED_D_UNKNOWN = 43, ED_D_LENGTH, ED_D_RANGE, ED_D_NO_CAP   /* rc 1 */
+    ED_D_UNKNOWN = 43, ED_D_LENGTH, ED_D_RANGE, ED_D_NO_CAP   /* rc 1; NO_CAP also rc 7 (ED_RC_UNSUPPORTED) */
 };
 
 /* -------------------------------------------------------- capability bits --- */
 #define ED_CAP_LIVE 0x01u           /* PAGES DESC GET SET TEXT DUMP SELECT WATCH, pushes CHANGED STATE (editor.c) */
-#define ED_CAP_PRESETS 0x02u        /* NAMES PRESET_LOAD (editor_pattern.c) */
+#define ED_CAP_PRESETS 0x02u        /* Hortator's NAMES PRESET_LOAD: never set (FMPC-1: no presets) */
 #define ED_CAP_PATTERNS 0x04u       /* STEPS_GET STEPS_SET LOCKS_GET LOCK_EDIT CUE SAVE, pushes STEPS / LOCKS_CHANGED */
 #define ED_CAP_BACKUP 0x08u         /* BACKUP_LIST BACKUP_GET (editor_backup.c) */
 #define ED_CAP_RESTORE 0x10u        /* RESTORE (editor_backup.c) */
 #define ED_CAP_NUDGE 0x20u          /* STEPS_GET / STEPS_SET carry each step's NUDGE (minor 1, editor_pattern.c) */
-#define ED_CAP_UPR2 0x40u           /* user presets: object 0 is "UPR2" (96 slots, voice + FX), minor 2 (editor.c) */
+#define ED_CAP_UPR2 0x40u           /* Hortator's user presets "UPR2" (object 0), minor 2: never set (FMPC-1) */
 #define ED_CAP_SAMPLES 0x80u        /* SMP_INFO .. SMP_RENAME, the user sample slots, minor 3 (editor_sample.c) */
 
 /* --------------------------------------------------------------- fields --- */
@@ -136,15 +139,16 @@ enum { ED_CUE_SLOT, ED_CUE_VAR };
 enum { ED_LK_SET, ED_LK_CLEAR, ED_LK_CLEAR_STEP, ED_LK_CLEAR_TRACK };   /* LOCK_EDIT ops */
 enum { ED_LK_KIND_MOTION = 1, ED_LK_KIND_LOCK = 2 };
 enum { ED_RS_BEGIN, ED_RS_DATA, ED_RS_COMMIT, ED_RS_ABORT };            /* RESTORE ops */
-enum { ED_RK_PRESETS, ED_RK_PROJECT };                                   /* RESTORE kinds */
-enum { ED_PART_RECORD, ED_PART_LOCKS, ED_PART_VARS, ED_PART_N };         /* RESTORE parts (presets: part 0) */
+enum { ED_RK_PRESETS, ED_RK_PROJECT };      /* RESTORE kinds (PRESETS, Hortator's user presets: ED_RC_UNSUPPORTED) */
+enum { ED_PART_RECORD, ED_PART_LOCKS, ED_PART_VARS, ED_PART_N };         /* RESTORE parts */
 
 /* --------------------------------------------------------------- objects --- */
-enum { ED_OBJ_PRESETS = 0, ED_OBJ_PROJECT = 1, ED_OBJ_LOCKS = 5, ED_OBJ_VARS = 9, ED_OBJ_N = 13 };   /* + slot */
+/* + slot. 0: Hortator's user presets, not an FMPC-1 object (BACKUP_GET: ED_RC_UNSUPPORTED); BACKUP_LIST gives the
+ * ED_OBJ_N - ED_OBJ_PROJECT objects 1 .. 12 */
+enum { ED_OBJ_PRESETS = 0, ED_OBJ_PROJECT = 1, ED_OBJ_LOCKS = 5, ED_OBJ_VARS = 9, ED_OBJ_N = 13 };
 #define ED_BF_UNSAVED 0x01u         /* BACKUP_LIST flags: RAM differs from flash (slot_dirty) */
 #define ED_BF_LOST 0x02u            /*   the record links an object no flash copy matches */
 #define ED_BF_OLD 0x04u             /*   a record in an older format (converted at load) */
-#define ED_SZ_PRESETS 3204u         /* upr_rec_t ("UPR2"; "UPR1", 1284 B, before minor 2) */
 #define ED_SZ_PROJECT 3840u         /* project_t ("FMP1") */
 #define ED_SZ_LOCKS 3208u           /* lk_bank_t ("LKB1") */
 #define ED_SZ_VARS_MIN 22u          /* var_bank_t ("VAR1"): 8 + used, 22 (7 empty entries) .. 3584 */

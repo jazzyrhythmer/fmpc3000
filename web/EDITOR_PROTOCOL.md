@@ -179,19 +179,13 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
   values, then all gcount globals. No texts: GET them.
 - **SELECT** selects a track as the track keys do: there is one selection (the device's). A STATE push follows.
 
-### 2.3 Presets: NAMES, PRESET_LOAD
+### 2.3 Presets: NAMES, PRESET_LOAD (not in FMPC-1)
 
-- Preset ids: 0..150 the factory presets in bank order (bank 0 MACHINEDRUM 0..54, 1 MODERN 55..94, 2 CLASSIC
-  95..150), then 151..246 the user slots 0..95 (minor 1 and before: 151..278, slots 0..127). **NAMES** lists a
-  factory bank, from `first`, as many as fit (bank 3 = the user bank: rc 1; user presets are read as backup object 0,
-  their names live only in the page and files).
-- **PRESET_LOAD** loads a preset onto a track as the device's PRESETS list does: MODEL and the 8 SOUND knobs; a user
-  preset that holds its FX (used 1, §6) sets them too (RESON MODEL within its caps: a third CHORD / MODAL becomes
-  STRNG, RESON on a fifth track OFF); a factory or voice-only preset leaves the track's FX. Never LEVEL, PAN, NOTE,
-  CHOKE, the SLICER, LAYER, the LFOs or the steps. rc 2 detail 17: an empty user slot; detail 18: ACID onto a third
-  track. The push shadows are not updated (editor_pattern.c): on the **selected** track the knobs that moved arrive
-  as CHANGED pushes (as if turned on the device; at most 4 a pass); another track: no push. Neither carries the
-  preset id (DUMP): the page re-reads the track it shows.
+- FMPC-1 has one model (SAMPL) and no presets. **NAMES** and **PRESET_LOAD** keep their ids (9, 10) and answer
+  rc 7 UNSUPPORTED detail 46 "NOT SUPPORTED", whatever their length; nothing changes. INFO never sets the PRESETS
+  (0x02) or UPR2 (0x40) bits and reports nmodels 1, nfact / nuser / nbanks 0. SET of MODEL accepts only 0 (SAMPL);
+  any other value: rc 1 detail 45. Backup object 0 and RESTORE kind 0 (Hortator's user presets): rc 7 detail 46
+  (§2.5, §2.6).
 
 ### 2.4 Patterns: STEPS_GET, STEPS_SET, LOCKS_GET, LOCK_EDIT, CUE, SAVE
 
@@ -250,13 +244,13 @@ Objects, read from flash — never RAM: a backup is what the device loads after 
 
 | obj | Object | Size | Format (little endian; §6) |
 | --- | --- | --- | --- |
-| 0 | user presets | 3,204 | "UPR2" (minor 1 and before: 1,284, "UPR1") |
+| 0 | (Hortator's user presets: not an FMPC-1 object; BACKUP_GET rc 7 detail 46) | | |
 | 1–4 | project record A–D | 3,840 ("FDRG"; an "FDRF" one, saved before NUDGE, the same size); an older record its own size (§6) | `project_t` |
 | 5–8 | lock bank A–D | 3,208 | "LKB1" `lk_bank_t` |
 | 9–12 | variations A–D | 8 + used: 22..3,584 | "VAR1" `var_bank_t` |
 
-- **BACKUP_LIST** gives all 13: present (0: no record in that slot, a lock bank / variations not linked (the record's
-  lk_n / var_len 0), no user bank saved), size, crc (zlib CRC-32 of the bytes: the storage header's), seq (the
+- **BACKUP_LIST** gives the 12 objects 1..12 (FMPC-1: no object 0): present (0: no record in that slot, a lock bank /
+  variations not linked (the record's lk_n / var_len 0)), size, crc (zlib CRC-32 of the bytes: the storage header's), seq (the
   storage sequence of the copy read), flags 0x01 UNSAVED (the slot or the user bank has changes in RAM that flash
   lacks: the page says "A has unsaved changes — SAVE on the FM-1 to include them"), 0x02 LOST (the record links an
   object no flash copy holds), 0x04 OLD (a record in an older format, FDRF included; the device converts it at load). A lock bank
@@ -277,7 +271,8 @@ One restore at a time: **BEGIN → DATA … → COMMIT** (or ABORT). The transpo
 | 2 COMMIT | — | kind u7, slot u7, state |
 | 3 ABORT | — | — |
 
-- **BEGIN**: playing: rc 3 detail 42, nothing changes. Presets: part 0 = 3,204 with magic "UPR2", parts 1 / 2 size 0
+- **BEGIN**: kind 0 (FMPC-1: no presets): rc 7 detail 46, nothing changes (playing or not; a restore running goes
+  on). Playing: rc 3 detail 42, nothing changes. (Hortator's) Presets: part 0 = 3,204 with magic "UPR2", parts 1 / 2 size 0
   (a "UPR1" record: rc 2 detail 24; the page moves an older bank into 96 slots itself, §5).
   Project: part 0 = 3,840 with magic "FDRG" or "FDRF" (a file made before NUDGE: it has parts 1 / 2 too), or an
   older record's magic with its size (§6; then parts 1 / 2 size 0); part 1 = 0 or 3,208; part 2 = 0 or 22..3,584. A
@@ -453,6 +448,7 @@ projects, the presets, the variations or the lock banks.
 | 4 | FLASH | a flash write failed ("SAVE ERROR"); what flash held before is still whole |
 | 5 | STALE | it changed: 32 CUE FIRST (STEPS_SET off the playing variation), 33 the object changed (BACKUP_GET), 34 out of order (RESTORE DATA) |
 | 6 | BUSY | RESTORING (detail 40); the upgrade command arrived at a RESTORE COMMIT or a sample upload (detail 0 "UPDATE": the restore / upload dropped) |
+| 7 | UNSUPPORTED | (FMPC-1) a Hortator command or object this firmware does not have: NAMES, PRESET_LOAD, backup object 0, RESTORE kind 0 (detail 46 "NOT SUPPORTED"); nothing changes |
 
 | detail | Message (the device's) | detail | Message |
 | --- | --- | --- | --- |
@@ -462,8 +458,8 @@ projects, the presets, the variations or the lock banks.
 | 4 | SLOT c EMPTY (cue) | 24 | NOT A HORTATOR OBJECT |
 | 8..11 | SAVE c FIRST (c = detail − 8) | 25 | CRC MISMATCH |
 | 16 | SLOT c EMPTY (steps / locks) | 26 | INVALID DATA |
-| 17 | EMPTY SLOT (user preset) | 27 | INCOMPLETE |
-| 18 | ACID ON 2 TRACKS | 28 | NO FLASH |
+| 17 | (Hortator's: EMPTY SLOT, a user preset) | 27 | INCOMPLETE |
+| 18 | (Hortator's: ACID ON 2 TRACKS) | 28 | NO FLASH |
 | 19 | NOT LOCKABLE | 29 | USR2 ERROR: NO SAVE / USR3 CLAMP FAILED |
 | 20 | LOCKS FULL | 30 | NO DATA (not present) |
 | 31 | TOO BIG (a sample longer than the slot) | 35 | DATA REFUSED (a sample sector that could read as an update record) |

@@ -147,13 +147,13 @@ static uint32_t r_b(void) { return erp[rp_i++]; }
 static uint32_t r_u14(void) { rp_i += 2; return ed_get_u14(erp + rp_i - 2); }
 static uint32_t r_u35(void) { rp_i += 5; return ed_get_u35(erp + rp_i - 5); }
 
-static struct { uint32_t present, size, crc, seq, flags; } L[ED_OBJ_N];
+static struct { uint32_t present, size, crc, seq, flags; } L[ED_OBJ_N];   /* by object id (0: none, no presets) */
 static uint32_t list(void)
 {
     uint32_t i, rc = req(ED_BACKUP_LIST);
-    if (rc || r_b() != ED_OBJ_N)
+    if (rc || r_b() != ED_OBJ_N - ED_OBJ_PROJECT)
         return rc ? rc : 0x101;
-    for (i = 0; i < ED_OBJ_N; i++) {
+    for (i = ED_OBJ_PROJECT; i < ED_OBJ_N; i++) {
         if (r_b() != i)
             return 0x102;
         L[i].present = r_b();
@@ -253,11 +253,12 @@ static void fresh(void)
     memset(hflash, 0xFF, sizeof hflash);
     power_cycle();
 }
-/* a Hortator user bank in flash (its object, OBJ_UPRESET0 + 1): "UPR2", ED_SZ_PRESETS bytes, the rest fill (FMPC-1 has
- * no presets: backup object 0 is flash's alone) */
+/* a Hortator user bank in flash (its object, OBJ_UPRESET0 + 1): "UPR2", 3204 bytes, the rest fill. FMPC-1 has no
+ * presets: no backup object holds it */
+#define UPR2_SIZE 3204u
 static void upr2_put(uint8_t fill)
 {
-    static uint8_t u[ED_SZ_PRESETS];
+    static uint8_t u[UPR2_SIZE];
     memset(u, fill, sizeof u);
     memcpy(u, "UPR2", 4);
     st_save(OBJ_UPRESET0 + 1u, u, sizeof u);
@@ -312,21 +313,22 @@ static void t_list_get(void)
     uint32_t ok = 1, obj, i;
     fresh();
     ok &= list() == 0;
-    for (obj = 0; obj < ED_OBJ_N; obj++)
+    for (obj = ED_OBJ_PROJECT; obj < ED_OBJ_N; obj++)
         ok &= !L[obj].present && !L[obj].size && !L[obj].flags;
-    check("BACKUP_LIST, nothing saved: 13 objects, none present, one reply under 400 bytes", (int)ok);
+    check("BACKUP_LIST, nothing saved: 12 objects (1..12: no presets object), none present, one reply under 400 bytes",
+          (int)ok);
 
     make_project(0, 5);
-    upr2_put(33);
+    upr2_put(33);                                     /* (a Hortator user bank in flash: not an object) */
     ok = list() == 0 && rp_n <= ED_REPLY_MAX;
-    ok &= L[0].present && L[0].size == ED_SZ_PRESETS && L[1].present && L[1].size == ED_SZ_PROJECT && L[5].present &&
+    ok &= L[1].present && L[1].size == ED_SZ_PROJECT && L[5].present &&
           L[5].size == ED_SZ_LOCKS && L[9].present && L[9].size == proj_slot[0].var_len && !L[2].present &&
           !L[6].present && !L[10].present;
-    for (obj = 0; obj < ED_OBJ_N; obj++)
+    for (obj = ED_OBJ_PROJECT; obj < ED_OBJ_N; obj++)
         ok &= L[obj].flags == 0u;
-    for (obj = 0; obj < ED_OBJ_N; obj++) {         /* the copy LIST named (by its seq): its bytes, its CRC */
-        static const uint32_t SO[4] = {OBJ_UPRESET0 + 1u, OBJ_PROJECT0, OBJ_LOCKS0, OBJ_VAR0};
-        uint32_t so = obj ? SO[1u + (obj - 1u) / 4u] + (obj - 1u) % 4u : SO[0], c, hit = 0;
+    for (obj = ED_OBJ_PROJECT; obj < ED_OBJ_N; obj++) {   /* the copy LIST named (by its seq): its bytes, its CRC */
+        static const uint32_t SO[3] = {OBJ_PROJECT0, OBJ_LOCKS0, OBJ_VAR0};
+        uint32_t so = SO[(obj - 1u) / 4u] + (obj - 1u) % 4u, c, hit = 0;
         st_hdr_t h, hc;
         int n;
         if (!L[obj].present)
@@ -337,7 +339,7 @@ static void t_list_get(void)
                 hit = 1;
                 ok &= n == (int)h.len && !memcmp(buf, hflash + st_sector(so, c) + ST_PAYLOAD_OFF, h.len) &&
                       L[obj].crc == h.crc && st_crc32(buf, h.len) == h.crc;
-                if (obj < ED_OBJ_LOCKS)                 /* (a record, the user bank: storage.c's current copy) */
+                if (obj < ED_OBJ_LOCKS)                 /* (a record: storage.c's current copy) */
                     ok &= st_current(so, &hc) == (int)c;
             }
         ok &= hit;
@@ -352,7 +354,7 @@ static void t_list_get(void)
     check("backups read flash through XIP: st_buf (a staged cue) untouched", (int)ok);
 
     trk[3].step[9].on ^= 1u;                          /* a live edit of the loaded slot A */
-    ok = list() == 0 && !(L[0].flags & ED_BF_UNSAVED) && (L[1].flags & ED_BF_UNSAVED) && (L[5].flags & ED_BF_UNSAVED) &&
+    ok = list() == 0 && (L[1].flags & ED_BF_UNSAVED) && (L[5].flags & ED_BF_UNSAVED) &&
          (L[9].flags & ED_BF_UNSAVED) && !(L[2].flags & ED_BF_UNSAVED);
     {
         st_hdr_t h;
@@ -361,8 +363,7 @@ static void t_list_get(void)
         ok &= n == ED_SZ_PROJECT && !memcmp(buf, st_buf, h.len);
     }
     trk[3].step[9].on ^= 1u;
-    check("unsaved changes: flagged UNSAVED (the slot's three objects; the user bank never: no presets), the backup "
-          "is flash's", (int)ok);
+    check("unsaved changes: flagged UNSAVED (the slot's three objects), the backup is flash's", (int)ok);
 
     ok = list() == 0;
     a_put(13); a_u14(0); a_u35(L[1].seq);
@@ -449,7 +450,7 @@ static void t_restore_refusals(void)
          same_flash(keep);
     transport_req = 0;
     song.playing = 1;
-    ok &= rs_begin(ED_RK_PRESETS, 0, &o) == ED_E_STOP && !ed_restoring();
+    ok &= rs_begin(ED_RK_PROJECT, 0, &o) == ED_E_STOP && !ed_restoring();
     song.playing = 0;
     check("RESTORE BEGIN while playing: rc 3 STOP FIRST, nothing staged, flash untouched", (int)ok);
 
@@ -460,8 +461,6 @@ static void t_restore_refusals(void)
     ok &= req(ED_RESTORE) == ED_E_BAD && rc_detail == ED_D_LENGTH;
     ok &= rs_begin(2, 0, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;
     ok &= rs_begin(ED_RK_PROJECT, 4, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;
-    ok &= rs_begin(ED_RK_PRESETS, 1, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;
-    ok &= rs_begin(ED_RK_PRESETS, 0, &o) == ED_E_BAD && rc_detail == ED_D_RANGE;   /* (FMPC-1: no user presets) */
     memcpy(bad, B[0], sizeof bad);
     x = o;
     x.d[0] = bad;
@@ -800,29 +799,42 @@ static void t_power_cut(void)
           "lock bank, variations)", ok && n > 20u && olds && news && host_fl_stray == 0);
 }
 
-/* FMPC-1 (Plan 1 Task 3): no presets. A Hortator user bank in flash is still listed and backed up (its bytes as
- * stored); RESTORE of the user presets (kind 0) is out of range, nothing staged or written */
+/* FMPC-1: no presets. The user presets' object (0) and RESTORE kind 0 (the page's user-preset write, Hortator's
+ * "UP_PUT") answer ED_RC_UNSUPPORTED: nothing read, staged or written, whatever the transport or the flash holds */
+static uint32_t hflash_crc(uint32_t at, uint32_t n) { return st_crc32(hflash + at, n); }
 static void t_presets(void)
 {
-    static uint8_t keep[sizeof hflash], b[ED_SZ_PRESETS];
-    static uint8_t u[ED_SZ_PRESETS];
+    static uint8_t keep[sizeof hflash], u[UPR2_SIZE];
     robj_t o;
-    uint32_t ok;
-    st_hdr_t h;
+    uint32_t ok, c0, slot;
     fresh();
-    upr2_put(7);
-    ok = list() == 0 && L[0].present && L[0].size == ED_SZ_PRESETS && !(L[0].flags & ED_BF_UNSAVED) &&
-         backup(0, b) == (int)sizeof b && st_current(OBJ_UPRESET0 + 1u, &h) >= 0 && !memcmp(b, st_buf, sizeof b);
-    check("a Hortator user bank (UPR2) in flash: listed, its backup = its bytes", (int)ok);
-    memcpy(u, b, sizeof u);
-    u[10] ^= 1u;
+    make_project(1, 9);
+    upr2_put(7);                                      /* a Hortator user bank (UPR2) in flash */
+    ok = list() == 0;
+    a_put(ED_OBJ_PRESETS); a_u14(0); a_u35(0);
+    ok &= req(ED_BACKUP_GET) == ED_RC_UNSUPPORTED && rc_detail == ED_D_NO_CAP;
+    a_put(ED_OBJ_PRESETS); a_u14(ED_PIECE); a_u35(L[1].seq);
+    ok &= req(ED_BACKUP_GET) == ED_RC_UNSUPPORTED && rc_detail == ED_D_NO_CAP;
+    check("BACKUP_GET of object 0 (the user presets): unsupported", (int)ok);
+    memset(u, 0x3C, sizeof u);
+    memcpy(u, "UPR2", 4);
     memset(&o, 0, sizeof o);
     o.d[0] = u;
     o.n[0] = sizeof u;
     o.crc[0] = st_crc32(u, sizeof u);
     memcpy(keep, hflash, sizeof keep);
-    ok = rs_begin(ED_RK_PRESETS, 0, &o) == ED_E_BAD && rc_detail == ED_D_RANGE && !ed_restoring() && same_flash(keep);
-    check("RESTORE user presets: out of range (no presets), nothing staged, flash untouched", (int)ok);
+    c0 = hflash_crc(0xDE000u, 0x2000u);               /* the user-preset bank's sectors (OBJ_UPRESET0 + 1) */
+    ok = 1;
+    for (slot = 0; slot < 4u; slot += 3u) {           /* (slot 3: any slot; "UP_PUT 3") */
+        ok &= rs_begin(ED_RK_PRESETS, slot, &o) == ED_RC_UNSUPPORTED && rc_detail == ED_D_NO_CAP && !ed_restoring();
+        ok &= rs_piece(0, 0, u, ED_PIECE) == ED_E_BAD && rc_detail == ED_D_NOT_RESTORING;
+        ok &= rs_op(ED_RS_COMMIT) == ED_E_BAD && rc_detail == ED_D_NOT_RESTORING;
+    }
+    song.playing = 1;
+    ok &= rs_begin(ED_RK_PRESETS, 0, &o) == ED_RC_UNSUPPORTED && !ed_restoring();
+    song.playing = 0;
+    check("UP_PUT: unsupported, flash unchanged (RESTORE kind 0: nothing staged, stopped or playing)",
+          (int)ok && hflash_crc(0xDE000u, 0x2000u) == c0 && same_flash(keep));
 }
 
 /* the main-loop cost of a full backup, worst case (4 projects, every variation used, full lock banks): host
@@ -835,7 +847,6 @@ static void t_backup_cost(int print_only)
     uint64_t a, c, list_c, first = 0, rest = 0, max_rest = 0, first_max = 0;
     uint32_t s, v, k, i, obj, off, nfirst = 0, nrest = 0, ok = 1, bytes = 0;
     fresh();
-    upr2_put(0x11);                                     /* a user bank (Hortator's, in flash) */
     for (s = 0; s < 4u; s++) {
         make_project(s, 3u + s);
         memset(&mo.b, 0, sizeof mo.b);
@@ -852,7 +863,7 @@ static void t_backup_cost(int print_only)
     a = instr_now();
     ok &= list() == 0u;
     list_c = instr_now() - a;
-    for (obj = 0; obj < ED_OBJ_N; obj++) {
+    for (obj = ED_OBJ_PROJECT; obj < ED_OBJ_N; obj++) {
         if (!L[obj].present)
             continue;
         bytes += L[obj].size;
@@ -883,9 +894,9 @@ static void t_backup_cost(int print_only)
            (unsigned long long)max_rest, (unsigned long long)(first + rest));
     if (print_only)
         return;
-    check("backup cost: the 13 objects read whole (CRCs right); a piece after an object's first costs under a quarter "
+    check("backup cost: the 12 objects read whole (CRCs right); a piece after an object's first costs under a quarter "
           "of a first piece (it reuses its object, checked by the storage heads)",
-          (int)ok && nfirst == ED_OBJ_N && nrest > 100u && (!instr_now() || max_rest * 4u < first / nfirst));
+          (int)ok && nfirst == ED_OBJ_N - ED_OBJ_PROJECT && nrest > 100u && (!instr_now() || max_rest * 4u < first / nfirst));
 }
 
 int main(int argc, char **argv)

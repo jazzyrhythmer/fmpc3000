@@ -251,7 +251,7 @@ static int run_until_var(uint32_t v)                  /* playing: blocks (and th
     return var_cur == v;
 }
 
-/* ---- NAMES, PRESET_LOAD: FMPC-1 has no presets: not this file's commands (editor.c: NOT IN THIS FIRMWARE), the
+/* ---- NAMES, PRESET_LOAD: FMPC-1 has no presets: not this file's commands (editor.c answers ED_RC_UNSUPPORTED), the
  * tracks untouched */
 static void presets_gone(void)
 {
@@ -261,7 +261,7 @@ static void presets_gone(void)
     fresh();
     for (k = 0; k < NTRK; k++)
         memcpy(p[k], trk[k].p, sizeof p[k]);
-    OK(rq(ED_NAMES, z, ED_LEN_NAMES) == -1 && rq(ED_PRESET_LOAD, z, ED_LEN_PRESET_LOAD) == -1);
+    OK(rq(ED_NAMES, z, 2) == -1 && rq(ED_PRESET_LOAD, z, 3) == -1);   /* (Hortator's lengths) */
     for (k = 0; k < NTRK; k++)
         OK(!memcmp(p[k], trk[k].p, sizeof p[k]));
     check("NAMES, PRESET_LOAD: left to editor.c (no presets), no track changed", (int)ok);

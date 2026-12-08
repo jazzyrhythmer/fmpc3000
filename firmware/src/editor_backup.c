@@ -17,8 +17,9 @@
  *   the TOOLS screen's edits (pastes, DUPLICATE, CLEAR) and a held step's KNOB 1-4 (main
  *   loop only, as the keys are read); live recording records nothing (seq.c REC_LOCKED); editor writes get rc 6
  *   detail 40.
- * - FMPC-1 (Plan 1 Task 3): no presets. Object 0 (a Hortator user bank "UPR2" in flash) is still listed and read; a
- *   RESTORE of it (kind 0) is out of range. */
+ * - FMPC-1: no presets. BACKUP_LIST gives objects 1 .. 12 (the four slots' records, lock banks, variations);
+ *   BACKUP_GET of object 0 and RESTORE of kind 0 (Hortator's user presets) answer ED_RC_UNSUPPORTED, nothing read or
+ *   written (a Hortator user bank left in flash stays where it is). */
 #include "editor_proto.h"
 #define ED_HAS_BACKUP 1
 #ifndef EDB_MS
@@ -79,11 +80,10 @@ static const uint8_t *edb_current(uint32_t so, st_hdr_t *h, uint32_t *copy)   /*
 
 /* a backup object as a power cycle would load it (BACKUP_LIST's fields): p 0 not present; copy: the storage copy */
 typedef struct { const uint8_t *p; uint32_t crc, seq; uint16_t len; uint8_t flags, copy; } edb_obj_t;
-static uint32_t edb_so(uint32_t obj)                /* the storage object holding backup object obj */
+static uint32_t edb_so(uint32_t obj)                /* the storage object holding backup object obj (1 .. 12) */
 {
     uint32_t s = (obj - 1u) & 3u;
-    return !obj ? OBJ_UPRESET0 + 1u : obj < ED_OBJ_LOCKS ? OBJ_PROJECT0 + s : obj < ED_OBJ_VARS ? OBJ_LOCKS0 + s
-                                                                                                 : OBJ_VAR0 + s;
+    return obj < ED_OBJ_LOCKS ? OBJ_PROJECT0 + s : obj < ED_OBJ_VARS ? OBJ_LOCKS0 + s : OBJ_VAR0 + s;
 }
 static void edb_found(edb_obj_t *o, const uint8_t *p, const st_hdr_t *h, uint32_t copy)
 {
@@ -126,22 +126,12 @@ static void edb_slot(uint32_t s, edb_obj_t o[3], uint32_t want)
             o[0].flags |= ED_BF_LOST;
     }
 }
-/* backup object obj (BACKUP_LIST's fields; LOST: edb_slot, BACKUP_LIST only) */
+/* backup object obj, 1 .. 12 (BACKUP_LIST's fields; LOST: edb_slot, BACKUP_LIST only) */
 static void edb_obj(uint32_t obj, edb_obj_t *o)
 {
     edb_obj_t x[3];
-    st_hdr_t h;
-    uint32_t copy = 0;
-    const uint8_t *b;
-    if (obj) {
-        edb_slot((obj - 1u) & 3u, x, 1u << (obj - 1u) / 4u);
-        *o = x[(obj - 1u) / 4u];
-        return;
-    }
-    memset(o, 0, sizeof *o);                        /* a user bank "UPR2" (Hortator's: flash only) */
-    b = edb_current(OBJ_UPRESET0 + 1u, &h, &copy);
-    if (b && h.len == ED_SZ_PRESETS && !memcmp(b, "UPR2", 4))
-        edb_found(o, b, &h, copy);
+    edb_slot((obj - 1u) & 3u, x, 1u << (obj - 1u) / 4u);
+    *o = x[(obj - 1u) / 4u];
 }
 /* the storage heads backup object obj's bytes depend on (its own object's two copies; a lock bank's / variations'
  * record's two), hashed: any save to them moves it. BACKUP_GET's pieces after an object's first reuse what the first
@@ -243,12 +233,12 @@ static int edb_valid(void)
                             var_link_of(v) == q->var_link));
 }
 
-/* flash may be written now (BEGIN, COMMIT): 1, else refused (replied) */
-static int edb_can_write(uint32_t kind)
+/* flash may be written now (BEGIN, COMMIT): 1, else refused (replied). guards: the project write guards too */
+static int edb_can_write(int guards)
 {
     if (transport_busy() || chain_busy())
         ed_fail(ED_RESTORE, ED_E_STOP, ED_D_STOP, "STOP FIRST");
-    else if (kind == ED_RK_PROJECT && (var_blocked || lk_blocked))
+    else if (guards && (var_blocked || lk_blocked))
         ed_fail(ED_RESTORE, ED_E_REFUSED, ED_D_BLOCKED, var_blocked ? "USR2 ERROR: NO SAVE" : "USR3 CLAMP FAILED");
     else
         return 1;
@@ -260,15 +250,18 @@ static void edb_begin(const uint8_t *a, uint32_t n)
     uint32_t kind, s, m, c, i;
     if (n != ED_LEN_RESTORE_BEGIN)
         EDB_NO(ED_RESTORE, ED_E_BAD, ED_D_LENGTH, "BAD LENGTH");
-    if (!edb_can_write(ED_RK_PRESETS))              /* (playing: nothing changes, a restore running neither) */
-        return;
-    ed_backup_drop();                               /* a restore running: dropped first */
     kind = a[1];
     s = a[2];
     m = ed_get_u35(a + 3);
-    if (kind != ED_RK_PROJECT || s > 3u)            /* (kind 0, the user presets: none in FMPC-1) */
+    if (kind == ED_RK_PRESETS)                      /* (Hortator's user presets: none in FMPC-1; a restore running
+                                                     * goes on) */
+        EDB_NO(ED_RESTORE, ED_RC_UNSUPPORTED, ED_D_NO_CAP, "NOT SUPPORTED");
+    if (!edb_can_write(0))                          /* (playing: nothing changes, a restore running neither) */
+        return;
+    ed_backup_drop();                               /* a restore running: dropped first */
+    if (kind != ED_RK_PROJECT || s > 3u)
         EDB_NO(ED_RESTORE, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
-    if (!edb_can_write(kind))
+    if (!edb_can_write(1))
         return;
     for (i = 0; i < ED_PART_N; i++) {
         edb.size[i] = (uint16_t)ed_get_u14(a + 8u + 7u * i);
@@ -331,7 +324,7 @@ static void edb_data(const uint8_t *a, uint32_t n)
 static void edb_commit(void)
 {
     uint32_t i;
-    if (!edb_can_write(edb.kind))                   /* (the restore stays: STOP, then COMMIT again) */
+    if (!edb_can_write(1))                          /* (the restore stays: STOP, then COMMIT again) */
         return;
     for (i = 0; i < ED_PART_N; i++)
         if (edb.got[i] != edb.size[i])
@@ -378,9 +371,7 @@ static void edb_list(void)                          /* each object worked out on
     edb_obj_t o[3], kept[8];
     uint32_t s;
     ed_reply(ED_BACKUP_LIST, ED_OK);
-    ed_b(ED_OBJ_N);
-    edb_obj(0, &o[0]);
-    edb_item(0, &o[0]);
+    ed_b(ED_OBJ_N - ED_OBJ_PROJECT);
     for (s = 0; s < 4u; s++) {
         edb_slot(s, o, 7u);
         edb_item(ED_OBJ_PROJECT + s, &o[0]);
@@ -397,6 +388,8 @@ static void edb_get(const uint8_t *a)
     uint32_t obj = a[0], off = ed_get_u14(a + 1), len, fp;
     edb_obj_t o;
     st_hdr_t h;
+    if (obj == ED_OBJ_PRESETS)                      /* (Hortator's user presets: none in FMPC-1) */
+        EDB_NO(ED_BACKUP_GET, ED_RC_UNSUPPORTED, ED_D_NO_CAP, "NOT SUPPORTED");
     if (obj >= ED_OBJ_N)
         EDB_NO(ED_BACKUP_GET, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
     fp = edb_heads(obj);

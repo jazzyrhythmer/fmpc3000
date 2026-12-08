@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Drum machine fork: 2026 DEADACTIVE */
 /* The web editor's device data (web/EDITOR_PROTOCOL.md, Hortator editor protocol 1): the firmware's parameter and
- * global tables, the models' SOUND knobs, the pages, the factory presets, the PROB codes and the stored objects'
- * layouts, printed as JSON (tools/gen_editor_data.sh -> web/editor/device_data.json). The editor's mock device
+ * global tables, the model's SOUND knobs (FMPC-1: one, SAMPL; no presets), the pages, the PROB codes and the stored
+ * objects' layouts, printed as JSON (tools/gen_editor_data.sh -> web/editor/device_data.json). The editor's mock device
  * (web/editor/mock_device.mjs) answers from it, so it never carries a copy of a number; web/editor/test_editor.mjs
- * fails when the committed file differs from what this prints. Same sources as tests/sim_ids.c (tests/sim_core.c). */
-#include "sim_core.c"
+ * fails when the committed file differs from what this prints. The firmware's sources as the simulator builds them
+ * (tests/sim_host.h), without the simulator's own files. */
+#include "sim_host.h"
 #include <stdio.h>
 #include <stddef.h>
 
@@ -95,21 +96,15 @@ int main(void)
 
     printf("{\n\"generated\": \"tests/editor_ids.c (tools/gen_editor_data.sh): do not edit\",\n");
     printf("\"consts\": {\"NTRK\": %u, \"NSTEP\": %u, \"P_COUNT\": %u, \"G_COUNT\": %u, \"P_NSTORED\": %u, "
-           "\"G_NSTORED\": %u, \"NMODELS\": %u, \"PRE_NFACT\": %u, \"PRE_NUSER\": %u, \"COND_MAX\": %u, "
+           "\"G_NSTORED\": %u, \"NMODELS\": %u, \"COND_MAX\": %u, "
            "\"NT_MIN\": %d, \"NT_MAX\": %d, \"LK_MAX\": %u, \"VAR_BYTES\": %u, \"VAR_N\": %u, \"NAME_LEN\": %u, "
-           "\"ACID\": %u, \"ACID_MAXTRK\": %u, \"RS_OFF\": %u, \"RS_CHORD\": %u, \"RS_MODAL\": %u, \"RS_MAXTRK\": %u, "
-           "\"RS_MAXMODAL\": %u, \"MICRO_MAX\": %u, \"UPR_NOLD\": %u, \"UPR_NFX\": %u, \"UPR_USED\": %u, "
-           "\"UPR_VOICE\": %u, \"DM_SMPL\": %u, \"UPR_FENV\": %u, \"SND_N\": %u},\n",
-           NTRK, NSTEP, P_COUNT, G_COUNT, P_NSTORED, G_NSTORED, NMODELS, (unsigned)PRE_NFACT, (unsigned)PRE_NUSER,
+           "\"RS_OFF\": %u, \"RS_CHORD\": %u, \"RS_MODAL\": %u, \"RS_MAXTRK\": %u, "
+           "\"RS_MAXMODAL\": %u, \"MICRO_MAX\": %u, \"DM_SMPL\": %u, \"SND_N\": %u},\n",
+           NTRK, NSTEP, P_COUNT, G_COUNT, P_NSTORED, G_NSTORED, NMODELS,
            (unsigned)COND_MAX, NT_MIN, NT_MAX, (unsigned)LK_MAX, (unsigned)VAR_BYTES, (unsigned)VAR_N,
-           (unsigned)NAME_LEN, (unsigned)DM_ACID, (unsigned)ACID_MAXTRK, (unsigned)RS_OFF, (unsigned)RS_CHORD,
-           (unsigned)RS_MODAL, (unsigned)RS_MAXTRK, (unsigned)RS_MAXMODAL, (unsigned)MICRO_MAX, (unsigned)UPR_NOLD,
-           (unsigned)UPR_NFX, (unsigned)UPR_USED, (unsigned)UPR_VOICE, (unsigned)DM_SMPL, (unsigned)UPR_FENV,
+           (unsigned)NAME_LEN, (unsigned)RS_OFF, (unsigned)RS_CHORD,
+           (unsigned)RS_MODAL, (unsigned)RS_MAXTRK, (unsigned)RS_MAXMODAL, (unsigned)MICRO_MAX, (unsigned)DM_SMPL,
            (unsigned)SND_N);
-    printf("\"uprFx\": [");                         /* the FX a user preset holds (presets.c UPR_FX), in its order */
-    for (i = 0; i < UPR_NFX; i++)
-        printf("%s%u", i ? ", " : "", (unsigned)UPR_FX[i]);
-    printf("],\n");
     printf("\"nameSet\": "), str(NAME_SET), printf(",\n");
     printf("\"fmt\": [");
     for (i = 0; i <= F_LSLOT; i++)
@@ -155,20 +150,6 @@ int main(void)
     printf("],\n\"modelList\": [");
     for (m = 0; m < NMODELS; m++)
         printf("%s%u", m ? ", " : "", (unsigned)MODEL_LIST[m]);
-    printf("],\n\"banks\": [");
-    for (k = 0; k < PB_USER; k++) {
-        printf("%s{\"name\": ", k ? ", " : "");
-        str(N_PBANK[k]);
-        printf(", \"start\": %u, \"count\": %u}", PRE_BANK_START[k], PRE_BANK_START[k + 1u] - PRE_BANK_START[k]);
-    }
-    printf("],\n\"presets\": [");
-    for (i = 0; i < PRE_NFACT; i++) {
-        const preset_t *p = &PRE_FACTORY[i];
-        printf("%s\n {\"uid\": %u, \"model\": %u, \"name\": ", i ? "," : "", PRE_UID[i], p->model);
-        str(p->name);
-        printf(", \"k\": [%d, %d, %d, %d, %d, %d, %d, %d]}", p->k[0], p->k[1], p->k[2], p->k[3], p->k[4], p->k[5],
-               p->k[6], p->k[7]);
-    }
     printf("],\n\"pages\": [");
     for (i = 0; i < NPAGES; i++) {
         const page_t *g = &PAGES[i];
@@ -180,8 +161,7 @@ int main(void)
     printf("],\n\"sndSlot\": %u, \"gr\": {\"SLOTS\": %u, \"MOTION\": %u, \"SONG\": %u, \"GRIDS\": %u, \"LDEST\": %u, "
            "\"LFO\": %u},\n",
            SND_SLOT, GR_SLOTS, GR_MOTION, GR_SONG, GR_GRIDS, GR_LDEST, GR_LFO);
-    printf("\"sc\": {\"TRACK\": %u, \"GLOBAL\": %u}, \"preNone\": %u, \"preRecUser\": %u,\n", SC_TRACK, SC_GLOBAL,
-           PRE_NONE, PRE_REC_USER);
+    printf("\"sc\": {\"TRACK\": %u, \"GLOBAL\": %u},\n", SC_TRACK, SC_GLOBAL);
     printf("\"conds\": [");                         /* the PROB knob, position by position: stored code, name */
     for (i = 0; i <= COND_MAX; i++) {
         char s[8];
@@ -190,31 +170,18 @@ int main(void)
         str(s);
         printf("}");
     }
-    printf("],\n\"magic\": {\"PROJ\": %u, \"LK\": %u, \"VAR\": %u, \"UPR\": %u, \"UPR1\": %u, \"ST\": %u},\n",
-           PROJ_MAGIC, LK_MAGIC, VAR_MAGIC, UPR_MAGIC, UPR1_MAGIC, ST_MAGIC);
-    printf("\"oldProjects\": [");                   /* the older records the firmware converts at load: magic, size */
-    {
-        static const uint32_t MAGIC[15] = {PROJ_MAGIC_V1, PROJ_MAGIC_V2, PROJ_MAGIC_V3, PROJ_MAGIC_V4, PROJ_MAGIC_V5,
-                                           PROJ_MAGIC_V6, PROJ_MAGIC_V7, PROJ_MAGIC_V8, PROJ_MAGIC_V9, PROJ_MAGIC_VA,
-                                           PROJ_MAGIC_VB, PROJ_MAGIC_VC, PROJ_MAGIC_VD, PROJ_MAGIC_VE,
-                                           PROJ_MAGIC_VF};
-        const uint32_t SIZE[15] = {sizeof proj_old.v1, sizeof proj_old.v2, sizeof proj_old.v3, sizeof proj_old.v4,
-                                   sizeof proj_old.v5, sizeof proj_old.v6, sizeof proj_old.v7, sizeof proj_old.v8,
-                                   sizeof proj_old.v9, sizeof proj_old.va, sizeof proj_old.vb, sizeof proj_old.vc,
-                                   sizeof proj_old.vd, sizeof proj_old.ve, sizeof proj_old.vf};
-        for (i = 0; i < 15u; i++)
-            printf("%s[%u, %u]", i ? ", " : "", MAGIC[i], SIZE[i]);
-    }
-    printf("],\n\"layout\": {\n");
+    printf("],\n\"magic\": {\"PROJ\": %u, \"LK\": %u, \"VAR\": %u, \"ST\": %u},\n", PROJ_MAGIC, LK_MAGIC,
+           VAR_MAGIC, ST_MAGIC);
+    printf("\"layout\": {\n");
 #define OFF(t, f) (unsigned)offsetof(t, f)
     printf(" \"project\": {\"size\": %u, \"magic\": %u, \"sizeField\": %u, \"g\": %u, \"sel\": %u, \"rsv\": %u, "
            "\"t\": %u, \"trk\": %u, \"trkP\": %u, \"trkStep\": %u, \"lk_n\": %u, \"lk_link\": %u, \"var_link\": %u, "
-           "\"var_len\": %u, \"xp\": %u, \"xp2\": %u, \"xp3\": %u, \"rsv_mo\": %u, \"song\": %u, \"name\": %u, \"pre\": %u, \"pre_ed\": %u, \"sum\": %u},\n",
+           "\"var_len\": %u, \"xp\": %u, \"xp2\": %u, \"xp3\": %u, \"rsv_mo\": %u, \"song\": %u, \"name\": %u, \"rsv_pre\": %u, \"rsv_pre_ed\": %u, \"sum\": %u},\n",
            (unsigned)sizeof(project_t), OFF(project_t, magic), OFF(project_t, size), OFF(project_t, g),
            OFF(project_t, sel), OFF(project_t, rsv), OFF(project_t, t), (unsigned)sizeof(proj_trk_t),
            OFF(proj_trk_t, p), OFF(proj_trk_t, step), OFF(project_t, lk_n), OFF(project_t, lk_link),
            OFF(project_t, var_link), OFF(project_t, var_len), OFF(project_t, xp), OFF(project_t, xp2), OFF(project_t, xp3), OFF(project_t, rsv_mo), OFF(project_t, song),
-           OFF(project_t, name), OFF(project_t, pre), OFF(project_t, pre_ed), OFF(project_t, sum));
+           OFF(project_t, name), OFF(project_t, rsv_pre), OFF(project_t, rsv_pre_ed), OFF(project_t, sum));
     printf(" \"locks\": {\"size\": %u, \"magic\": %u, \"slot\": %u, \"on\": %u, \"count\": %u, \"key\": %u, "
            "\"val\": %u, \"lock\": %u},\n",
            (unsigned)sizeof(lk_bank_t), OFF(lk_bank_t, magic), OFF(lk_bank_t, slot), OFF(lk_bank_t, on),
@@ -222,9 +189,7 @@ int main(void)
     printf(" \"vars\": {\"size\": %u, \"magic\": %u, \"slot\": %u, \"used\": %u, \"d\": %u},\n",
            (unsigned)sizeof(var_bank_t), OFF(var_bank_t, magic), OFF(var_bank_t, slot), OFF(var_bank_t, used),
            OFF(var_bank_t, d));
-    printf(" \"presets\": {\"size\": %u, \"slot\": %u, \"fx\": %u, \"mv\": %u, \"sizeV1\": %u},\n \"songSize\": %u\n}\n}\n",
-           (unsigned)sizeof(upr_rec_t), (unsigned)sizeof(upr_slot_t), OFF(upr_slot_t, f), OFF(upr_rec_t, mv),
-           (unsigned)UPR1_SIZE, (unsigned)sizeof(chain_config_t));
+    printf(" \"songSize\": %u\n}\n}\n", (unsigned)sizeof(chain_config_t));
 #undef OFF
     return 0;
 }

@@ -360,9 +360,9 @@ static int ed_len(uint32_t cmd, uint32_t n, uint32_t want)   /* upstream's ed_ar
 static void ed_info(void)
 {
     const char *fw = FELUCCA_VERSION;
-    uint32_t caps = ED_CAP_LIVE | ED_CAP_UPR2;
+    uint32_t caps = ED_CAP_LIVE;           /* (FMPC-1: never ED_CAP_PRESETS, ED_CAP_UPR2) */
 #ifdef ED_HAS_PATTERN
-    caps |= ED_CAP_PRESETS | ED_CAP_PATTERNS | ED_CAP_NUDGE;
+    caps |= ED_CAP_PATTERNS | ED_CAP_NUDGE;
 #endif
 #ifdef ED_HAS_BACKUP
     caps |= ED_CAP_BACKUP | ED_CAP_RESTORE;
@@ -527,6 +527,10 @@ static void ed_set_cmd(uint32_t cmd, const uint8_t *a)   /* SET, TEXT */
     }
     if (!ed_knob(cmd, scope, track, id, &x))
         return;
+    if (cmd == ED_SET && scope == ED_SC_TRACK && id == P_MODEL && v != DM_SMPL) {
+        ed_fail(cmd, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");   /* (FMPC-1: SAMPL, the one model; not clamped onto it) */
+        return;
+    }
     v = clamp(v, x.d->min, x.d->max);
     if (cmd == ED_SET) {
         if (x.flags & ED_DF_RO) {
@@ -581,7 +585,7 @@ static void ed_dump(uint32_t track)
 
 static int ed_is_write(uint32_t cmd)
 {
-    return cmd == ED_SET || cmd == ED_SELECT || cmd == ED_PRESET_LOAD || cmd == ED_STEPS_SET || cmd == ED_LOCK_EDIT ||
+    return cmd == ED_SET || cmd == ED_SELECT || cmd == ED_STEPS_SET || cmd == ED_LOCK_EDIT ||
            cmd == ED_CUE || cmd == ED_SAVE || cmd == ED_RESTORE || cmd == ED_SMP_BEGIN || cmd == ED_SMP_DATA ||
            cmd == ED_SMP_END || cmd == ED_SMP_CLEAR || cmd == ED_SMP_RENAME;
 }
@@ -650,6 +654,10 @@ static void ed_dispatch(uint32_t cmd, const uint8_t *a, uint32_t n)
         ed_reply(cmd, ED_OK);
         ed_b(ed.on);
         ed_send();
+        return;
+    case ED_NAMES:
+    case ED_PRESET_LOAD:                   /* FMPC-1: no presets; nothing changes */
+        ed_fail(cmd, ED_RC_UNSUPPORTED, ED_D_NO_CAP, "NOT SUPPORTED");
         return;
     default:
         break;

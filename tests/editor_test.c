@@ -237,13 +237,14 @@ static void t_info(void)
     v[14] = rd_b(&r);
     for (i = 0; i < ED_STATE_N; i++)
         rd_b(&r);
-    check("INFO: HORTATOR, the firmware version without DRUM-, protocol 1.3, LIVE and UPR2 only (no backup / pattern files), the "
-          "sizes, the state block",
+    check("INFO: HORTATOR, the firmware version without DRUM-, protocol 1.3, LIVE only (no backup / pattern files), the "
+          "sizes (one model, no presets), the state block",
           rc_is(f, 0, 0) && ends_ok(f, &r) && !strcmp(magic, "HORTATOR") && !strcmp(fw, "DEV") && v[0] == 1u &&
-              v[1] == ED_PROTO_MINOR && ED_PROTO_MINOR == 3u && v[2] == (ED_CAP_LIVE | ED_CAP_UPR2) && v[3] == 8u && v[4] == 64u && v[5] == P_COUNT && v[6] == G_COUNT &&
-              v[7] == NMODELS && v[8] == 0u && v[9] == 0u && v[10] == 0u && v[11] == 4u && v[12] == 8u &&
+              v[1] == ED_PROTO_MINOR && ED_PROTO_MINOR == 3u && v[2] == ED_CAP_LIVE && v[3] == 8u && v[4] == 64u && v[5] == P_COUNT && v[6] == G_COUNT &&
+              v[7] == 1u && NMODELS == 1u && v[8] == 0u && v[9] == 0u && v[10] == 0u && v[11] == 4u && v[12] == 8u &&
               v[13] == 640u && v[14] == 0u && f->b[f->n - 1u - ED_STATE_N + 1u] == ED_NONE &&
               f->b[f->n - 1u - ED_STATE_N + 5u] == song.sel);
+    check("INFO: no preset capability", !(v[2] & (ED_CAP_PRESETS | ED_CAP_UPR2)));
     rq_begin(ED_INFO, 3);
     rq_b(0);
     f = ask();
@@ -437,6 +438,11 @@ static void t_get_set(void)
         f = req_knob(ED_SET, ED_SC_TRACK, 0x7F, P_MODEL, DM_SMPL);
         check("SET MODEL SAMPL (the one model): ok, the track's sound as it was",
               rc_is(f, 0, 0) && TSEL->p[P_MODEL] == DM_SMPL && TSEL->model == DM_SMPL && TSEL->p[P_E1] == e1);
+        f = req_knob(ED_SET, ED_SC_TRACK, 0, P_MODEL, 5);
+        ok = f && f->b[6] != 0u && trk[0].p[P_MODEL] == DM_SMPL;
+        f = req_knob(ED_SET, ED_SC_TRACK, 0, P_MODEL, -1);
+        ok &= f && f->b[6] != 0u && trk[0].p[P_MODEL] == DM_SMPL;
+        check("SET MODEL: only 0 accepted (5, -1: refused, the track stays SAMPL)", ok);
     }
     v = song.g[G_MIDI];
     f = req_knob(ED_SET, ED_SC_GLOBAL, 0, G_MIDI, v + 1);
@@ -504,6 +510,35 @@ static void t_dump_select(void)
           "globals", ok && ends_ok(f, &r));
     check("DUMP 8: rc 1 detail 45", rc_is(req1(ED_DUMP, 8), 1, ED_D_RANGE));
 }
+/* FMPC-1 has no presets: NAMES and PRESET_LOAD answer "not supported" (any length) and change nothing */
+static void t_presets_gone(void)
+{
+    const frame_t *f;
+    static track_t keep[NTRK];
+    uint32_t ok, sel;
+    ed_reset();
+    trk[2].p[P_E1] = 21;
+    sel = song.sel;
+    memcpy(keep, trk, sizeof keep);
+    rq_begin(ED_PRESET_LOAD, seqn++ % 127u);
+    rq_b(ED_NONE);
+    rq_u14(0);
+    f = ask();
+    ok = rc_is(f, ED_RC_UNSUPPORTED, ED_D_NO_CAP);
+    rq_begin(ED_PRESET_LOAD, seqn++ % 127u);
+    rq_b(2);
+    rq_u14(7);
+    ok &= rc_is(ask(), ED_RC_UNSUPPORTED, ED_D_NO_CAP);
+    ok &= rc_is(req0(ED_PRESET_LOAD), ED_RC_UNSUPPORTED, ED_D_NO_CAP);
+    check("PRESET_LOAD: unsupported, sound unchanged",
+          ok && !memcmp(keep, trk, sizeof keep) && song.sel == sel && !pushes(0));
+    rq_begin(ED_NAMES, seqn++ % 127u);
+    rq_b(0);
+    rq_b(0);
+    ok = rc_is(ask(), ED_RC_UNSUPPORTED, ED_D_NO_CAP) && rc_is(req0(ED_NAMES), ED_RC_UNSUPPORTED, ED_D_NO_CAP);
+    check("NAMES: unsupported", ok && !memcmp(keep, trk, sizeof keep));
+    check("ED_RC_UNSUPPORTED: the next rc after BUSY", ED_RC_UNSUPPORTED == ED_E_BUSY + 1);
+}
 static void t_framing(void)
 {
     const frame_t *f;
@@ -516,10 +551,10 @@ static void t_framing(void)
     ok &= rc_is(f, 1, ED_D_UNKNOWN);
     check("an unknown command: rc 1 detail 43", ok);
     ok = 1;
-    for (uint32_t c = ED_NAMES; c <= ED_SMP_RENAME; c++)
+    for (uint32_t c = ED_STEPS_GET; c <= ED_SMP_RENAME; c++)
         ok &= c == ED_TEXT || rc_is(req0(c), 1, ED_D_NO_CAP);
-    check("NAMES .. RESTORE, SMP_INFO .. SMP_RENAME without editor_pattern.c / editor_backup.c / editor_sample.c: rc 1 "
-          "detail 46", ok);
+    check("STEPS_GET .. RESTORE, SMP_INFO .. SMP_RENAME without editor_pattern.c / editor_backup.c / editor_sample.c: "
+          "rc 1 detail 46", ok);
     rq_begin(ED_INFO, 0x7F);
     check("a request with the push seq 7F: unanswered", !ask() && !sx_ready);
     sx_in(SHORT, sizeof SHORT);
@@ -852,6 +887,7 @@ int main(int argc, char **argv)
     t_desc();
     t_get_set();
     t_dump_select();
+    t_presets_gone();
     t_framing();
     t_dup();
     t_watch();

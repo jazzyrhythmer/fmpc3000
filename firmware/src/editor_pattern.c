@@ -2,9 +2,9 @@
  * Drum machine fork: 2026 DEADACTIVE
  * Reply shape and the push shadows after upstream Felucca's editor (hugelton/Felucca 5d9694d, editor.c, GPL-3.0-only,
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments); the commands are Hortator's own. */
-/* Hortator editor protocol 1, the PRESETS and PATTERNS capabilities (web/EDITOR_PROTOCOL.md §2.3, §2.4): NAMES,
- * PRESET_LOAD, STEPS_GET, STEPS_SET, LOCKS_GET, LOCK_EDIT, CUE, SAVE and the pushes STEPS_CHANGED / LOCKS_CHANGED.
- * FMPC-1 (Plan 1 Task 3): no presets: NAMES and PRESET_LOAD are not this file's (editor.c: NOT IN THIS FIRMWARE).
+/* Hortator editor protocol 1, the PATTERNS capability (web/EDITOR_PROTOCOL.md §2.4): STEPS_GET, STEPS_SET,
+ * LOCKS_GET, LOCK_EDIT, CUE, SAVE and the pushes STEPS_CHANGED / LOCKS_CHANGED. FMPC-1: no presets (Hortator's PRESETS
+ * capability, NAMES and PRESET_LOAD: editor.c answers ED_RC_UNSUPPORTED).
  * Main loop only (editor.c's ed_service): every change goes through the paths the device's own UI takes — motion.c
  * lock_set / lock_clear_*, project.c cue_slot / cue_var / project_save_go —, steps are written
  * with the audio IRQ off. No buffer of its own: a variation is read straight from its bank (RAM, or flash through
@@ -415,12 +415,11 @@ static int edp_save(uint32_t cmd, const uint8_t *a)
 /* editor.c's dispatch: 1 handled (replied), 0 not this file's command */
 static int ed_pattern_cmd(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
-    static const uint8_t LEN[ED_SAVE - ED_NAMES + 1] = {ED_LEN_NAMES, ED_LEN_PRESET_LOAD, ED_LEN_STEPS_GET,
-                                                        ED_LEN_STEPS_SET_MIN, ED_LEN_LOCKS_GET, ED_LEN_LOCK_EDIT,
-                                                        ED_LEN_CUE, ED_LEN_SAVE};
-    if (cmd < ED_NAMES || cmd > ED_SAVE || cmd == ED_NAMES || cmd == ED_PRESET_LOAD)
-        return 0;                                /* (NAMES, PRESET_LOAD: no presets in FMPC-1) */
-    if (cmd == ED_STEPS_SET ? n < ED_LEN_STEPS_SET_MIN : n != LEN[cmd - ED_NAMES])
+    static const uint8_t LEN[ED_SAVE - ED_STEPS_GET + 1] = {ED_LEN_STEPS_GET, ED_LEN_STEPS_SET_MIN, ED_LEN_LOCKS_GET,
+                                                            ED_LEN_LOCK_EDIT, ED_LEN_CUE, ED_LEN_SAVE};
+    if (cmd < ED_STEPS_GET || cmd > ED_SAVE)
+        return 0;
+    if (cmd == ED_STEPS_SET ? n < ED_LEN_STEPS_SET_MIN : n != LEN[cmd - ED_STEPS_GET])
         return edp_fail(cmd, ED_E_BAD, ED_D_LENGTH, "BAD LENGTH");
     switch (cmd) {
     case ED_STEPS_GET:

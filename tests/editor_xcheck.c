@@ -4,8 +4,9 @@
  * the firmware's USB SysEx path and a host flash, driven by a script on stdin; tests/editor_wire.mjs runs the same
  * script through the page's mock device (web/editor/mock_device.mjs) and compares the replies byte for byte, so the
  * mock and web/EDITOR_PROTOCOL.md cannot drift from the firmware unnoticed. One command a line:
- *   flash upr|rec S|lk S|var S <hex>   a storage object written (storage.c st_save), as the mock's flash holds it
- *   boot                               a power cycle (persist_boot: the slots and user presets from flash)
+ *   flash rec S|lk S|var S <hex>       a storage object written (storage.c st_save), as the mock's flash holds it
+ *                                      (FMPC-1: no user presets; another kind is ignored)
+ *   boot                               a power cycle (persist_boot: the slots from flash)
  *   load S                             LOAD of slot S (the device's own)
  *   play | stop | song 0/1 | noflash 0/1 | park S|- | otarace | turn K ID V | advance MS
  *   frame <hex>                        a request through the SysEx path, one main-loop pass: prints its reply's hex
@@ -129,9 +130,7 @@ int main(void)
             char *h = strrchr(line, ' ') + 1;
             sscanf(line, "%*s %15s %d", x, &a);
             n = hex(h, b, sizeof b);
-            if (!strcmp(x, "upr"))
-                st_save(OBJ_UPRESET0 + 1u, b, n);
-            else
+            if (!strcmp(x, "rec") || !strcmp(x, "lk") || !strcmp(x, "var"))
                 st_save((!strcmp(x, "rec") ? OBJ_PROJECT0 : !strcmp(x, "lk") ? OBJ_LOCKS0 : OBJ_VAR0) + (uint32_t)a, b, n);
         } else if (!strcmp(w, "boot")) {
             power_on();

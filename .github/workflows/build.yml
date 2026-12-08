@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# FMPC3000: the firmware package, the simulator and the site, built on Linux x86-64 (where JieLi's toolchain runs
+# natively; on macOS build.sh needs Docker). It builds only: tools/publish.sh's release and gh-pages steps stay manual.
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["drum-v*"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Tools
+        run: pip install Pillow
+      - name: JieLi toolchain and AC79 SDK
+        run: |
+          tools/get_toolchain.sh
+          git clone -q --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
+              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
+      - name: Simulator (emscripten in Docker)
+        run: tools/build_sim.sh
+      - name: Firmware package and site
+        run: DRUM_PACKAGE=1 ./build.sh
+      - name: Sizes
+        run: ls -l build/*.bin build/*.fwsc build/site/firmware/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fmpc3000-site
+          path: build/site/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fmpc3000-firmware
+          path: |
+            build/*.bin
+            build/*.fwsc
+            build/*.map
+            build/loader/ota.bin
+          if-no-files-found: warn

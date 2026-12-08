@@ -6,6 +6,11 @@ released yet are listed under Unreleased.
 
 ## Unreleased
 
+## 0.1.0 - 2026-12-09
+
+First FMPC3000 release, a beta: built in CI and not yet tested on hardware by its author. The update loader is
+unchanged, so the installer can always put Hortator or an earlier build back.
+
 FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries below this section are Hortator's history.
 
 - **Name: FMPC3000.** The start screen (`FMPC3000`, and `FMPC3000 INIT` on the first boot), ABOUT, the web editor, the
@@ -26,6 +31,7 @@ FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries
   - SOUND page 1 is the SAMPLE page (SMPL CHOP PLAY CUT) with the sample's waveform and chop ticks. The PRESETS knob picks the track's sample; holding EDIT shows the SAMPLES list (name, chops, seconds, tracks); the selected sample's key again opens CHOP EDIT.
   - **CHOP EDIT**: START and END move a chop's cuts, EQUAL (OFF, 1..16) cuts equal chops, LOOP re-auditions; SAVE writes (stopped only), hold EDIT reverts to the last saved cuts, EQUAL OFF + SAVE returns to the uploaded chops. A new upload clears the device cuts; web backups keep them (restoring such a backup on older firmware fails with `BAD LENGTH`). With device cuts the START knob works fully for one chop at a time.
   - **Chops in the sequencer**: hold a step and turn SELECT to set its chop; new steps take the last played chop; the footer shows `CHOP:nn`; TOOLS CHOPS (F#5) lays the chops across LEN (no undo).
+- **MPC3000 swing**: SWG (global and per track) is 50 to 75 %, MPC3000-style: the off-beat lands at that share of the pair on a 96 PPQN grid (with a fractional carry, so bars stay exact); only the off-beats move. Per track, SWRES on PATTERN 3/5 picks 1/16 (default) or 1/8; the global swing is 1/16. Track and global swing add, capped at 75 %.
 - **SHIFT**: a per-track nudge of the whole pattern (-50 to +50) on PATTERN (KNOB 4) and INSERT 2/2 (KNOB 3, with SRC moved to KNOB 4). Recording subtracts it.
 - **PERFORM**: new VINYL, GATE, DUB, FLANGER (from Skiff, GPL) and PHASER (fixed settings) on the black keys; LPF and HPF on G4 and A4, THROW REVERB on B4, THROW DELAY on C5. **OCT UP and OCT DN are removed**, with KNOB 4's shimmer.
 - **Look**: blue ground, white text, a yellow playhead, the original font. BLUE is the default colour.
@@ -34,7 +40,7 @@ FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries
   nothing. While the SAMPLES list shows, GLO, SAVE, SEQ and FX do nothing (a white key there is always the list's, never
   the cue map's), and REC does not start step record behind it. Leaving ABOUT after its logo moved no longer leaves the
   top bar blank.
-- After installing, recalibrate the panel and redo MIDI LEARN. The USB name stays Hortator.
+- After installing, recalibrate the panel and redo MIDI LEARN.
 
 ## 1.0.1 - 2026-11-03
 

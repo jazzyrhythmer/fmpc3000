@@ -6,6 +6,9 @@ released yet are listed under Unreleased.
 
 ## Unreleased
 
+- The start screen holds its last frame (the pads, FMPC3000, the playhead, "by Jazzy Rhythmer") about a second
+  before the TRACKS page, so it can be read: about two seconds in all. Any key or button still skips it.
+
 ## 0.1.0 - 2026-12-09
 
 First FMPC3000 release. The update loader is unchanged, so the installer can always put Hortator or an earlier

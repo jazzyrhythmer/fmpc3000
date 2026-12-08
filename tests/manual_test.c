@@ -350,7 +350,7 @@ static void ch02_03(void)
               scr_text("BY JAZZY RHYTHMER") && boot_anim.on);
     snap_now("02-start-screen");
     key_tap(0);
-    check("MAN 02:6 start screen: about a second, any key skips it", !boot_anim.on && BOOT_END_MS == 1000u);
+    check("MAN 02:6 start screen: about two seconds, any key skips it", !boot_anim.on && BOOT_END_MS == 2200u);
     ui_host_init();
     drum_boot_init();
     check("MAN 02:6 / 03:24 power-on: HOME's TRACKS mode", mix_mode());

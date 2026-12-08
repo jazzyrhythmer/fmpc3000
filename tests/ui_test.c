@@ -680,7 +680,14 @@ static void test_src_readonly(void)
     seq_open("PATTERN");
     turn(EN_K1 + 3, 1);
     ui_frame();
-    check("PATTERN: KNOB 4 is SRC (STEP -> G-KCK)", trk[0].p[P_SRC] == 1);
+    check("PATTERN: KNOB 4 is SHIFT (Plan 2 R7 follow-up; SRC on INSERT 2/2)",
+          page_id(cur_page(), 3) == P_SHIFT && trk[0].p[P_SHIFT] == 1 && trk[0].p[P_SRC] == 0);
+    trk[0].p[P_SHIFT] = 0;
+    for (k = 0; k < NPAGES && (ui.home || page_id(cur_page(), 3) != P_SRC); k++)
+        tap(B_FX);
+    turn(EN_K1 + 3, 1);
+    ui_frame();
+    check("INSERT 2/2: KNOB 4 is SRC (STEP -> G-KCK)", str_eq(cur_page()->title, "INSERT") && trk[0].p[P_SRC] == 1);
     snap_page("grids/07_pattern_src_kick");
     song.g[G_GFILL1] = 127;
     seq_open("STEP");
@@ -6204,6 +6211,14 @@ static void test_insert_screens(void)
     TSEL->p[P_SHIFT] = 25;
     ui.force = 1;
     snap_page("insert/mix_srr_shift");
+    check("INSERT 2/2 KNOB 4: SRC (moved from PATTERN), 0 STEP", page_id(cur_page(), 3) == P_SRC && TSEL->p[P_SRC] == 0);
+    seq_open("PATTERN");
+    check("PATTERN KNOB 4: the same SHIFT (25 as INSERT set it)", page_id(cur_page(), 3) == P_SHIFT &&
+          str_eq(page_desc(cur_page(), 3, &vp)->label, "SHIFT") && TSEL->p[P_SHIFT] == 25);
+    turn(EN_K1 + 3, -5);
+    ui_frame();
+    check("PATTERN KNOB 4 turns it: INSERT reads the same", TSEL->p[P_SHIFT] == 20);
+    snap_page("insert/pattern_shift");
     TSEL->p[P_SHIFT] = 0;
     TSEL->p[P_ITYPE] = IT_OFF;
 }
@@ -6217,6 +6232,8 @@ static void test_initsnd_filter(void)
     TSEL->p[P_FCUT] = 40;
     TSEL->p[P_FENV] = -20;
     TSEL->p[P_E0] = 9;
+    TSEL->p[P_SHIFT] = -30;                          /* SHIFT: the track's timing, not its sound */
+    TSEL->p[P_IMIX] = 60;
     for (k = 0; k < NPAGES && (ui.home || !str_eq(cur_page()->title, "TOOLS")); k++) {
         tap(B_SAVE);                                 /* (SAVE opens its pages on the release: 2026-10-26) */
     }
@@ -6228,6 +6245,8 @@ static void test_initsnd_filter(void)
           TSEL->p[P_FTYPE] == FT_OFF && TSEL->p[P_FCUT] == 127 && TSEL->p[P_FENV] == 0 && TSEL->p[P_FDEC] == 40);
     check("INIT SOUND: the power-on kit's sound (TUNE back, SET from KIT_SET, PLAY CHOP)",
           TSEL->p[P_E0] == DMODELS[DM_SMPL].edit[0].def && TSEL->p[P_E4] == KIT_SET[0] && TSEL->p[P_SPLAY] == 1);
+    check("INIT SOUND keeps SHIFT (a timing param, on PATTERN and INSERT; not the sound's) and the INSERT",
+          TSEL->p[P_SHIFT] == -30 && TSEL->p[P_IMIX] == 60);
 }
 
 /* the knobs follow the screen: while the PERFORM screen shows (FX held, a layer key held, or the PAGE), they are

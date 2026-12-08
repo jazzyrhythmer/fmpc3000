@@ -422,6 +422,45 @@ static void shift_timing(void)
           TP[P_SHIFT].min == -MICRO_MAX && TP[P_SHIFT].max == MICRO_MAX && !strcmp(TP[P_SHIFT].label, "SHIFT"));
 }
 
+/* live recording keeps where played (Plan 2 R7): the recorded NUDGE = the played offset - the track's SHIFT, clamped;
+ * SHIFT +-25, a hit on the grid (1/16): NUDGE -+25, and next time round it plays on the grid; OFF: offset - SHIFT */
+static void shift_rec_one(int32_t sh)
+{
+    uint32_t at[8], n;
+    int8_t m;
+    char w[96];
+    rec_setup(QUANT_16);
+    trk[0].p[P_SHIFT] = (int16_t)sh;
+    rec_to(S0[2] + CTL);                             /* just past step 2's start: on the grid */
+    input_hit(&trk[0], 100u);
+    m = trk[0].step[2].micro;
+    rec_to(S0[3] + 2u * CTL);
+    song.rec = 0;
+    n = hits_at(0, S0[16 + 4] - rec_now, at, 8);
+    snprintf(w, sizeof w, "SHIFT %+d: a hit on the grid records NUDGE %+d, plays back on the grid", (int)sh, (int)-sh);
+    check(w, trk[0].step[2].on && m == -sh && n == 1u && at[0] + rec_now / CTL == CEILB(S0[16 + 2]));
+}
+static void shift_rec(void)
+{
+    int8_t m0 = 0, m1 = 0;
+    int32_t s0, s1;
+    shift_rec_one(25);
+    shift_rec_one(-25);
+    s0 = rec_at(QUANT_OFF, 2, 30, &m0);              /* (SHIFT 0: the played offset) */
+    rec_setup(QUANT_OFF);
+    trk[0].p[P_SHIFT] = 40;
+    rec_to(S0[2] + L0(2) * 30u / 100u + CTL);
+    input_hit(&trk[0], 100u);
+    s1 = trk[0].step[2].on ? 2 : -1;
+    m1 = trk[0].step[2].micro;
+    check("SHIFT +40, QUANT OFF: NUDGE = the played offset - 40", s0 == 2 && s1 == 2 && m1 == m0 - 40);
+    rec_setup(QUANT_32);
+    trk[0].p[P_SHIFT] = -25;
+    rec_to(S0[2] + L0(2) * 30u / 100u + CTL);       /* 1/32: +50 played */
+    input_hit(&trk[0], 100u);
+    check("SHIFT -25, QUANT 1/32 +50 played: NUDGE clamped to +50", trk[0].step[2].micro == 50);
+}
+
 int main(void)
 {
     fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
@@ -435,6 +474,7 @@ int main(void)
     quant_off_no_double();
     quant_off_replaces_due();
     shift_timing();
+    shift_rec();
     printf(fails ? "micro_test: %d FAILED\n" : "micro_test: all passed\n", fails);
     return fails ? 1 : 0;
 }

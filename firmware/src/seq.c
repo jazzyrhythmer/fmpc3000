@@ -290,7 +290,7 @@ static int32_t step_micro(const track_t *t, const step_t *s)
 /* live recording: into a step of the track's own grid, as swung, by QUANT (spec 2026-10-31 §2): 1/16 the nearest step
  * (the playing one, or the next one past its middle), micro 0; 1/8 the nearest even step (an odd one's neighbours),
  * micro 0; 1/32 the nearest step, micro 0 or +-50 (the nearest half step); OFF the nearest step, the hit's own offset
- * as its micro (/ 100 of the playing step). The next step: it sounds now, so it must not hit again (rskip); the playing
+ * as its micro (/ 100 of the playing step); less the track's SHIFT, clamped. The next step: it sounds now, so it must not hit again (rskip); the playing
  * one: its late hit still to come is this one (MIC_DUE off). Returns the step */
 static uint32_t rec_hit(track_t *t, uint32_t vel)
 {
@@ -318,6 +318,8 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
         m = clamp((off * 100 + (off < 0 ? -(int32_t)cur / 2 : (int32_t)cur / 2)) / (int32_t)cur, -MICRO_MAX, MICRO_MAX);
     else if (q == QUANT_32 && 4 * (off < 0 ? -off : off) > (int32_t)cur)
         m = off < 0 ? -MICRO_MAX : MICRO_MAX;
+    m = clamp(m - t->p[P_SHIFT], -MICRO_MAX, MICRO_MAX);   /* the track's SHIFT taken off (step_micro adds it back):
+                                                     * it plays where played (Plan 2 R7) */
     if (ahead) {
         idx = (idx + 1u) % len;
         t->rskip = 1;                               /* it sounds now: that step must not hit again */

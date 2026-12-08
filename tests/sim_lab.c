@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Drum machine fork: 2026 DEADACTIVE */
+ * Drum machine fork: 2026 DEADACTIVE
+ * FMPC-1: 2026 FMPC-1 contributors */
 /* The landing page's lab (docs/superpowers/specs/2026-10-09-websim-features-lab-design.md): the firmware's own DSP
- * driven directly for the feature pieces. A blank project; a track's model, parameters, steps; globals; the transport;
+ * driven directly for the feature pieces. A blank project over the demo's three generated sample slots (sim_demo.c);
+ * a track's sound (a chop of a slot), parameters, steps; globals; the transport;
  * a hit, a PERFORM effect held; one track's hit rendered alone (with or without its RESON + FILTER); the Grids lanes;
  * and per audio half (256 frames) a probe of what the pictures draw: the compressor's gain reduction, every track's
  * two LFO outputs, the tracks that fired, the step each track is on. Included by sim_core.c (one translation unit). */
@@ -71,6 +73,7 @@ void lab_reset(void)                                   /* a blank project at 120
     fm1_in.buttons = fm1_in.notes = 0;
     sim_flash_reset();
     sim_init(0);
+    sim_demo_slots();                                  /* the sounds every piece plays: USR1 CHORDS, USR2 BASS, USR3 DRUMS */
     memset(ui.fam_last, 0, sizeof ui.fam_last);       /* each family's first page, as at power-on */
     ui.bank = 0;
     song.g[G_BPM] = 120;
@@ -89,7 +92,20 @@ void lab_reset(void)                                   /* a blank project at 120
     sim_half_hook = lab_half;
 }
 
-void lab_model(uint32_t t, uint32_t m) { if (t < NTRK && m < NMODELS) drum_set_model(&trk[t], m); }
+/* track t's sound: the power-on kit's SAMPL (drum_kit_sound), PLAY KEY on SET set's chop `chop` (the fixture's chop i is
+ * on key 60 + i, played at its root by a C4 note), CUT OFF (hits overlap), as tests/drum_host.h host_smpl_drum */
+void lab_sound(uint32_t t, uint32_t set, uint32_t chop)
+{
+    track_t *k;
+    if (t >= NTRK || set >= SMP_USER_SLOTS || chop >= 16u)
+        return;
+    k = &trk[t];
+    drum_kit_sound(k, t);
+    k->p[P_SPLAY] = 0;
+    k->p[P_SCUT] = 0;
+    k->p[P_E4] = (int16_t)set;
+    k->p[P_E5] = (int16_t)(60u + chop);
+}
 void lab_param(uint32_t t, uint32_t p, int32_t v) { if (t < NTRK && p < P_COUNT) trk[t].p[p] = (int16_t)v; }
 void lab_global(uint32_t g, int32_t v) { if (g < G_COUNT) song.g[g] = (int16_t)v; }
 void lab_step(uint32_t t, uint32_t s, uint32_t on, uint32_t acc, uint32_t cond, uint32_t rat)
@@ -103,15 +119,13 @@ void lab_step(uint32_t t, uint32_t s, uint32_t on, uint32_t acc, uint32_t cond, 
     st->cond = (uint8_t)(cond < COND_MAX ? cond : COND_MAX);
     st->rat = (uint8_t)(rat < 3u ? rat : 3u);
 }
-void lab_note(uint32_t t, uint32_t s, int32_t nt, uint32_t slide, uint32_t tie)   /* a step's NOTE (ACID's, a drum's
-                                                                                     * transpose; 0 = C4), SLIDE, TIE */
+void lab_note(uint32_t t, uint32_t s, int32_t nt, uint32_t tie)   /* a step's NOTE (the chop's transpose; 0 = C4), TIE */
 {
     step_t *st;
     if (t >= NTRK || s >= NSTEP)
         return;
     st = &trk[t].step[s];
     st->nt = (int8_t)(nt < NT_MIN ? NT_MIN : nt > NT_MAX ? NT_MAX : nt);
-    st->slide = slide ? 1u : 0u;
     st->tie = tie ? 1u : 0u;
 }
 void lab_play(int on) { transport_req = on ? 1u : 2u; }   /* taken at the next block, as the UI does */

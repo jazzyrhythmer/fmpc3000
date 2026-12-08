@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 //
 // The Patterns tab's logic (tab_patterns.mjs PatternsModel) against the mock device: node, no browser, no hardware.
 //   node web/editor/test_tab_patterns.mjs          (also run by node web/test_web.mjs)
@@ -231,13 +232,16 @@ export async function runPatternTests(log = console.log) {
   {
     const { m, s, pm } = await start();
     const objs = [0, 1, 2, 3].map((k) => m.flashObjects(k)), json = (f) => JSON.parse(JSON.stringify(f));
-    const backup = json(P.makeBackupFile(Array(128).fill(null), objs.map((o) => o && { ...o, unsaved: false })));
+    const backup = json(P.makeBackupFile(objs.map((o) => o && { ...o, unsaved: false })));
     const list = fileProjects(backup), B = list.find((x) => /project B/.test(x.label));
     ok(list.length === objs.filter(Boolean).length && B && B.vars[0] === 0 && J(fileProjects(json(P.makeProjectFile(objs[0], 0)))[0].vars)
       === J([0, ...m.slots[0].vars.flatMap((v, i) => (v ? [i + 1] : []))]), "file: its projects and their used variations (project and backup files)");
     let bad = null;
     try { fileProjects({ format: "hortator-presets", version: 1, slots: [] }); } catch (e) { bad = e; }
-    ok(bad instanceof P.FileError && /hortator-project or hortator-backup/.test(bad.message), "file: a presets file is not a copy source");
+    let hbad = null;
+    try { fileProjects({ ...json(backup), version: 2 }); } catch (e) { hbad = e; }
+    ok(bad instanceof P.FileError && /hortator-project or hortator-backup/.test(bad.message) && hbad instanceof P.FileError
+      && hbad.why === "hortator", "file: a presets file, or a Hortator backup, is not a copy source");
     const bLocks = m.slots[1].locks.filter((e) => e.kind === LK.LOCK).map((e) => J([e.track, e.step, e.param, e.value])).sort();
     const aMotion = m.slots[0].locks.filter((e) => e.kind === LK.MOTION).length, bMotion = fileVariation(B.objs, 0).motion;
     const c0 = m.received.length;
@@ -310,14 +314,16 @@ export async function runPatternTests(log = console.log) {
     const fa = P.decodeProject(m.flashObjects(0).record), A = m.flashObjects(0);
     const g = fileProjects(JSON.parse(J(P.makeProjectFile(A, 0))))[0];
     ok(fileVariation(g.objs, 0).rows[2].steps[2].micro === 25 && fileVariation(g.objs, 4).rows[2].steps[6].micro === 25,
-      "a file's FDRG record and its variations (flags bit 6): NUDGE read");
-    const f = fileProjects(JSON.parse(J(P.makeProjectFile(P.sealProject({ ...A, record: P.encodeProject(fa, "FDRF") }, 0), 0))))[0];
-    ok(!f.old && f.vars.length > 1 && await pm.copy({ file: f.objs, name: "old.json", var: 0 }, 5) && m.varCur === 5
-      && m.tracks[2].steps.every((x) => x.micro === 0) && (m.tracks[2].steps[2].flags & STEP.ON),
-    "a file from the editor before NUDGE (FDRF): its variations copyable, NUDGE 0 (as the FM-1 loads it)");
+      "a file's FMP1 record and its variations (flags bit 6): NUDGE read");
+    const fdrg = Uint8Array.from(A.record), fv = new DataView(fdrg.buffer);
+    fv.setUint32(0, 0x47524446, true); // Hortator's "FDRG": the same layout, not an FMPC-1 record
+    fv.setUint32(P.LAYOUT.project.sum, P.fnv1a(fdrg, P.LAYOUT.project.sum), true);
+    let hp = null;
+    try { fileProjects(JSON.parse(J(P.makeProjectFile({ record: fdrg, locks: null, vars: null }, 0)))); } catch (e) { hp = e; }
+    ok(fa.full && hp instanceof P.FileError && hp.why === "unknown", "a file holding Hortator's FDRG record: not a copy source");
     s.close();
     pm.destroy();
-    const o = await start({ minor: 0, caps: P.CAP.LIVE | P.CAP.PRESETS | P.CAP.PATTERNS | P.CAP.BACKUP | P.CAP.RESTORE });
+    const o = await start({ minor: 0, caps: P.CAP.LIVE | P.CAP.PATTERNS | P.CAP.BACKUP | P.CAP.RESTORE });
     const n1 = o.m.received.length;
     ok(!o.pm.nudge && o.pm.tracks[2].steps[2].micro === undefined && await o.pm.setStep(4, 12, { flags: STEP.ON, note: 62 })
       && o.m.tracks[4].steps[12].note === 62 && cmds(o.m, n1).every((x) => x.cmd !== CMD.STEPS_SET || x.args.steps[0].micro === undefined)

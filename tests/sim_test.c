@@ -222,6 +222,11 @@ static void test_demos_and_flash(void)
     for (k = 0; k < 4u; k++)
         on += (uint32_t)project_used(k);
     check("demos: four used project slots", on == 4u);
+    check("demos: three generated loops in USR1..3 (CHORDS 8, BASS 8, DRUMS 16 chops)",
+          smp_slot_count(0) == 8u && smp_slot_count(1) == 8u && smp_slot_count(2) == 16u);
+    for (k = 0, on = 0; k < NTRK; k++)
+        on += trk[k].p[P_MODEL] == DM_SMPL && trk[k].p[P_SPLAY] == 1 && trk[k].p[P_E4] == (k < 2u ? (int16_t)k : 2);
+    check("demos: every track plays the slots' chops (SAMPL, PLAY CHOP; T1 USR1, T2 USR2, T3..T8 USR3)", on == NTRK);
     for (k = 0, on = 0; k < 16u; k++)
         on += trk[0].step[k].on;
     check("demos: the current project is demo 1 (track 1 has steps)", on > 0u);
@@ -241,6 +246,7 @@ static void test_demos_and_flash(void)
     power_cycle(image);
     check("round trip: a boot from flash makes slot 1 the current project, with the saved change",
           trk[0].step[1].on == on && project_used(3));
+    check("round trip: the demo's sample slots are kept", smp_slot_count(0) == 8u && smp_slot_count(2) == 16u);
     check("round trip: slot 1 remembered and loaded at power-on (LOADED), no LOAD FAILED question",
           lastp.set && lastp.slot == 0u && song.g[G_SLOT] == 1 && ui.confirm == 0u);
     trk[0].step[2].on = (uint8_t)!trk[0].step[2].on;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // Web MIDI connect and port handling after upstream Felucca's editor page (hugelton/Felucca 5d9694d,
 // web/editor.html; GPL-3.0-only, Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments).
 //
@@ -159,7 +160,7 @@ export class Session {
     });
   }
   /** The restore lock: the FM-1 runs one restore at a time and a second RESTORE BEGIN cancels the first, so every tab
-   * that restores takes this first. owner: the tab's id; what: words for the others ("the user presets"). Returns the
+   * that restores takes this first. owner: the tab's id; what: words for the others ("project A"). Returns the
    * release function; throws when another owner holds it. Emits "restore" ({ owner, what } or null). */
   lockRestore(owner, what) {
     if (this.restoring) throw new Error(`${restoreBusy(this.restoring)} Wait for it to finish.`);
@@ -170,9 +171,8 @@ export class Session {
   }
   /** why owner cannot restore now ("" = it can): another tab's restore runs */
   restoreBlocked(owner) { return this.restoring && this.restoring.owner !== owner ? restoreBusy(this.restoring) : ""; }
-  /** a tab changed what the FM-1 holds in a way no push reports to the other views: { track } (a preset loaded onto
-   * it), { slot } (the slot restored and loaded again) or { presets: true } (the user presets restored). Views showing
-   * it read it again (event "reload"). */
+  /** a tab changed what the FM-1 holds in a way no push reports to the other views: { track } (its sound changed) or
+   * { slot } (the slot restored and loaded again). Views showing it read it again (event "reload"). */
   reloaded(what) { if (this.connected && !this.busy) this.emit("reload", what); }
   /** playing with SYNC (MIDI clock out) on: a big transfer may make the clock jitter (clockGuard) */
   async clockAtRisk() {

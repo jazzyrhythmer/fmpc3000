@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 //
 // The Projects tab's logic (tab_projects.mjs ProjectsModel) against the mock device: node, no browser, no hardware.
 //   node web/editor/test_tab_projects.mjs          (also run by node web/test_web.mjs)
@@ -7,15 +8,14 @@
 // - restore a file into its slot (byte-exact) and into another slot (re-sealed by the device); copy a slot
 // - refusals shown as the device words them: STOP FIRST while playing, SAVE c FIRST, UPDATE at the commit, NO FLASH
 // - abort mid-restore and update traffic mid-restore: nothing written, the restore dropped, the page says so
-// - "Back up all" / "Restore all": the hortator-backup file round trip; a version 1 backup's 128 presets moved in;
-//   an FM-1 before UPR2: backed up (its presets as it will move them), not restored onto
+// - "Back up all" / "Restore all": the hortator-backup file round trip (the four projects: FMPC-1 has no presets);
+//   a Hortator backup (version 2, presets and FDRG records) refused before anything is sent; no preset command sent
 
 import { pathToFileURL } from "node:url";
 import * as P from "./proto.mjs";
 import { createMockDevice, loadDeviceData } from "./mock_device.mjs";
 import { connect } from "./session.mjs";
 import { ProjectsModel } from "./tab_projects.mjs";
-import { PresetsModel } from "./tab_presets.mjs";
 
 const { CMD, RS } = P;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -36,14 +36,15 @@ export async function runProjectsTests(log = console.log) {
   const flash = (slot) => ({ record: m.objBytes(1 + slot), locks: m.objBytes(5 + slot), vars: m.objBytes(9 + slot) });
   const sameObjs = (a, b) => eqb(a.record, b.record) && eqb(a.locks, b.locks) && eqb(a.vars, b.vars);
   const fail = (p) => p.then(() => null, (e) => e);
-  const sentOps = (from) => m.received.slice(from).map((f) => { try { return P.decodeRequest(f); } catch { return null; } })
+  const dec = (f) => { try { return P.decodeRequest(f); } catch { return null; } };
+  const sentOps = (from) => m.received.slice(from).map(dec)
     .filter((x) => x && x.cmd === CMD.RESTORE).map((x) => x.args.op);
 
   /* the cards */
   await pm.refresh();
   const [A, B, C, D] = pm.cards;
   ok(A.present && B.present && C.present && !D.present && A.summary?.name === "TECHNO 1" && A.summary.variations.join() === "1,2,3,5"
-    && A.size === m.objBytes(1).length + m.objBytes(5).length + m.objBytes(9).length && !A.unsaved && pm.names.length > 40,
+    && A.size === m.objBytes(1).length + m.objBytes(5).length + m.objBytes(9).length && !A.unsaved && pm.names.join() === "SAMPL",
   "cards: A–C present, D empty, A's summary, size = its three objects");
 
   /* a project file: flash's bytes, byte for byte, through JSON */
@@ -119,54 +120,43 @@ export async function runProjectsTests(log = console.log) {
   /* back up everything / restore everything */
   const all = await pm.backupAll();
   const file = json(all.file), rb = P.readBackupFile(file);
-  ok(file.format === "hortator-backup" && all.name.startsWith("hortator-backup-") && eqb(P.encodePresets(rb.slots, rb.moved), m.flash.upr.bytes)
-    && [0, 1, 2, 3].every((k) => sameObjs(rb.projects[k], flash(k))) && all.unsaved.join() === "A"
-    && file.presets.slots.some((x) => x && /\d\d$/.test(x.name)), "back up all: presets + A–D, byte-exact; unsaved listed");
-  const before = [0, 1, 2, 3].map(flash), upr0 = m.flash.upr.bytes;
-  m.upr = m.upr.map(() => null);
-  m.writeUpr();
+  ok(file.format === "hortator-backup" && file.version === P.FILE_VERSION && all.name.startsWith("hortator-backup-") && !("presets" in file)
+    && [0, 1, 2, 3].every((k) => sameObjs(rb.projects[k], flash(k))) && all.unsaved.join() === "A", "back up all: A–D, byte-exact, no presets; unsaved listed");
+  const before = [0, 1, 2, 3].map(flash);
   await pm.copySlot(2, 0); // A replaced by C
-  ok(!sameObjs(flash(0), before[0]) && !eqb(m.flash.upr.bytes, upr0), "(the device changed before restoring everything)");
+  ok(!sameObjs(flash(0), before[0]), "(the device changed before restoring everything)");
+  let n1 = m.received.length;
   await pm.restoreAll(file);
-  ok(eqb(m.flash.upr.bytes, upr0) && [0, 1, 2, 3].every((k) => sameObjs(flash(k), before[k])) && /Everything restored/.test(pm.message)
-    && !m.restore, "restore all: presets and A–D byte-exact as backed up");
-  ok(/96 user presets and projects A, B, C, D/.test(pm.replacesAll(rb)), "restore all: the confirmation names what is replaced");
+  const kinds = m.received.slice(n1).map(dec).filter((x) => x && x.cmd === CMD.RESTORE && x.args.op === RS.BEGIN).map((x) => x.args.kind);
+  ok([0, 1, 2, 3].every((k) => sameObjs(flash(k), before[k])) && /Everything restored \(A, B, C, D\)/.test(pm.message) && !m.restore
+    && kinds.join() === [1, 1, 1, 1].map(() => P.RK.PROJECT).join(), "restore all: A–D byte-exact as backed up, projects only (no presets restore)");
+  ok(/^This replaces projects A, B, C, D on the FM-1\./.test(pm.replacesAll(rb)) && !/preset/i.test(pm.replacesAll(rb)), "restore all: the confirmation names what is replaced");
   {
-    /* a version 1 backup (the editor before UPR2: 128 voices, no FX): moved in as the firmware moves its own */
-    const v1 = json(file);
-    v1.version = 1;
-    const k8 = [0, 0, 0, 0, 0, 0, 0, 0];
-    v1.presets = { slots: Array.from({ length: 128 }, (_, i) => (i < 95 || i === 100 || i === 120 ? { name: `P${i}`, model: 1, knobs: k8 } : null)) };
-    const b1 = P.readBackupFile(v1);
-    ok(b1.lost === 1 && /96 user presets/.test(pm.replacesAll(b1)) && /1 preset .*not fit/.test(pm.replacesAll(b1)),
-      "restore all, a version 1 backup: the confirmation says what does not fit");
-    await pm.restoreAll(v1);
-    const got = P.decodePresets(m.flash.upr.bytes);
-    ok(got.slots[95] && got.slots[95].voiceOnly && got.moved[4] === 96 && got.moved[24] === 0 && m.upr[95].voiceOnly
-      && [0, 1, 2, 3].every((k) => sameObjs(flash(k), before[k])) && /Everything restored/.test(pm.message),
-    "restore all, a version 1 backup: 97..128 moved in (the voice only, the moves written for the projects), A–D as saved");
-    await pm.restoreAll(file);
+    /* a Hortator backup (version 2: its presets, its FDRG records): refused before anything is sent */
+    const h = json(file);
+    h.version = 2;
+    h.presets = { slots: Array(96).fill(null), moved: Array(32).fill(0) };
+    n1 = m.received.length;
+    const eh = await fail(pm.restoreAll(h));
+    let why = "";
+    try { P.readBackupFile(h); } catch (x) { why = x.why; }
+    ok(eh && /Hortator file/.test(eh.message) && why === "hortator" && m.received.length === n1, "restore all, a Hortator backup: refused, nothing sent");
   }
 
-  /* one restore at a time across the tabs: the session's restore lock */
+  /* one restore at a time across the tabs: the session's restore lock (here held as the Samples tab holds it) */
   {
-    const pr = new PresetsModel(s, { storage: null }), ev = [];
-    await pr.load();
-    const offR = s.on("restore", (l) => ev.push(l && l.owner));
-    const n0 = m.received.length;
-    const w = pr.write();
+    const ev = [], offR = s.on("restore", (l) => ev.push(l && l.owner));
+    const release = s.lockRestore("Samples", "a sample into USR1");
     const blocked = pm.restoreBlocked, eCopy = await fail(pm.copySlot(0, 3)), eAll = await fail(pm.restoreAll(file));
-    const begins = () => m.received.slice(n0).map((f) => P.decodeRequest(f)).filter((x) => x.cmd === CMD.RESTORE && x.args.op === RS.BEGIN);
-    ok(/Writing the user presets to the FM-1 \(Presets tab\)/.test(blocked) && eCopy && /Wait for it/.test(eCopy.message)
-      && eAll && /Presets tab/.test(eAll.message) && !s.restoreBlocked("Presets"),
-    "restore lock: while Presets writes, Projects' copy and restore are refused before sending, with the reason");
-    await w;
-    ok(begins().length === 1 && !s.restoring && !pm.restoreBlocked && ev.join() === "Presets,", "restore lock: one BEGIN went out; released after the write");
+    ok(/Writing a sample into USR1 to the FM-1 \(Samples tab\)/.test(blocked) && eCopy && /Wait for it/.test(eCopy.message)
+      && eAll && /Samples tab/.test(eAll.message) && !s.restoreBlocked("Samples"),
+    "restore lock: while Samples writes, Projects' copy and restore are refused before sending, with the reason");
+    release();
+    ok(!s.restoring && !pm.restoreBlocked && ev.join() === "Samples,", "restore lock: released");
     let inside = "";
-    const offS = s.on("restore", (l) => { if (l && l.owner === "Projects") inside = s.restoreBlocked("Presets"); });
+    const offS = s.on("restore", (l) => { if (l && l.owner === "Projects") inside = s.restoreBlocked("Samples"); });
     await pm.copySlot(0, 3);
-    const ePr = await fail(pr.write());
-    ok(/Projects tab/.test(inside) && !s.restoring && !ePr, "restore lock: Projects holds it during a copy (Presets sees why); free again after");
+    ok(/Projects tab/.test(inside) && !s.restoring, "restore lock: Projects holds it during a copy (Samples sees why); free again after");
     const rel = [], offL = s.on("reload", (x) => rel.push(x));
     await m.request(CMD.CUE, { kind: P.CUE.SLOT, n: 3 }); // (D loaded: a copy into it loads it again)
     await until(() => s.state.slot === 3);
@@ -182,19 +172,9 @@ export async function runProjectsTests(log = console.log) {
   ok(/NO FLASH/.test(pm.message) && pm.error, "no flash this boot: the device's NO FLASH shown");
   m.faults.noFlash = false;
 
-  {
-    /* an FM-1 before UPR2: backed up as it will move its presets; Restore all refused before anything is sent */
-    const o = createMockDevice(await loadDeviceData(), { seed: 3, caps: P.CAP.LIVE | P.CAP.PRESETS | P.CAP.PATTERNS | P.CAP.BACKUP | P.CAP.RESTORE | P.CAP.NUDGE });
-    const ro = await connect(o.access, { timing: FAST }), po = new ProjectsModel(ro.session);
-    await po.refresh();
-    const ab = await po.backupAll(), fb = P.readBackupFile(json(ab.file));
-    const n0 = o.received.length, eo = await fail(po.restoreAll(json(ab.file)));
-    ok(fb.slots.length === 96 && fb.slots.filter(Boolean).length + P.decodePresets(o.flash.upr.bytes).lost === o.upr.filter(Boolean).length
-      && eo && /Update the FM-1/.test(eo.message) && !o.received.slice(n0).some((f) => f[4] === CMD.RESTORE),
-    "an FM-1 before UPR2: backed up (its 128 presets as it will move them), Restore all refused before sending");
-    po.destroy();
-    ro.session.close();
-  }
+  const sent = m.received.map(dec).filter((x) => x && !x.unknown);
+  ok(!sent.some((x) => x.cmd === CMD.NAMES || x.cmd === CMD.PRESET_LOAD || (x.cmd === CMD.BACKUP_GET && x.args.obj === P.OBJ.PRESETS)
+    || (x.cmd === CMD.RESTORE && x.args.op === RS.BEGIN && x.args.kind === P.RK.PRESETS)), "no preset command ever sent (NAMES, PRESET_LOAD, object 0, kind 0)");
   const notEditor = m.received.filter((f) => !(f[0] === 0xf0 && f[1] === 0x7d && f[2] === 0x48 && f[3] === 0x54 && f[f.length - 1] === 0xf7));
   ok(notEditor.length === 1 && notEditor[0][1] === 0x00, "every frame the page sent is an editor frame (the one F0 00 frame is the test's update)");
   pm.destroy();

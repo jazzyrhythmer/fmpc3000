@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 //
 // Hortator editor protocol 1 (web/EDITOR_PROTOCOL.md): node checks, no browser, no hardware. From the repo root:
 //   node web/editor/test_editor.mjs
@@ -8,12 +9,19 @@
 // - the codec: pack7, the value types, every command's request and reply round trip, the frame whitelist
 // - the objects and files: byte-exact round trips, re-sealing, refusals of newer / damaged / foreign files
 // - the mock device: every command and its refusals, pushes, cue, backup, restore, the update silence, duplicates
+// - FMPC-1, sample-only: no Presets tab, no model picker, Hortator's preset commands answered RC.UNSUPPORTED and never
+//   sent by the page's tabs
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import * as P from "./proto.mjs";
 import { OTA_REQ, UPDATE_HANDSHAKE, createMockDevice, isUpdateTraffic, loadDeviceData } from "./mock_device.mjs";
+import { connect } from "./session.mjs";
+import { SoundModel } from "./tab_sound.mjs";
+import { PatternsModel } from "./tab_patterns.mjs";
+import { ProjectsModel } from "./tab_projects.mjs";
+import { SamplesModel } from "./tab_samples.mjs";
 
 const { CMD, PUSH, RC, DETAIL, CAP, NONE, LK, RS, RK, SCOPE, STEP, U14_NONE } = P;
 let failed = 0, passed = 0;
@@ -25,30 +33,26 @@ const HERE = new URL(".", import.meta.url).pathname, ROOT = join(HERE, "../..");
 const data = await loadDeviceData();
 const fresh = (o) => createMockDevice(data, o);
 
-/* ---------------------------------------------- SAMPLE's ATK SUS REL LOOP in the objects --- */
+/* ---------------------------------------------- SAMPL's ATK SUS REL LOOP, PLAY, CUT in the record --- */
 {
-  const smpl = P.LAYOUT.smpl, fx = P.fxDefaults(), K = [0, 127, 127, 0, 1, -16, 0, 127];
-  const fenv = P.LAYOUT.uprFenv, slots = Array(96).fill(null);
-  slots[0] = { model: smpl, knobs: K, fx, voiceOnly: false };                                    // the defaults
-  slots[1] = { model: smpl, knobs: [0, 100, 127, 99, 1, -16, 0, 127], fx: fx.map((v, k) => (k === fenv ? -64 : k === 3 ? 127 : v)), voiceOnly: false, env: [127, 1, 0, 4, 1, 1] };
-  slots[2] = { model: 3, knobs: K, fx, voiceOnly: false, env: [50, 50, 50, 1, 1, 1] };              // another model: none
-  slots[3] = { model: smpl, knobs: K, fx: fx.map((v, k) => (k === fenv ? 63 : v)), voiceOnly: false, env: [0, 0, 40, 0, 0, 0] };
-  const b = P.encodePresets(slots), plain = P.encodePresets(slots.map((s) => s && { ...s, env: undefined }));
-  const d = P.decodePresets(b), o = (i) => 4 + i * P.LAYOUT.presets.slot + P.LAYOUT.presets.fx;
-  ok(b.length === 3204 && eqb(b.subarray(0, 4 + 33), plain.subarray(0, 4 + 33)) && eqb(b.subarray(o(2) - 10, o(4)), plain.subarray(o(2) - 10, o(4))),
-    "presets: a SAMPLE preset at the defaults, another model's, a SAMPLE one with its defaults given: byte for byte as before (3204 B)");
-  ok(same(d.slots[1].env, [127, 1, 0, 4, 1, 1]) && same(d.slots[1].fx, slots[1].fx) && same(d.slots[0].env, [0, 0, 40, 0, 0, 0])
-    && same(d.slots[1].knobs, slots[1].knobs) && b[4 + 33 + 2 + 3] === (99 | 0x80) && b[4 + 33 + 2 + 1] === (100 | 0x80) && b[4 + 33 + 2 + 2] === (127 | 0x80) && b[4 + 33 * 3 + 2 + 3] === K[3]
-    && d.slots[2].env === undefined && same(d.slots[3].fx, slots[3].fx) && eqb(P.encodePresets(d.slots, d.moved), b),
-    "presets: ATK SUS REL LOOP ride in the FX bytes' spare top bit (FILTER ENV -64 / 63 kept), LOOP's 3rd bit, PLAY, CUT in DRIVE's, DECAY's, TONE's, decode -> encode byte for byte");
-  ok(b.subarray(o(1), o(1) + 23).some((x, k) => k !== fenv && x > 127) && b.subarray(o(1), o(1) + 23).every((x, k) => k === fenv || (x & 127) === slots[1].fx[k]),
-    "presets: the bits are the top bits of the 0..127 FX bytes");
   const rec = P.decodeProject(fresh().flashObjects(0).record), ia = data.P.indexOf("SATK");
-  rec.tracks[4].p[ia] = 9; rec.tracks[4].p[ia + 1] = 100; rec.tracks[4].p[ia + 2] = 127; rec.tracks[4].p[ia + 3] = 2; rec.tracks[4].p[ia + 4] = 1; rec.tracks[4].p[ia + 5] = 1;
+  rec.tracks[4].p[ia] = 9; rec.tracks[4].p[ia + 1] = 100; rec.tracks[4].p[ia + 2] = 127; rec.tracks[4].p[ia + 3] = 2; rec.tracks[4].p[ia + 4] = 0; rec.tracks[4].p[ia + 5] = 0;
   const rb = P.encodeProject(rec), back = P.decodeProject(rb), x2 = P.LAYOUT.project.xp2 + 4 * 4;
-  ok(back.tracks[4].p.length === 82 && same(back.tracks[4].p.slice(ia), [9, 100, 127, 2, 1, 1]) && same(back.tracks[0].p.slice(ia), [0, 0, 40, 0, 0, 0])
-    && rb[x2] === 9 && rb[x2 + 2] === 87 && rb[P.LAYOUT.project.xp2] === 0 && rb[P.LAYOUT.project.xp3 + 2 * 4] === 1 && rb[P.LAYOUT.project.xp3 + 2 * 4 + 1] === 1 && eqb(P.encodeProject(back), rb),
-    "project: ATK SUS REL LOOP in xp2, PLAY CUT in xp3 (their offset from the power-on value; 0 = before them), round trip");
+  ok(back.tracks[4].p.length === 82 && same(back.tracks[4].p.slice(ia), [9, 100, 127, 2, 0, 0]) && same(back.tracks[0].p.slice(ia), [0, 0, 40, 0, 1, 1])
+    && rb[x2] === 9 && rb[x2 + 2] === 87 && rb[P.LAYOUT.project.xp2] === 0 && rb[P.LAYOUT.project.xp3 + 2 * 4] === 0 && rb[P.LAYOUT.project.xp3] === 1
+    && rb[P.LAYOUT.project.xp3 + 1] === 1 && eqb(P.encodeProject(back), rb),
+  "project: ATK SUS REL LOOP in xp2, PLAY CUT in xp3 (their offset from the power-on value; the kit's PLAY CHOP, CUT ON), round trip");
+  const L = P.LAYOUT.project;
+  ok(P.magicText(new DataView(rb.buffer).getUint32(0, true)) === "FMP1" && back.format === "FMP1" && back.full && back.ok
+    && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => rb[L.rsv_pre + 2 * k] === 0xff && rb[L.rsv_pre + 2 * k + 1] === 0xff && rb[L.rsv_pre_ed + k] === 0)
+    && back.tracks.every((t) => t.pre === undefined && t.preEd === undefined),
+  "project: an FMP1 record; Hortator's preset references reserved (0xFFFF, 0), not decoded");
+  const fdrg = Uint8Array.from(rb), v = new DataView(fdrg.buffer);
+  v.setUint32(0, 0x47524446, true); // Hortator's "FDRG": the same layout, not an FMPC-1 object
+  v.setUint32(L.sum, P.fnv1a(fdrg, L.sum), true);
+  const h = P.decodeProject(fdrg);
+  ok(!h.full && !h.ok && h.format === "FDRG" && !P.decodeProject(rb.slice(0, 3000)).ok && eqb(P.sealProject({ record: fdrg }, 2).record, fdrg),
+    "project: Hortator's FDRG (and a short record) not decoded, not sealed");
 }
 
 /* ------------------------------------------------------------ the copies agree --- */
@@ -67,9 +71,11 @@ const fresh = (o) => createMockDevice(data, o);
   const toC = (k) => k.replace(/([a-z])([A-Z])/g, "$1_$2").toUpperCase();
   ok(Object.entries(CMD).every(([k, v]) => E[`ED_${k}`] === v) && E.ED_CMD_N === 28, "header: command ids = proto.mjs CMD");
   ok(Object.entries(PUSH).every(([k, v]) => E[`ED_P_${k}`] === v), "header: push ids");
-  const rcName = { OK: "ED_OK", BAD: "ED_E_BAD", REFUSED: "ED_E_REFUSED", STOP: "ED_E_STOP", FLASH: "ED_E_FLASH", STALE: "ED_E_STALE", BUSY: "ED_E_BUSY" };
-  ok(Object.entries(RC).every(([k, v]) => E[rcName[k]] === v), "header: rc codes");
-  ok(Object.entries(DETAIL).every(([k, v]) => E[`ED_D_${toC(k)}`] === v), "header: detail codes");
+  const rcName = { OK: "ED_OK", BAD: "ED_E_BAD", REFUSED: "ED_E_REFUSED", STOP: "ED_E_STOP", FLASH: "ED_E_FLASH", STALE: "ED_E_STALE",
+    BUSY: "ED_E_BUSY", UNSUPPORTED: "ED_RC_UNSUPPORTED" };
+  ok(Object.entries(RC).every(([k, v]) => E[rcName[k]] === v) && RC.UNSUPPORTED === 7, "header: rc codes (7: UNSUPPORTED)");
+  ok(Object.entries(DETAIL).every(([k, v]) => E[`ED_D_${toC(k)}`] === v) && !Object.values(DETAIL).some((v) => v === 17 || v === 18)
+    && E.ED_D_PRESET_EMPTY === undefined && E.ED_D_ACID_CAP === undefined, "header: detail codes (no PRESET_EMPTY, ACID_CAP)");
   ok(Object.entries(CAP).every(([k, v]) => E[`ED_CAP_${k}`] === v), "header: capability bits");
   ok(Object.entries(P.DF).every(([k, v]) => E[`ED_DF_${k === "RO" ? "RO" : k}`] === v) && E.ED_SF_RESTORING === P.SF.RESTORING
     && E.ED_SF_SONG === P.SF.SONG && E.ED_SF_NOFLASH === P.SF.NOFLASH, "header: DESC / state flags");
@@ -79,7 +85,8 @@ const fresh = (o) => createMockDevice(data, o);
     && E.ED_STATE_N === P.LIMITS.state && E.ED_DESC_ORDER === P.DESC_ORDER, "header: framing constants");
   ok(E.ED_SILENCE_MS === P.TIMING.silence && E.ED_WATCH_MS === P.TIMING.watch && E.ED_RESTORE_IDLE_MS === P.TIMING.restoreIdle
     && E.ED_DUP_MS === P.TIMING.dup, "header: timing");
-  ok(E.ED_SZ_PRESETS === P.SZ.PRESETS && E.ED_SZ_PROJECT === P.SZ.PROJECT && E.ED_SZ_LOCKS === P.SZ.LOCKS
+  ok(E.ED_SZ_PRESETS === undefined && P.SZ.PRESETS === undefined && E.ED_OBJ_PRESETS === P.OBJ.PRESETS && E.ED_RK_PRESETS === RK.PRESETS
+    && E.ED_SZ_PROJECT === P.SZ.PROJECT && E.ED_SZ_LOCKS === P.SZ.LOCKS
     && E.ED_SZ_VARS_MIN === P.SZ.VARS_MIN && E.ED_SZ_VARS_MAX === P.SZ.VARS_MAX && E.ED_OBJ_PROJECT === P.OBJ.PROJECT
     && E.ED_OBJ_LOCKS === P.OBJ.LOCKS && E.ED_OBJ_VARS === P.OBJ.VARS && E.ED_OBJ_N === P.OBJ.N, "header: objects and sizes");
   ok(E.ED_STEP_ON === STEP.ON && E.ED_STEP_ACC === STEP.ACC && E.ED_STEP_SLIDE === STEP.SLIDE && E.ED_STEP_TIE === STEP.TIE
@@ -91,15 +98,15 @@ const fresh = (o) => createMockDevice(data, o);
   const k = { scope: 0, track: 0, id: 0 };
   const L = [[CMD.INFO, {}, "INFO"], [CMD.PAGES, { first: 0 }, "PAGES"], [CMD.DESC, { ...k, first: 0 }, "DESC"],
     [CMD.GET, { ...k, count: 1 }, "GET"], [CMD.SET, { ...k, value: 0 }, "SET"], [CMD.DUMP, { track: 0 }, "DUMP"],
-    [CMD.SELECT, { track: 0 }, "SELECT"], [CMD.WATCH, { on: 1 }, "WATCH"], [CMD.NAMES, { bank: 0, first: 0 }, "NAMES"],
-    [CMD.PRESET_LOAD, { track: 0, id: 0 }, "PRESET_LOAD"], [CMD.STEPS_GET, { slot: 0, var: 0, track: 0 }, "STEPS_GET"],
+    [CMD.SELECT, { track: 0 }, "SELECT"], [CMD.WATCH, { on: 1 }, "WATCH"], [CMD.STEPS_GET, { slot: 0, var: 0, track: 0 }, "STEPS_GET"],
     [CMD.LOCKS_GET, { slot: 0, track: 0, first: 0 }, "LOCKS_GET"],
     [CMD.LOCK_EDIT, { op: 0, track: 0, step: 0, param: 0, value: 0 }, "LOCK_EDIT"], [CMD.CUE, { kind: 0, n: 0 }, "CUE"],
     [CMD.SAVE, { slot: 0 }, "SAVE"], [CMD.BACKUP_LIST, {}, "BACKUP_LIST"], [CMD.BACKUP_GET, { obj: 0, offset: 0, seq: 0 }, "BACKUP_GET"],
     [CMD.TEXT, { ...k, value: 0 }, "TEXT"], [CMD.SMP_INFO, { slot: 0 }, "SMP_INFO"],
     [CMD.SMP_BEGIN, { slot: 0, len: 1, crc: 0 }, "SMP_BEGIN"], [CMD.SMP_END, { slot: 0, header: new Uint8Array(480) }, "SMP_END"],
     [CMD.SMP_READ, { slot: 0, offset: 0, crc: 0 }, "SMP_READ"], [CMD.SMP_CLEAR, { slot: 0 }, "SMP_CLEAR"]];
-  ok(L.every(([c, a, n]) => len(c, a) === E[`ED_LEN_${n}`]), "header: ED_LEN_* = the request lengths");
+  ok(L.every(([c, a, n]) => len(c, a) === E[`ED_LEN_${n}`]) && E.ED_LEN_NAMES === undefined && E.ED_LEN_PRESET_LOAD === undefined,
+    "header: ED_LEN_* = the request lengths (none for NAMES / PRESET_LOAD: rc 7 at any length)");
   ok(len(CMD.STEPS_SET, { slot: 0, var: 0, track: 0, first: 0, steps: [{ flags: 0, cond: 0, note: 60 }] }) === E.ED_LEN_STEPS_SET_MIN + 3
     && len(CMD.STEPS_SET, { slot: 0, var: 0, track: 0, first: 0, steps: [P.emptyStep(), P.emptyStep()] }) === E.ED_LEN_STEPS_SET_MIN + 8
     && E.ED_MICRO_OFFSET === STEP.MICRO_OFFSET && data.consts.MICRO_MAX === STEP.MICRO_MAX && E.ED_CAP_NUDGE === CAP.NUDGE
@@ -121,31 +128,26 @@ const fresh = (o) => createMockDevice(data, o);
   /* proto.mjs's layouts and magics = the firmware's (device_data.json) */
   const lay = data.layout, c = data.consts;
   ok(Object.entries(P.LAYOUT.project).every(([n, v]) => lay.project[n] === v) && Object.entries(P.LAYOUT.locks).every(([n, v]) => lay.locks[n] === v)
-    && Object.entries(P.LAYOUT.vars).every(([n, v]) => lay.vars[n] === v) && lay.presets.size === P.LAYOUT.presets.size
-    && lay.presets.slot === P.LAYOUT.presets.slot && lay.songSize === 36, "layout: object offsets = the firmware's structs");
-  ok(same(lay.presets, P.LAYOUT.presets) && P.SZ.PRESETS === lay.presets.size && P.SZ.PRESETS_V1 === lay.presets.sizeV1
-    && same(data.uprFx, P.LAYOUT.uprFx) && same(P.LAYOUT.uprFxDef, data.uprFx.map((id) => data.tp[id].def))
-    && P.LAYOUT.nuserOld === c.UPR_NOLD && P.LAYOUT.uprFx.length === c.UPR_NFX && P.UPR.USED === c.UPR_USED
-    && P.UPR.VOICE === c.UPR_VOICE && P.MAGIC.UPR1 === data.magic.UPR1 && P.UPR_FX_LABELS.length === c.UPR_NFX
-    && P.CAP.UPR2 === 0x40 && P.PROTO.minor === 3, "layout: the user presets (UPR2: 96 slots with their FX, the moves; UPR1's size) = the firmware's");
+    && Object.entries(P.LAYOUT.vars).every(([n, v]) => lay.vars[n] === v) && lay.songSize === 36 && lay.project.rsv_pre === P.LAYOUT.project.rsv_pre
+    && lay.project.pre === undefined, "layout: object offsets = the firmware's structs (rsv_pre / rsv_pre_ed: Hortator's preset words, reserved)");
+  ok(!("presets" in data) && !("banks" in data) && !("uprFx" in data) && !("oldProjects" in data) && !lay.presets && c.NMODELS === 1
+    && same(data.modelList, [c.DM_SMPL]) && data.models.length === 1 && data.models[c.DM_SMPL].name === "SAMPL" && !("LAYOUT" in P && "smpl" in P.LAYOUT)
+    && P.CAP.UPR2 === 0x40 && P.PROTO.minor === 3, "device data: one model (SAMPL, its id the firmware's DM_SMPL), no presets, no older records");
   ok(P.LAYOUT.pcount === c.P_COUNT && P.LAYOUT.gcount === c.G_COUNT && P.LAYOUT.pStored === c.P_NSTORED && P.LAYOUT.gStored === c.G_NSTORED
-    && P.LAYOUT.nuser === c.PRE_NUSER && P.LAYOUT.lkMax === c.LK_MAX && P.LAYOUT.nameLen === c.NAME_LEN && P.SZ.VARS_MAX === c.VAR_BYTES
+    && P.LAYOUT.lkMax === c.LK_MAX && P.LAYOUT.nameLen === c.NAME_LEN && P.SZ.VARS_MAX === c.VAR_BYTES
     && P.NAME_SET === data.nameSet, "layout: counts = the firmware's");
   ok(P.LAYOUT.xp2Def.every((d, j) => data.tp[data.P.indexOf("SATK") + j].def === d) && P.LAYOUT.xp2Def.length === 4
     && data.P.indexOf("SATK") === c.P_NSTORED + P.LAYOUT.xpDef.length && data.P.indexOf("SCUT") === c.P_COUNT - 1
-    && same(P.LAYOUT.xp3Def, ["SPLAY", "SCUT"].map((n) => data.tp[data.P.indexOf(n)].def))
-    && P.LAYOUT.smpl === c.DM_SMPL && P.LAYOUT.uprFenv === c.UPR_FENV && P.LAYOUT.uprFx[c.UPR_FENV] === data.P.indexOf("FENV")
-    && same(P.LAYOUT.envMax, ["SATK", "SSUS", "SREL", "SLOOP", "SPLAY", "SCUT"].map((n) => data.tp[data.P.indexOf(n)].max))
-    && same(P.LAYOUT.envDef, ["SATK", "SSUS", "SREL", "SLOOP", "SPLAY", "SCUT"].map((n) => data.tp[data.P.indexOf(n)].def)),
-  "layout: ATK SUS REL LOOP (xp2), PLAY CUT (xp3), their defaults and ranges, SAMPLE's model id, FILTER ENV's place in a preset's FX");
+    && same(P.LAYOUT.xp3Def, ["SPLAY", "SCUT"].map((n) => data.tp[data.P.indexOf(n)].def)),
+  "layout: ATK SUS REL LOOP (xp2), PLAY CUT (xp3), their defaults");
   ok(P.LAYOUT.xpDef.every((d, j) => data.tp[c.P_NSTORED + j].def === d)
     && same(P.LAYOUT.timing, ["SLEN", "SDIV", "SSWING", "SRC"].map((n) => data.P.indexOf(n))), "layout: the step-byte parameters' defaults, the timing ids");
-  ok(P.MAGIC.PROJ === data.magic.PROJ && P.MAGIC.LK === data.magic.LK && P.MAGIC.VAR === data.magic.VAR && P.MAGIC.UPR === data.magic.UPR
-    && same([...P.OLD_PROJECTS], data.oldProjects), "layout: magics and the older records' sizes");
+  ok(P.MAGIC.PROJ === data.magic.PROJ && P.MAGIC.LK === data.magic.LK && P.MAGIC.VAR === data.magic.VAR && P.magicText(P.MAGIC.PROJ) === "FMP1"
+    && same(Object.keys(P.MAGIC), ["PROJ", "LK", "VAR"]) && P.OLD_PROJECTS === undefined && P.isFullRecord === undefined, "layout: magics (FMP1 LKB1 VAR1; no older records)");
   ok(P.ID.MODEL === data.P.indexOf("MODEL") && P.ID.RMODEL === data.P.indexOf("RMODEL") && P.ID.ITYPE === data.P.indexOf("ITYPE")
     && P.ID.GMODE === data.G.indexOf("GMODE") && P.ID.SYNC === data.G.indexOf("SYNC"), "ids: the core.h ids the page names = device_data.json's");
-  ok(P.LAYOUT.preNone === data.preNone && P.LAYOUT.preRecUser === data.preRecUser && same(data.fmt.slice(0, 3), ["INT", "PCT", "BIPCT"])
-    && data.fmt.length === 29, "layout: preset references, the F_ list");
+  ok(P.LAYOUT.rsvPre === 0xffff && P.LAYOUT.preNone === undefined && same(data.fmt.slice(0, 3), ["INT", "PCT", "BIPCT"])
+    && data.fmt.length === 29, "layout: the reserved preset words (PROJ_PRE_NONE), the F_ list");
   let gen = "skipped (no cc)";
   try { execFileSync("cc", ["--version"], { stdio: "ignore" }); gen = ""; } catch { /* no compiler */ }
   if (!gen) {
@@ -193,8 +195,8 @@ m.feed = (f) => { const out = feed0(f); seen.push(...out); return out; };
 const q = (cmd, args) => m.request(cmd, args);
 {
   const info = q(CMD.INFO);
-  ok(info.rc === 0 && info.magic === "HORTATOR" && info.major === 1 && info.minor === 3 && info.caps === 0xff && info.ntrk === 8 && info.pcount === 82
-    && info.gcount === 42 && info.nmodels === 45 && info.nfact === 151 && info.nuser === 96 && info.maxreq === 640
+  ok(info.rc === 0 && info.magic === "HORTATOR" && info.major === 1 && info.minor === 3 && info.caps === 0xbd && !(info.caps & (CAP.PRESETS | CAP.UPR2)) && info.ntrk === 8 && info.pcount === 82
+    && info.gcount === 42 && info.nmodels === 1 && info.nfact === 0 && info.nuser === 0 && info.nbanks === 0 && info.nslot === 4 && info.maxreq === 640
     && info.state.slot === 0 && info.state.used === 7 && info.state.dirty === 0 && P.checkInfo(info).ok, "INFO: the device, A loaded, nothing unsaved");
   ok(info.state.vmask[0] === 0b10111 && info.state.vmask[1] === 0b11 && info.state.vmask[3] === 1, "INFO: the variations used per slot");
   ok(P.classifyPort("Hortator") === "fm1" && P.classifyPort("Hortator 8ch MIDI 1") === "fm1" && P.classifyPort("Felucca") === "fm1"
@@ -213,10 +215,11 @@ const q = (cmd, args) => m.request(cmd, args);
   }
   const t0 = q(CMD.DUMP, { track: NONE });
   ok(pages.length > 20 && pages.filter((p) => /^DEST \d$/.test(p.title)).length === 4 && !pages.some((p) => ["PROJECT", "COPY", "TOOLS", "MOTION", "SONG", "STEP", "TRACKS"].includes(p.title))
-    && pages[0].title === "SOUND" && same(pages[0].ids, [0, 1, 2, 3]) && pages.some((p) => p.title === "DLY" && p.ids[0] === data.G.indexOf("DMODE")),
-  "PAGES: paged, DEST x 4, no slot / motion / song / tools pages, SOUND list, DLY MODE");
-  ok(t0.p.length === 82 && t0.g.length === 42 && t0.p[0] === data.models.findIndex((x) => x.name === "BDTRX"),
-    "DUMP: 82 parameters, 42 globals, the model");
+    && pages[0].title === "SOUND" && same(pages[0].ids, [1, 2, 3, 4]) && !pages.some((p) => p.scope === 0 && p.ids.includes(P.ID.MODEL))
+    && pages.some((p) => p.title === "DLY" && p.ids[0] === data.G.indexOf("DMODE")),
+  "PAGES: paged, DEST x 4, no slot / motion / song / tools pages, SOUND list from TUNE (no MODEL knob), DLY MODE");
+  ok(t0.p.length === 82 && t0.g.length === 42 && t0.p[0] === data.consts.DM_SMPL && t0.model === data.consts.DM_SMPL && t0.preset === U14_NONE && t0.edited === 0,
+    "DUMP: 82 parameters, 42 globals, SAMPL, no preset (U14_NONE), not edited");
   const names = [];
   let d0;
   for (let first = 0; ;) {
@@ -226,8 +229,8 @@ const q = (cmd, args) => m.request(cmd, args);
     if (first >= d0.nnames || !d0.items.length) break;
   }
   const ord = q(CMD.DESC, { scope: SCOPE.TRACK, track: NONE, id: 0, first: P.DESC_ORDER });
-  ok(d0.label === "MODEL" && d0.nnames === 45 && same(names, data.models.map((x) => x.name)) && (d0.flags & P.DF.ORDER) && same(ord.items, data.modelList),
-    "DESC: MODEL's 45 names over two replies, its knob order");
+  ok(d0.label === "MODEL" && d0.nnames === 1 && same(names, ["SAMPL"]) && (d0.flags & P.DF.ORDER) && same(ord.items, [data.consts.DM_SMPL]),
+    "DESC: MODEL's one name (SAMPL), its knob order");
   const div = q(CMD.DESC, { scope: SCOPE.TRACK, track: 0, id: data.P.indexOf("SDIV"), first: P.DESC_ORDER });
   const ldest = q(CMD.DESC, { scope: SCOPE.TRACK, track: 0, id: data.P.indexOf("LFO1_DEST"), first: 0 });
   const e1 = q(CMD.DESC, { scope: SCOPE.TRACK, track: 0, id: 2, first: 0 }), mdl = q(CMD.DESC, { scope: SCOPE.MODEL, track: 0, id: 0, first: 0 });
@@ -237,29 +240,25 @@ const q = (cmd, args) => m.request(cmd, args);
     && (ro.flags & P.DF.RO) && same(ro.items, ["A", "B", "C", "D"]), "DESC: an order, LDEST names, LOCK / CONTEXT / RO flags, scope MODEL");
   const vals = [];
   for (let id = 0; id < 82;) { const r = q(CMD.GET, { scope: 0, track: 0, id, count: 82 - id }); vals.push(...r.values); id += r.values.length; }
-  ok(vals.length === 82 && vals.every((v, i) => v.value === t0.p[i]) && vals[0].text === "BDTRX", "GET: all 82 values with their texts, about 25 a reply");
+  ok(vals.length === 82 && vals.every((v, i) => v.value === t0.p[i]) && vals[0].text === "SAMPL", "GET: all 82 values with their texts, about 25 a reply");
   const lvl = data.P.indexOf("LEVEL"), s1 = q(CMD.SET, { scope: 0, track: 0, id: lvl, value: 500 }), tx = q(CMD.TEXT, { scope: 0, track: 0, id: lvl, value: 3 });
   ok(s1.value === 127 && q(CMD.DUMP, { track: 0 }).p[lvl] === 127 && tx.value === 3 && q(CMD.DUMP, { track: 0 }).p[lvl] === 127,
     "SET: clamped, kept; TEXT changes nothing");
   const r1 = q(CMD.SET, { scope: SCOPE.GLOBAL, track: 0, id: data.G.indexOf("LOAD"), value: 1 });
   ok(r1.rc === RC.BAD && r1.detail === DETAIL.RANGE && r1.msg, "SET: a read-only global -> rc 1");
-  m.request(CMD.SET, { scope: 0, track: 1, id: 0, value: data.consts.ACID });
-  const acid = q(CMD.SET, { scope: 0, track: 2, id: 0, value: data.consts.ACID });
-  ok(acid.rc === 0 && q(CMD.SET, { scope: 0, track: 3, id: 0, value: data.consts.ACID }).detail === DETAIL.ACID_CAP, "SET: MODEL ACID on a third track refused");
-  m.request(CMD.SET, { scope: 0, track: 1, id: 0, value: 25 });
-  m.request(CMD.SET, { scope: 0, track: 2, id: 0, value: 31 });
+  const before = q(CMD.DUMP, { track: 1 }), m0 = q(CMD.SET, { scope: 0, track: 1, id: P.ID.MODEL, value: data.consts.DM_SMPL });
+  const m3 = q(CMD.SET, { scope: 0, track: 1, id: P.ID.MODEL, value: 3 }), mNeg = q(CMD.SET, { scope: 0, track: 1, id: P.ID.MODEL, value: -1 });
+  ok(m0.rc === 0 && m0.value === data.consts.DM_SMPL && m0.text === "SAMPL" && m3.rc === RC.BAD && m3.detail === DETAIL.RANGE && m3.msg === "OUT OF RANGE"
+    && mNeg.detail === DETAIL.RANGE && same(q(CMD.DUMP, { track: 1 }).p, before.p), "SET MODEL: SAMPL accepted (nothing changes), any other refused rc 1 (45), not clamped");
   ok(q(CMD.SELECT, { track: 3 }).track === 3 && q(CMD.SELECT, { track: NONE }).track === 3 && q(CMD.SELECT, { track: 8 }).rc === RC.BAD, "SELECT: select, query, range");
   m.request(CMD.SELECT, { track: 0 });
 
-  const banks = [0, 1, 2].map((bank) => {
-    const out = [];
-    for (let first = 0; ;) { const r = q(CMD.NAMES, { bank, first }); out.push(...r.presets); first += r.presets.length; if (first >= r.total || !r.presets.length) return { r, out }; }
-  });
-  ok(banks.map((b) => b.out.length).join() === "55,40,56" && banks[0].r.name === "MACHINEDRUM" && banks.flatMap((b) => b.out).every((x, i) => x.id === i && x.name === data.presets[i].name)
-    && q(CMD.NAMES, { bank: 3, first: 0 }).rc === RC.BAD, "NAMES: the three factory banks by id, the user bank refused");
-  const pl = q(CMD.PRESET_LOAD, { track: 5, id: 60 }), emptyUser = m.upr.findIndex((x) => !x);
-  ok(pl.model === data.presets[60].model && q(CMD.DUMP, { track: 5 }).preset === 60
-    && q(CMD.PRESET_LOAD, { track: 5, id: 151 + emptyUser }).detail === DETAIL.PRESET_EMPTY, "PRESET_LOAD: factory preset loaded, an empty user slot refused");
+  /* Hortator's presets: NAMES and PRESET_LOAD answer rc 7 (UNSUPPORTED, detail 46) at any length; nothing changes */
+  const d5 = q(CMD.DUMP, { track: 5 }), nm = q(CMD.NAMES, { bank: 0, first: 0 }), pl = q(CMD.PRESET_LOAD, { track: 5, id: 60 });
+  const raw = (cmd, args) => P.decodeFrame(m.feed(Uint8Array.from([0xf0, 0x7d, 0x48, 0x54, cmd, 33, ...args, 0xf7]))[0]);
+  const short = raw(CMD.NAMES, []), long = raw(CMD.PRESET_LOAD, [5, 0, 0, 1, 2, 3]);
+  ok([nm, pl, short, long].every((r) => r.rc === RC.UNSUPPORTED && r.detail === DETAIL.NO_CAP && r.msg === "NOT SUPPORTED")
+    && same(q(CMD.DUMP, { track: 5 }).p, d5.p), "NAMES / PRESET_LOAD: rc 7 NOT SUPPORTED (any length), the track untouched");
 }
 
 /* patterns: steps, switch-to-edit, locks, cue, save --------------------------------------------- */
@@ -393,20 +392,22 @@ const q = (cmd, args) => m.request(cmd, args);
   const pr = P.decodeProject(d.flashObjects(0).record);
   pr.tracks[2].steps[3].micro = -33;
   const rb = P.encodeProject(pr), back = P.decodeProject(rb);
-  ok(back.format === "FDRG" && !back.old && back.tracks[2].steps[3].micro === -33 && same(back.tracks.map((t) => t.p), pr.tracks.map((t) => t.p))
+  ok(back.format === "FMP1" && back.tracks[2].steps[3].micro === -33 && same(back.tracks.map((t) => t.p), pr.tracks.map((t) => t.p))
     && rb[P.LAYOUT.project.t + 2 * P.LAYOUT.project.trk + P.LAYOUT.project.trkStep + 4 * 3 + 3] === 256 - 33,
-  "NUDGE: an FDRG record: every step's spare byte its micro, KEYF / SRR / the INSERT in xp");
+  "NUDGE: an FMP1 record: every step's spare byte its micro, KEYF / SRR / the INSERT in xp");
 }
 
 function backupAll(dev) {
-  const list = dev.request(CMD.BACKUP_LIST).objects, objs = [];
+  const list = dev.request(CMD.BACKUP_LIST).objects, objs = [null]; // objs[obj] (object 0: Hortator's presets, none)
   for (const o of list) {
-    if (!o.present) { objs.push(null); continue; }
+    if (!o.present) { objs[o.obj] = null; continue; }
     const parts = [];
     for (let off = 0; off < o.size; off += 256) parts.push(...dev.request(CMD.BACKUP_GET, { obj: o.obj, offset: off, seq: o.seq }).data);
-    objs.push(Uint8Array.from(parts));
+    objs[o.obj] = Uint8Array.from(parts);
   }
-  return { list, objs };
+  const byObj = [null];
+  for (const o of list) byObj[o.obj] = o;
+  return { list, byObj, objs };
 }
 function restore(dev, kind, slot, parts) {
   const b = dev.request(CMD.RESTORE, { op: RS.BEGIN, kind, slot, magic: new DataView(parts[0].buffer, parts[0].byteOffset).getUint32(0, true),
@@ -419,143 +420,62 @@ function restore(dev, kind, slot, parts) {
   return dev.request(CMD.RESTORE, { op: RS.COMMIT });
 }
 {
-  const { list, objs } = backupAll(m);
-  ok(list.length === 13 && list.every((o, i) => o.obj === i) && objs.every((b, i) => !b || P.crc32(b) === list[i].crc)
+  const { list: list12, byObj: list, objs } = backupAll(m);
+  ok(list12.length === 12 && list12.every((o, i) => o.obj === i + 1) && objs.every((b, i) => !b || P.crc32(b) === list[i].crc)
     && !list[4].present && !list[8].present && !list[12].present && list[11].present === 0 && list[9].present === 1,
-  "BACKUP: 13 objects listed, read in pieces, CRCs match; D empty, C without variations");
-  ok(eqb(objs[0], m.flash.upr.bytes) && eqb(objs[1], m.flash.rec[0].bytes) && eqb(objs[5], m.flash.lk[0].bytes) && eqb(objs[9], m.flash.vr[0].bytes),
+  "BACKUP: objects 1..12 listed (no presets), each its own id, read in pieces, CRCs match; D empty, C without variations");
+  ok(eqb(objs[1], m.flash.rec[0].bytes) && eqb(objs[5], m.flash.lk[0].bytes) && eqb(objs[9], m.flash.vr[0].bytes),
     "BACKUP: the bytes are flash's");
-  const bank0 = P.decodePresets(objs[0]);
-  ok(eqb(P.encodePresets(bank0.slots, bank0.moved), objs[0]) && !bank0.old && !bank0.bad && eqb(P.encodeProject(P.decodeProject(objs[1])), objs[1])
+  ok(eqb(P.encodeProject(P.decodeProject(objs[1])), objs[1]) && P.decodeProject(objs[1]).format === "FMP1"
     && eqb(P.encodeLocks(P.decodeLocks(objs[5])), objs[5]) && eqb(P.encodeVars(P.decodeVars(objs[9])), objs[9]),
-  "objects: presets, record, lock bank, variations decode -> encode byte for byte");
+  "objects: record (FMP1), lock bank, variations decode -> encode byte for byte");
+  const g0 = m.request(CMD.BACKUP_GET, { obj: P.OBJ.PRESETS, offset: 0, seq: 0 }), g13 = m.request(CMD.BACKUP_GET, { obj: 13, offset: 0, seq: 0 });
+  ok(g0.rc === RC.UNSUPPORTED && g0.detail === DETAIL.NO_CAP && g0.msg === "NOT SUPPORTED" && g13.rc === RC.BAD && g13.detail === DETAIL.RANGE,
+    "BACKUP_GET: object 0 (Hortator's presets) rc 7 NOT SUPPORTED; past 12 out of range");
   const stale = m.request(CMD.BACKUP_GET, { obj: 1, offset: 0, seq: list[1].seq + 1 }), absent = m.request(CMD.BACKUP_GET, { obj: 4, offset: 0, seq: 0 });
   ok(stale.rc === RC.STALE && stale.detail === DETAIL.CHANGED && absent.detail === DETAIL.NOT_PRESENT
     && m.request(CMD.BACKUP_GET, { obj: 1, offset: 100, seq: list[1].seq }).rc === RC.BAD, "BACKUP_GET: changed, not present, a bad offset");
   m.request(CMD.SET, { scope: 0, track: 0, id: data.P.indexOf("PAN"), value: 20 });
-  ok(m.request(CMD.BACKUP_LIST).objects[1].flags & P.BF.UNSAVED, "BACKUP_LIST: unsaved edits flagged");
+  const ul = m.request(CMD.BACKUP_LIST).objects;
+  ok((ul[0].obj === 1 && ul[0].flags & P.BF.UNSAVED) && (ul[4].obj === 5 && ul[4].flags & P.BF.UNSAVED) && !(ul[1].flags & P.BF.UNSAVED)
+    && !(ul[3].flags & P.BF.UNSAVED), "BACKUP_LIST: unsaved edits flagged (A's three objects; D, empty, not)");
 
   /* files */
   const modelNames = data.models.map((x) => x.name), meta = { firmware: "1.0.0", created: "2026-10-31T00:00:00.000Z" };
   const projects = [0, 1, 2, 3].map((s) => (objs[1 + s] ? { record: objs[1 + s], locks: objs[5 + s], vars: objs[9 + s], unsaved: s === 0 } : null));
-  const bank = P.decodePresets(objs[0]), slots = bank.slots;
-  const file = JSON.parse(JSON.stringify(makeBackup()));
-  function makeBackup() { return P.makeBackupFile(bank, projects, meta, modelNames); }
+  const file = JSON.parse(JSON.stringify(P.makeBackupFile(projects, meta, modelNames)));
   const back = P.readBackupFile({ ...file, unknownKey: 1 });
-  ok(file.version === 2 && file.format === "hortator-backup" && file.presets.slots.length === 96 && file.presets.moved.length === 32 && file.projects.A.summary.name === "TECHNO 1" && same(file.projects.A.summary.variations, [1, 2, 3, 5])
-    && file.projects.A.summary.locks === P.decodeLocks(objs[5]).events.filter((e) => e.kind === LK.LOCK).length && file.projects.A.summary.unsaved && file.projects.D === null && file.presets.slots[slots.findIndex(Boolean)].name.endsWith(String(slots.findIndex(Boolean) + 1).padStart(2, "0")),
-  "files: backup-all with summaries, device-style names");
+  ok(file.version === 3 && P.FILE_VERSION === 3 && file.format === "hortator-backup" && !("presets" in file) && file.projects.A.summary.name === "TECHNO 1"
+    && same(file.projects.A.summary.variations, [1, 2, 3, 5]) && same(file.projects.A.summary.models, Array(8).fill("SAMPL"))
+    && file.projects.A.summary.locks === P.decodeLocks(objs[5]).events.filter((e) => e.kind === LK.LOCK).length && file.projects.A.summary.unsaved
+    && file.projects.D === null && file.projects.A.summary.format === "FMP1", "files: backup-all (the four projects, no presets) with summaries");
   ok(back.projects.every((p, s) => (!p && !projects[s]) || (eqb(p.record, projects[s].record) && eqn(p.locks, projects[s].locks) && eqn(p.vars, projects[s].vars)))
-    && eqb(P.encodePresets(back.slots, back.moved), objs[0]) && back.lost === 0, "files: backup -> JSON -> read: byte-exact, unknown keys ignored");
+    && same(Object.keys(back), ["projects"]), "files: backup -> JSON -> read: byte-exact, unknown keys ignored");
   const refuseWhy = (f, fn) => { try { fn(f); return "accepted"; } catch (e) { return e.why; } };
   const damaged = JSON.parse(JSON.stringify(file));
   damaged.projects.A.objects.record.crc32 = "00000000";
-  ok(refuseWhy({ ...file, version: 3 }, P.readBackupFile) === "newer" && refuseWhy({ ...file, format: "hortator-project" }, P.readBackupFile) === "format"
+  ok(refuseWhy({ ...file, version: 4 }, P.readBackupFile) === "newer" && refuseWhy({ ...file, format: "hortator-project" }, P.readBackupFile) === "format"
     && refuseWhy(damaged, P.readBackupFile) === "damaged", "files: newer version, wrong format, damaged CRC refused");
+  ok(refuseWhy({ ...file, version: 2, presets: { slots: [] } }, P.readBackupFile) === "hortator" && refuseWhy({ ...file, version: 1 }, P.readBackupFile) === "hortator",
+    "files: Hortator's backups (versions 1, 2: presets, FDR* records) refused, not converted");
   const pf = JSON.parse(JSON.stringify(P.makeProjectFile(projects[1], 1, meta, modelNames)));
   const rp = P.readProjectFile(pf);
-  ok(pf.slot === "B" && rp.slot === 1 && eqb(rp.record, projects[1].record) && refuseWhy({ ...pf, version: 9 }, P.readProjectFile) === "newer",
+  ok(pf.slot === "B" && pf.version === 3 && rp.slot === 1 && eqb(rp.record, projects[1].record) && refuseWhy({ ...pf, version: 9 }, P.readProjectFile) === "newer",
     "files: a project file round trip");
-  /* presets: rename, reorder, delete in the list -> the UPR2 record */
-  const pfile = JSON.parse(JSON.stringify(P.makePresetsFile(bank, modelNames, meta)));
-  const used = pfile.slots.map((s, i) => (s ? i : -1)).filter((i) => i >= 0);
-  pfile.slots[used[0]].name = "MY KICK";
-  [pfile.slots[used[1]], pfile.slots[95]] = [pfile.slots[95], pfile.slots[used[1]]];
-  pfile.slots[used[2]] = null;
-  const pread = P.readPresetsFile(pfile), edited = pread.slots, rec = P.encodePresets(edited, pread.moved), dec = P.decodePresets(rec).slots;
-  ok(edited[used[0]].name === "MY KICK" && same(dec[95], slots[used[1]]) && dec[used[2]] === null && same(dec[used[0]], slots[used[0]])
-    && pfile.version === 2 && pfile.slots.length === 96 && pfile.slots[used[0]].fx.length === 23,
-    "files: presets renamed / reordered / deleted -> the right UPR2 record, each slot's FX kept");
-  const wr = restore(m, RK.PRESETS, 0, [rec]);
-  ok(wr.rc === 0 && eqb(m.flash.upr.bytes, rec) && same(m.upr[95], slots[used[1]]), "RESTORE presets: the edited list written");
-
-  /* UPR2: the voice and its FX, a voice-only slot, the moves; UPR1 and version 1 files moved in as the firmware does */
-  {
-    const fx = P.fxDefaults().map((x, k) => (k === 13 ? 33 : k === 2 ? 90 : x));
-    const s2 = Array(96).fill(null), mv = Array(32).fill(0);
-    s2[0] = { model: 3, knobs: [1, 2, 3, 4, 5, 6, 7, -8], fx, voiceOnly: false };
-    s2[95] = { model: 4, knobs: [0, 0, 0, 0, 0, 0, 0, 0], fx: P.fxDefaults(), voiceOnly: true };
-    mv[4] = 2;
-    const r2 = P.encodePresets(s2, mv), d2 = P.decodePresets(r2);
-    ok(r2.length === 3204 && r2[4] === 1 && r2[4 + 33 * 95] === 3 && r2[4 + 10 + 13] === 33 && r2[3172 + 4] === 2
-      && same(d2.slots, s2) && same(d2.moved, mv) && !d2.bad && eqb(P.encodePresets(d2.slots, d2.moved), r2),
-    "UPR2: used 1 with its FX, 3 the voice only, the moves: encode / decode byte for byte");
-    const r3 = Uint8Array.from(r2);
-    r3[4 + 33 * 5] = 2;
-    const r4 = Uint8Array.from(r2);
-    r4[3172] = 97;
-    ok(P.decodePresets(r3).bad && P.decodePresets(r4).bad, "UPR2: a used byte 2, a move past the bank: bad (the FM-1 refuses them)");
-    const old = Array(128).fill(null), k8 = [0, 1, 2, 3, 4, 5, 6, 7];
-    for (const i of [0, 5, 96, 100, 127]) old[i] = { model: i % 40, knobs: k8 };
-    const mg = P.decodePresets(P.encodePresetsV1(old));
-    ok(mg.old && mg.lost === 0 && mg.slots[0].model === 0 && mg.slots[5].model === 5 && mg.slots[1].model === 96 % 40
-      && mg.slots[2].model === 100 % 40 && mg.slots[3].model === 127 % 40 && mg.moved[0] === 2 && mg.moved[4] === 3 && mg.moved[31] === 4
-      && mg.moved[1] === 0 && mg.slots.filter(Boolean).every((x) => x.voiceOnly && same(x.fx, P.fxDefaults())),
-    "UPR1 (an FM-1 before minor 2): 1..96 stay, 97 / 101 / 128 into the lowest empty slots, the voice only, the moves noted");
-    const full = Array.from({ length: 128 }, (_, i) => ({ model: 1, knobs: k8 }));
-    full[10] = null;
-    const mf = P.migratePresets(full);
-    ok(mf.lost === 31 && mf.slots[10] && mf.moved[0] === 11 && mf.moved[1] === 0, "UPR1, a full bank: one fits, 31 lost (counted)");
-    /* a version 1 backup (the editor before UPR2): its 128 presets moved in, names given kept, automatic ones follow */
-    const v1 = JSON.parse(JSON.stringify(file));
-    v1.version = 1;
-    v1.presets = { slots: old.map((x, i) => x && { name: i === 100 ? "MY HAT" : P.userPresetName(i, modelNames[x.model]),
-      model: x.model, modelName: modelNames[x.model], knobs: x.knobs }) };
-    const b1 = P.readBackupFile(v1);
-    ok(b1.lost === 0 && b1.slots[2].name === "MY HAT" && b1.slots[1].name === "" && b1.slots[0].name === "" && b1.slots[1].voiceOnly
-      && b1.moved[4] === 3 && b1.projects.every((p, s) => (!p && !projects[s]) || eqb(p.record, projects[s].record)),
-    "files: a version 1 backup read: presets moved in as the firmware does, given names kept, the projects as they are");
-    const pv1 = { format: "hortator-presets", version: 1, slots: v1.presets.slots, upr1: { size: 1284, crc32: P.crcHex(P.crc32(P.encodePresetsV1(old))) } };
-    const rv1 = P.readPresetsFile(pv1);
-    const bad1 = JSON.parse(JSON.stringify(pv1));
-    bad1.slots[0].knobs[0] = 9;
-    ok(rv1.slots[3].model === 127 % 40 && rv1.moved[31] === 4 && refuseWhy(bad1, P.readPresetsFile) === "damaged",
-      "files: a version 1 presets file read (its upr1 checksum checked), moved in");
-    const pf2 = P.makePresetsFile({ slots: s2, moved: mv }, modelNames, meta);
-    const hand = JSON.parse(JSON.stringify(pf2));
-    delete hand.slots[0].fx;
-    delete hand.moved;
-    const rh = P.readPresetsFile(hand);
-    ok(same(P.readPresetsFile(JSON.parse(JSON.stringify(pf2))).slots.map((x) => x && { ...x, name: "" }), s2.map((x) => x && { name: "", ...x }))
-      && pf2.slots[95].voiceOnly === true && pf2.slots[0].voiceOnly === undefined && rh.slots[0].voiceOnly && same(rh.moved, Array(32).fill(0)),
-    "files: version 2 presets round trip (FX, voice only); a slot without fx reads as the voice only, no moves as none");
-    const badFx = JSON.parse(JSON.stringify(pf2));
-    badFx.slots[0].fx = [1, 2];
-    const badMv = JSON.parse(JSON.stringify(pf2));
-    badMv.moved[0] = 97;
-    ok(refuseWhy(badFx, P.readPresetsFile) === "damaged" && refuseWhy(badMv, P.readPresetsFile) === "damaged",
-      "files: damaged FX or moves refused");
-  }
-
-  /* the mock as the firmware: a user preset's FX load with it, its FX knobs mark it edited; a voice-only one neither */
-  {
-    const d = fresh(), nf = data.presets.length, Pi = d.P;
-    const fx = P.fxDefaults().map((x, k) => (k === 13 ? 33 : k === 2 ? 90 : x));
-    d.upr[7] = { model: d.M.K909, knobs: [0, 60, 60, 60, 60, 60, 60, 60], fx, voiceOnly: false };
-    d.upr[8] = { model: d.M.K808, knobs: [0, 60, 60, 60, 60, 60, 60, 60], fx: P.fxDefaults(), voiceOnly: true };
-    d.tracks[1].p[Pi.FCUT] = 100;
-    d.tracks[1].p[Pi.LEVEL] = 55;
-    const l1 = d.request(CMD.PRESET_LOAD, { track: 1, id: nf + 7 });
-    ok(l1.rc === 0 && d.tracks[1].p[Pi.FCUT] === 33 && d.tracks[1].p[Pi.DLY] === 90 && d.tracks[1].p[Pi.LEVEL] === 55 && d.tracks[1].preEd === 0,
-      "mock PRESET_LOAD: a user preset's FX too, LEVEL kept");
-    d.request(CMD.SET, { scope: 0, track: 1, id: Pi.FCUT, value: 40 });
-    const e1 = d.tracks[1].preEd;
-    d.tracks[1].preEd = 0;
-    d.request(CMD.SET, { scope: 0, track: 1, id: Pi.SLCR, value: 1 });
-    const e2 = d.tracks[1].preEd;
-    d.request(CMD.PRESET_LOAD, { track: 1, id: nf + 8 });
-    d.request(CMD.SET, { scope: 0, track: 1, id: Pi.FCUT, value: 50 });
-    ok(e1 === 1 && e2 === 0 && d.tracks[1].p[Pi.DLY] === 90 && d.tracks[1].preEd === 0,
-      "mock SET: CUT marks a user preset with FX edited, the SLICER not; a voice-only preset leaves the FX and is not marked");
-  }
+  const fdrg = Uint8Array.from(projects[1].record), fv = new DataView(fdrg.buffer);
+  fv.setUint32(0, 0x47524446, true);
+  fv.setUint32(P.LAYOUT.project.sum, P.fnv1a(fdrg, P.LAYOUT.project.sum), true);
+  const hf = JSON.parse(JSON.stringify(P.makeProjectFile({ record: fdrg, locks: null, vars: null }, 1, meta, modelNames)));
+  ok(refuseWhy(hf, P.readProjectFile) === "unknown" && refuseWhy({ ...pf, version: 2 }, P.readProjectFile) === "hortator",
+    "files: a project file holding Hortator's FDRG record, or a Hortator file, refused");
 
   /* project restore: A -> D (copy to another slot), re-sealed */
-  const before = m.request(CMD.BACKUP_LIST).objects;
+  const before = m.request(CMD.BACKUP_LIST).objects.find((o) => o.obj === 4);
   const cp = restore(m, RK.PROJECT, 3, [objs[1], objs[5], objs[9]]);
   const after = backupAll(m);
   ok(cp.rc === 0 && cp.slot === 3 && (cp.state.used & 8) && after.objs[4] && after.objs[8][4] === 3 && after.objs[12][4] === 3
     && P.decodeProject(after.objs[4]).ok && P.decodeProject(after.objs[4]).lk_link === P.lockLink(after.objs[8])
-    && P.decodeProject(after.objs[4]).var_link === P.varLink(after.objs[12]) && before[4].present === 0,
+    && P.decodeProject(after.objs[4]).var_link === P.varLink(after.objs[12]) && before.present === 0,
   "RESTORE project A into D: written, re-sealed (slot bytes, links, sum)");
   ok(same(m.request(CMD.STEPS_GET, { slot: 3, var: 2, track: 2 }).steps, m.request(CMD.STEPS_GET, { slot: 0, var: 2, track: 2 }).steps)
     && m.request(CMD.LOCKS_GET, { slot: 3, track: 2, first: 0 }).total === m.request(CMD.LOCKS_GET, { slot: 0, track: 2, first: 0 }).total,
@@ -564,29 +484,25 @@ function restore(dev, kind, slot, parts) {
   m.play();
   const pr = restore(m, RK.PROJECT, 3, [objs[2], objs[6], objs[10]]);
   m.stop();
-  const newer = objs[1].slice();
-  newer[3] = 0x48; // "FDRH"
-  const nw = restore(m, RK.PROJECT, 3, [newer]);
+  const hort = objs[1].slice(), hv = new DataView(hort.buffer);
+  hv.setUint32(0, 0x47524446, true); // Hortator's "FDRG"
+  hv.setUint32(P.LAYOUT.project.sum, P.fnv1a(hort, P.LAYOUT.project.sum), true);
+  const nw = restore(m, RK.PROJECT, 3, [hort]);
   const wrongCrc = m.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PROJECT, slot: 3, magic: P.MAGIC.PROJ, parts: [{ size: 3840, crc: 1 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
   for (let off = 0; off < 3840; off += 256) m.request(CMD.RESTORE, { op: RS.DATA, part: 0, offset: off, data: objs[2].slice(off, off + 256) });
   const crcBad = m.request(CMD.RESTORE, { op: RS.COMMIT });
-  ok(pr.rc === RC.STOP && nw.rc === RC.REFUSED && nw.detail === DETAIL.NEWER && wrongCrc.rc === 0 && crcBad.detail === DETAIL.CRC,
-    "RESTORE: refused while playing, a newer record, a CRC mismatch");
-  /* a project file made before NUDGE (an FDRF record with its lock bank and variations) restores: converted at load */
+  ok(pr.rc === RC.STOP && nw.rc === RC.REFUSED && nw.detail === DETAIL.BAD_OBJECT && wrongCrc.rc === 0 && crcBad.detail === DETAIL.CRC,
+    "RESTORE: refused while playing, Hortator's FDRG record (BAD OBJECT), a CRC mismatch");
   {
-    const d = fresh(), A = d.flashObjects(0), pa = P.decodeProject(A.record);
-    pa.tracks[1].p[data.P.indexOf("SRR")] = 40;
-    pa.tracks[2].p[data.P.indexOf("IMIX")] = 10;
-    const f = P.sealProject({ record: P.encodeProject({ ...pa, tracks: pa.tracks.map((t) => ({ ...t })) }, "FDRF"), locks: A.locks, vars: A.vars }, 0);
-    const pf = P.decodeProject(f.record), r = restore(d, RK.PROJECT, 3, [f.record, f.locks, f.vars]), l = d.request(CMD.BACKUP_LIST).objects;
-    const st = d.request(CMD.STEPS_GET, { slot: 3, var: 0, track: 2 });
-    ok(pf.format === "FDRF" && pf.old && pf.ok && r.rc === 0 && (l[4].flags & P.BF.OLD) && l[8].present && l[12].present
-      && d.slots[3].tracks[1].p[data.P.indexOf("SRR")] === 40 && d.slots[3].tracks[2].p[data.P.indexOf("IMIX")] === 10
-      && st.steps.every((s) => s.micro === 0) && same(st.steps.map((s) => s.flags), pa.tracks[2].steps.map((s) => s.flags)),
-    "RESTORE an FDRF project (an editor file before NUDGE) with its parts: written as it is (OLD), KEYF / SRR / INSERT kept, NUDGE 0");
-    ok(P.decodeProject(P.encodeProject(pa)).format === "FDRG" && fresh().request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PROJECT, slot: 0,
-      magic: 0x48524446, parts: [{ size: 3840, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] }).detail === DETAIL.NEWER,
-    "RESTORE: a record newer than this firmware's (FDRH here, FDRG on an older device) refused by its magic");
+    /* RESTORE kind 0 (Hortator's presets): rc 7, a restore running goes on */
+    const d = fresh();
+    const k0 = d.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PRESETS, slot: 0, magic: 0x32525055, parts: [{ size: 3204, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
+    const b1 = d.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PROJECT, slot: 3, magic: P.MAGIC.PROJ, parts: [{ size: 3840, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
+    const k1 = d.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PRESETS, slot: 0, magic: 0, parts: [{ size: 0, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
+    d.play();
+    const k2 = d.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PRESETS, slot: 0, magic: 0, parts: [{ size: 0, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
+    ok([k0, k1, k2].every((r) => r.rc === RC.UNSUPPORTED && r.detail === DETAIL.NO_CAP && r.msg === "NOT SUPPORTED") && b1.rc === 0 && d.restore && d.restore.slot === 3,
+      "RESTORE kind 0 (Hortator's presets): rc 7 NOT SUPPORTED, even playing; a restore running goes on");
   }
   m.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PROJECT, slot: 2, magic: P.MAGIC.PROJ, parts: [{ size: 3840, crc: P.crc32(objs[2]) }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
   const order = m.request(CMD.RESTORE, { op: RS.DATA, part: 0, offset: 512, data: objs[2].slice(512, 768) });
@@ -597,21 +513,15 @@ function restore(dev, kind, slot, parts) {
   ok(m.request(CMD.RESTORE, { op: RS.DATA, part: 0, offset: 0, data: objs[2].slice(0, 256) }).rc === 0, "RESTORE: a retried piece is accepted again");
   m.advance(3001);
   ok(!(m.state().flags & P.SF.RESTORING) && m.request(CMD.RESTORE, { op: RS.COMMIT }).detail === DETAIL.NOT_RESTORING, "RESTORE: 3 s idle -> dropped");
-  /* an older record (FDRE) restores as part 0 alone */
-  const fdre = objs[1].slice(), dvw = new DataView(fdre.buffer);
-  dvw.setUint32(0, 0x45524446, true);
-  dvw.setUint32(3836, P.fnv1a(fdre, 3836), true);
-  const ol = restore(m, RK.PROJECT, 3, [fdre]);
-  ok(ol.rc === 0 && m.request(CMD.BACKUP_LIST).objects[4].flags & P.BF.OLD && !m.request(CMD.BACKUP_LIST).objects[8].present,
-    "RESTORE: an older record (FDRE) accepted alone, listed OLD");
 }
 
 /* the update path: silence, faults ----------------------------------------------------- */
 {
   const d = fresh();
-  d.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PRESETS, slot: 0, magic: P.MAGIC.UPR, parts: [{ size: P.SZ.PRESETS, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
+  d.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PROJECT, slot: 3, magic: P.MAGIC.PROJ, parts: [{ size: P.SZ.PROJECT, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
+  const began = !!d.restore;
   d.updateFrame();
-  ok(d.request(CMD.INFO) === undefined && !d.restore, "silence: an update frame -> no reply, the restore dropped");
+  ok(began && d.request(CMD.INFO) === undefined && !d.restore, "silence: an update frame -> no reply, the restore dropped");
   d.advance(9000);
   ok(d.request(CMD.INFO) === undefined, "silence: still silent at 9 s");
   d.advance(1001);
@@ -629,7 +539,7 @@ function restore(dev, kind, slot, parts) {
     "unknown command -> rc 1 (43); a missing capability -> rc 1 (46)");
   ok(d.feed(Uint8Array.from([0xf0, 0x7d, 0x46, 0x4c, 1, 0xf7])).length === 0 && !d.silent, "another 7D frame (upstream Felucca's) is ignored, no silence");
   const r = fresh();
-  r.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PRESETS, slot: 0, magic: P.MAGIC.UPR, parts: [{ size: P.SZ.PRESETS, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
+  r.request(CMD.RESTORE, { op: RS.BEGIN, kind: RK.PROJECT, slot: 3, magic: P.MAGIC.PROJ, parts: [{ size: P.SZ.PROJECT, crc: 0 }, { size: 0, crc: 0 }, { size: 0, crc: 0 }] });
   const others = [[0xf0, 0x7e, 0x7f, 0x06, 0x01, 0xf7], [0xf0, 0x7f, 0x7f, 0x04, 0x01, 0x00, 0x40, 0xf7], [0xf0, 0x00, 0x20, 0x29, 0x02, 0xf7],
     [0xf0, 0x00, 0x32, 0x44, 0, 0, 0, 0x40, 0x7f, 0xf7], [0xf0, 0x22, 0x24, 0x35, 0x7d, 0x00, 0xf7]];
   ok(others.every((f) => r.feed(Uint8Array.from(f)).length === 0) && !r.silent && r.restore && r.request(CMD.INFO).rc === 0,
@@ -646,6 +556,52 @@ function restore(dev, kind, slot, parts) {
   const got = await new Promise((res) => { inp.onmidimessage = (e) => res(P.decodeFrame(e.data)); out.send(P.encodeRequest(CMD.INFO, 9)); });
   ok(inp.name === "Hortator" && got.seq === 9 && got.magic === "HORTATOR", "access: a Web MIDI port pair answering asynchronously");
   ok(d.received.every((f) => f[1] === 0x7d && f[2] === 0x48 && f[3] === 0x54), "whitelist: every frame the tests sent through the access is an editor frame");
+}
+
+/* FMPC-1, sample-only: the editor has no Presets tab and no model (engine) picker, and its tabs never send a preset
+ * command. `document`: the page as app.mjs builds it (a tab button per TABS entry, data-tab = its id) plus every
+ * element id editor.html and the tab modules' views write */
+{
+  const app = readFileSync(join(HERE, "app.mjs"), "utf8"), html = readFileSync(join(ROOT, "web/editor.html"), "utf8");
+  const files = [...app.matchAll(/import \{ tab as (\w+) \} from "\.\/(tab_\w+\.mjs)"/g)].map((x) => x[2]);
+  const tabs = (await Promise.all(files.map((f) => import(`./${f}`)))).map((x) => x.tab);
+  const texts = [html, app, ...files.map((f) => readFileSync(join(HERE, f), "utf8"))];
+  const ids = new Set(texts.flatMap((t) => [...t.matchAll(/\bid="([\w-]+)"/g)].map((x) => x[1])));
+  const els = [...tabs.map((t) => ({ dataset: { tab: t.id }, id: "" })), ...[...ids].map((id) => ({ dataset: {}, id }))];
+  const document = { querySelector(sel) {
+    const t = sel.match(/^\[data-tab="([^"]+)"\]$/), i = sel.match(/^#([\w-]+)$/);
+    return els.find((e) => (t && e.dataset.tab === t[1]) || (i && e.id === i[1])) || null;
+  } };
+  ok(tabs.map((t) => t.id).join() === "sound,patterns,projects,samples" && document.querySelector('[data-tab="sound"]') && document.querySelector("#connect"),
+    "page: the tabs Sound / Patterns / Projects / Samples (the document stand-in finds them, and the page's own ids)");
+  const assert = { ok: (c, what) => ok(!!c, what), equal: (a, b, what) => ok(a === b, `${what} (${a}, ${b} expected)`) }; // (counted, as ok)
+  assert.ok(!document.querySelector('[data-tab="presets"]'), 'no Presets tab');
+  assert.ok(!document.querySelector('#engine'), 'no engine picker');
+  ok(!texts.some((t) => /\bid="(engine|model)"|data-tab="presets"|tab_presets/.test(t)), "page: no engine / model picker, no presets tab in any source");
+
+  /* every tab's model loaded and used against a mock, as the page would: the frames it sent */
+  const dev = fresh();
+  const FAST = { timeout: 25, longTimeout: 60, tries: 3, silence: 60, backoff: 25, backoffMax: 100, giveUp: 100000, keepAlive: 100000 };
+  const s = (await connect(dev.access, { timing: FAST })).session;
+  const snd = new SoundModel(s), pat = new PatternsModel(s), prj = new ProjectsModel(s), smp = new SamplesModel(s);
+  await snd.load();
+  await pat.load();
+  await prj.refresh();
+  await prj.backupAll();
+  await prj.copySlot(0, 3);
+  await smp.refresh();
+  const sentCommands = dev.received.map((f) => { try { return P.decodeRequest(f); } catch { return null; } }).filter((x) => x && !x.unknown);
+  ok(sentCommands.length > 50 && [CMD.INFO, CMD.PAGES, CMD.DUMP, CMD.STEPS_GET, CMD.BACKUP_LIST, CMD.BACKUP_GET, CMD.RESTORE, CMD.SMP_INFO].every((c) => sentCommands.some((x) => x.cmd === c)),
+    "tabs: Sound, Patterns, Projects (back up all, copy), Samples talked to the device");
+  const presetCmd = (c) => c.cmd === CMD.PRESET_LOAD || c.cmd === CMD.NAMES || (c.cmd === CMD.BACKUP_GET && c.args.obj === P.OBJ.PRESETS)
+    || (c.cmd === CMD.RESTORE && c.args.op === RS.BEGIN && c.args.kind === RK.PRESETS);
+  // (CMD.UP_LIST .. CMD.UP_ERASE: the brief's names for Hortator's preset commands; the protocol's are NAMES, PRESET_LOAD,
+  // object 0 and restore kind 0, matched by presetCmd)
+  ok(CMD.UP_LIST === undefined && CMD.UP_ERASE === undefined, "protocol: no UP_* command ids (Hortator's presets: NAMES, PRESET_LOAD, object 0, kind 0)");
+  assert.equal(sentCommands.filter(c => c.cmd === CMD.PRESET_LOAD || c.cmd >= CMD.UP_LIST && c.cmd <= CMD.UP_ERASE).length, 0, 'never sends preset commands');
+  assert.equal(sentCommands.filter(presetCmd).length, 0, 'never sends preset commands (NAMES, PRESET_LOAD, BACKUP_GET object 0, RESTORE kind 0)');
+  [snd, pat, prj, smp].forEach((x) => x.destroy && x.destroy());
+  s.close();
 }
 
 /* the user sample slots: sample.mjs and the mock's SMP_* (test_sample.mjs) */

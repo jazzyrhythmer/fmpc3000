@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
-// Piece 3, the pump compressor: a bar of an MD kick (BDTRX), offbeat open hats (OHTRX) and ACID's 303-style line on
-// the 16ths, the hats and the line ducked under the kick (Streams' compressor keyed by track 1). The firmware renders
-// the bar twice, bypassed and compressed, after a bar of warm-up; the compressor's gain reduction per audio half (the
+// FMPC-1: 2026 FMPC-1 contributors
+// Piece 3, the pump compressor: a bar of a kick (DRUMS chop 1), offbeat hats (DRUMS chop 5) and a bass line (BASS
+// chop 1, its NOTE per step) on the 16ths, the hats and the line ducked under the kick (Streams' compressor keyed by
+// track 1). The firmware renders the bar twice, bypassed and compressed, after a bar of warm-up; the compressor's gain reduction per audio half (the
 // lab's probes) is drawn under it. Playing, a playhead follows the sequencer's step and a meter shows the reduction now.
 import { el, knob, chips, scope, INK } from './lab_ui.js';
 import * as draw from './lab_draw.js';
@@ -10,27 +11,28 @@ import { ditherPattern } from './dither.js';
 
 const DB = gr => gr * 241 / 327680;                  // comp.gr -> dB, as the FM-1's COMP page (ui_draw.c)
 const FLOOR = -24;                                   // the trace's bottom, dB
-const LINE = [                                       // ACID's line: [NOTE from C4, accent, slide into the next]
-  [-24, 1], [-24, 0], [-12, 0], [-24, 0], [-21, 0], [-24, 1], [-17, 0, 1], [-12, 0],
-  [-24, 1], [-24, 0], [-14, 0], [-24, 0], [-19, 0], [-24, 1, 1], [-17, 0], [-12, 0],
+const LINE = [                                       // the bass line: [NOTE from the chop's root, accent]
+  [0, 1], [0, 0], [12, 0], [0, 0], [3, 0], [0, 1], [7, 0], [12, 0],
+  [0, 1], [0, 0], [10, 0], [0, 0], [5, 0], [0, 1], [7, 0], [12, 0],
 ];
+const DRUMS = 2, BASS = 1;                           // the demo's slots (ids.slots): USR3, USR2
 
 export default function comp(plate, { lab, ids, screen }) {
-  const { fs, P, G, DM, gp, names } = ids;
+  const { fs, P, G, gp, names } = ids;
   const state = { on: true, kickMuted: false, ghost: gp.CGHOST.def, thr: 20, rat: 90, rel: 20 };
   const bar = Math.round(fs * 60 / 120 * 4);         // 120 BPM (lab_reset)
   let player = null, comp = new Float32Array(0), dry = comp, gr = [], bypassKey = '', queued = false;
   let now = null;                                    // playing: { pos (steps), db }
 
   const kit = t => {                                 // the loop, on an instance (both calls go through t.call)
-    t.call('model', 0, DM.BDTRX);
-    t.call('model', 1, DM.OHTRX);
-    t.call('model', 2, DM.ACID);
-    LINE.forEach(([nt, acc, slide], s) => {
+    t.call('sound', 0, DRUMS, 0);
+    t.call('sound', 1, DRUMS, 4);
+    t.call('sound', 2, BASS, 0);
+    LINE.forEach(([nt, acc], s) => {
       t.call('step', 0, s, s % 4 === 0, false);
       t.call('step', 1, s, s % 4 === 2, false);
       t.call('step', 2, s, true, acc);
-      t.call('note', 2, s, nt, slide, false);
+      t.call('note', 2, s, nt, false);
     });
     t.call('param', 1, P.LEVEL, 80);
     t.call('param', 1, P.DUCK, 1);
@@ -180,7 +182,7 @@ export default function comp(plate, { lab, ids, screen }) {
 
   const legend = el('p', 'legend');
   const grKey = el('span', 'key-warm', 'Gain reduction');
-  legend.append(el('span', 'key-dim', 'Hats and ACID, bypassed'), el('span', 'key-led', 'Compressed'), grKey);
+  legend.append(el('span', 'key-dim', 'Hats and bass, bypassed'), el('span', 'key-led', 'Compressed'), grKey);
   const readout = () => {                            // playing: the reduction now, in the legend
     grKey.textContent = now ? `Gain reduction, now ${now.db < -0.05 ? '\u2212' : ''}${Math.abs(now.db).toFixed(1)} dB`
       : 'Gain reduction';

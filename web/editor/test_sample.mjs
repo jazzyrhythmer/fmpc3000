@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 //
 // The user sample slots (web/EDITOR_PROTOCOL.md §2.7, §5, Appendix), node, no browser, no hardware; run by
 // web/editor/test_editor.mjs:
@@ -234,7 +235,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
   };
   {
     const i = q(CMD.INFO);
-    ok(i.minor === 3 && i.caps === 0xff && P.has(i, CMD.SMP_BEGIN), "mock INFO: minor 3, caps 0xFF (SAMPLES)");
+    ok(i.minor === 3 && i.caps === 0xbd && P.has(i, CMD.SMP_BEGIN), "mock INFO: minor 3, caps 0xBD (SAMPLES, no PRESETS / UPR2)");
     const e = [0, 1, 2].map(info);
     ok(e.every((x, k) => x.rc === 0 && x.slot === k && x.valid === 0 && x.name === "" && x.len === 0 && x.crc === 0 && x.max === S.SLOT_MAX[k]
       && x.nz === 0 && x.n === 0 && x.rate === 0), "SMP_INFO: three empty slots, each with its room");
@@ -373,7 +374,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     ok(q(CMD.SMP_CLEAR, { slot: 1 }).rc === 0 && info(1).valid === 0 && m.smp.up && m.smp.up.slot === 0, "CLEAR: the slot empty (another slot's upload goes on)");
     ok(q(CMD.SMP_CLEAR, { slot: 0 }).rc === 0 && !m.smp.up, "CLEAR drops an upload running into that slot");
     ok(refusal(q(CMD.SMP_CLEAR, { slot: 3 }), RC.BAD, DETAIL.RANGE), "CLEAR: slot 3 refused");
-    const o = createMockDevice(data, { caps: 0x7f, minor: 2 });
+    const o = createMockDevice(data, { caps: 0x3d, minor: 2 });
     ok(refusal(o.request(CMD.SMP_INFO, { slot: 0 }), RC.BAD, DETAIL.NO_CAP), "a firmware without SAMPLES: rc 1 detail 46");
     const seeded = createMockDevice(data);
     seeded.seedSample(0, enc.header, enc.data);

@@ -1,33 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
-// Piece 1, the drum voices: a model, its four HOME knobs; one hit rendered by the firmware (lab_voice) drawn as its
-// waveform (the window fits the hit's length) and its spectrum. Play loops the hit on the quarters; the pad hits it.
-// The chips are the MODEL knob's list (ids.list, ui.c MODEL_LIST) in its banks: MD (TRX, EFM), MODERN, CLASSIC.
+// FMPC-1: 2026 FMPC-1 contributors
+// Piece 1, the voices: SAMPL on a chop of one of the demo's three sample slots (ids.slots: USR1 CHORDS, USR2 BASS,
+// USR3 DRUMS, sim_demo.c), its four SOUND knobs (TUNE DECAY TONE DRIVE); one hit rendered by the firmware (lab_voice)
+// drawn as its waveform (the window fits the hit's length) and its spectrum. Play loops the hit on the quarters; the
+// pad hits it. The chips: each slot's chops, 1 .. n.
 import { el, knob, chips, scope, hitPad } from './lab_ui.js';
 import { tailLength, spectrum } from './lab_dsp.js';
 import * as draw from './lab_draw.js';
 
-const GROUP = { MACHINEDRUM: 'MD' };                 // a bank's short name, as the voices chapter tells it
+const SETS = ['USR1', 'USR2', 'USR3'];
 
-function groups(ids) {                               // [[title, [model, ...]], ...] in the list's order
-  const out = [];
-  for (const id of ids.list) {
-    const m = ids.models[id], bank = ids.banks[m.bank];
-    const fam = bank === 'MACHINEDRUM' ? m.name.slice(-3) : '';   // MD: TRX, then EFM
-    const title = [GROUP[bank] ?? bank, fam].filter(Boolean).join(' ');
-    if (out.at(-1)?.[0] !== title) out.push([title, []]);
-    out.at(-1)[1].push(m);
-  }
-  return out.map(([t, list]) => [`${t} (${list.length})`, list]);
+function groups(ids) {                               // [[title, [{ label, value }, ...]], ...]: a slot's chops
+  return ids.slots.map((s, set) => [`${SETS[set]} ${s.name} (${s.chops})`,
+    Array.from({ length: s.chops }, (_, c) => ({ label: String(c + 1), value: set * 16 + c }))]);
 }
 
 export default function voices(plate, { lab, ids, audition, screen }) {
-  const { fs, models, P, DM } = ids;
-  const state = { model: DM.BDTRX, e: models[DM.BDTRX].edit.slice(0, 4).map(d => d.def) };
+  const { fs, models, P, DM } = ids, edit = models[DM.SAMPL].edit;
+  const state = { sound: 2 * 16, e: edit.slice(0, 4).map(d => d.def) };   // USR3 (DRUMS), chop 1
   let player = null, buf = new Float32Array(0), view = 0, db = new Float32Array(1), queued = false;
 
   const apply = t => {                                // the state onto an instance: the analyser or the player
-    t.call('model', 0, state.model);
+    t.call('sound', 0, state.sound >> 4, state.sound & 15);
     state.e.forEach((v, k) => t.call('param', 0, P.E0 + k, v));
   };
   const local = { call: (fn, ...a) => lab[fn](...a) };
@@ -55,7 +50,7 @@ export default function voices(plate, { lab, ids, audition, screen }) {
   const families = el('div', 'families');
   const pickers = groups(ids).map(([name, list]) => {
     const fam = el('div', 'family');
-    const c = chips(list.map(m => ({ label: m.name, value: m.id })), state.model, setModel, name);
+    const c = chips(list, state.sound, setSound, name);
     fam.append(el('span', 'family-name', name), c.root);
     families.append(fam);
     return c;
@@ -64,7 +59,7 @@ export default function voices(plate, { lab, ids, audition, screen }) {
   let knobs = [];
   function buildKnobs() {
     knobsRow.replaceChildren();
-    knobs = models[state.model].edit.slice(0, 4).map((d, k) => {
+    knobs = edit.slice(0, 4).map((d, k) => {
       const kn = knob(d, v => {
         state.e[k] = v;
         player?.call('param', 0, P.E0 + k, v);
@@ -74,10 +69,9 @@ export default function voices(plate, { lab, ids, audition, screen }) {
       return kn;
     });
   }
-  function setModel(m) {
-    state.model = m;
-    state.e = models[m].edit.slice(0, 4).map(d => d.def);
-    for (const c of pickers) c.pick(m);
+  function setSound(v) {
+    state.sound = v;
+    for (const c of pickers) c.pick(v);
     buildKnobs();
     if (player) apply(player);
     queue();

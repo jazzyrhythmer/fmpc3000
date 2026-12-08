@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // Piece 6, Grids: the X / Y pad over Mutable Instruments' map and the three densities; the firmware's lanes (Kick,
 // Snare, Hats: one bar of 32nds, grids_preview) redraw as the point moves. Playing, three tracks follow the channels;
 // the cells light as they fire, amber where CHAOS added a hit the map did not have.
@@ -9,7 +10,7 @@ import { ditherPattern } from './dither.js';
 const LANES = ['Kick', 'Snare', 'Hats'];
 
 export default function grids(plate, { lab, ids, screen }) {
-  const { fs, G, P, DM, gp } = ids;
+  const { fs, G, P, gp } = ids;
   const state = { x: 40, y: 90, chaos: 0, fill: [90, 90, 90] };
   let player = null, lanes = new Uint8Array(96), queued = false, now = -1, played = [[], [], []];
 
@@ -20,8 +21,8 @@ export default function grids(plate, { lab, ids, screen }) {
     t.call('global', G.GCHAOS, state.chaos);
     state.fill.forEach((f, ch) => t.call('global', G.GFILL1 + ch, f));
   };
-  const kit = t => [DM.BDTRX, DM.SDTRX, DM.CHTRX].forEach((m, k) => {
-    t.call('model', k, m);
+  const kit = t => [0, 1, 3].forEach((c, k) => {     // DRUMS chops 1, 2, 4 (the demo's USR3, ids.slots)
+    t.call('sound', k, 2, c);
     t.call('param', k, P.SRC, k + 1);                // the track follows Grids' channel k + 1 (SEQ > PATTERN SRC)
   });
   const local = { call: (fn, ...a) => lab[fn](...a) };

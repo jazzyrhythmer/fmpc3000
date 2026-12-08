@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // The Patterns tab (web/EDITOR_PROTOCOL.md §2.4): the cue keys (slots A-D, variations 1-8: CUE, exactly the FM-1's
 // keys; playing lit, queued blinking, from STATE), an 8 x 64 step grid of a slot's variation (STEPS_GET; edits with
-// STEPS_SET; live from STEPS_CHANGED), a step's NOTE / PROB / RATCH / ACC / SLIDE / TIE / NUDGE, the slot's locks (LOCKS_GET,
+// STEPS_SET; live from STEPS_CHANGED), a step's NOTE / PROB / RATCH / ACC / TIE / NUDGE, the slot's locks (LOCKS_GET,
 // LOCK_EDIT; live from LOCKS_CHANGED), "Copy variation" (from a slot on the FM-1, or from a hortator-project /
 // hortator-backup file) and the device's SAVE.
 // Owner decision 3: editing a variation that is not playing makes the FM-1 switch to it. STEPS_SET itself presses the
@@ -49,7 +50,7 @@ export const nudgeText = (m) => (m > 0 ? `+${m}` : String(m | 0));
 export function stepTitle(s, step, nlocks = 0) {
   const on = s.flags & STEP.ON;
   return `Step ${step + 1}: ${on ? "on" : "off"}${on ? `, ${noteName(s.note)}, PROB ${condName(s.cond)}, RATCH ${ratchOf(s)}`
-    + `${s.flags & STEP.ACC ? ", ACC" : ""}${s.flags & STEP.SLIDE ? ", SLIDE" : ""}${s.flags & STEP.TIE ? ", TIE" : ""}`
+    + `${s.flags & STEP.ACC ? ", ACC" : ""}${s.flags & STEP.TIE ? ", TIE" : ""}`
     + `${s.micro ? `, NUDGE ${nudgeText(s.micro)}` : ""}` : ""}`
     + (nlocks ? `, ${nlocks} lock${nlocks > 1 ? "s" : ""}` : "");
 }
@@ -88,8 +89,7 @@ export function plain(e) {
  * [{ label, objs: { record, locks, vars }, vars: [variation indexes used] }]; FileError if it is neither */
 export function fileProjects(f) {
   const one = (label, p) => {
-    const d = decodeProject(p.record);
-    if (!d.full) return { label, objs: p, vars: [], old: d.format }; // (FDRG, and FDRF: NUDGE 0, as the FM-1 loads it)
+    const d = decodeProject(p.record); // (an FMP1 record: readProjectFile / readBackupFile refuse anything else)
     const used = [0];
     if (p.vars) decodeVars(p.vars).entries.forEach((e, i) => e && used.push(i + 1));
     return { label: label + (d.name ? ` (${d.name})` : ""), objs: p, vars: used };
@@ -105,7 +105,7 @@ export function fileProjects(f) {
  * not copied: LOCK_EDIT writes LOCKs only) } */
 export function fileVariation(objs, v) {
   const p = decodeProject(objs.record);
-  if (!p.full) throw new Error(`The file's project is in an older format (${p.format}): restore it into a slot on the FM-1, then copy from that slot.`);
+  if (!p.full) throw new Error(`The file's project is not an FMPC-1 project (${p.format}).`);
   let rows;
   if (!v) rows = p.tracks.map((t) => ({ steps: t.steps, timing: LAYOUT.timing.map((id) => t.p[id]), used: 1 }));
   else {
@@ -592,7 +592,7 @@ export function mountPatterns(el, ctx) {
     const chk = (f, bit, label, title = "") => `<label${title ? ` title="${title}"` : ""}><input type="checkbox" data-f="${f}"${x.flags & bit ? " checked" : ""}${dis}> ${label}</label>`;
     box.classList.toggle("pt-ro", ro);
     box.innerHTML = `<h4><span>TRACK ${t + 1} · STEP ${i + 1}</span><span>${esc(vName(m.view))}</span></h4><div class="in">
-      <div class="pt-chk">${chk("on", STEP.ON, "ON")}${chk("acc", STEP.ACC, "ACC")}${chk("slide", STEP.SLIDE, "SLIDE", "ACID")}${chk("tie", STEP.TIE, "TIE", "ACID")}</div>
+      <div class="pt-chk">${chk("on", STEP.ON, "ON")}${chk("acc", STEP.ACC, "ACC")}${chk("tie", STEP.TIE, "TIE")}</div>
       <div class="pt-f"><span>NOTE</span><input type="range" min="0" max="127" value="${x.note}" data-f="note" aria-label="NOTE"${dis}><b>${esc(noteName(x.note))}</b></div>
       <div class="pt-f"><span>PROB</span><select data-f="cond" aria-label="PROB"${dis}>${CONDS.map((c) =>
         `<option value="${c.code}"${c.code === x.cond ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select><span></span></div>
@@ -672,7 +672,7 @@ export function mountPatterns(el, ctx) {
     const p = srcFile?.projects[Number(cg("fp").value)], sel = cg("ffv");
     sel.innerHTML = (p?.vars || []).map((v) => `<option value="${v}">${v + 1}</option>`).join("");
     sel.parentElement.hidden = !p?.vars.length;
-    copyEl.querySelector(".pt-cfn").textContent = srcFile ? `${srcFile.name}${p && p.old ? `: ${p.label} is in an older format (${p.old}): restore it into a slot, then copy from there` : ""}` : "";
+    copyEl.querySelector(".pt-cfn").textContent = srcFile ? srcFile.name : "";
   };
   const showFile = () => {
     cg("src").value = "file";
@@ -753,7 +753,7 @@ export function mountPatterns(el, ctx) {
     const f = e.target.dataset.f, { track: t, step: i } = m.sel;
     if (f) {
       const x = m.tracks[t].steps[i], v = e.target.type === "checkbox" ? e.target.checked : Number(e.target.value);
-      const bit = { on: STEP.ON, acc: STEP.ACC, slide: STEP.SLIDE, tie: STEP.TIE }[f];
+      const bit = { on: STEP.ON, acc: STEP.ACC, tie: STEP.TIE }[f];
       const patch = bit ? { flags: v ? x.flags | bit : x.flags & ~bit } : f === "ratch" ? { flags: withRatch(x, v).flags } : { [f]: v };
       await m.setStep(t, i, patch);
       drawCell({ track: t, step: i });

@@ -86,7 +86,7 @@ The page is drawn as the FM-1's screen draws its pages:
 |---|---|---|
 | Host harness | `tests/sim_host.h` | `#include`s the firmware sources in `felucca.c`'s order, with the HAL replaced: the audio sample count as the clock, input levels with latched edges, the LCD as a framebuffer, the audio ISR (`audio.c`) run on demand, the flash in RAM with dirty sectors |
 | Sim core | `tests/sim_core.c` | the exported C API: `sim_init`, `sim_render`, `sim_frame`, `sim_btn`, `sim_key`, `sim_enc`, `sim_master`, `sim_leds`, `sim_key_leds`, `sim_fb`, `sim_audio`, `sim_flash*`, `sim_playing` |
-| Demos | `tests/sim_demo.c` | the first visit's four projects (the drumsim kits 808 / 909 / Plaits / mixed), saved to slots 1–4 with `project_save`, slot 1 loaded and remembered as the last project |
+| Demos | `tests/sim_demo.c` | the first visit's three generated sample slots (`tests/fixture_slots.h`: USR1 CHORDS, USR2 BASS, USR3 DRUMS), then four projects of the power-on kit (SAMPL, PLAY CHOP) with their own steps, saved to slots 1–4 with `project_save`, slot 1 loaded and remembered as the last project |
 | Engine | `web/sim/engine.js` | loads the wasm (no emscripten JS glue), wraps the API; used by the worklet and by node |
 | Worklet | `web/sim/worklet.js` | the firmware runs here, in the audio thread: 128 frames per quantum. The audio ISR runs once per 256-frame half and the UI frame every 15 ms of audio, as on the device. It posts the screen, the LEDs and written flash sectors to the page |
 | Storage, audio | `web/sim/store.js`, `web/sim/audio.js` | the flash in IndexedDB (written sectors wait until a write completes; a lost connection is reopened once; a failure shows a note and is retried with the next save); resuming the AudioContext (the clock) after a phone stops it, and the iOS playback session (sound with the silent switch on) |
@@ -110,7 +110,7 @@ draws what the firmware computes.
 
 | Unit | File | Job |
 |---|---|---|
-| Lab C | `tests/sim_lab.c` (in `sim_core.c`'s translation unit) | a blank project at 120 BPM; models, parameters, steps (PROB, RATCH), globals, the transport, a hit, a PERFORM key held; one track's hit rendered alone (`lab_voice`, with or without its RESON and FILTER); the mix; the Grids lanes; TRACKS' mute (now or on the bar); MOTION (armed, a knob turned through `motion_capture`); per audio half a probe: the compressor's gain reduction, both LFOs of every track, the tracks that fired, each track's step, the waiting and applied mutes, a watched knob |
+| Lab C | `tests/sim_lab.c` (in `sim_core.c`'s translation unit) | a blank project at 120 BPM over the demo's three sample slots; a track's sound (`lab_sound`: SAMPL on a slot's chop), parameters, steps (PROB, RATCH), globals, the transport, a hit, a PERFORM key held; one track's hit rendered alone (`lab_voice`, with or without its RESON and FILTER); the mix; the Grids lanes; TRACKS' mute (now or on the bar); MOTION (armed, a knob turned through `motion_capture`); per audio half a probe: the compressor's gain reduction, both LFOs of every track, the tracks that fired, each track's step, the waiting and applied mutes, a watched knob |
 | Ids | `tests/sim_ids.c` → `lab_ids.json` | the parameter, global, model, PERFORM and RESON ids with their labels, ranges, defaults and name tables, the PROB list (`cond_store` / `cond_format`) and the LFO SYNC names, printed from the firmware at build time: the page never copies a number |
 | Analyser | `web/sim/lab.js` `Lab` | a second wasm instance in the page, silent; started when the section nears the screen; `voice`, `renderMono`, `grids`, `probes`, `dice` |
 | Player | `web/sim/lab.js` `LabPlayer`, `worklet.js` `fm1lab` | a third instance in an AudioWorklet, started by the first Play (one AudioContext): the same calls as messages (a whitelist), probes posted back about 60 times a second, an AnalyserNode on its output |
@@ -161,7 +161,7 @@ Autorepeat and shortcuts with Cmd / Ctrl / Alt are ignored. Leaving the tab rele
   - a button, an encoder and a note key change it;
   - PLAY gives audio within 1 s, MASTER at 0 is much quieter, and a stopped machine is silent;
   - PLAY's LED blinks, and key LEDs follow held keys (F5 included);
-  - the demos fill four slots;
+  - the demos fill four slots and the three sample slots;
   - flash survives a power cycle, and hostile flash boots;
   - the drift guard: `felucca.c` gaining a source the simulator lacks fails, by name;
   - the menu's HARDWARE CALIBRATION comes back (a hang fails within 10 s), and `fm1_ms` follows the audio clock.

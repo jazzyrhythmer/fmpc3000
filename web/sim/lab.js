@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // The landing page's lab (docs/superpowers/specs/2026-10-09-websim-features-lab-design.md): the firmware's own DSP
 // (tests/sim_lab.c in fm1sim.wasm) driven directly for the feature pieces. One class, two uses: the analyser in the
 // page (silent: a voice's waveform, the Grids lanes, the sequencer's dice) and the player in an AudioWorklet
@@ -18,11 +19,11 @@ export class Lab {
   }
 
   reset() { this.x.lab_reset(); }
-  model(t, m) { this.x.lab_model(t, m); }
+  sound(t, set, chop) { this.x.lab_sound(t, set, chop); }   // SAMPL on a demo slot's chop (0-based; ids.slots)
   param(t, p, v) { this.x.lab_param(t, p, Math.round(v)); }
   global(g, v) { this.x.lab_global(g, Math.round(v)); }
   step(t, s, on, acc = false, cond = 0, rat = 0) { this.x.lab_step(t, s, on ? 1 : 0, acc ? 1 : 0, cond, rat); }
-  note(t, s, nt, slide = false, tie = false) { this.x.lab_note(t, s, nt, slide ? 1 : 0, tie ? 1 : 0); }   // 0 = C4
+  note(t, s, nt, tie = false) { this.x.lab_note(t, s, nt, tie ? 1 : 0); }   // the chop's transpose, 0 = C4
   play(on) { this.x.lab_play(on ? 1 : 0); }
   hit(t, vel = 127) { this.x.lab_hit(t, vel); }
   perf(e, down) { this.x.lab_perf(e, down ? 1 : 0); }

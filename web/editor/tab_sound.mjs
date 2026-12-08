@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // The Sound tab: the selected track's pages and the globals pages as the FM-1 has them, built from PAGES and DESC
 // (new pages and knobs in the firmware appear here by themselves), each value with the device's own text, edited
 // live both ways: SET from the page, CHANGED / STATE pushes from the device (web/EDITOR_PROTOCOL.md §2.2, §4 rule 5).
@@ -22,15 +23,13 @@ export class SoundModel {
     this.val = [new Map(), new Map()]; // [scope] id -> { value, text, unit }
     this.track = null; // the track shown (the selection when read)
     this.model = null;
-    this.preset = U14_NONE;
-    this.edited = 0;
     this.pending = 0;
     this.loading = null;
     this.offs = [
       session.on("changed", (p) => this.changed(p)),
       session.on("state", ({ state, prev }) => this.stateChanged(state, prev)),
       session.on("resync", () => this.reload(ALL)),
-      // another tab loaded a preset onto a track, or restored the loaded slot: the device pushes only some of it
+      // another tab changed a track's sound, or restored the loaded slot: the device pushes only some of it
       session.on("reload", (w) => { if (w.slot !== undefined || (w.track !== undefined && (this.track === null || w.track === this.track))) this.reload(TRACK); }),
     ];
   }
@@ -114,8 +113,6 @@ export class SoundModel {
     const d = await this.s.request(CMD.DUMP, { track: NONE });
     this.track = d.track;
     this.model = d.model;
-    this.preset = d.preset;
-    this.edited = d.edited;
     for (const [scope, n] of [[SCOPE.TRACK, d.p.length], [SCOPE.GLOBAL, d.g.length]]) {
       const vals = scope === SCOPE.TRACK ? d.p : d.g;
       for (let id = 0; id < n;) { // the texts: GET as many as fit, ask on from there
@@ -193,7 +190,7 @@ export function mountSound(el, ctx) {
   const head = () => {
     const md = m.descOf(SCOPE.TRACK, ID.MODEL), mv = m.value(SCOPE.TRACK, ID.MODEL);
     el.querySelector(".snd-title").textContent = m.track === null ? "Sound" : `Track ${m.track + 1}`;
-    sub.textContent = (mv ? mv.text : md?.names?.[m.model] || "") + (m.preset !== U14_NONE && m.edited ? " (edited)" : "");
+    sub.textContent = mv ? mv.text : md?.names?.[m.model] || "";
   };
   const render = () => {
     const sec = (scope, title) => {

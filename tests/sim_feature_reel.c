@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Drum machine fork: 2026 DEADACTIVE */
+ * Drum machine fork: 2026 DEADACTIVE
+ * FMPC-1: 2026 FMPC-1 contributors */
 /* The features' reel: for each chapter of the landing page (web/sim/features.js), its page on the FM-1's screen while
- * a scripted hand turns the knobs to their ends: models and waves stepped through, ranges swept up and down, the
+ * a scripted hand turns the knobs to their ends: slots and waves stepped through, ranges swept up and down, the
  * PERFORM keys held. Each clip starts from a fresh demo 1, playing. FM1R (sim_reel.h) at 15 fps, and the clips as JSON.
  *   sim_feature_reel OUT.bin OUT.json */
 #include "sim_core.c"
@@ -22,16 +23,16 @@ typedef struct { const char *name; float seconds; const act_t *acts; uint32_t n;
 #define W5 7u
 #define W6 9u
 
-static const act_t VOICES[] = {                           /* SOUND: the MODEL list's three banks from demo 1's BDTRX
-                                                           * (#01): through MD to MODERN, then to CLASSIC; DECAY and
-                                                           * TUNE to their ends */
+static const act_t VOICES[] = {                           /* SOUND: demo 1's track 1 (SAMPL on USR1's chops): TUNE,
+                                                           * DECAY, TONE to their ends; then SOUND 2/5: SET through
+                                                           * the three slots and back, START swept */
     {0.3f, 'b', B_EDIT, 0, 0},
-    {1.2f, 's', EN_K1, 1, 21},                            /* the 21 MD engines in turn, to BOOM (#22) */
-    {3.0f, 'e', EN_K1, 1, 0}, {3.45f, 'e', EN_K1, 1, 0}, {3.9f, 'e', EN_K1, 1, 0},   /* PUNCH SNAP CRACK */
-    {4.5f, 's', EN_K1, 1, 7},                             /* to K808 (#32), the CLASSIC bank */
-    {5.4f, 'e', EN_K1, 1, 0}, {5.85f, 'e', EN_K1, 1, 0},
-    {6.4f, 's', EN_K3, 5, 14}, {7.4f, 's', EN_K3, -5, 14},
-    {8.4f, 's', EN_K2, 3, 12}, {9.2f, 's', EN_K2, -3, 12},
+    {1.0f, 's', EN_K1, 2, 12}, {2.0f, 's', EN_K1, -2, 12},
+    {3.0f, 's', EN_K2, -5, 14}, {4.0f, 's', EN_K2, 5, 14},
+    {5.0f, 's', EN_K3, -5, 14}, {6.0f, 's', EN_K3, 5, 14},
+    {7.0f, 'b', B_EDIT, 0, 0},
+    {7.5f, 'e', EN_K1, 1, 0}, {8.0f, 'e', EN_K1, 1, 0}, {8.5f, 'e', EN_K1, -2, 0},
+    {9.0f, 's', EN_K3, 6, 10},
 };
 static const act_t RESON[] = {                            /* FX to RESON; the four models, TUNE, DECAY, MIX swept */
     {0.3f, 'b', B_FX, 0, 0}, {0.5f, 'b', B_FX, 0, 0}, {0.7f, 'b', B_FX, 0, 0}, {0.9f, 'b', B_FX, 0, 0},

@@ -1,29 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
-// Piece 4, two LFOs on a track: MD closed hats (CHTRX) on the 16ths, LFO 1 on their MTAL (noise to metal), LFO 2 on
-// their DECAY. The firmware
-// renders two bars; the lab's probes give both LFOs' outputs per audio half, drawn over the hats' waveform (whose
+// FMPC-1: 2026 FMPC-1 contributors
+// Piece 4, two LFOs on a track: hats (SAMPL on DRUMS chop 4) on the 16ths, LFO 1 on their TONE, LFO 2 on their
+// DECAY. The firmware renders two bars; the lab's probes give both LFOs' outputs per audio half, drawn over the hats' waveform (whose
 // tails stretch and shrink with the DECAY), and the knob each hit gets, as lfo.c computes it, per step below.
 import { el, knob, scope, INK } from './lab_ui.js';
 import * as draw from './lab_draw.js';
 
-const HAT = { MTAL: 64, DECAY: 40 };                 // CHTRX: the two knobs the LFOs move, set mid-way to swing both ways
+const HAT = { TONE: 64, DECAY: 40 };                 // SAMPL: the two knobs the LFOs move, set mid-way to swing both ways
+const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: USR3)
 const STEPS = 32;                                    // two bars of 16ths
 
 export default function lfo(plate, { lab, ids, screen }) {
   const { fs, P, LF, DM, tp, names, models } = ids;
-  const edit = models[DM.CHTRX].edit;
+  const edit = models[DM.SAMPL].edit;
   const knobOf = label => edit.findIndex(d => d.label === label);   // lfo.c: DEST 1 .. 8 = the model's knobs E0 .. E7
-  const at = { MTAL: knobOf('MTAL'), DECAY: knobOf('DECAY') };
+  const at = { TONE: knobOf('TONE'), DECAY: knobOf('DECAY') };
   const lfos = [
-    { dest: 'MTAL', wave: names.lwave.indexOf('SINE'), rate: 23, morph: 0, depth: 30 },      // 1 bar
+    { dest: 'TONE', wave: names.lwave.indexOf('SINE'), rate: 23, morph: 0, depth: 30 },      // 1 bar
     { dest: 'DECAY', wave: names.lwave.indexOf('S&H'), rate: 46, morph: 0, depth: 44 },      // 1/4
   ];
   const span = fs * 4;                               // two bars at 120 BPM
   let player = null, mix = new Float32Array(0), outs = [[], []], hits = [[], []], queued = false, now = null;
 
   const kit = t => {
-    t.call('model', 0, DM.CHTRX);
+    t.call('sound', 0, DRUMS, 3);
     for (const [k, v] of Object.entries(HAT)) t.call('param', 0, P.E0 + at[k], v);
     for (let s = 0; s < 16; s++) t.call('step', 0, s, true, s % 4 === 0);
   };
@@ -109,7 +110,7 @@ export default function lfo(plate, { lab, ids, screen }) {
     trace(g, w, h, outs[0], INK.led, INK.glow);
     playhead(g, w, h);
   });
-  const stepScope = scope('per-step', (g, w, h) => {   // per step: the knob the hit got, MTAL above, DECAY below
+  const stepScope = scope('per-step', (g, w, h) => {   // per step: the knob the hit got, TONE above, DECAY below
     const row = (h - 6) / 2, cw = w / STEPS;
     g.save();
     g.font = '16px "Hortator Terminus", monospace';
@@ -140,7 +141,7 @@ export default function lfo(plate, { lab, ids, screen }) {
   const groups = el('div', 'lfo-groups');
   lfos.forEach((l, k) => {
     const group = el('div', 'lfo-group'), row = el('div', 'knobs');
-    const head = el('p', `lfo-head ${k ? 'key-warm' : 'key-led'}`, `LFO ${k + 1} on the hats' ${l.dest === 'MTAL' ? 'MTAL' : 'decay'}`);
+    const head = el('p', `lfo-head ${k ? 'key-warm' : 'key-led'}`, `LFO ${k + 1} on the hats' ${l.dest === 'TONE' ? 'TONE' : 'decay'}`);
     const pct = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.round(Math.abs(v) * 100 / 64)}%`;   // F_BIPCT
     row.append(
       knob(tp.LFO_WAVE, v => { l.wave = v; live(); }, { value: l.wave }).root,

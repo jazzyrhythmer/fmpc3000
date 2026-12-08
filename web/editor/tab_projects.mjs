@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // The Projects tab: projects A–D as the FM-1 keeps them in flash (BACKUP_LIST: saved / unsaved changes, size, and a
 // summary read from the objects), one project to a `hortator-project` file and back into any slot, "Copy to…"
 // another slot (BACKUP_GET the three objects, RESTORE them into the target), and "Back up all" / "Restore all" with a
-// `hortator-backup` file (the 96 user presets with their FX + the four projects). web/EDITOR_PROTOCOL.md §2.5, §2.6, §5.
+// `hortator-backup` file (the four projects; FMPC-1 has no presets). web/EDITOR_PROTOCOL.md §2.5, §2.6, §5.
 // Backups read flash, never RAM: unsaved changes on the FM-1 are flagged and not in the file. Restores run only while
 // stopped (the device answers STOP FIRST otherwise), ask first, show progress, can be aborted until the commit, and
 // show the device's refusals as it words them. ProjectsModel holds no DOM (node tests drive it against the mock:
 // web/editor/test_tab_projects.mjs).
 import {
-  BF, CAP, CMD, DETAIL, FileError, LAYOUT, LIMITS, NONE, OBJ, RC, RK, RS, SCOPE, crc32, decodePresets, encodePresets,
-  makeBackupFile, makeProjectFile, readBackupFile, readProjectFile, summarize,
+  BF, CAP, CMD, DETAIL, FileError, LIMITS, NONE, OBJ, RC, RK, RS, SCOPE, crc32, makeBackupFile, makeProjectFile, readBackupFile, readProjectFile, summarize,
 } from "./proto.mjs";
 import { BUSY_MSG, clockGuard } from "./session.mjs";
 import { SLOTS, chooser, esc } from "./ui.mjs";
@@ -29,10 +29,9 @@ export class ProjectsModel {
   constructor(session) {
     this.s = session;
     this.handlers = new Map();
-    this.list = null; // BACKUP_LIST's 13 objects (null: never read: the tab was not shown yet)
+    this.list = null; // BACKUP_LIST's objects 1 .. 12 by their id (null: never read: the tab was not shown yet)
     this.cache = new Map(); // obj -> { seq, crc, bytes }: flash's bytes, read once per storage sequence
     this.cards = SLOTS.map((_, slot) => ({ slot, present: false, unsaved: false, size: 0, summary: null }));
-    this.presets = { present: false, unsaved: false };
     this.names = null; // the device's model names (DESC of MODEL)
     this.op = null; // the operation running: { what, done, total (pieces), commit, abortable }
     this.aborting = false;
@@ -58,14 +57,15 @@ export class ProjectsModel {
 
   /* ------------------------------------------------------------- reading --- */
   async readList() {
-    const o = (await this.s.request(CMD.BACKUP_LIST)).objects;
+    const o = [], none = (obj) => ({ obj, present: 0, size: 0, crc: 0, seq: 0, flags: 0 });
+    for (const x of (await this.s.request(CMD.BACKUP_LIST)).objects) if (x.obj >= OBJ.PROJECT && x.obj < OBJ.N) o[x.obj] = x;
+    for (let i = OBJ.PROJECT; i < OBJ.N; i++) o[i] ||= none(i);
     this.list = o;
-    this.presets = { present: !!o[OBJ.PRESETS].present, unsaved: !!(o[OBJ.PRESETS].flags & BF.UNSAVED) };
     this.cards = SLOTS.map((_, s) => {
       const [rec, lk, vr] = objs3(s).map((i) => o[i]), old = this.cards[s];
       const same = old.summary && old.seq === rec.seq && old.crc === rec.crc && rec.present;
       return { slot: s, present: !!rec.present, unsaved: !!(rec.flags & BF.UNSAVED), lost: !!(rec.flags & BF.LOST),
-        old: !!(rec.flags & BF.OLD), size: [rec, lk, vr].reduce((n, x) => n + (x.present ? x.size : 0), 0),
+        size: [rec, lk, vr].reduce((n, x) => n + (x.present ? x.size : 0), 0),
         seq: rec.seq, crc: rec.crc, summary: same ? old.summary : null };
     });
     this.emit("render");
@@ -264,19 +264,15 @@ export class ProjectsModel {
       this.say(`${SLOTS[from]} copied to ${SLOTS[to]}.${p.unsaved ? ` (${SLOTS[from]} as saved: its unsaved changes are not copied.)` : ""}`);
     }, `project ${SLOTS[to]}`);
   }
-  /** "Back up all": { file, name, unsaved: [what] } — the user presets and the four projects from flash */
+  /** "Back up all": { file, name, unsaved: [what] } — the four projects from flash */
   async backupAll() {
     await this.readList();
     await this.modelNames();
-    return this.run("Backing up everything", this.sizeOf([OBJ.PRESETS, ...[0, 1, 2, 3].flatMap(objs3)]), async () => {
-      const [upr] = await this.readFresh([OBJ.PRESETS]);
-      // (an FM-1 before UPR2: its 128 voices as the new firmware will move them into 96, decodePresets)
-      const presets = upr ? decodePresets(upr) : { slots: Array(LAYOUT.nuser).fill(null) };
+    return this.run("Backing up everything", this.sizeOf([0, 1, 2, 3].flatMap(objs3)), async () => {
       const projects = [];
       for (let s = 0; s < 4; s++) projects.push(await this.readProject(s));
-      const unsaved = [...(this.presets.unsaved ? ["user presets"] : []),
-        ...projects.flatMap((p, s) => ((p ? p.unsaved : this.cards[s].unsaved) ? [SLOTS[s]] : []))];
-      const file = makeBackupFile(presets, projects, this.meta(), this.names);
+      const unsaved = projects.flatMap((p, s) => ((p ? p.unsaved : this.cards[s].unsaved) ? [SLOTS[s]] : []));
+      const file = makeBackupFile(projects, this.meta(), this.names);
       this.say(`Everything backed up.${unsaved.length ? ` Unsaved changes on the FM-1 are not in the file (${unsaved.join(", ")}): SAVE on the FM-1 to include them.` : ""}`);
       return { file, name: fileName.backup(), unsaved };
     });
@@ -284,25 +280,19 @@ export class ProjectsModel {
   /** what "Restore all" replaces (for the confirmation) */
   replacesAll(b) {
     const has = b.projects.flatMap((p, s) => (p ? [SLOTS[s]] : [])), keep = b.projects.flatMap((p, s) => (p ? [] : [SLOTS[s]]));
-    const lost = [...(this.presets.unsaved ? ["user presets"] : []), ...b.projects.flatMap((p, s) => (p && this.cards[s].unsaved ? [SLOTS[s]] : []))];
-    return `This replaces the ${LAYOUT.nuser} user presets${has.length ? ` and projects ${has.join(", ")}` : ""} on the FM-1.`
-      + (b.lost ? ` The file is from an older editor: ${b.lost} preset${b.lost === 1 ? "" : "s"} past slot 96 did not fit and ${b.lost === 1 ? "is" : "are"} left out.` : "")
+    const lost = b.projects.flatMap((p, s) => (p && this.cards[s].unsaved ? [SLOTS[s]] : []));
+    return (has.length ? `This replaces projects ${has.join(", ")} on the FM-1.` : "The file holds no projects: nothing is replaced.")
       + (keep.length ? ` The file has no ${keep.join(", ")}: the FM-1 keeps ${keep.length > 1 ? "them" : "it"}.` : "")
       + (lost.length ? ` Unsaved changes on the FM-1 are lost (${lost.join(", ")}).` : "")
       + (b.projects.some((p, s) => p && this.s.state?.slot === s) ? " The loaded slot is loaded again from the file." : "");
   }
-  /** "Restore all": a parsed hortator-backup file; the user presets first, then each project into its slot */
+  /** "Restore all": a parsed hortator-backup file, each project into its slot */
   async restoreAll(json) {
-    if (this.s.has(CMD.RESTORE) && !((this.s.info?.caps ?? 0) & CAP.UPR2))
-      throw new Error("Update the FM-1 first: its firmware keeps 128 user presets without FX, this backup holds 96 with their FX.");
-    const b = readBackupFile(json), upr = encodePresets(b.slots, b.moved);
-    const total = pieces(upr.length) + b.projects.reduce((n, p) => n + (p ? this.partsPieces([p.record, p.locks, p.vars]) : 0), 0);
+    const b = readBackupFile(json);
+    const total = b.projects.reduce((n, p) => n + (p ? this.partsPieces([p.record, p.locks, p.vars]) : 0), 0);
     const done = [], slots = [];
     return this.run("Restoring everything", total, async () => {
       try {
-        await this.restoreParts(RK.PRESETS, 0, [upr, null, null], "the user presets");
-        this.cache.delete(OBJ.PRESETS);
-        done.push("user presets");
         for (let s = 0; s < 4; s++) if (b.projects[s]) {
           slots.push(s);
           await this.restoreProjectObjs(b.projects[s], s, SLOTS[s]);
@@ -311,10 +301,9 @@ export class ProjectsModel {
       } catch (e) {
         throw Object.assign(new Error(`${e.message}${done.length ? ` Already restored: ${done.join(", ")}.` : ""}`), { cause: e.cause || e });
       } finally {
-        if (done.length) this.s.reloaded({ presets: true });
         this.after(slots);
       }
-      this.say(`Everything restored (${done.join(", ")}).`);
+      this.say(done.length ? `Everything restored (${done.join(", ")}).` : "The file holds no projects: nothing was restored.");
     }, "a backup");
   }
 }
@@ -390,7 +379,6 @@ function cardHtml(m, c, lock, stopLock) {
   const status = !c.present ? (c.unsaved ? "unsaved changes" : "empty") : c.unsaved ? "unsaved changes" : "saved";
   const rows = [["name", s ? s.name || "(no name)" : "…"], ["variations", s ? s.variations.join(" ") : "…"],
     ["locks", s ? String(s.locks) : "…"], ["size", kb(c.size)],
-    ...(c.old ? [["format", `${s?.format || "older"}: converted at load`]] : []),
     ...(c.lost ? [["note", "links an object no flash copy holds"]] : [])];
   const restore = m.canRestore;
   return `<section class="page prj-card" data-slot="${c.slot}">
@@ -414,8 +402,8 @@ export function mountProjects(el, ctx) {
     <div class="prj-acts"><button type="button" class="prj-btn main" data-a="backup-all">Back up all</button>
       <button type="button" class="prj-btn" data-a="restore-all">Restore all…</button>
       <button type="button" class="prj-btn" data-a="reload">Read again</button></div>
-    <p class="prj-note">A backup holds what the FM-1 loads after a power cycle: the 96 user presets (with their FX) and the projects with
-      their lock banks and variations. Restores and copies need the FM-1 stopped.</p>
+    <p class="prj-note">A backup holds what the FM-1 loads after a power cycle: the projects with their lock banks and variations
+      (the sample slots are on the Samples tab). Restores and copies need the FM-1 stopped.</p>
     <div class="prj-run" hidden><span class="what"></span><span class="bar"><i></i></span><span class="cnt"></span>
       <button type="button" class="prj-btn" data-a="abort">Abort</button></div>
     <div class="prj-msg" role="status" hidden></div>

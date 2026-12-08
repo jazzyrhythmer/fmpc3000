@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // Protocol shape after upstream Felucca's editor protocol (hugelton/Felucca 5d9694d, GPL-3.0-only,
 // Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments).
 //
 // Hortator editor protocol 1, the page's side (web/EDITOR_PROTOCOL.md is the specification; firmware/src/editor_proto.h
 // the firmware's copy of the numbers, web/editor/test_editor.mjs checks they agree): constants, the one table every
-// frame is built from, 7-bit packing, CRC-32 / FNV-1a, the stored objects (user presets, project record, lock bank,
-// variations) and the three file formats. No DOM, no Web MIDI: the page shell (Link, ports) and the mock device both
-// use it.
+// frame is built from, 7-bit packing, CRC-32 / FNV-1a, the stored objects (project record, lock bank, variations) and
+// the two file formats. FMPC-1 has no presets: the wire keeps Hortator's preset ids (NAMES, PRESET_LOAD, object 0,
+// restore kind 0, CAP.PRESETS / CAP.UPR2) only so a reply can be read; the page never sends them and the FM-1 answers
+// them RC.UNSUPPORTED. No DOM, no Web MIDI: the page shell (Link, ports) and the mock device both use it.
 
 /* ------------------------------------------------------------------ constants --- */
 export const HDR = [0x7d, 0x48, 0x54]; // F0 7D 48 54 <cmd> <seq> ... F7
@@ -31,14 +33,15 @@ export const CMD = {
   SMP_INFO: 21, SMP_BEGIN: 22, SMP_DATA: 23, SMP_END: 24, SMP_READ: 25, SMP_CLEAR: 26, SMP_RENAME: 27, // minor 3 (§2.7)
 };
 export const PUSH = { CHANGED: 0x40, STATE: 0x41, STEPS_CHANGED: 0x42, LOCKS_CHANGED: 0x43 };
-export const RC = { OK: 0, BAD: 1, REFUSED: 2, STOP: 3, FLASH: 4, STALE: 5, BUSY: 6 };
+export const RC = { OK: 0, BAD: 1, REFUSED: 2, STOP: 3, FLASH: 4, STALE: 5, BUSY: 6, UNSUPPORTED: 7 }; // 7: a Hortator command / object FMPC-1 lacks
 export const DETAIL = {
   NONE: 0, CUE_FULL: 1, CUE_SONG: 2, CUE_NOSLOT: 3, CUE_EMPTY: 4, CUE_PARK: 8, // CUE_PARK + slot
-  EMPTY_SLOT: 16, PRESET_EMPTY: 17, ACID_CAP: 18, NOT_LOCKABLE: 19, LOCKS_FULL: 20, VARS_FULL: 21, NO_SLOT: 22,
+  EMPTY_SLOT: 16, NOT_LOCKABLE: 19, LOCKS_FULL: 20, VARS_FULL: 21, NO_SLOT: 22,
   NEWER: 23, BAD_OBJECT: 24, CRC: 25, INVALID: 26, INCOMPLETE: 27, NO_FLASH: 28, BLOCKED: 29, NOT_PRESENT: 30,
   TOO_BIG: 31, CUE_FIRST: 32, CHANGED: 33, ORDER: 34, REFUSED_DATA: 35, RESTORING: 40, NOT_RESTORING: 41, STOP: 42,
   UNKNOWN: 43, LENGTH: 44, RANGE: 45, NO_CAP: 46,
 };
+// PRESETS, UPR2: Hortator's; an FMPC-1 never sets them
 export const CAP = { LIVE: 0x01, PRESETS: 0x02, PATTERNS: 0x04, BACKUP: 0x08, RESTORE: 0x10, NUDGE: 0x20, UPR2: 0x40, SAMPLES: 0x80 };
 export const CMD_CAP = {
   [CMD.INFO]: 0, [CMD.PAGES]: CAP.LIVE, [CMD.DESC]: CAP.LIVE, [CMD.GET]: CAP.LIVE, [CMD.SET]: CAP.LIVE,
@@ -63,45 +66,31 @@ export const ID = { MODEL: 0, RMODEL: 48, ITYPE: 71, GMODE: 22, SYNC: 12 };
 export const GR = { LFO: 10 }; // PAGES graph: the LFO pages (columns 1-2 LFO 1, 3-4 LFO 2)
 export const DF = { SPLIT: 0x01, ORDER: 0x02, LOCK: 0x04, RO: 0x08, CONTEXT: 0x10 };
 export const SF = { RESTORING: 0x01, SONG: 0x02, NOFLASH: 0x04 };
+// SLIDE: Hortator's ACID slide bit (no FMPC-1 model reads it; the page never sets it)
 export const STEP = { ON: 0x01, ACC: 0x02, SLIDE: 0x04, TIE: 0x08, RAT_SHIFT: 4, NT_OFFSET: 60, MICRO_OFFSET: 64, MICRO_MAX: 50 };
 export const CUE = { SLOT: 0, VAR: 1 };
 export const LK = { SET: 0, CLEAR: 1, CLEAR_STEP: 2, CLEAR_TRACK: 3, MOTION: 1, LOCK: 2 };
 export const RS = { BEGIN: 0, DATA: 1, COMMIT: 2, ABORT: 3 };
-export const RK = { PRESETS: 0, PROJECT: 1 };
+export const RK = { PRESETS: 0, PROJECT: 1 }; // PRESETS: Hortator's (RC.UNSUPPORTED)
 export const PART = { RECORD: 0, LOCKS: 1, VARS: 2 };
-export const OBJ = { PRESETS: 0, PROJECT: 1, LOCKS: 5, VARS: 9, N: 13 }; // + slot
+export const OBJ = { PRESETS: 0, PROJECT: 1, LOCKS: 5, VARS: 9, N: 13 }; // + slot; PRESETS: Hortator's (RC.UNSUPPORTED), BACKUP_LIST lists 1..12
 export const BF = { UNSAVED: 0x01, LOST: 0x02, OLD: 0x04 };
-export const SZ = { PRESETS: 3204, PRESETS_V1: 1284, PROJECT: 3840, LOCKS: 3208, VARS_MIN: 22, VARS_MAX: 3584 };
-// FDRG FDRF LKB1 VAR1 UPR2; UPR1: the user presets before minor 2 (128 voices)
-export const MAGIC = { PROJ: 0x47524446, PROJ_F: 0x46524446, LK: 0x31424b4c, VAR: 0x31524156, UPR: 0x32525055, UPR1: 0x31525055 };
-/** a record in the current layout: FDRG, or FDRF (the same bytes, but steps 0..6's spare bytes hold the parameters
- * past the block, no NUDGE; it links a lock bank and variations as FDRG does) */
-export const isFullRecord = (m) => m === MAGIC.PROJ || m === MAGIC.PROJ_F;
-/** the older project records the firmware converts at load: magic -> size ("FDR1" .. "FDRF") */
-export const OLD_PROJECTS = new Map([[0x31524446, 1564], [0x32524446, 2624], [0x33524446, 2656], [0x34524446, 2912],
-  [0x35524446, 3024], [0x36524446, 3024], [0x37524446, 3028], [0x38524446, 3544], [0x39524446, 3592],
-  [0x41524446, 3672], [0x42524446, 3672], [0x43524446, 3688], [0x44524446, 3712], [0x45524446, 3840], [0x46524446, 3840]]);
+export const SZ = { PROJECT: 3840, LOCKS: 3208, VARS_MIN: 22, VARS_MAX: 3584 };
+// FMP1 LKB1 VAR1 (Hortator's "FDR1".."FDRG" records and "UPR1" / "UPR2" presets are not FMPC-1 objects)
+export const MAGIC = { PROJ: 0x31504d46, LK: 0x31424b4c, VAR: 0x31524156 };
 /** byte layouts (little endian) of the objects as flash stores them; checked against the firmware by the tests */
 export const LAYOUT = {
-  ntrk: 8, nstep: 64, pcount: 82, gcount: 42, pStored: 69, gStored: 41, nuser: 96, nuserOld: 128, nvar: 8, lkMax: 1024, nameLen: 12,
-  xpDef: [0, 0, 0, 64, 96, 96, 127], // P_RKEY P_SRR P_ITYPE P_IA P_IB P_IC P_IMIX: their power-on values (xp; FDRF: step rsv)
-  xp2Def: [0, 0, 40, 0], // P_SATK P_SSUS P_SREL P_SLOOP (the SAMPLE model's ATK SUS REL LOOP): xp2; 0 in every record before them
-  xp3Def: [0, 0], // P_SPLAY P_SCUT (the SAMPLE model's PLAY: KEY 0, CHOP 1; CUT OFF 0, ON 1): xp3; 0 before them
-  envDef: [0, 0, 40, 0, 0, 0], // a SAMPLE user preset's ATK SUS REL LOOP PLAY CUT: their power-on values
-  envMax: [127, 127, 127, 4, 1, 1], // .. their ranges (from 0; LOOP OFF FWD PING LOOPI ONE)
-  uprKbit: [3, 1, 2], // the SOUND knobs (DRIVE DECAY TONE) whose bytes' top bits are a SAMPLE preset's bits 23..25
-  smpl: 14, // DM_SMPL: the SAMPLE model, the only one whose user presets hold ATK SUS REL LOOP
-  uprFenv: 15, // FILTER ENV's place in a user preset's FX (-64..63; the others 0..127)
+  ntrk: 8, nstep: 64, pcount: 82, gcount: 42, pStored: 69, gStored: 41, nvar: 8, lkMax: 1024, nameLen: 12,
+  xpDef: [0, 0, 0, 64, 96, 96, 127], // P_RKEY P_SRR P_ITYPE P_IA P_IB P_IC P_IMIX: their power-on values (xp)
+  xp2Def: [0, 0, 40, 0], // P_SATK P_SSUS P_SREL P_SLOOP (SAMPL's ATK SUS REL LOOP): xp2, each its offset from these
+  xp3Def: [0, 0], // P_SPLAY P_SCUT (SAMPL's PLAY: KEY 0, CHOP 1; CUT OFF 0, ON 1): xp3
   timing: [22, 23, 24, 30], // P_SLEN P_SDIV P_SSWING P_SRC: a variation's own timing
+  // rsv_pre / rsv_pre_ed: Hortator's preset references, reserved (rsvPre in each word, 0 in each byte)
   project: { size: 3840, g: 8, sel: 90, rsv: 91, t: 94, trk: 394, trkStep: 138, lk_n: 3246, lk_link: 3248, var_link: 3252,
-    var_len: 3256, xp: 3258, xp2: 3314, xp3: 3346, song: 3762, name: 3798, pre: 3810, pre_ed: 3826, sum: 3836 },
+    var_len: 3256, xp: 3258, xp2: 3314, xp3: 3346, song: 3762, name: 3798, rsv_pre: 3810, rsv_pre_ed: 3826, sum: 3836 },
+  rsvPre: 0xffff, // project.c PROJ_PRE_NONE
   locks: { size: 3208, slot: 4, on: 5, count: 6, key: 8, val: 2056, lock: 3080 },
   vars: { slot: 4, used: 6, d: 8 },
-  presets: { size: 3204, slot: 33, fx: 10, mv: 3172, sizeV1: 1284 },
-  // the FX a user preset holds (presets.c UPR_FX), in the record's order, and their power-on values (a voice-only slot's)
-  uprFx: [14, 15, 16, 17, 48, 49, 50, 51, 52, 53, 54, 69, 55, 56, 57, 58, 59, 71, 72, 73, 74, 75, 70],
-  uprFxDef: [0, 0, 0, 0, 0, 48, 72, 64, 100, 0, 64, 0, 0, 127, 0, 0, 40, 0, 64, 96, 96, 127, 0],
-  preNone: 0xffff, preRecUser: 0x8000,
 };
 export const NAME_SET = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._/#+";
 
@@ -445,134 +434,12 @@ export const stepIsSet = (s) => (s.flags | s.cond | (s.micro | 0)) !== 0 || s.no
 export const emptyStep = () => ({ flags: 0, cond: 0, note: STEP.NT_OFFSET, micro: 0 });
 const microOf = (s) => Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, s.micro | 0));
 
-/** the user presets: UPR = the slot's used byte (1: the voice and its FX; 1 | 2: the voice only, a preset moved from
- * UPR1: it loads as a factory preset does) */
-export const UPR = { USED: 1, VOICE: 2 };
-/** the labels of the FX a user preset holds (LAYOUT.uprFx's order), as the FM-1's pages name them */
-export const UPR_FX_LABELS = ["DIST", "CHO", "DLY", "REV", "RESON", "R.TUNE", "R.DECAY", "R.MIX", "R.TONE", "R.STRCT",
-  "R.POS", "R.KEYF", "FILTER", "CUT", "RESO", "F.ENV", "F.DECAY", "INSERT", "INS A", "INS B", "INS C", "INS MIX", "SRR"];
-export const fxDefaults = () => [...LAYOUT.uprFxDef];
-const i8 = (x) => (x << 24) >> 24;
-const c8 = (x) => Math.max(-128, Math.min(127, x | 0));
-const noMoves = () => Array(LAYOUT.nuserOld - LAYOUT.nuser).fill(0);
-/** an older record ("UPR1", 1284 B) <-> 128 slots: null or { model, knobs[8] } */
-export function decodePresetsV1(b) {
-  if (b.length !== SZ.PRESETS_V1 || dv(b).getUint32(0, true) !== MAGIC.UPR1) throw new Error("user presets: not a UPR1 record");
-  return Array.from({ length: LAYOUT.nuserOld }, (_, i) => {
-    const o = 4 + i * 10;
-    return b[o] === 1 ? { model: b[o + 1], knobs: [...b.subarray(o + 2, o + 10)].map(i8) } : null;
-  });
-}
-export function encodePresetsV1(slots) {
-  const b = new Uint8Array(SZ.PRESETS_V1), v = dv(b);
-  v.setUint32(0, MAGIC.UPR1, true);
-  for (let i = 0; i < LAYOUT.nuserOld; i++) {
-    const s = slots[i], o = 4 + i * 10;
-    if (!s) continue;
-    b[o] = 1;
-    b[o + 1] = s.model;
-    for (let k = 0; k < 8; k++) v.setInt8(o + 2 + k, c8(s.knobs[k]));
-  }
-  return b;
-}
-/** 128 older slots (UPR1's, or a version 1 file's) into the 96 of now, as the firmware moves them at its first start
- * (project.c upr_migrate): slots 1..96 stay, the used ones of 97..128 go into the lowest empty slots (moved: where
- * each went, slot + 1, 0 none: the projects' references follow), the rest are lost (counted). Each the voice only,
- * its FX the power-on values. from[i]: the older slot new slot i came from. nmodels: a slot naming no model is empty */
-export function migratePresets(old, nmodels = 128) {
-  const slots = Array(LAYOUT.nuser).fill(null), moved = noMoves(), from = Array(LAYOUT.nuser).fill(-1);
-  let to = 0, lost = 0;
-  old.forEach((s, i) => {
-    if (!s || s.model >= nmodels) return;
-    let j = i;
-    if (i >= LAYOUT.nuser) {
-      while (to < LAYOUT.nuser && slots[to]) to++;
-      if (to >= LAYOUT.nuser) { lost++; return; }
-      j = to;
-      moved[i - LAYOUT.nuser] = j + 1;
-    }
-    slots[j] = { ...s, knobs: [...s.knobs], fx: fxDefaults(), voiceOnly: true };
-    from[j] = i;
-  });
-  return { slots, moved, lost, from };
-}
-/** the user presets record ("UPR2", 3204 B) -> { slots: 96 x (null | { model, knobs[8], fx[23], voiceOnly }), moved:
- * [32] (UPR1's slots 97..128: new slot + 1, 0 none), lost: 0, old: false, bad: a slot or move the FM-1 refuses }. An
- * older "UPR1" record (1284 B, an FM-1 before minor 2) is moved into 96 slots as the firmware does (migratePresets:
- * old: true, lost: how many did not fit) */
-export function decodePresets(b) {
-  if (b.length === SZ.PRESETS_V1 && dv(b).getUint32(0, true) === MAGIC.UPR1) return { ...migratePresets(decodePresetsV1(b)), old: true, bad: false };
-  if (b.length !== SZ.PRESETS) throw new Error(`user presets: ${b.length} bytes, ${SZ.PRESETS} expected`);
-  const v = dv(b), L = LAYOUT.presets;
-  if (v.getUint32(0, true) !== MAGIC.UPR) throw new Error("user presets: no UPR2 magic");
-  let bad = false;
-  const slots = Array.from({ length: LAYOUT.nuser }, (_, i) => {
-    const o = 4 + i * L.slot, u = b[o];
-    if (u !== UPR.USED && u !== (UPR.USED | UPR.VOICE)) { bad ||= u !== 0; return null; }
-    const fb = [...b.subarray(o + L.fx, o + L.fx + LAYOUT.uprFx.length)];
-    const kb = [...b.subarray(o + 2, o + 10)], smpl = b[o + 1] === LAYOUT.smpl;
-    const hi = LAYOUT.uprKbit.reduce((e, k, j) => e | ((kb[k] >> 7) << (23 + j)), 0);
-    if (smpl) LAYOUT.uprKbit.forEach((k) => { kb[k] &= 0x7f; }); // (the bits off DRIVE DECAY TONE)
-    const s = { model: b[o + 1], knobs: kb.map(i8), fx: fb.map(fxValue), voiceOnly: u !== UPR.USED };
-    if (smpl) s.env = envUnpack((fb.reduce((e, x, k) => e | (fxBit(x, k) << k), 0) | hi) >>> 0); // (SAMPLE only)
-    return s;
-  });
-  const moved = [...b.subarray(L.mv, L.mv + LAYOUT.nuserOld - LAYOUT.nuser)];
-  bad ||= moved.some((x) => x > LAYOUT.nuser);
-  return { slots, moved, lost: 0, old: false, bad };
-}
-/** a SAMPLE user preset's ATK SUS REL LOOP PLAY CUT (presets.c upr_env): 26 bits, each value's offset from its power-on
- * value (7, 7, 7, 3, 1, 1 bits), bit k < 23 in FX byte k: the top bit of a 0..127 FX, FILTER ENV's (-64..63) its top bit
- * unlike bit 6; bits 23..25 the top bits of SOUND knobs DRIVE's, DECAY's, TONE's bytes. 0: the defaults (the slot byte for byte as
- * before). fxByte / fxValue: an FX byte with its bit, and back */
-const ENV_W = [7, 7, 7, 3, 1, 1];
-export function envPack(env) {
-  let e = 0, sh = 0;
-  ENV_W.forEach((w, i) => { e |= (((env?.[i] ?? LAYOUT.envDef[i]) - LAYOUT.envDef[i]) & ((1 << w) - 1)) << sh; sh += w; });
-  return e >>> 0;
-}
-export function envUnpack(e) {
-  let sh = 0;
-  return ENV_W.map((w, i) => { const v = (LAYOUT.envDef[i] + (e >>> sh)) & ((1 << w) - 1); sh += w; return Math.min(LAYOUT.envMax[i], v); });
-}
-export function fxValue(byte, k) { const b = byte & 0x7f; return k === LAYOUT.uprFenv ? (b ^ 0x40) - 0x40 : b; }
-export function fxBit(byte, k) { return (k === LAYOUT.uprFenv ? (byte >> 7) ^ (byte >> 6) : byte >> 7) & 1; }
-export function fxByte(v, k, bit) {
-  const b = (k === LAYOUT.uprFenv ? Math.max(-64, Math.min(63, v)) : Math.max(0, Math.min(127, v))) & 0x7f;
-  return b | ((k === LAYOUT.uprFenv ? ((b >> 6) & 1) ^ bit : bit) << 7);
-}
-/** 96 slots (null | { model, knobs[8], fx[23], voiceOnly, env? [ATK, SUS, REL, LOOP, PLAY, CUT] (SAMPLE only; none: the
- * defaults) }) and the moves -> the UPR2 record. A slot without fx: the FX's power-on values, the voice only */
-export function encodePresets(slots, moved = noMoves()) {
-  const b = new Uint8Array(SZ.PRESETS), v = dv(b), L = LAYOUT.presets;
-  v.setUint32(0, MAGIC.UPR, true);
-  for (let i = 0; i < LAYOUT.nuser; i++) {
-    const s = slots[i], o = 4 + i * L.slot;
-    if (!s) continue;
-    const fx = Array.isArray(s.fx) ? s.fx : null;
-    b[o] = fx && !s.voiceOnly ? UPR.USED : UPR.USED | UPR.VOICE;
-    b[o + 1] = s.model;
-    for (let k = 0; k < 8; k++) v.setInt8(o + 2 + k, c8(s.knobs[k]));
-    const e = s.model === LAYOUT.smpl ? envPack(s.env) : 0;
-    LAYOUT.uprKbit.forEach((k, j) => { if ((e >>> (23 + j)) & 1) b[o + 2 + k] = Math.max(0, Math.min(127, s.knobs[k])) | 0x80; });
-    (fx || LAYOUT.uprFxDef).forEach((x, k) => { b[o + L.fx + k] = fxByte(x, k, (e >>> k) & 1); });
-  }
-  for (let i = 0; i < LAYOUT.nuserOld - LAYOUT.nuser; i++) b[L.mv + i] = Math.max(0, Math.min(LAYOUT.nuser, moved[i] | 0));
-  return b;
-}
-
-/** a project record ("FDRG", 3840 B; "FDRF" too: the same layout, its parameters past the block in steps 0..6's spare
- * bytes and every NUDGE 0, as the firmware converts it at load (old: true); an older one: only magic, size and sum are
- * read). full: decoded (FDRG / FDRF) */
+/** a project record ("FMP1", 3840 B: the layout of Hortator 1.0.1's "FDRG", its preset references reserved) -> full:
+ * decoded. Anything else (Hortator's "FDR1" .. "FDRG" records included): { full: false, ok: false }, only its magic read */
 export function decodeProject(b) {
-  const v = dv(b), L = LAYOUT.project, magic = v.getUint32(0, true), size = v.getUint32(4, true);
-  const sumOk = b.length >= 8 && fnv1a(b, b.length - 4) === v.getUint32(b.length - 4, true);
-  if (!isFullRecord(magic)) {
-    const old = OLD_PROJECTS.get(magic);
-    return { magic, format: magicText(magic), old: !!old, full: false, ok: !!old && size === b.length && old === b.length && sumOk };
-  }
-  const f = magic === MAGIC.PROJ_F;
-  const ok = b.length === L.size && size === L.size && sumOk;
+  const v = dv(b), L = LAYOUT.project, magic = b.length >= 4 ? v.getUint32(0, true) : 0;
+  if (magic !== MAGIC.PROJ || b.length !== L.size) return { magic, format: magicText(magic), full: false, ok: false };
+  const ok = v.getUint32(4, true) === L.size && fnv1a(b, b.length - 4) === v.getUint32(L.sum, true);
   const g = [];
   for (let i = 0; i < LAYOUT.gStored; i++) g.push(v.getInt16(L.g + 2 * i, true));
   g.push(b[L.rsv]); // G_DMODE rides in rsv[0]
@@ -581,30 +448,29 @@ export function decodeProject(b) {
     const o = L.t + k * L.trk, p = [], steps = [];
     for (let i = 0; i < LAYOUT.pStored; i++) p.push(v.getInt16(o + 2 * i, true));
     const nx = LAYOUT.xpDef.length, n2 = LAYOUT.xp2Def.length;
-    for (let j = 0; j < nx; j++) // proj_xp_get (FDRF: proj_xp_move's source, steps 0..6's spare bytes)
-      p.push(LAYOUT.xpDef[j] + v.getInt8(f ? o + L.trkStep + 4 * j + 3 : L.xp + nx * k + j));
-    for (let j = 0; j < n2; j++) p.push(LAYOUT.xp2Def[j] + v.getInt8(L.xp2 + n2 * k + j)); // .. xp2 (FDRF: 0)
+    for (let j = 0; j < nx; j++) p.push(LAYOUT.xpDef[j] + v.getInt8(L.xp + nx * k + j)); // proj_xp_get
+    for (let j = 0; j < n2; j++) p.push(LAYOUT.xp2Def[j] + v.getInt8(L.xp2 + n2 * k + j)); // .. xp2
     LAYOUT.xp3Def.forEach((d, j) => p.push(d + v.getInt8(L.xp3 + LAYOUT.xp3Def.length * k + j))); // .. xp3
     for (let i = 0; i < LAYOUT.nstep; i++) {
       const s = o + L.trkStep + 4 * i;
       steps.push({ flags: b[s] & 0x3f, cond: b[s + 1], note: v.getInt8(s + 2) + STEP.NT_OFFSET,
-        micro: f ? 0 : Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, v.getInt8(s + 3))) });
+        micro: Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, v.getInt8(s + 3))) });
     }
-    tracks.push({ p, steps, pre: v.getUint16(L.pre + 2 * k, true), preEd: b[L.pre_ed + k] });
+    tracks.push({ p, steps });
   }
   let name = "";
   for (let i = 0; i < LAYOUT.nameLen && b[L.name + i]; i++) name += String.fromCharCode(b[L.name + i]);
   if ([...name].some((c) => !NAME_SET.includes(c))) name = "";
-  return { magic, format: magicText(magic), old: f, full: true, ok, g, sel: b[L.sel], tracks, name, song: b.slice(L.song, L.song + 36),
+  return { magic, format: magicText(magic), full: true, ok, g, sel: b[L.sel], tracks, name, song: b.slice(L.song, L.song + 36),
     lk_n: v.getUint16(L.lk_n, true), lk_link: v.getUint32(L.lk_link, true), var_link: v.getUint32(L.var_link, true),
     var_len: v.getUint16(L.var_len, true), sum: v.getUint32(L.sum, true) };
 }
-/** p: { g[42], sel, tracks[8] { p[80], steps[64] (micro: NUDGE), pre (stored reference), preEd }, name, song?, lk_n,
- * lk_link, var_link, var_len } -> 3840 B with its sum; format "FDRF": the record an editor before NUDGE wrote (tests) */
-export function encodeProject(p, format = "FDRG") {
-  const b = new Uint8Array(SZ.PROJECT), v = dv(b), L = LAYOUT.project, f = format === "FDRF", nx = LAYOUT.xpDef.length;
+/** p: { g[42], sel, tracks[8] { p[82], steps[64] (micro: NUDGE) }, name, song?, lk_n, lk_link, var_link, var_len } ->
+ * the FMP1 record (3840 B) with its sum; the reserved preset references as the firmware writes them */
+export function encodeProject(p) {
+  const b = new Uint8Array(SZ.PROJECT), v = dv(b), L = LAYOUT.project, nx = LAYOUT.xpDef.length;
   const n2 = LAYOUT.xp2Def.length;
-  v.setUint32(0, f ? MAGIC.PROJ_F : MAGIC.PROJ, true);
+  v.setUint32(0, MAGIC.PROJ, true);
   v.setUint32(4, SZ.PROJECT, true);
   for (let i = 0; i < LAYOUT.gStored; i++) v.setInt16(L.g + 2 * i, p.g[i], true);
   b[L.rsv] = p.g[LAYOUT.gStored] & 255;
@@ -617,15 +483,15 @@ export function encodeProject(p, format = "FDRG") {
       b[q] = s.flags & 0x3f;
       b[q + 1] = s.cond;
       v.setInt8(q + 2, s.note - STEP.NT_OFFSET);
-      if (!f) v.setInt8(q + 3, microOf(s));
+      v.setInt8(q + 3, microOf(s));
     });
     for (let j = 0; j < nx; j++) // proj_xp_enc
-      b[f ? o + L.trkStep + 4 * j + 3 : L.xp + nx * k + j] = (Math.max(-128, Math.min(255, t.p[LAYOUT.pStored + j])) - LAYOUT.xpDef[j]) & 255;
-    for (let j = 0; j < n2 && !f; j++) // .. xp2 (an FDRF record: 0 there)
+      b[L.xp + nx * k + j] = (Math.max(-128, Math.min(255, t.p[LAYOUT.pStored + j])) - LAYOUT.xpDef[j]) & 255;
+    for (let j = 0; j < n2; j++) // .. xp2
       b[L.xp2 + n2 * k + j] = (Math.max(-128, Math.min(255, t.p[LAYOUT.pStored + nx + j] ?? LAYOUT.xp2Def[j])) - LAYOUT.xp2Def[j]) & 255;
-    LAYOUT.xp3Def.forEach((d, j) => { if (!f) b[L.xp3 + LAYOUT.xp3Def.length * k + j] = (Math.max(-128, Math.min(255, t.p[LAYOUT.pStored + nx + n2 + j] ?? d)) - d) & 255; });
-    v.setUint16(L.pre + 2 * k, t.pre, true);
-    b[L.pre_ed + k] = t.preEd ? 1 : 0;
+    LAYOUT.xp3Def.forEach((d, j) => { b[L.xp3 + LAYOUT.xp3Def.length * k + j] = (Math.max(-128, Math.min(255, t.p[LAYOUT.pStored + nx + n2 + j] ?? d)) - d) & 255; });
+    v.setUint16(L.rsv_pre + 2 * k, LAYOUT.rsvPre, true);
+    b[L.rsv_pre_ed + k] = 0;
   });
   v.setUint16(L.lk_n, p.lk_n || 0, true);
   v.setUint32(L.lk_link, p.lk_link || 0, true);
@@ -731,10 +597,10 @@ export function encodeVars({ slot, entries }) {
 export const lockLink = (lk) => (fnv1a(lk) | 1) >>> 0; // project.c proj_link
 export const varLink = (vb) => (fnv1a(vb) | 1) >>> 0; // project.c var_link_of (8 + used bytes)
 /** a project's three objects sealed for slot (the device does this at RESTORE COMMIT): the lock bank's and the
- * variations' slot bytes, the record's links and sum (FDRG, FDRF: its magic kept). Older records are returned as they are */
+ * variations' slot bytes, the record's links and sum. Anything but an FMP1 record is returned as it is */
 export function sealProject({ record, locks, vars }, slot) {
   const r = Uint8Array.from(record), v = dv(r);
-  if (!isFullRecord(v.getUint32(0, true))) return { record: r, locks, vars };
+  if (r.length !== SZ.PROJECT || v.getUint32(0, true) !== MAGIC.PROJ) return { record: r, locks, vars };
   const lk = locks ? Uint8Array.from(locks) : null, vb = vars ? Uint8Array.from(vars) : null;
   if (lk) { lk[LAYOUT.locks.slot] = slot; v.setUint32(LAYOUT.project.lk_link, lockLink(lk), true); }
   if (vb) { vb[LAYOUT.vars.slot] = slot; v.setUint32(LAYOUT.project.var_link, varLink(vb), true); }
@@ -743,7 +609,8 @@ export function sealProject({ record, locks, vars }, slot) {
 }
 
 /* ------------------------------------------------------------------- files --- */
-export const FILE_VERSION = 2; // 2: user presets are 96 slots with their FX (UPR2); 1 files are still read
+// 3: FMPC-1's (FMP1 projects, no presets). Versions 1 and 2 are Hortator's (FDR* records, user presets): not read
+export const FILE_VERSION = 3;
 export class FileError extends Error { constructor(why, msg) { super(msg); this.why = why; } }
 const envelope = (format, meta = {}) => ({ format, version: FILE_VERSION, firmware: meta.firmware || "", protocol: PROTO.major,
   created: meta.created || new Date().toISOString() });
@@ -751,72 +618,9 @@ function checkEnvelope(f, format) {
   if (!f || typeof f !== "object" || f.format !== format) throw new FileError("format", `Not a ${format} file.`);
   if (!Number.isInteger(f.version) || f.version < 1) throw new FileError("format", "No file version.");
   if (f.version > FILE_VERSION) throw new FileError("newer", "This file was made by a newer editor.");
+  if (f.version < FILE_VERSION) throw new FileError("hortator", "A Hortator file: the FMPC-1 does not read Hortator's projects or presets.");
 }
 const SLOT_NAMES = ["A", "B", "C", "D"];
-/** the device's automatic name of a user slot (presets.c upr_name): "K808 01", "SDTRX128" */
-export function userPresetName(slot, modelName) {
-  const m = modelName.slice(0, 5), nn = slot + 1;
-  return m + (nn < 100 || m.length < 5 ? " " : "") + String(nn).padStart(2, "0");
-}
-const bankOf = (p) => (Array.isArray(p) ? { slots: p, moved: noMoves() } : { slots: p.slots, moved: p.moved || noMoves() });
-/** bank: { slots: 96 x (null | { name, model, knobs[8], fx[23], voiceOnly, env? (SAMPLE: ATK SUS REL LOOP) }), moved }
- * (or the slots alone);
- * modelNames: the device's model names (DESC of MODEL) */
-export function makePresetsFile(bank, modelNames = [], meta) {
-  const { slots, moved } = bankOf(bank);
-  return { ...envelope("hortator-presets", meta), slots: presetsBody(slots, modelNames), moved: [...moved] };
-}
-function presetsBody(slots, modelNames) {
-  return Array.from({ length: LAYOUT.nuser }, (_, i) => {
-    const s = slots[i];
-    if (!s) return null;
-    const fx = Array.isArray(s.fx) ? s.fx : fxDefaults();
-    return { name: s.name || userPresetName(i, modelNames[s.model] || "USER"), model: s.model,
-      modelName: modelNames[s.model] || "", knobs: [...s.knobs], fx: [...fx], ...(s.voiceOnly || !Array.isArray(s.fx) ? { voiceOnly: true } : {}),
-      ...(s.model === LAYOUT.smpl && Array.isArray(s.env) ? { env: [...s.env] } : {}) };
-  });
-}
-const int8s = (a, n) => Array.isArray(a) && a.length === n && a.every((k) => Number.isInteger(k) && k >= -128 && k <= 127);
-function readSlot(s, withFx) {
-  if (s === null) return null;
-  if (!s || !Number.isInteger(s.model) || s.model < 0 || s.model > 127 || !int8s(s.knobs, 8)
-    || (withFx && s.fx !== undefined && s.fx !== null && !int8s(s.fx, LAYOUT.uprFx.length))) throw new FileError("damaged", "A preset slot is damaged.");
-  const fx = withFx && Array.isArray(s.fx) ? [...s.fx] : null;
-  if (s.env !== undefined && (!Array.isArray(s.env) || (s.env.length < 4 || s.env.length > 6)
-    || !s.env.every((v, i) => Number.isInteger(v) && v >= 0 && v <= LAYOUT.envMax[i]))) throw new FileError("damaged", "A preset slot is damaged.");
-  return { name: typeof s.name === "string" ? s.name.slice(0, 24) : "", model: s.model, modelName: s.modelName,
-    knobs: [...s.knobs], fx: fx || fxDefaults(), voiceOnly: !fx || s.voiceOnly === true,
-    ...(s.model === LAYOUT.smpl ? { env: LAYOUT.envDef.map((d, i) => s.env?.[i] ?? d) } : {}) };
-}
-/** a file's presets -> { slots (96), moved, lost, raw }. Version 1 (128 voices, before UPR2): moved into 96 slots as
- * the firmware moves an older bank (migratePresets: the voice only; a slot's automatic name follows it to its new
- * slot, a name given stays); raw: the 128 as read (their UPR1 checksum) */
-function readPresetBank(a, version, moved) {
-  const strip = (s) => s && { name: s.name, model: s.model, knobs: s.knobs, fx: s.fx, voiceOnly: s.voiceOnly, ...(s.env ? { env: s.env } : {}) };
-  if (version < 2) {
-    if (!Array.isArray(a) || a.length !== LAYOUT.nuserOld) throw new FileError("damaged", "The file needs 128 preset slots.");
-    const raw = a.map((s) => readSlot(s, false)), m = migratePresets(raw);
-    m.slots.forEach((s, j) => { if (s && s.name === userPresetName(m.from[j], s.modelName || "")) s.name = ""; });
-    return { slots: m.slots.map(strip), moved: m.moved, lost: m.lost, raw };
-  }
-  if (!Array.isArray(a) || a.length !== LAYOUT.nuser) throw new FileError("damaged", `The file needs ${LAYOUT.nuser} preset slots.`);
-  const mv = moved === undefined || moved === null ? noMoves() : moved;
-  if (!Array.isArray(mv) || mv.length !== LAYOUT.nuserOld - LAYOUT.nuser || !mv.every((x) => Number.isInteger(x) && x >= 0 && x <= LAYOUT.nuser))
-    throw new FileError("damaged", "The presets' moves are damaged.");
-  return { slots: a.map((s) => strip(readSlot(s, true))), moved: [...mv], lost: 0, raw: null };
-}
-/** a hortator-presets file -> { slots, moved, lost, firmware }. Its checksum (upr2; upr1 in a version 1 file), when
- * there, must match the record its slots make */
-export function readPresetsFile(f) {
-  checkEnvelope(f, "hortator-presets");
-  const b = readPresetBank(f.slots, f.version, f.moved), sum = f.version < 2 ? f.upr1 : f.upr2;
-  if (sum !== undefined) {
-    const rec = f.version < 2 ? encodePresetsV1(b.raw) : encodePresets(b.slots, b.moved);
-    if (!sum || sum.size !== rec.length || String(sum.crc32).toLowerCase() !== crcHex(crc32(rec)))
-      throw new FileError("damaged", "The presets file is damaged (CRC mismatch): nothing was opened.");
-  }
-  return { slots: b.slots, moved: b.moved, lost: b.lost, firmware: f.firmware };
-}
 const objOut = (b, seq) => (b ? { size: b.length, crc32: crcHex(crc32(b)), ...(seq !== undefined ? { seq } : {}), data: toBase64(b) } : null);
 function objIn(o, what) {
   if (o === null || o === undefined) return null;
@@ -847,30 +651,25 @@ function readProjectBody(f, what) {
   if (!o || !o.record) throw new FileError("damaged", `${what}: no project record.`);
   const objs = { record: objIn(o.record, what), locks: objIn(o.locks, what), vars: objIn(o.variations, what) };
   const p = decodeProject(objs.record);
-  if (!p.ok) throw new FileError(p.old || p.full ? "damaged" : "unknown",
-    `${what}: not a Hortator project record (${p.format}).`);
+  if (!p.ok) throw new FileError(p.full ? "damaged" : "unknown", `${what}: not an FMPC-1 project record (${p.format}).`);
   return { slot: SLOT_NAMES.indexOf(f.slot), ...objs, summary: summarize(objs) };
 }
 export function readProjectFile(f) {
   checkEnvelope(f, "hortator-project");
   return readProjectBody(f, "Project");
 }
-/** presets: the bank ({ slots, moved }, or the 96 slots alone); projects: [4] x (null | { record, locks, vars, unsaved }) */
-export function makeBackupFile(presets, projects, meta = {}, modelNames = []) {
-  const { slots, moved } = bankOf(presets);
-  const out = { ...envelope("hortator-backup", meta), presets: { slots: presetsBody(slots, modelNames), moved: [...moved] }, projects: {} };
+/** projects: [4] x (null | { record, locks, vars, unsaved }) */
+export function makeBackupFile(projects, meta = {}, modelNames = []) {
+  const out = { ...envelope("hortator-backup", meta), projects: {} };
   SLOT_NAMES.forEach((n, s) => {
     const p = projects[s];
     out.projects[n] = p ? projectBody(p, s, p.unsaved, modelNames) : null;
   });
   return out;
 }
-/** -> { slots, moved, lost, projects }: a version 1 backup's 128 presets moved into 96 as the firmware does (lost: how
- * many did not fit; its projects' references to slots 97..128 follow them through moved) */
+/** -> { projects: [4] x (null | { slot, record, locks, vars, summary }) } */
 export function readBackupFile(f) {
   checkEnvelope(f, "hortator-backup");
-  if (!f.presets || !f.projects) throw new FileError("damaged", "The backup has no presets or projects.");
-  const b = readPresetBank(f.presets.slots, f.version, f.presets.moved);
-  return { slots: b.slots, moved: b.moved, lost: b.lost,
-    projects: SLOT_NAMES.map((n) => (f.projects[n] ? readProjectBody(f.projects[n], `Project ${n}`) : null)) };
+  if (!f.projects || typeof f.projects !== "object") throw new FileError("damaged", "The backup has no projects.");
+  return { projects: SLOT_NAMES.map((n) => (f.projects[n] ? readProjectBody(f.projects[n], `Project ${n}`) : null)) };
 }

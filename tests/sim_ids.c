@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Drum machine fork: 2026 DEADACTIVE */
+ * Drum machine fork: 2026 DEADACTIVE
+ * FMPC-1: 2026 FMPC-1 contributors */
 /* The lab's ids for the landing page (web/sim/lab.js): the firmware's parameter, global, model and effect ids with
- * their labels, ranges, defaults and name tables, printed as JSON at build time (tools/build_sim.sh -> lab_ids.json),
+ * their labels, ranges, defaults and name tables, the demo's sample slots (sim_demo.c: their names and chops), printed as JSON at build time (tools/build_sim.sh -> lab_ids.json),
  * so the page never carries a copy of a number. A name the firmware drops fails this build. */
 #include "sim_core.c"
 #include <stdio.h>
@@ -48,16 +49,6 @@ static void names(const char *k, const char *const *n, int count)
     printf("]");
 }
 
-/* a model's bank (PB_MD, PB_MODERN, PB_CLASSIC): its first factory preset's; a voice with none (SHTRX, CLTRX) is in
- * the bank of the model before it in the MODEL list */
-static uint32_t model_bank(uint32_t m)
-{
-    uint32_t id = preset_first_of(m);
-    if (id != PRE_NONE)
-        return preset_bank_of(id);
-    return model_list_idx(m) ? model_bank(MODEL_LIST[model_list_idx(m) - 1u]) : PB_MD;
-}
-
 #define ID(prefix, name) key(#name), printf("%d", prefix##name)
 #define TPD(name) key(#name), desc(&TP[P_##name])
 #define GPD(name) key(#name), desc(&GP[G_##name])
@@ -68,6 +59,7 @@ int main(void)
     printf("{\n\"P\": {");
     first = 1;
     ID(P_, MODEL); ID(P_, E0); ID(P_, E1); ID(P_, E2); ID(P_, E3); ID(P_, E4); ID(P_, E5); ID(P_, E6); ID(P_, E7);
+    ID(P_, SPLAY); ID(P_, SCUT); ID(P_, SATK); ID(P_, SSUS); ID(P_, SREL); ID(P_, SLOOP);
     ID(P_, LEVEL); ID(P_, PAN); ID(P_, MUTE); ID(P_, DIST); ID(P_, CHOR); ID(P_, DLY); ID(P_, REV);
     ID(P_, SLCR); ID(P_, SLPAT); ID(P_, SLRATE); ID(P_, SLDEPTH); ID(P_, SLEN); ID(P_, SDIV); ID(P_, SSWING);
     ID(P_, SRC); ID(P_, DUCK); ID(P_, LFO1); ID(P_, LFO2);
@@ -112,23 +104,26 @@ int main(void)
     for (m = 0; m < NMODELS; m++) {
         printf("%s\n {\"id\": %u, \"name\": ", m ? "," : "", m);
         str(N_MODEL[m]);
-        printf(", \"bank\": %u, \"voices\": %u, \"edit\": [", model_bank(m), (unsigned)DMODELS[m].voices);
+        printf(", \"voices\": %u, \"edit\": [", (unsigned)DMODELS[m].voices);
         for (e = 0; e < 8u; e++) {
             printf(e ? ", " : "");
             desc(&DMODELS[m].edit[e]);
         }
         printf("]}");
     }
-    printf("],\n\"list\": [");                    /* the MODEL knob's order (ui.c MODEL_LIST) */
-    for (m = 0; m < NMODELS; m++)
-        printf("%s%u", m ? ", " : "", (unsigned)MODEL_LIST[m]);
-    printf("],\n\"banks\": [");
-    for (m = 0; m < PB_USER; m++)
-        printf(m ? ", " : ""), str(N_PBANK[m]);
-    printf("],\n\"presets\": {\"factory\": %u, \"user\": %u, \"bank\": [", (unsigned)PRE_NFACT, (unsigned)PRE_NUSER);
-    for (m = 0; m < PB_USER; m++)
-        printf("%s%u", m ? ", " : "", (unsigned)(PRE_BANK_START[m + 1u] - PRE_BANK_START[m]));
-    printf("]}");
+    printf("],\n\"slots\": [");                   /* the demo's sample slots (USR1..3): name, chops */
+    sim_flash_reset();
+    sim_init(1);
+    for (m = 0; m < SMP_USER_SLOTS; m++) {
+        const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(m);
+        char nm[9] = {0};
+        for (e = 0; e < 8u && usr_nz[m]; e++)
+            nm[e] = h->name[e];
+        printf("%s{\"name\": ", m ? ", " : "");
+        str(nm);
+        printf(", \"chops\": %u}", (unsigned)smp_slot_count(m));
+    }
+    printf("]");
     printf(",\n\"names\": {");
     first = 1;
     names("lwave", N_LWAVE, LW_COUNT);

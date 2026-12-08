@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // The editor page's shell (web/editor.html): Connect, the header bar, the tabs. Nothing is sent before Connect; the
 // session (session.mjs) asks only "Hortator" ports, only INFO, until one identifies itself. `?mock` runs the page
 // against the mock device (mock_device.mjs) for development; `?mock=auto` also connects at once.
-// The tabs, one module each: tab_sound.mjs (live sound), tab_presets.mjs, tab_projects.mjs, tab_patterns.mjs,
-// tab_samples.mjs (the user sample slots).
+// The tabs, one module each: tab_sound.mjs (live sound), tab_patterns.mjs, tab_projects.mjs, tab_samples.mjs (the user
+// sample slots). FMPC-1 has no presets and one model (SAMPL): no Presets tab, no model picker.
 // One editor per browser (instance.mjs): a second tab says "The editor is open in another tab" and offers "Use here".
 import { connect, refusal } from "./session.mjs";
 import { SingleTab } from "./instance.mjs";
 import { mountHeader } from "./header.mjs";
 import { esc, h } from "./ui.mjs";
 import { tab as sound } from "./tab_sound.mjs";
-import { tab as presets } from "./tab_presets.mjs";
-import { tab as projects } from "./tab_projects.mjs";
 import { tab as patterns } from "./tab_patterns.mjs";
+import { tab as projects } from "./tab_projects.mjs";
 import { tab as samples } from "./tab_samples.mjs";
 
-export const TABS = [sound, presets, projects, patterns, samples];
+export const TABS = [sound, patterns, projects, samples];
 const TAB_KEY = "hortator-editor-tab";
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);

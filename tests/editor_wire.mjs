@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // The firmware's editor frames (tests/editor_test.c FILE: every reply and push it sent, hex, a line each) read with the
 // page's codec (web/editor/proto.mjs) and written again: each must decode and re-encode byte for byte, so the
 // firmware's field layout is the protocol's (web/EDITOR_PROTOCOL.md). Also INFO's numbers = device_data.json's.
@@ -10,8 +11,8 @@
 //   node tests/editor_wire.mjs build/host/editor_frames.txt [build/host/editor_xcheck]
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { CMD, CUE, NONE, RC, RK, RS, SEQ_PUSH, crc32, decodeFrame, decodeProject, encodePush, encodeProject, encodeReply,
-  encodeRequest, isEditorFrame, sealProject,
+import { CMD, CUE, NONE, RC, RK, RS, SEQ_PUSH, crc32, decodeFrame, encodePush, encodeReply, encodeRequest, fnv1a,
+  isEditorFrame,
 } from "../web/editor/proto.mjs";
 import { UPDATE_HANDSHAKE, createMockDevice } from "../web/editor/mock_device.mjs";
 import { SLOT_MAX, encodeSample } from "../web/editor/sample.mjs";
@@ -41,8 +42,8 @@ for (const hex of lines) {
 }
 const c = data.consts;
 if (!info || info.pcount !== c.P_COUNT || info.gcount !== c.G_COUNT || info.nmodels !== c.NMODELS ||
-    info.nfact !== c.PRE_NFACT || info.nuser !== c.PRE_NUSER || info.ntrk !== c.NTRK || info.nstep !== c.NSTEP ||
-    info.nbanks !== data.banks.length || info.nvar !== c.VAR_N) {
+    info.nfact !== 0 || info.nuser !== 0 || info.ntrk !== c.NTRK || info.nstep !== c.NSTEP ||
+    info.nbanks !== 0 || info.nvar !== c.VAR_N) {   // (FMPC-1: no presets, no banks)
   console.log("FAIL  INFO's numbers differ from web/editor/device_data.json");
   bad++;
 }
@@ -54,13 +55,12 @@ process.exit(bad ? 1 : 0);
 /* ---- the firmware and the mock, the same script ---------------------------------------------------------------- */
 function xcheck(bin) {
   const m = createMockDevice(data, { firmware: "DEV" }), P = Object.fromEntries(data.P.map((n, i) => [n, i]));
-  const G = Object.fromEntries(data.G.map((n, i) => [n, i])), M = Object.fromEntries(data.models.map((x, i) => [x.name, i]));
+  const G = Object.fromEntries(data.G.map((n, i) => [n, i]));
   const hex = (b) => Buffer.from(b).toString("hex");
   const lines = [];                                    // the C harness' script
   const steps = [];                                    // [what, frame | null (a device action), mock action]
   let seq = 0;
   /* the same flash: the mock's seeded objects; the firmware boots from them and LOADs A, as the mock starts */
-  lines.push(`flash upr ${hex(m.flash.upr.bytes)}`);
   for (let s = 0; s < 4; s++) {
     const f = m.flashObjects(s);
     if (!f) continue;
@@ -75,21 +75,24 @@ function xcheck(bin) {
   const set = (what, scope, track, id, value, s) => rq(what, CMD.SET, { scope, track, id, value }, s);
   const push = (line, what) => steps.push([what, null, null, line]);   // the pushes since the last such step
   const A = m.flashObjects(0), parts = [A.record, A.locks, A.vars];
-  /* A as the editor before NUDGE saved it: an FDRF record (KEYF / SRR / INSERT in steps 0..6's spare bytes), its parts */
-  const fa = decodeProject(A.record);
-  fa.tracks[1].p[P.SRR] = 40;
-  const F = sealProject({ record: encodeProject(fa, "FDRF"), locks: A.locks, vars: A.vars }, 0), fparts = [F.record, F.locks, F.vars];
+  /* A as Hortator would hold it: the same layout under its "FDRG" magic, the sum made again (not an FMPC-1 record) */
+  const fdrg = Uint8Array.from(A.record), fdv = new DataView(fdrg.buffer), sum = data.layout.project.sum;
+  fdv.setUint32(0, 0x47524446, true);
+  fdv.setUint32(sum, fnv1a(fdrg, sum), true);
+  const fparts = [fdrg, A.locks, A.vars];
   const begin = (slot, ps = parts) => ({ op: RS.BEGIN, kind: RK.PROJECT, slot, magic: (ps[0][0] | ps[0][1] << 8 | ps[0][2] << 16 | ps[0][3] << 24) >>> 0,
     parts: ps.map((p) => ({ size: p ? p.length : 0, crc: p ? crc32(p) : 0 })) });
   const pieces = (what, ps = parts) => ps.forEach((p, part) => { for (let o = 0; p && o < p.length; o += 256)
     rq(`${what} DATA ${part}@${o}`, CMD.RESTORE, { op: RS.DATA, part, offset: o, data: p.subarray(o, o + 256) }); });
 
   rq("INFO", CMD.INFO);
-  set("SET MODEL: the model with its first factory preset", 0, 0, P.MODEL, M.S909);
-  rq("DUMP after SET MODEL", CMD.DUMP, { track: 0 });
-  set("SET MODEL ACID (track 2)", 0, 1, P.MODEL, M.ACID);
-  set("SET MODEL ACID (track 3)", 0, 2, P.MODEL, M.ACID);
-  set("SET MODEL ACID onto a third track: rc 2 18", 0, 3, P.MODEL, M.ACID);
+  set("SET MODEL SAMPL (the one model): rc 0, nothing changes", 0, 0, P.MODEL, c.DM_SMPL);
+  rq("DUMP after SET MODEL: preset none, not edited", CMD.DUMP, { track: 0 });
+  set("SET MODEL 1: rc 1 OUT OF RANGE", 0, 1, P.MODEL, c.DM_SMPL + 1);
+  rq("NAMES: rc 7 (no presets)", CMD.NAMES, { bank: 0, first: 0 });
+  raw("NAMES, a short frame: rc 7 (any length)", [0xf0, 0x7d, 0x48, 0x54, CMD.NAMES, (seq = (seq + 1) % SEQ_PUSH), 0xf7]);
+  rq("PRESET_LOAD: rc 7 (no presets)", CMD.PRESET_LOAD, { track: NONE, id: 7 });
+  rq("BACKUP_GET object 0 (Hortator's presets): rc 7", CMD.BACKUP_GET, { obj: 0, offset: 0, seq: 0 });
   for (let k = 0; k < 4; k++) set(`SET RESON MODEL STRNG (track ${k + 1})`, 0, k, P.RMODEL, 1);
   set("SET RESON MODEL on a fifth track: rc 2 0 + the device's message", 0, 4, P.RMODEL, 1);
   set("SET RESON MODEL CHORD (track 1)", 0, 0, P.RMODEL, data.consts.RS_CHORD);
@@ -151,23 +154,11 @@ function xcheck(bin) {
   push("pushes 100", "WATCH on: nothing changed, no push");
   rq("STEPS_SET stopped, variation 2: switched, written", CMD.STEPS_SET, { slot: 0, var: 1, track: 1, first: 5, steps: [{ flags: 3, cond: 11, note: 64 }] });
   push("pushes 100", "STEPS_SET's switch (stopped): a STATE push, STEPS_CHANGED for the other tracks, none for the write");
-  rq("PRESET_LOAD onto the selected track", CMD.PRESET_LOAD, { track: NONE, id: 7 });
-  push("pushes 100", "PRESET_LOAD onto the selected track: CHANGED for MODEL and the SOUND knobs that moved");
-  rq("PRESET_LOAD onto another track", CMD.PRESET_LOAD, { track: 6, id: 9 });
-  push("pushes 100", "PRESET_LOAD onto another track: no push");
-  { /* user presets (UPR2): one with its FX, one the voice only (moved from UPR1); the FX knobs' edited mark */
-    const nf = data.presets.length, withFx = m.upr.findIndex((x) => x && !x.voiceOnly && x.fx.some((v, k) => v !== data.tp[data.uprFx[k]].def));
-    const voice = m.upr.findIndex((x) => x && x.voiceOnly);
-    if (withFx < 0 || voice < 0) throw new Error("the mock's seed has no user preset with FX / voice only");
-    rq("PRESET_LOAD a user preset with FX onto track 6", CMD.PRESET_LOAD, { track: 5, id: nf + withFx });
-    rq("DUMP: the user preset's FX on the track, not edited", CMD.DUMP, { track: 5 });
-    set("SET DIST on it", 0, 5, P.DIST, 21);
-    rq("DUMP: edited (an FX knob of a user preset with FX)", CMD.DUMP, { track: 5 });
-    rq("PRESET_LOAD a voice-only user preset onto track 6", CMD.PRESET_LOAD, { track: 5, id: nf + voice });
-    set("SET DLY on it", 0, 5, P.DLY, 99);
-    rq("DUMP: its FX kept, not edited", CMD.DUMP, { track: 5 });
-  }
-  rq("SET MODEL of the selected track", CMD.SET, { scope: 0, track: NONE, id: P.MODEL, value: M.K909 });
+  rq("PRESET_LOAD onto another track: rc 7", CMD.PRESET_LOAD, { track: 6, id: 9 });
+  push("pushes 100", "PRESET_LOAD refused: no push");
+  set("SET DIST on track 6", 0, 5, P.DIST, 21);
+  rq("DUMP track 6: preset none, not edited", CMD.DUMP, { track: 5 });
+  rq("SET MODEL of the selected track", CMD.SET, { scope: 0, track: NONE, id: P.MODEL, value: c.DM_SMPL });
   push("pushes 100", "SET MODEL: no push (the editor's own write)");
   rq("CUE variation 3, stopped", CMD.CUE, { kind: CUE.VAR, n: 2 });
   push("pushes 100", "CUE stopped: the switch's STATE push, STEPS_CHANGED");
@@ -182,7 +173,7 @@ function xcheck(bin) {
   rq("STEPS_SET with NUDGE (minor 1)", CMD.STEPS_SET, { slot: NONE, var: 1, track: 3, first: 2, steps: [nud(1, -30), nud(1, 50), nud(1, 0)] });
   rq("STEPS_SET without NUDGE (an older page): kept; a step written empty: 0", CMD.STEPS_SET, { slot: NONE, var: 1, track: 3, first: 2, steps: [nud(3), nud(0)] });
   rq("STEPS_GET: the steps' NUDGE", CMD.STEPS_GET, { slot: NONE, var: 1, track: 3 });
-  rq("STEPS_GET A variation 1 (the FDRG record's NUDGE)", CMD.STEPS_GET, { slot: 0, var: 0, track: 2 });
+  rq("STEPS_GET A variation 1 (the FMP1 record's NUDGE)", CMD.STEPS_GET, { slot: 0, var: 0, track: 2 });
   rq("STEPS_GET A variation 5 (the bank: flags bit 6, a micro byte)", CMD.STEPS_GET, { slot: 0, var: 4, track: 2 });
   rq("STEPS_GET A variation 5 track 4 (after a track with nudged steps)", CMD.STEPS_GET, { slot: 0, var: 4, track: 3 });
   dev("play", () => m.play());
@@ -216,13 +207,11 @@ function xcheck(bin) {
   pieces("restore D");
   rq("COMMIT into D", CMD.RESTORE, { op: RS.COMMIT });
   rq("STEPS_GET D variation 2", CMD.STEPS_GET, { slot: 3, var: 1, track: 0 });
-  rq("RESTORE BEGIN into C: an FDRF project (a file from the editor before NUDGE) with its parts", CMD.RESTORE, begin(2, fparts));
-  pieces("restore C (FDRF)", fparts);
-  rq("COMMIT into C (FDRF): written as it is", CMD.RESTORE, { op: RS.COMMIT });
-  rq("BACKUP_LIST: C's record OLD, its lock bank and variations linked", CMD.BACKUP_LIST);
-  rq("BACKUP_GET C's record: the FDRF bytes (its storage seq 2: written twice)", CMD.BACKUP_GET, { obj: 3, offset: 0, seq: 2 });
-  rq("STEPS_GET C variation 1: converted at load, NUDGE 0", CMD.STEPS_GET, { slot: 2, var: 0, track: 2 });
-  rq("STEPS_GET C variation 5: its variations (NUDGE kept)", CMD.STEPS_GET, { slot: 2, var: 4, track: 2 });
+  rq("RESTORE BEGIN into C: Hortator's FDRG record: rc 2 BAD OBJECT", CMD.RESTORE, begin(2, fparts));
+  rq("RESTORE BEGIN kind 0 (Hortator's presets): rc 7", CMD.RESTORE, { ...begin(2), kind: RK.PRESETS, slot: 0 });
+  rq("BACKUP_LIST: twelve objects, D's linked", CMD.BACKUP_LIST);
+  rq("BACKUP_GET D's record", CMD.BACKUP_GET, { obj: 4, offset: 0, seq: 1 });
+  rq("STEPS_GET C variation 1", CMD.STEPS_GET, { slot: 2, var: 0, track: 2 });
   rq("INFO at the end", CMD.INFO);
   raw("the installer's update handshake (F0 00 32 45 ...): left for the updater, no reply from the editor", UPDATE_HANDSHAKE);
   rq("INFO during the update silence: unanswered", CMD.INFO);

@@ -369,19 +369,19 @@ import { Lab } from '../web/sim/lab.js';
 test('lab: ids from the firmware, a voice rendered, the Grids lanes, the probes parsed', async () => {
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
   const lab = await Lab.create(WASM, ids);
-  assert.equal(ids.models.length > 20, true);
+  assert.deepEqual(ids.models.map(m => m.name), ['SAMPL']);
   lab.reset();
-  lab.model(0, ids.DM.K808);
+  lab.sound(0, 2, 0);                                // DRUMS (USR3), chop 1: the demo's generated slot
   const hit = lab.voice(ids.fs / 2, false);
   assert.equal(hit.length, ids.fs / 2);
-  assert.ok(Math.max(...hit.map(Math.abs)) > 0.01, 'the 808 kick is heard');
+  assert.ok(Math.max(...hit.map(Math.abs)) > 0.01, 'DRUMS chop 1 is heard');
   lab.global(ids.G.GX, 0);
   const a = lab.grids();
   lab.global(ids.G.GX, 127);
   const b = lab.grids();
   assert.equal(a.length, 96);
   assert.notDeepEqual(Array.from(a), Array.from(b));
-  lab.model(0, ids.DM.K909);
+  lab.sound(0, 2, 0);
   for (let s = 0; s < 16; s += 4) lab.step(0, s, true);
   lab.play(true);
   lab.probeClear();
@@ -395,7 +395,7 @@ test('lab: ids from the firmware, a voice rendered, the Grids lanes, the probes 
 // ---- the pieces' measurements (lab_dsp.js) on what the firmware rendered
 import { fft, spectrum, tailLength } from '../web/sim/lab_dsp.js';
 
-test('lab_dsp: the FFT finds a sine at its bin; a 909 kick is low, a closed hat high; decay lengthens the tail', async () => {
+test('lab_dsp: the FFT finds a sine at its bin; DRUMS chop 16 sits higher than chop 1; decay lengthens the tail', async () => {
   const n = 1024, re = new Float64Array(n), im = new Float64Array(n);
   for (let i = 0; i < n; i++) re[i] = Math.sin(2 * Math.PI * 37 * i / n);
   fft(re, im);
@@ -403,18 +403,18 @@ test('lab_dsp: the FFT finds a sine at its bin; a 909 kick is low, a closed hat 
   assert.equal(mag.indexOf(Math.max(...mag)), 37);
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
   const lab = await Lab.create(WASM, ids);
-  const centroid = m => {                             // the spectrum's centre of mass, Hz
+  const centroid = c => {                             // the spectrum's centre of mass, Hz
     lab.reset();
-    lab.model(0, m);
+    lab.sound(0, 2, c);
     const db = spectrum(lab.voice(8192, false));
     let s = 0, w = 0;
     db.forEach((d, k) => { const p = 10 ** (d / 10); s += p * k; w += p; });
     return s / w * ids.fs / 8192;
   };
-  const kick = centroid(ids.DM.K909), hat = centroid(ids.DM.HATC);
-  assert.ok(kick < 400 && hat > 3000, `kick ${kick.toFixed(0)} Hz, hat ${hat.toFixed(0)} Hz`);
+  const low = centroid(0), high = centroid(15);       // (the fixture's chops rise in pitch, tests/fixture_slots.h)
+  assert.ok(high > low * 1.4, `chop 1 ${low.toFixed(0)} Hz, chop 16 ${high.toFixed(0)} Hz`);
   lab.reset();
-  lab.model(0, ids.DM.K808);
+  lab.sound(0, 2, 0);
   lab.param(0, ids.P.E1, 10);
   const short = tailLength(lab.voice(ids.fs, false));
   lab.param(0, ids.P.E1, 120);
@@ -427,14 +427,14 @@ test('lab: a string tuned to A3 rings on the harmonics of 220 Hz; MIX 0 leaves t
   assert.ok(ids.tp.RSTRCT, 'STRCT from the firmware');
   const hit = (model, mix) => {
     lab.reset();
-    lab.model(0, ids.DM.RIM);
+    lab.sound(0, 2, 5);                              // DRUMS chop 6, a short tone (0.2 s)
     lab.param(0, ids.P.RMODEL, model);
     lab.param(0, ids.P.RTUNE, 57);
     lab.param(0, ids.P.RDECAY, 100);
     lab.param(0, ids.P.RMIX, mix);
     return lab.voice(ids.fs, true);
   };
-  const db = spectrum(hit(ids.RS.STRNG, 127).subarray(4096), 16384);   // the ring, after the attack
+  const db = spectrum(hit(ids.RS.STRNG, 127).subarray(ids.fs / 4), 16384);   // the ring, after the exciter ends
   const hz = k => k * ids.fs / 16384;
   let best = 0;
   for (let k = 1; k < db.length; k++) if (hz(k) > 100 && hz(k) < 3000 && db[k] > db[best]) best = k;
@@ -448,11 +448,11 @@ test('lab: a string tuned to A3 rings on the harmonics of 220 Hz; MIX 0 leaves t
 test('lab: the pump: keyed by the kick it ducks; the kick muted, GHOST MUTE stops it, KEEP keeps it', async () => {
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
   const lab = await Lab.create(WASM, ids);
-  const { P, G, DM } = ids, bar = ids.fs * 2;
+  const { P, G } = ids, bar = ids.fs * 2;
   const run = (src, muted, ghost) => {
     lab.reset();
-    lab.model(0, DM.K909);
-    lab.model(1, DM.HATO);
+    lab.sound(0, 2, 0);                              // DRUMS chops 1 (the key) and 5
+    lab.sound(1, 2, 4);
     for (let s = 0; s < 16; s++) { lab.step(0, s, s % 4 === 0); lab.step(1, s, true); }
     lab.param(1, P.DUCK, 1);
     lab.global(G.CSRC, src);
@@ -479,7 +479,8 @@ test('lab: an LFO on the hats\' DECAY: the tails differ hit to hit; at DEPTH 0 t
   assert.equal(ids.names.lsync[3], '1BAR');
   const tails = depth => {
     lab.reset();
-    lab.model(0, ids.DM.HATC);
+    lab.sound(0, 2, 3);                              // DRUMS chop 4
+    lab.param(0, ids.P.E1, 64);                      // DECAY mid-way: the LFO swings it both ways
     for (let s = 0; s < 16; s++) lab.step(0, s, s % 4 === 0);   // quarters: room for each tail
     lab.param(0, ids.P.LFO1 + ids.LF.DEST, 2);                   // DECAY
     lab.param(0, ids.P.LFO1 + ids.LF.WAVE, ids.names.lwave.indexOf('SAW'));
@@ -500,7 +501,7 @@ test('lab: the dice over 8 bars: 1/2 plays on bars 1, 3, 5, 7; 1-SHOT on bar 1; 
   const c = name => ids.conds.find(x => x.name === name).store;
   const run = () => {
     lab.reset();
-    lab.model(1, ids.DM.HATC);
+    lab.sound(1, 2, 3);
     lab.step(1, 0, true, false, c('100%'), 3);
     lab.step(1, 4, true, false, c('1/2'));
     lab.step(1, 8, true, false, c('1-SHOT'));
@@ -520,9 +521,9 @@ test('lab: the dice over 8 bars: 1/2 plays on bars 1, 3, 5, 7; 1-SHOT on bar 1; 
 test('lab: tracks following Grids play what its lanes show (no chaos); FILL 0 empties a lane', async () => {
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
   const lab = await Lab.create(WASM, ids);
-  const { G, P, DM } = ids;
+  const { G, P } = ids;
   lab.reset();
-  [DM.K909, DM.S909, DM.HATC].forEach((m, t) => { lab.model(t, m); lab.param(t, P.SRC, t + 1); });
+  [0, 1, 3].forEach((c, t) => { lab.sound(t, 2, c); lab.param(t, P.SRC, t + 1); });
   lab.global(G.GX, 40);
   lab.global(G.GY, 90);
   for (const f of [G.GFILL1, G.GFILL2, G.GFILL3]) lab.global(f, 90);
@@ -550,14 +551,14 @@ test('lab: tracks following Grids play what its lanes show (no chaos); FILL 0 em
   assert.equal(lab.grids().slice(32, 64).filter(b => b & 1).length, 0, 'FILL 0: no snare');
 });
 
-test('lab: every PERFORM key held changes the mix; each chain stage on changes the rimshot\'s bar', async () => {
+test('lab: every PERFORM key held changes the mix; each chain stage on changes the second voice\'s bar', async () => {
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
   const lab = await Lab.create(WASM, ids);
-  const { P, DM, PF } = ids, n = ids.fs;
+  const { P, PF } = ids, n = ids.fs;
   const loop = (params = [], key = null) => {
     lab.reset();
-    lab.model(0, DM.K909);
-    lab.model(1, DM.RIM);
+    lab.sound(0, 2, 0);
+    lab.sound(1, 2, 5);
     for (let s = 0; s < 16; s++) { lab.step(0, s, s % 4 === 0); lab.step(1, s, [0, 3, 6, 10, 11, 14].includes(s)); }
     for (const [p, v] of params) lab.param(1, p, v);
     lab.play(true);
@@ -600,33 +601,31 @@ test('features reel: a clip per chapter (not Bluetooth: no page), each over 5 s,
   assert.ok(seen.size > reel.frames / 15 * 0.9, `${seen.size} different screens in ${reel.frames / 15} s`);
 });
 
-test('lab ids: the models by their shown names, each in its bank, the MODEL list MD -> MODERN -> CLASSIC; every DM the pages name exists', () => {
+test('lab ids: one model (SAMPL), the three demo slots; no banks or presets; every DM the pages name exists', () => {
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
-  assert.equal(ids.models.length, 45);
+  assert.equal(ids.models.length, 1);
   for (const m of ids.models) assert.equal(ids.DM[m.name], m.id, m.name);
-  const banks = ids.list.map(id => ids.models[id].bank);
-  assert.deepEqual(ids.banks, ['MACHINEDRUM', 'MODERN', 'CLASSIC']);
-  assert.deepEqual([0, 1, 2].map(b => banks.filter(x => x === b).length), [21, 10, 14]);
-  assert.deepEqual(banks, [...banks].sort((a, b) => a - b), 'the list runs bank by bank');
-  assert.equal(ids.models[ids.list[0]].name, 'BDTRX');
-  assert.deepEqual([ids.presets.factory, ids.presets.user], [151, 96]);
+  assert.deepEqual(ids.DM, { SAMPL: 0 });
+  assert.deepEqual(ids.models[0].edit.slice(0, 4).map(d => d.label), ['TUNE', 'DECAY', 'TONE', 'DRIVE']);
+  assert.deepEqual(ids.slots, [{ name: 'CHORDS', chops: 8 }, { name: 'BASS', chops: 8 }, { name: 'DRUMS', chops: 16 }]);
+  assert.ok(!('banks' in ids) && !('presets' in ids) && !('list' in ids), 'no preset banks, no MODEL list');
   for (const f of readdirSync('web/sim').filter(f => f.endsWith('.js')))
     for (const [, n] of readFileSync(`web/sim/${f}`, 'utf8').matchAll(/\bDM\.(\w+)/g))
       assert.ok(n in ids.DM, `${f}: DM.${n} is not a model`);
 });
 
-test('lab: the pump under an MD kick: BDTRX keys the compressor, an ACID line (notes, a slide) ducks under it', async () => {
+test('lab: the pump under a DRUMS kick: chop 1 keys the compressor, a BASS line (notes per step) ducks under it', async () => {
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
   const lab = await Lab.create(WASM, ids);
-  const { P, G, DM } = ids, bar = ids.fs * 2;
+  const { P, G } = ids, bar = ids.fs * 2;
   const run = src => {
     lab.reset();
-    lab.model(0, DM.BDTRX);
-    lab.model(1, DM.ACID);
+    lab.sound(0, 2, 0);
+    lab.sound(1, 1, 0);                              // BASS (USR2), chop 1
     for (let s = 0; s < 16; s++) {
       lab.step(0, s, s % 4 === 0);
       lab.step(1, s, true, s % 4 === 2);
-      lab.note(1, s, s % 8 === 6 ? -12 : -24, s === 7, false);
+      lab.note(1, s, s % 8 === 6 ? 12 : 0, false);
     }
     lab.param(1, P.DUCK, 1);
     lab.global(G.CSRC, src);
@@ -640,8 +639,7 @@ test('lab: the pump under an MD kick: BDTRX keys the compressor, an ACID line (n
     return { gr: Math.min(...lab.probes().map(p => p.gr)) * 241 / 327680, peak: Math.max(...a.map(Math.abs)) };
   };
   const on = run(1), off = run(0);
-  assert.ok(off.peak > 0.02, `the ACID line is heard (${off.peak})`);
-  assert.ok(on.gr < -3, `keyed by BDTRX it ducks (${on.gr.toFixed(1)} dB)`);
+  assert.ok(off.peak > 0.02, `the bass line is heard (${off.peak})`);
+  assert.ok(on.gr < -3, `keyed by the kick it ducks (${on.gr.toFixed(1)} dB)`);
   assert.equal(off.gr, 0);
 });
-

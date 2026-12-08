@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 //
 // The editor page's logic against the mock device: node, no browser, no hardware. From the repo root:
 //   node web/editor/test_page.mjs          (also run by node web/test_web.mjs)
@@ -8,7 +9,7 @@
 //   from encodeRequest (F0 7D 48 54)
 // - the request queue: one in flight, seq, timeout and retries with the same seq, coalescing, wrap-around
 // - the Sound tab follows the device: pages from PAGES (SRR, INSERT, DLY MODE), the device's texts, pushes, selection,
-//   model changes both ways, refusals; the header; the update silence and the resync after it, the back-off and
+//   the one model (a MODEL set refused), refusals; the header; the update silence and the resync after it, the back-off and
 //   Reconnect
 // - one editor per browser (instance.mjs): a second tab finds it open, "Use here" takes it over and the first tab
 //   disconnects (Web Locks, or a BroadcastChannel alone), two sessions on one mock FM-1
@@ -228,9 +229,9 @@ export async function runPageTests(log = console.log, mods = {}) {
     reply(sent[6], { track: 1 });
     await e;
     ok(sent.length === 8 && sent[7].args.value === 20 && k1 === k2, "queued SETs of one knob coalesce: the latest value goes");
-    l.receive(P.encodeReply(CMD.SET, sent[7].seq, 2, { detail: 18, msg: "ACID ON 2 TRACKS" }));
+    l.receive(P.encodeReply(CMD.SET, sent[7].seq, 2, { detail: 16, msg: "SLOT EMPTY" }));
     const ek = await k1.catch((x) => x);
-    ok(ek instanceof DeviceError && ek.rc === 2 && ek.detail === 18 && ek.message === "ACID ON 2 TRACKS", "rc != 0: the device's message");
+    ok(ek instanceof DeviceError && ek.rc === 2 && ek.detail === 16 && ek.message === "SLOT EMPTY", "rc != 0: the device's message");
     l.request(CMD.SAVE, { slot: NONE }).catch(() => {});
     await sleep(30);
     ok(sent.length === 9, "SAVE waits its long timeout");
@@ -272,9 +273,8 @@ export async function runPageTests(log = console.log, mods = {}) {
       && new Set(lfo(1).map((id) => labelOf(SCOPE.TRACK, id))).size === 6, "LFO: two groups, LFO 1 and LFO 2, each knob once");
     ok(ID.MODEL === m.P.MODEL && ID.RMODEL === m.P.RMODEL && ID.ITYPE === m.P.ITYPE && ID.GMODE === m.G.GMODE,
       "the ids the page names = core.h (device_data.json)");
-    const md = snd.descOf(SCOPE.TRACK, ID.MODEL);
-    ok(md.names.length === data.models.length && md.order && md.order.length === data.models.length
-      && snd.value(SCOPE.TRACK, ID.MODEL).text === data.models[m.tracks[m.sel].p[0]].name, "MODEL: every name, the device's order");
+    ok(snd.descOf(SCOPE.TRACK, ID.MODEL) === undefined && !snd.groups.some((g) => g.scope === SCOPE.TRACK && g.ids.includes(ID.MODEL))
+      && snd.value(SCOPE.TRACK, ID.MODEL).text === data.models[m.tracks[m.sel].p[0]].name, "MODEL: no knob (one model), its name read");
     ok(snd.track === m.sel && valuesMatch() && snd.value(SCOPE.TRACK, m.P.E0).text !== "" && snd.value(SCOPE.GLOBAL, m.G.BPM).unit === "BPM",
       "values = the device's, with its texts");
 
@@ -288,51 +288,39 @@ export async function runPageTests(log = console.log, mods = {}) {
     m.select(3);
     await until(() => snd.track === 3 && !snd.loading);
     ok(snd.track === 3 && s.state.sel === 3 && valuesMatch() && headerModel(s).sel === 3, "a track selected on the FM-1: the page follows (STATE)");
-    const other = data.models.findIndex((x) => x.name === "K909");
-    m.turn(3, m.P.MODEL, other);
-    await until(() => !snd.loading && snd.value(SCOPE.TRACK, 0).value === other);
-    await until(() => !snd.loading && labelOf(SCOPE.TRACK, m.P.E0 + 1) === data.models[other].edit[1].label);
-    ok(snd.value(SCOPE.TRACK, 0).text === "K909" && [0, 1, 2, 3].every((k) => labelOf(SCOPE.TRACK, m.P.E0 + k) === data.models[other].edit[k].label)
-      && valuesMatch(), "the MODEL changed on the FM-1: SOUND knobs described again");
+    ok(data.models.length === 1 && snd.value(SCOPE.TRACK, 0).text === "SAMPL"
+      && [0, 1, 2, 3].every((k) => labelOf(SCOPE.TRACK, m.P.E0 + k) === data.models[0].edit[k].label), "the one model: SAMPL, its SOUND knobs");
 
     /* the page -> the device */
     const sv = await snd.set(SCOPE.TRACK, m.P.E0 + 2, 50);
-    ok(m.tracks[3].p[m.P.E0 + 2] === 50 && sv.text === snd.value(SCOPE.TRACK, m.P.E0 + 2).text && snd.edited === 1, "SET: the device's value and text");
+    ok(m.tracks[3].p[m.P.E0 + 2] === 50 && sv.text === snd.value(SCOPE.TRACK, m.P.E0 + 2).text, "SET: the device's value and text");
     await snd.set(SCOPE.TRACK, m.P.E0 + 2, 9999);
     ok(snd.value(SCOPE.TRACK, m.P.E0 + 2).value === m.tracks[3].p[m.P.E0 + 2] && m.tracks[3].p[m.P.E0 + 2] <= 127, "SET out of range: shows what the device kept");
     await s.select(5);
     await until(() => snd.track === 5 && !snd.loading);
     ok(m.sel === 5 && snd.track === 5 && valuesMatch() && headerModel(s).sel === 5, "a track chosen here is selected on the FM-1");
-    const acid = data.consts.ACID;
-    await snd.set(SCOPE.TRACK, ID.MODEL, acid);
-    await until(() => !snd.loading);
-    ok(m.tracks[5].p[0] === acid && snd.value(SCOPE.TRACK, 0).text === "ACID" && labelOf(SCOPE.TRACK, m.P.E0) === data.models[acid].edit[0].label
-      && valuesMatch() && snd.preset === data.presets.findIndex((x) => x.model === acid) && snd.edited === 0,
-    "the MODEL changed here: the model's first factory preset, the track and its SOUND page follow");
     m.g[m.G.CLOCK] = 1;
     const bpm = m.g[m.G.BPM], rb = await snd.set(SCOPE.GLOBAL, m.G.BPM, bpm + 7);
     m.g[m.G.CLOCK] = 0;
     ok(rb.rc === 0 && snd.value(SCOPE.GLOBAL, m.G.BPM).value === bpm && m.g[m.G.BPM] === bpm,
       "SET BPM while following a clock: rc 0, the page shows the value the device kept");
-    m.tracks[6].p[0] = acid;
     await s.select(7);
     await until(() => snd.track === 7 && !snd.loading);
     const before = snd.value(SCOPE.TRACK, 0).value;
-    const ra = await snd.set(SCOPE.TRACK, ID.MODEL, acid);
-    ok(ra === null && errors.includes("ACID ON 2 TRACKS") && snd.value(SCOPE.TRACK, 0).value === before && m.tracks[7].p[0] === before,
-      "a refusal: the device's message, the value as the device kept it");
+    const ra = await snd.set(SCOPE.TRACK, ID.MODEL, before + 1);
+    ok(before === data.consts.DM_SMPL && ra === null && errors.includes("OUT OF RANGE") && snd.value(SCOPE.TRACK, 0).value === before
+      && m.tracks[7].p[0] === before, "a refusal (MODEL: SAMPL only): the device's message, the value as the device kept it");
     m.turnGlobal(m.G.GMODE, 1);
     await until(() => !snd.loading && byTitle("GRIDS")?.ids.includes(m.G.GLEN1));
     ok(byTitle("GRIDS").ids.includes(m.G.GLEN1), "G_GMODE changed: PAGES read again (GRIDS shows LEN)");
-    const pid = snd.preset === 5 ? 6 : 5;
-    m.tracks[7].pre = pid; // what PRESET_LOAD changes and no push carries (the preset id)
-    m.tracks[6].pre = 0;
+    const kid = m.P.E0 + 3, kv = snd.value(SCOPE.TRACK, kid).value === 20 ? 21 : 20;
+    m.tracks[7].p[kid] = kv; // a change no push carries (as a restore writes it)
     s.reloaded({ track: 6 });
     await sleep(5);
-    const not6 = !snd.loading && snd.preset !== pid;
+    const not6 = !snd.loading && snd.value(SCOPE.TRACK, kid).value !== kv;
     s.reloaded({ track: 7 });
-    await until(() => !snd.loading && snd.preset === pid);
-    ok(not6 && snd.preset === pid && valuesMatch(), "reload { track }: the Sound tab reads its track again (another track: nothing)");
+    await until(() => !snd.loading && snd.value(SCOPE.TRACK, kid).value === kv);
+    ok(not6 && snd.value(SCOPE.TRACK, kid).value === kv && valuesMatch(), "reload { track }: the Sound tab reads its track again (another track: nothing)");
 
     /* the header */
     m.play();
@@ -401,12 +389,10 @@ export async function runPageTests(log = console.log, mods = {}) {
     m.stop();
     s.close();
     const src = (f) => readFileSync(join(HERE, f), "utf8");
-    const pr = src("tab_presets.mjs"), pj = src("tab_projects.mjs"), pt = src("tab_patterns.mjs");
-    const guarded = (t, re) => re.test(t);
-    ok(guarded(pr, /read: async[\s\S]{0,300}clockOk\(\)[\s\S]{0,80}readDevice/) && guarded(pr, /write: async[\s\S]{0,400}clockOk\(\)[\s\S]{0,400}m\.write\(/)
-      && ["backupProject", "backupAll", "restoreProjectFile", "restoreAll", "copySlot"].every((f) => new RegExp(`clockOk\\(\\)\\)?\\)? ?(return; const r = )?(await )?m\\.${f}\\(`).test(pj))
+    const pj = src("tab_projects.mjs"), pt = src("tab_patterns.mjs");
+    ok(["backupProject", "backupAll", "restoreProjectFile", "restoreAll", "copySlot"].every((f) => new RegExp(`clockOk\\(\\)\\)?\\)? ?(return; const r = )?(await )?m\\.${f}\\(`).test(pj))
       && /clockGuard\(s, chooser\(ctx\)[^\n]*\n[^\n]*\n\s*await m\.copy\(/.test(pt),
-    "the tabs ask before their big transfers: Presets Read / Write, Projects Back up / Back up all / Restore / Restore all / Copy, Patterns Copy");
+    "the tabs ask before their big transfers: Projects Back up / Back up all / Restore / Restore all / Copy, Patterns Copy");
   }
 
   /* one editor per browser: two tabs, one FM-1 ------------------------------------------------------------------ */

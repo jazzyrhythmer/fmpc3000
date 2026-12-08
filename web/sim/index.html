@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hortator: drum-machine firmware for the M-VAVE FM-1</title>
-<meta name="description" content="Hortator turns the M-VAVE FM-1 into an eight-track drum machine with 45 drum engines, 21 of them measured from the Machinedrum. Play it in your browser, then install it over USB.">
+<meta name="description" content="Hortator turns the M-VAVE FM-1 into an eight-track sample-chop instrument: SAMPL on every track, three user sample slots. Play it in your browser, then install it over USB.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -41,8 +41,8 @@
       <h1>Eight tracks of drums, inside the M&#8209;VAVE&nbsp;FM&#8209;1.</h1>
       <p>Custom firmware by DEADACTIVE, named after the drummer who kept a Roman galley's rowers in time. Scroll on
         to play the real firmware in your browser.</p>
-      <p class="hero-count"><b>45</b> drum engines in three banks: <b>21</b> measured from the Machinedrum (13 TRX,
-        8 EFM), <b>10</b> modern, <b>14</b> classic. <b>151</b> factory presets, <b>96</b> user slots.</p>
+      <p class="hero-count"><b>8</b> tracks of SAMPL, the sample player, on <b>3</b> user sample slots of up to
+        <b>16</b> chops each.</p>
       <p class="hero-actions">
         <a class="cta" href="#play">Play it</a>
         <span class="cta-slot"><a class="cta ghost" href="webapp/installer/">Install on your FM-1</a><span class="install-count" id="install-count" hidden></span></span>
@@ -112,14 +112,14 @@
         <li data-ctl="MASTER"><b>MASTER</b> The volume: the speaker, the headphones and USB audio.</li>
         <li data-ctl="SELECT"><b>SELECT</b> Turns a section's pages and moves the menu's cursor. On TRACKS: the tempo.</li>
         <li data-ctl="ALGORITHM"><b>ALGORITHM</b> Picks the track, on any page.</li>
-        <li data-ctl="PRESETS"><b>PRESETS</b> Loads the next or the previous preset onto the track.</li>
+        <li data-ctl="PRESETS"><b>PRESETS</b> Not used yet.</li>
         <li data-ctl="KNOB1 KNOB2 KNOB3 KNOB4"><b>KNOB1</b> to <b>KNOB4</b> Edit the four values on the screen.</li>
       </ul>
       <h3>Buttons</h3>
       <ul>
         <li data-ctl="HOME"><b>HOME</b> TRACKS (levels, lengths, pans) and HOME (the scope, the track's first four knobs);
           a tap switches. Hold it: the menu.</li>
-        <li data-ctl="EDIT"><b>EDIT</b> The track's sound: its model and knobs. Hold it: the PRESETS list.</li>
+        <li data-ctl="EDIT"><b>EDIT</b> The track's sound: SAMPL's knobs, its sample slot and chop.</li>
         <li data-ctl="SEQ"><b>SEQ</b> The steps on the white keys, then PATTERN, MOTION and SONG. Hold it: the step
           tools, copy and paste.</li>
         <li data-ctl="FX"><b>FX</b> FILTER, FX, INSERT (and SRR), SLICER, RESON. Hold it: PERFORM.</li>
@@ -172,11 +172,10 @@
     </li>
     <li class="guide" id="m-sound">
       <h3>Shape a sound</h3>
-      <p>EDIT opens the track's sound. KNOB1 picks the model, one of 45; TUNE, DECAY, TONE and a knob of the model's own
-        follow, then its other knobs, the level, pan, note, choke group and PRIO on the next pages. PRESETS tries the
-        factory presets on the track (the sound only); hold EDIT for the list, to load one or save yours to the USER bank
-        (yours keep the track's FX too, all but the SLICER).</p>
-      <p class="where"><b>EDIT</b>, <b>KNOB1</b> the model; <b>PRESETS</b> the next preset; hold <b>EDIT</b> for the list.</p>
+      <p>EDIT opens the track's sound, SAMPL: TUNE, DECAY, TONE and DRIVE, then SET (the sample slot), SLOT, START
+        and END, the level, pan, note, choke group and PRIO, PLAY (KEY or CHOP) and CUT, and ATK SUS REL LOOP on the
+        next pages. PLAY CHOP: each step's note picks a chop of the slot.</p>
+      <p class="where"><b>EDIT</b>, then <b>SELECT</b> through its pages; <b>KNOB1</b> to <b>KNOB4</b> the values.</p>
     </li>
     <li class="guide" id="m-live">
       <h3>Play and record live</h3>
@@ -262,10 +261,10 @@
   </header>
   <article class="chapter" id="f-voices" aria-labelledby="f-voices-title">
     <div class="ch-text">
-      <h3 id="f-voices-title">45 engines in three banks</h3>
-      <p>MD has 21, measured from the Machinedrum: 13 TRX and 8 EFM. MODERN has 10, among them
-        ACID, a 303-style bass. CLASSIC has 14, the 808 and 909 family. 151 factory presets and 96 user slots.</p>
-      <p class="where"><b>EDIT</b>, then <b>KNOB1</b> picks the model; on the HOME screen (<b>HOME</b>) four knobs shape it.</p>
+      <h3 id="f-voices-title">Chops of three sample slots</h3>
+      <p>Every track plays SAMPL: a chop of one of three user sample slots, here the simulator's three generated
+        ones (CHORDS, BASS, DRUMS). TUNE, DECAY, TONE and DRIVE shape it.</p>
+      <p class="where"><b>EDIT</b>: the four knobs; the next page, <b>KNOB1</b> picks the slot (SET).</p>
       <figure class="device-screen">
         <canvas width="240" height="240" role="img" aria-label="The FM-1's screen"></canvas>
         <figcaption>The FM-1’s own screen.</figcaption>
@@ -289,7 +288,7 @@
   <article class="chapter" id="f-comp" aria-labelledby="f-comp-title">
     <div class="ch-text">
       <h3 id="f-comp-title">A compressor that pumps</h3>
-      <p>The Streams compressor, keyed by the kick (here BDTRX), ducks the rest: ACID's bass line and the
+      <p>The Streams compressor, keyed by the kick (here a DRUMS chop), ducks the rest: the bass line and the
         hats pump. Amber is the gain reduction. GHOST keeps the pump with the kick muted.</p>
       <p class="where"><b>HOME</b> to the HOME screen, <b>SELECT</b> to COMP; a white key ducks a track.</p>
       <figure class="device-screen">

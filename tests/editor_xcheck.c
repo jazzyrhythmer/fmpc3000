@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Drum machine fork: 2026 DEADACTIVE */
+ * Drum machine fork: 2026 DEADACTIVE
+ * FMPC-1: 2026 FMPC-1 contributors */
 /* The whole web editor (editor.c with editor_backup.c and editor_pattern.c, as felucca.c builds it) on the host, with
  * the firmware's USB SysEx path and a host flash, driven by a script on stdin; tests/editor_wire.mjs runs the same
  * script through the page's mock device (web/editor/mock_device.mjs) and compares the replies byte for byte, so the
@@ -132,6 +133,8 @@ int main(void)
             n = hex(h, b, sizeof b);
             if (!strcmp(x, "rec") || !strcmp(x, "lk") || !strcmp(x, "var"))
                 st_save((!strcmp(x, "rec") ? OBJ_PROJECT0 : !strcmp(x, "lk") ? OBJ_LOCKS0 : OBJ_VAR0) + (uint32_t)a, b, n);
+            else                                       /* (Hortator's "upr": no FMPC-1 object) */
+                fprintf(stderr, "editor_xcheck: flash %s: not an FMPC-1 object, ignored\n", x);
         } else if (!strcmp(w, "boot")) {
             power_on();
         } else if (!strcmp(w, "load")) {

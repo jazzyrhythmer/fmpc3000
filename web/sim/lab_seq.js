@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
-// Piece 5, the sequencer's chance and live hands: an MD hi-hat lane (CHTRX) over a kick and a snare (BDTRX, SDTRX). Each step has its PROB (a
-// chance, 1-SHOT, or A of every B bars) and RATCH; the firmware plays the lane for 8 bars in the analyser and the dice
+// FMPC-1: 2026 FMPC-1 contributors
+// Piece 5, the sequencer's chance and live hands: a hi-hat lane (DRUMS chop 4) over a kick and a snare (DRUMS chops 1
+// and 2). Each step has its PROB (a chance, 1-SHOT, or A of every B bars) and RATCH; the firmware plays the lane for 8 bars in the analyser and the dice
 // view shows what each bar played: the same 8 bars after every PLAY, as on the FM-1 (seq.c seeds the dice at PLAY).
-// Playing: the steps light as they fire; the hats mute at once or on the next bar (waiting shown); MTAL turns record
+// Playing: the steps light as they fire; the hats mute at once or on the next bar (waiting shown); TONE turns record
 // into the pattern (MOTION) and play back.
 import { el, knob, chips, scope, INK } from './lab_ui.js';
 
@@ -15,16 +16,16 @@ export default function seq(plate, { lab, ids, audition, screen }) {
   const { fs, P, DM, conds, models } = ids;
   const posOf = name => conds.findIndex(c => c.name === name);
   const steps = PATTERN.map((n, s) => ({ on: true, pos: posOf(n), rat: s === 14 ? 3 : 0 }));
-  const toneAt = models[DM.CHTRX].edit.findIndex(d => d.label === 'MTAL'), TONE = P.E0 + toneAt;   // noise to metal
-  const tone = models[DM.CHTRX].edit[toneAt];
+  const toneAt = models[DM.SAMPL].edit.findIndex(d => d.label === 'TONE'), TONE = P.E0 + toneAt;   // dark to bright
+  const tone = models[DM.SAMPL].edit[toneAt], DRUMS = 2;   // (the demo's DRUMS slot, ids.slots: USR3)
   const live = { atBar: true, rec: false, tone: tone.def };
   let sel = 1, player = null, dice = [], queued = false, playing = false;
   let now = -1, lastIdx = -1, muteQ = 0, muted = 0, motionVals = new Array(16).fill(null);
 
   const kit = t => {
-    t.call('model', 0, DM.BDTRX);
-    t.call('model', 1, DM.CHTRX);
-    t.call('model', 2, DM.SDTRX);
+    t.call('sound', 0, DRUMS, 0);
+    t.call('sound', 1, DRUMS, 3);
+    t.call('sound', 2, DRUMS, 1);
     for (let s = 0; s < 16; s++) {
       t.call('step', 0, s, s % 4 === 0, false);
       t.call('step', 2, s, s === 4 || s === 12, false);
@@ -152,7 +153,7 @@ export default function seq(plate, { lab, ids, audition, screen }) {
     motionVals.fill(null);
     motionScope.redraw();
   });
-  const motionScope = scope('motion', (g, w, h) => {   // the hats' MTAL as each step played it (the probes)
+  const motionScope = scope('motion', (g, w, h) => {   // the hats' TONE as each step played it (the probes)
     const cw = w / 16;
     g.save();
     g.fillStyle = INK.grid;
@@ -172,7 +173,7 @@ export default function seq(plate, { lab, ids, audition, screen }) {
   muteGroup.append(el('p', 'family-name', 'Mute'), muteWhen.root, muteBtn, muteState);
   const motionRow = el('div', 'motion-row');
   motionRow.append(toneKnob.root, motionScope.canvas);
-  motionGroup.append(el('p', 'family-name', 'Motion: the hats’ MTAL per step'), motionRow, el('div', 'motion-btns'));
+  motionGroup.append(el('p', 'family-name', 'Motion: the hats’ TONE per step'), motionRow, el('div', 'motion-btns'));
   motionGroup.lastChild.append(recBtn, clearBtn);
 
   const editRow = el('div', 'controls-row'), stepKnobs = el('div', 'knobs');

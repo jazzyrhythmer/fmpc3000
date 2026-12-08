@@ -352,21 +352,16 @@ test('the type is the firmware\'s: Terminus from its BDF as a web font, every ch
   assert.match(readFileSync('web/sim/sim.css', 'utf8'), /@font-face\s*{[^}]*terminus\.woff/);
 });
 
-// ---- the engines: the page's numbers are the firmware's (dmodels.c N_MODEL, the presets' banks), MD first
+// ---- the voices: one model (dmodels.c N_MODEL: SAMPL) on the three user sample slots; the plates and the demos play
+// the simulator's generated slots (tests/sim_demo.c: tests/fixture_slots.h, USR1 CHORDS, USR2 BASS, USR3 DRUMS)
 const FW = (() => {
   const src = f => readFileSync(f, 'utf8');
   const names = [...src('firmware/src/dmodels.c').match(/N_MODEL\[NMODELS\] = \{([^}]*)\}/)[1].matchAll(/"(\w+)"/g)]
     .map(m => m[1]);
-  const classic = names.slice(0, names.indexOf('CLAVE') + 1);   // the enum's first models, K808 .. CLAVE (ui.c MODEL_LIST)
-  const trx = names.filter(n => n.endsWith('TRX')), efm = names.filter(n => n.endsWith('EFM'));
-  const modern = names.filter(n => !classic.includes(n) && !trx.includes(n) && !efm.includes(n));
-  const banks = JSON.parse(src('tools/presets.json'));
-  return {
-    names, classic, trx, efm, modern, md: [...trx, ...efm],
-    factory: banks.reduce((a, b) => a + b.presets.length, 0),
-    mdPresets: banks.find(b => b.bank === 'MACHINEDRUM').presets.length,
-    user: Number(src('firmware/src/presets.c').match(/#define PRE_NUSER (\d+)u/)[1]),
-  };
+  const fx = src('tests/fixture_slots.h'), dflt = fx.slice(fx.indexOf('static void fx_slots_default'));
+  const slots = [...dflt.slice(0, dflt.indexOf('\n}')).matchAll(/fx_slot_load\((\d), "(\w+)", (\d+),/g)]
+    .map(m => ({ k: Number(m[1]), name: m[2], chops: Number(m[3]) }));
+  return { names, slots, nslots: Number(src('firmware/src/eng_sample.c').match(/#define SMP_USER_SLOTS (\d+)/)[1]) };
 })();
 const chapter = id => {
   const at = LANDING.indexOf(`<article class="chapter" id="f-${id}"`);
@@ -375,57 +370,51 @@ const chapter = id => {
 };
 const words = html => html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#8209;/g, ' ').replace(/\s+/g, ' ');
 
-test('the engine count is the firmware\'s, in the hero and the voices chapter: 45 in three banks, MD first', () => {
-  assert.deepEqual([FW.names.length, FW.md.length, FW.trx.length, FW.efm.length, FW.modern.length, FW.classic.length],
-    [45, 21, 13, 8, 10, 14], 'the firmware changed: update the page and this line');
-  assert.deepEqual([FW.factory, FW.user, FW.mdPresets], [151, 96, 55]);
+test('the hero and the voices chapter tell the firmware\'s one model on its sample slots; no engines, no presets', () => {
+  assert.deepEqual(FW.names, ['SAMPL'], 'the firmware changed: update the page and this line');
+  assert.deepEqual(FW.slots.map(s => [s.k, s.name, s.chops]), [[0, 'CHORDS', 8], [1, 'BASS', 8], [2, 'DRUMS', 16]]);
   const hero = words(LANDING.slice(LANDING.indexOf('id="hero-copy"'), LANDING.indexOf('id="scroll-cue"')));
-  assert.match(hero, new RegExp(`\\b${FW.names.length} (drum |sound )?engines\\b`), 'the hero tells the count');
-  assert.match(hero, new RegExp(`\\b${FW.md.length}\\b[^.]*Machinedrum`), 'and the MD bank\'s');
+  assert.match(hero, /\bSAMPL\b/, 'the hero names the model');
+  assert.match(hero, new RegExp(`\\b${FW.nslots}\\b[^.]*sample slots`), 'and the slots\' count');
   const v = words(chapter('voices'));
-  for (const [n, what] of [[FW.names.length, 'engines'], [FW.md.length, 'MD'], [FW.trx.length, 'TRX'],
-    [FW.efm.length, 'EFM'], [FW.modern.length, 'MODERN'], [FW.classic.length, 'CLASSIC'], [FW.factory, 'factory presets'],
-    [FW.user, 'user']])
-    assert.match(v, new RegExp(`\\b${n}\\b[^.;:]*${what}|${what}[^.;:]*\\b${n}\\b`), `${n} ${what}`);
-  assert.ok(v.indexOf('MD') < v.indexOf('MODERN') && v.indexOf('MODERN') < v.indexOf('CLASSIC'), 'told MD, MODERN, CLASSIC');
-  assert.doesNotMatch(LANDING, /Twenty-three|23 drum models/i, 'the old count is gone');
-  const claim = 'Machinedrum is a trademark of Elektron; Hortator is not affiliated.';
-  assert.equal(words(LANDING).split(claim).length, 2, 'the trademark line, once');
+  assert.match(v, /SAMPL/);
+  for (const s of FW.slots) assert.match(v, new RegExp(`\\b${s.name}\\b`), `the voices chapter names ${s.name}`);
+  assert.doesNotMatch(words(LANDING), /\b\d+ (drum |sound )?engines\b|factory presets|user slots|\bACID\b|\bTRX\b|\bEFM\b/,
+    'no engine count, presets or removed models');
+  assert.doesNotMatch(LANDING, /data-ctl="EDIT"><b>EDIT<\/b>[^<]*PRESETS list/, 'EDIT holds no preset list');
   assert.doesNotMatch(LANDING, /id="f-md"|data-piece="md"/, 'no Machinedrum chapter');
 });
 
-test('the examples lead with MD and MODERN engines: no CLASSIC model in a plate (the voices plate lists it last)', () => {
-  const classic = new Set(FW.classic);
+test('the plates play chops of the demo\'s slots: no model picked, no removed model named', () => {
   for (const f of ['lab_reson', 'lab_comp', 'lab_lfo', 'lab_seq', 'lab_grids', 'lab_fx', 'lab_voices']) {
     const js = readFileSync(`web/sim/${f}.js`, 'utf8').replace(/\/\/.*$/gm, '');
-    for (const [, n] of js.matchAll(/DM\.(\w+)/g)) assert.ok(!classic.has(n), `${f}: DM.${n} is CLASSIC`);
-    for (const [, n] of js.matchAll(/'(\w+)'/g)) assert.ok(!classic.has(n), `${f}: '${n}' is CLASSIC`);
+    assert.doesNotMatch(js, /'model'|\.model\(/, `${f}: no model call (lab_sound)`);
+    for (const [, n] of js.matchAll(/DM\.(\w+)/g)) assert.ok(FW.names.includes(n), `${f}: DM.${n} is not the firmware's`);
+    assert.match(js, /'sound'|\.sound\(/, `${f}: a track's sound is a slot's chop`);
   }
-  assert.match(readFileSync('web/sim/lab_voices.js', 'utf8'), /model: DM\.BDTRX/, 'the voices plate opens on BDTRX');
+  assert.match(readFileSync('web/sim/lab_voices.js', 'utf8'), /sound: 2 \* 16/, 'the voices plate opens on DRUMS, chop 1');
+  const lab = readFileSync('web/sim/lab.js', 'utf8'), worklet = readFileSync('web/sim/worklet.js', 'utf8');
+  assert.match(lab, /lab_sound\(t, set, chop\)/);
+  assert.doesNotMatch(lab + worklet, /lab_model|'model'/, 'lab_model is gone');
+  assert.match(readFileSync('tools/build_sim.sh', 'utf8'), /_lab_sound,/, 'exported from the wasm');
 });
 
-test('the compressor pumps ACID, the 303-style bass line, under an MD kick (BDTRX the key)', () => {
+test('the compressor pumps a bass line (BASS chops, NOTE per step) under a DRUMS kick', () => {
   const js = readFileSync('web/sim/lab_comp.js', 'utf8');
   const kit = js.slice(js.indexOf('const kit'), js.indexOf('const settings'));
-  assert.match(kit, /'model', 0, DM\.BDTRX/, 'track 1, the key: BDTRX');
-  assert.match(kit, /'model', \w+, DM\.ACID/, 'the ducked voice: ACID');
-  assert.match(kit, /'note',/, 'ACID plays a line of notes');
-  assert.doesNotMatch(kit, /RIM|CLAVE|CHORD/, 'no rimshot chord any more');
-  assert.match(words(chapter('comp')), /ACID/);
+  assert.match(kit, /'sound', 0, DRUMS, 0/, 'track 1, the key: DRUMS chop 1');
+  assert.match(kit, /'sound', \w+, BASS, /, 'the ducked voice: BASS');
+  assert.match(kit, /'note', 2, s, nt, false\)/, 'the bass plays a line of notes (no SLIDE)');
+  assert.match(words(chapter('comp')), /bass line/);
 });
 
-test('the first-visit demos (tests/sim_demo.c) lead with the MD bank; none plays a CLASSIC voice', () => {
+test('the first-visit demos (tests/sim_demo.c): the generated slots, then four kits of chops; no model named', () => {
   const src = readFileSync('tests/sim_demo.c', 'utf8');
-  const kits = [...src.slice(src.indexOf('SIM_KITS[4]')).matchAll(/\{\{(DM_\w+(?:, DM_\w+)*)\}/g)].slice(0, 4)
-    .map(m => m[1].split(', '));
-  assert.equal(kits.length, 4);
-  const order = readFileSync('firmware/src/dmodels.c', 'utf8')   // the enum's names.match(/enum \{ (DM_K808[^}]*) \}/)[1].split(', ');
-  const isClassic = m => order.indexOf(m) <= order.indexOf('DM_CLAVE');
-  const isMd = m => /TRX$|EFM$/.test(m);
-  assert.ok(kits[0].every(isMd) && kits[1].every(isMd), `demos 1 and 2 are MD kits: ${kits[0]} / ${kits[1]}`);
-  for (const k of kits) assert.ok(!k.some(isClassic), `no CLASSIC in a demo: ${k}`);
-  assert.ok(kits[3].some(m => m.endsWith('TRX')) && kits[3].some(m => m.endsWith('EFM')), 'demo 4 mixes TRX and EFM');
-  assert.ok(kits.some(k => k.includes('DM_ACID')), 'a demo plays ACID');
+  assert.match(src, /#include "fixture_slots\.h"/);
+  assert.match(src, /fx_slots_default\(\);/, 'the three generated loops in USR1..3');
+  assert.match(src, /sim_demo_slots\(\);\s*for \(s = 0; s < 4u; s\+\+\)/, 'before the four projects are saved');
+  assert.match(src, /SIM_KITS\[4\]/);
+  assert.doesNotMatch(src, /DM_(?!SMPL)\w+|acid|slide/, 'no removed model, no ACID line, no SLIDE');
 });
 
 test('the hero shows the install count beside the install button: hidden until the count arrives, out of the flow', () => {

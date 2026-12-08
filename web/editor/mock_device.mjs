@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
+// FMPC-1: 2026 FMPC-1 contributors
 // Mock device harness after upstream Felucca's editor tests (hugelton/Felucca 5d9694d, GPL-3.0-only,
 // Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments).
 //
 // A Hortator FM-1 in memory, speaking Hortator editor protocol 1 (web/EDITOR_PROTOCOL.md): the page's tests and its
 // offline development run against it. Its tables are the firmware's (device_data.json, tools/gen_editor_data.sh); its
-// flash holds the objects byte for byte as the firmware lays them out (proto.mjs). Seeded: 96 user presets (some
-// used, most with their FX, some the voice only), projects A-C (D empty) with variations and locks, A loaded, stopped.
-// caps without CAP.UPR2: an FM-1 before minor 2 (its user presets "UPR1": 128 voices).
+// flash holds the objects byte for byte as the firmware lays them out (proto.mjs). Seeded: projects A-C (D empty) on
+// the power-on kit (SAMPL on every track) with variations and locks, A loaded, stopped. FMPC-1 has no presets: NAMES,
+// PRESET_LOAD, BACKUP_GET of object 0 and RESTORE of kind 0 answer RC.UNSUPPORTED, as the firmware does.
 //
 //   const m = createMockDevice(await loadDeviceData(), opts)
 //   m.access                      a Web MIDI access: one input and one output named "Hortator" (opts.name)
@@ -27,12 +28,12 @@
 // tests/editor_wire.mjs runs one request script through this mock and the firmware's (tests/editor_xcheck.c) and
 // compares the replies byte for byte.
 // opts: name ("Hortator"), editor (false: an FM-1 without the editor, it never answers), firmware ("1.0.0"),
-//       major / minor, magic, caps, latency (ms, the access' replies), powerOnKit (no slot loaded), seed
+//       major / minor, magic, caps, latency (ms, the access' replies), powerOnKit (no slot loaded)
 import {
-  BF, CAP, CMD, CMD_CAP, CUE, DESC_ORDER, DETAIL, DF, LAYOUT, LIMITS, LK, MAGIC, NONE, OLD_PROJECTS, PROTO, PUSH,
+  BF, CAP, CMD, CMD_CAP, CUE, DESC_ORDER, DETAIL, DF, LAYOUT, LIMITS, LK, MAGIC, NONE, OBJ, PROTO, PUSH,
   RC, RK, RS, SCOPE, SEQ_PUSH, STEP, SZ, TIMING, U14_NONE, WRITES, crc32, decodeFrame, decodeLocks,
-  decodePresets, decodeProject, decodeRequest, decodeVars, emptyStep, encodeLocks, encodePresets, encodePresetsV1, encodeProject,
-  encodePush, encodeReply, encodeRequest, encodeVars, isFullRecord, lockLink, lockOrd, sealProject, varLink,
+  decodeProject, decodeRequest, decodeVars, emptyStep, encodeLocks, encodeProject,
+  encodePush, encodeReply, encodeRequest, encodeVars, lockLink, lockOrd, sealProject, varLink,
 } from "./proto.mjs";
 import { DATA_OFF, HDR_SIZE, SECTOR, SLOT_MAX, SLOT_SIZE, WINDOW, WINDOW_N, crc16, headerProblem, parseHeader } from "./sample.mjs";
 
@@ -50,10 +51,11 @@ export async function loadDeviceData() {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const N_NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const KIT_SET = [0, 1, 2, 2, 2, 2, 2, 2], KIT_NOTE = [36, 38, 39, 42, 46, 45, 37, 49]; // drum_core.c
 const RO_G = ["MIDI", "INFO", "SLOT", "NAME", "LOAD", "SAVE", "CLRSEQ", "INITSND"];
 const MSG = {
   [DETAIL.CUE_FULL]: "VARIATIONS FULL", [DETAIL.CUE_SONG]: "STOP SONG TO CUE", [DETAIL.CUE_NOSLOT]: "SAVE TO A SLOT FIRST",
-  [DETAIL.PRESET_EMPTY]: "EMPTY SLOT", [DETAIL.ACID_CAP]: "ACID ON 2 TRACKS", [DETAIL.NOT_LOCKABLE]: "NOT LOCKABLE",
+  [DETAIL.NOT_LOCKABLE]: "NOT LOCKABLE",
   [DETAIL.LOCKS_FULL]: "LOCKS FULL", [DETAIL.VARS_FULL]: "VARIATIONS FULL", [DETAIL.NO_SLOT]: "SAVE TO A SLOT FIRST",
   [DETAIL.NEWER]: "UPDATE THE FM-1 FIRST", [DETAIL.BAD_OBJECT]: "NOT A HORTATOR OBJECT", [DETAIL.CRC]: "CRC MISMATCH",
   [DETAIL.INVALID]: "INVALID DATA", [DETAIL.INCOMPLETE]: "INCOMPLETE", [DETAIL.NO_FLASH]: "NO FLASH",
@@ -75,30 +77,16 @@ export function isUpdateTraffic(f) {
   return f.length >= 5 && f[1] === 0x00 && f[2] === 0x32 && (f[3] & 3) === 1;
 }
 
-function mulberry32(a) {
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export function createMockDevice(data, opts = {}) { return new MockDevice(data, opts); }
 
 export class MockDevice {
   constructor(data, opts = {}) {
     this.d = data;
     this.o = { name: "Hortator", editor: true, firmware: "1.0.0", major: PROTO.major, minor: PROTO.minor,
-      magic: PROTO.magic, caps: CAP.LIVE | CAP.PRESETS | CAP.PATTERNS | CAP.BACKUP | CAP.RESTORE | CAP.NUDGE | CAP.UPR2 | CAP.SAMPLES, latency: 1,
-      seed: 7, ...opts };
-    this.uprOld = !(this.o.caps & CAP.UPR2); // an FM-1 before minor 2: "UPR1", 128 voices
-    this.nuser = this.uprOld ? LAYOUT.nuserOld : LAYOUT.nuser;
-    this.uprMoved = Array(LAYOUT.nuserOld - LAYOUT.nuser).fill(0); // UPR1's slots 97..128: where they moved (+1)
+      magic: PROTO.magic, caps: CAP.LIVE | CAP.PATTERNS | CAP.BACKUP | CAP.RESTORE | CAP.NUDGE | CAP.SAMPLES, latency: 1, ...opts };
     const P = Object.fromEntries(data.P.map((n, i) => [n, i])), G = Object.fromEntries(data.G.map((n, i) => [n, i]));
     this.P = P;
     this.G = G;
-    this.M = Object.fromEntries(data.models.map((m, i) => [m.name, i]));
     this.roG = new Set(RO_G.map((n) => G[n]));
     this.t = 0; // the virtual clock (advance)
     this.faults = { noReply: 0, refuse: {}, flashError: false, cueFull: false, cuePark: -1, noFlash: false, updateAtCommit: false, blocked: [] };
@@ -112,29 +100,24 @@ export class MockDevice {
     this.song = false;
     this.q = { slot: -1, var: -1, now: false };
     this.lastVar = [0, 0, 0, 0];
-    this.flash = { upr: null, rec: [null, null, null, null], lk: [null, null, null, null], vr: [null, null, null, null] };
+    this.flash = { rec: [null, null, null, null], lk: [null, null, null, null], vr: [null, null, null, null] };
     this.seed();
     this.shadowAll();
     this.inputs = [];
   }
 
   /* --------------------------------------------------------------- data --- */
-  newTrack(model) {
-    const p = this.d.tp.map((x) => x.def);
-    p[this.P.MODEL] = model;
-    this.d.models[model].edit.forEach((e, i) => { p[this.P.E0 + i] = e.def; });
-    const pre = this.d.presets.findIndex((x) => x.model === model);
-    if (pre >= 0) this.d.presets[pre].k.forEach((k, i) => { p[this.P.E0 + i] = this.clampKnob(model, i, k); });
-    return { p, pre: pre >= 0 ? pre : LAYOUT.preNone, preEd: 0 };
-  }
-  clampKnob(model, i, v) { const e = this.d.models[model].edit[i]; return clamp(v, e.min, e.max); }
-  /** a SAMPLE preset's ATK SUS REL LOOP onto t (a factory one, none: the defaults) */
-  envPut(t, env) { LAYOUT.envDef.forEach((d, i) => { t.p[this.P.SATK + i] = env ? clamp(env[i] ?? d, 0, LAYOUT.envMax[i]) : d; }); }
-  clampFx(k, v) { const t = this.d.tp[LAYOUT.uprFx[k]]; return clamp(v, t.min, t.max); }
-  /** preset id's FX (a used user slot that holds them, presets.c upr_fx), else null */
-  uprFx(id) {
-    const s = id >= this.d.presets.length && id !== LAYOUT.preNone && !this.uprOld ? this.upr[id - this.d.presets.length] : null;
-    return s && !s.voiceOnly ? s.fx : null;
+  /** track k of the power-on kit (drum_core.c drum_tracks_init / drum_kit_sound): SAMPL, its knobs' defaults, SET from
+   * KIT_SET (T1 USR1, T2 USR2, T3..T8 USR3), PLAY CHOP, CUT ON, NOTE from KIT_NOTE */
+  newTrack(k) {
+    const p = this.d.tp.map((x) => x.def), sm = this.d.consts.DM_SMPL;
+    p[this.P.MODEL] = sm;
+    this.d.models[sm].edit.forEach((e, i) => { p[this.P.E0 + i] = e.def; });
+    p[this.P.E4] = KIT_SET[k];
+    p[this.P.SPLAY] = 1;
+    p[this.P.SCUT] = 1;
+    p[this.P.NOTE] = KIT_NOTE[k];
+    return { p };
   }
   /** reson.c reson_refused: RESON MODEL from -> v on track ti, the caps; the message, or null */
   resonRefused(ti, from, v) {
@@ -146,29 +129,21 @@ export class MockDevice {
     return null;
   }
   emptySteps() { return Array.from({ length: 8 }, () => Array.from({ length: 64 }, emptyStep)); }
-  emptyImage(name, models, bpm) {
+  /** a project on the power-on kit; chops[k]: track k's SLOT (its chop, 0-based: SLOT -16 + chop), none: the default */
+  emptyImage(name, bpm, chops = []) {
     const g = this.d.gp.map((x) => x.def);
     g[this.G.BPM] = bpm;
-    return { name, g, sel: 0, tracks: models.map((m) => this.newTrack(m)), steps1: this.emptySteps(), vars: Array(7).fill(null),
-      locks: [], lockOn: 0, old: null };
+    const tracks = Array.from({ length: 8 }, (_, k) => this.newTrack(k));
+    chops.forEach((c, k) => { if (c !== undefined) tracks[k].p[this.P.E5] = this.d.models[this.d.consts.DM_SMPL].edit[5].min + c; });
+    return { name, g, sel: 0, tracks, steps1: this.emptySteps(), vars: Array(7).fill(null), locks: [], lockOn: 0 };
   }
   seed() {
-    const r = mulberry32(this.o.seed), M = this.M, on = (row, idx, f = 0, cond = 0, note = 60) => {
+    const on = (row, idx, f = 0, cond = 0, note = 60) => {
       for (const i of idx) row[i] = { flags: STEP.ON | f, cond, note, micro: 0 };
     };
     const range = (a, b, s = 1) => { const x = []; for (let i = a; i < b; i += s) x.push(i); return x; };
-    /* user presets: about half used, voices near the factory ones, most with their FX (a few changed; not RESON's
-     * model), some the voice only */
-    this.upr = Array.from({ length: this.nuser }, () => {
-      if (r() > 0.45) return null;
-      const f = this.d.presets[Math.floor(r() * this.d.presets.length)];
-      const knobs = f.k.map((k, i) => this.clampKnob(f.model, i, k + Math.round((r() - 0.5) * 16)));
-      if (this.uprOld) return { model: f.model, knobs };
-      const fx = LAYOUT.uprFx.map((id, k) => (id !== this.P.RMODEL && r() < 0.3 ? this.clampFx(k, this.d.tp[id].def + Math.round((r() - 0.5) * 60)) : this.d.tp[id].def));
-      return { model: f.model, knobs, fx, voiceOnly: r() < 0.2 };
-    });
     /* A: TECHNO 1, four variations, locks and motion */
-    const a = this.emptyImage("TECHNO 1", [M.BDTRX, M.SDTRX, M.CHTRX, M.OHTRX, M.CPTRX, M.RSTRX, M.TMTRX, M.CYTRX], 128);
+    const a = this.emptyImage("TECHNO 1", 128, [0, 0, 0, 1, 2, 3, 4, 5]);
     const s = a.steps1;
     on(s[0], [0, 4, 8, 12], STEP.ACC);
     on(s[1], [4, 12]);
@@ -196,7 +171,7 @@ export class MockDevice {
     for (const st of [0, 4, 8, 12]) a.locks.push({ track: 3, step: st, param: this.P.FCUT, kind: LK.MOTION, value: 40 + st * 5 });
     a.lockOn = 1 << 3;
     /* B: BREAKS 909, two variations */
-    const b = this.emptyImage("BREAKS 909", [M.K909, M.S909, M.HATC, M.HATO, M.C909, M.RIM, M.TOM, M.CYMB], 96);
+    const b = this.emptyImage("BREAKS 909", 96, [0, 0, 7, 8, 9, 10, 11, 12]);
     b.tracks.forEach((t) => { t.p[this.P.SLEN] = 32; });
     on(b.steps1[0], [0, 10, 16, 26]);
     on(b.steps1[1], [4, 12, 20, 28], STEP.ACC);
@@ -206,57 +181,36 @@ export class MockDevice {
     on(b.vars[0].steps[0], [6, 22]);
     for (const st of [2, 6, 18, 22]) b.locks.push({ track: 2, step: st, param: this.P.PAN, kind: LK.LOCK, value: st < 10 ? -30 : 30 });
     for (const st of [12, 28]) b.locks.push({ track: 1, step: st, param: this.P.E2, kind: LK.LOCK, value: 100 });
-    /* C: ACID LINE, the 303 on track 1 */
-    const c = this.emptyImage("ACID LINE", [M.ACID, M.K808, M.HATC, M.S808, M.HATO, M.CLAVE, M.TOM, M.CYMB], 132);
+    /* C: BASS LINE, USR2 played as notes (PLAY KEY) on track 2 */
+    const c = this.emptyImage("BASS LINE", 132, [0, 0, 0, 1, 2, 3, 4, 5]);
+    c.tracks[1].p[this.P.SPLAY] = 0;
     const notes = [0, 0, 12, 0, 3, 0, 7, 10, 0, 0, 12, 15, 0, 3, -2, 0];
-    notes.forEach((n, i) => { if (i % 4 !== 1) c.steps1[0][i] = { flags: STEP.ON | (i % 3 ? 0 : STEP.ACC) | (i === 6 ? STEP.SLIDE : 0), cond: 0, note: 60 + n - 24, micro: 0 }; });
-    c.steps1[0][7].flags |= STEP.TIE;
-    on(c.steps1[1], [0, 4, 8, 12]);
+    notes.forEach((n, i) => { if (i % 4 !== 1) c.steps1[1][i] = { flags: STEP.ON | (i % 3 ? 0 : STEP.ACC), cond: 0, note: 60 + n - 12, micro: 0 }; });
+    c.steps1[1][7].flags |= STEP.TIE;
+    on(c.steps1[0], [0, 4, 8, 12]);
     on(c.steps1[2], range(2, 16, 4));
     this.slots = [a, b, c, null];
     this.slots.forEach((img, i) => { if (img) this.writeSlot(i, img); });
-    this.writeUpr();
     /* power-on: A loaded (LOAD: its globals), variation 1, stopped */
-    this.kit = this.emptyImage("", [M.K808, M.S808, M.HATC, M.HATO, M.C808, M.RIM, M.TOM, M.CYMB], 120);
+    this.kit = this.emptyImage("", 120);
     if (this.o.powerOnKit) this.loadLive(-1);
     else this.loadLive(0);
   }
 
   /* objects <-> images ------------------------------------------------------------- */
-  preRec(id) {
-    if (id === LAYOUT.preNone || id === undefined) return LAYOUT.preNone;
-    return id < this.d.presets.length ? this.d.presets[id].uid : LAYOUT.preRecUser | (id - this.d.presets.length);
-  }
-  preDec(rec) {
-    if (rec === LAYOUT.preNone) return LAYOUT.preNone;
-    if (rec & LAYOUT.preRecUser) { // (an older bank's slot 97..128: where it moved, presets.c preset_rec_dec_in)
-      let u = rec & 0x7fff;
-      if (!this.uprOld && u >= LAYOUT.nuser && u < LAYOUT.nuserOld) u = this.uprMoved[u - LAYOUT.nuser] - 1;
-      return u >= 0 && u < this.nuser ? this.d.presets.length + u : LAYOUT.preNone;
-    }
-    const i = this.d.presets.findIndex((p) => p.uid === rec);
-    return i < 0 ? LAYOUT.preNone : i;
-  }
   objectsOf(img, slot) {
-    if (img.old) return { record: img.old, locks: null, vars: null };
     const vars = img.vars.some(Boolean) ? encodeVars({ slot, entries: img.vars }) : null;
     const locks = img.locks.length ? encodeLocks({ slot, on: img.lockOn, events: img.locks }) : null;
     const record = encodeProject({ g: img.g, sel: img.sel, name: img.name, song: img.song,
-      tracks: img.tracks.map((t, k) => ({ p: t.p, steps: img.steps1[k], pre: this.preRec(t.pre), preEd: t.preEd })),
+      tracks: img.tracks.map((t, k) => ({ p: t.p, steps: img.steps1[k] })),
       lk_n: locks ? img.locks.length : 0, lk_link: locks ? lockLink(locks) : 0, var_link: vars ? varLink(vars) : 0,
       var_len: vars ? vars.length : 0 });
     return { record, locks, vars };
   }
   imageOf({ record, locks, vars }) {
-    const p = decodeProject(record);
-    if (!p.full) { // an older record: kept as is in flash; the device converts it at load (not emulated). FDRF: decoded
-      // as the firmware converts it (proj_xp_move: NUDGE 0), its own bytes kept in flash
-      const img = this.emptyImage("", this.kit.tracks.map((t) => t.p[this.P.MODEL]), 120);
-      img.old = Uint8Array.from(record);
-      return img;
-    }
-    return { name: p.name, g: p.g, sel: p.sel, song: [...p.song], old: null,
-      tracks: p.tracks.map((t) => ({ p: t.p, pre: this.preDec(t.pre), preEd: t.preEd })),
+    const p = decodeProject(record); // (FMP1 only: flash and a restore hold nothing else)
+    return { name: p.name, g: p.g, sel: p.sel, song: [...p.song],
+      tracks: p.tracks.map((t) => ({ p: t.p })),
       steps1: p.tracks.map((t) => t.steps), vars: vars ? decodeVars(vars).entries : Array(7).fill(null),
       locks: locks ? decodeLocks(locks).events : [], lockOn: locks ? decodeLocks(locks).on : 0 };
   }
@@ -270,21 +224,6 @@ export class MockDevice {
     if (o.vars) this.flashWrite("vr", s, o.vars);
     if (o.locks) this.flashWrite("lk", s, o.locks);
     this.flashWrite("rec", s, o.record);
-  }
-  uprBytes() { return this.uprOld ? encodePresetsV1(this.upr) : encodePresets(this.upr, this.uprMoved); }
-  writeUpr() { this.flashWrite("upr", -1, this.uprBytes()); }
-  /** the bank from flash, as preset_user_boot reads it: the knobs inside the model's ranges, the FX inside theirs */
-  readUpr() {
-    const b = this.flash.upr.bytes;
-    if (this.uprOld) {
-      this.upr = Array.from({ length: LAYOUT.nuserOld }, (_, i) => (b[4 + 10 * i] === 1 && b[5 + 10 * i] < this.d.models.length
-        ? { model: b[5 + 10 * i], knobs: [...b.subarray(6 + 10 * i, 14 + 10 * i)].map((x, k) => this.clampKnob(b[5 + 10 * i], k, (x << 24) >> 24)) } : null));
-      return;
-    }
-    const bank = decodePresets(b);
-    this.upr = bank.slots.map((s) => s && s.model < this.d.models.length ? { model: s.model, knobs: s.knobs.map((k, i) => this.clampKnob(s.model, i, k)),
-      fx: s.fx.map((x, k) => this.clampFx(k, x)), voiceOnly: s.voiceOnly, ...(s.env ? { env: [...s.env] } : {}) } : null);
-    this.uprMoved = bank.moved.map((x) => (x > LAYOUT.nuser ? 0 : x));
   }
   flashObjects(s) {
     const r = this.flash.rec[s];
@@ -301,7 +240,7 @@ export class MockDevice {
     this.loaded = s;
     const img = s < 0 ? this.kit : this.slots[s];
     this.g = [...img.g];
-    this.tracks = img.tracks.map((t) => ({ p: [...t.p], pre: t.pre, preEd: t.preEd, steps: [] }));
+    this.tracks = img.tracks.map((t) => ({ p: [...t.p], steps: [] }));
     this.sel = img.sel;
     this.varCur = 0;
     this.loadVar(0);
@@ -310,7 +249,7 @@ export class MockDevice {
     const img = this.img();
     this.tracks.forEach((t, k) => {
       const keep = this.varCur ? this.timingOf(img.tracks[k]) : null;
-      img.tracks[k] = { p: [...t.p], pre: t.pre, preEd: t.preEd };
+      img.tracks[k] = { p: [...t.p] };
       if (keep) LAYOUT.timing.forEach((id, j) => { img.tracks[k].p[id] = keep[j]; });
     });
     if (this.varCur) img.vars[this.varCur - 1] = { timing: this.tracks.map((t) => this.timingOf(t)), steps: this.tracks.map((t) => clone(t.steps)) };
@@ -337,19 +276,17 @@ export class MockDevice {
     this.lastVar[this.loaded] = this.varCur;
     this.loaded = s;
     const img = this.slots[s];
-    img.tracks.forEach((t, k) => { this.tracks[k].p = [...t.p]; this.tracks[k].pre = t.pre; this.tracks[k].preEd = t.preEd; });
+    img.tracks.forEach((t, k) => { this.tracks[k].p = [...t.p]; });
     this.loadVar(0);
     if (v) this.loadVar(v);
   }
   liveImage() { // the loaded slot's image with the live state written back (not stored)
-    const save = { img: clone({ ...this.img(), old: null }), old: this.img().old };
+    const save = clone(this.img());
     this.fileLive();
-    const img = this.img();
-    const out = clone({ ...img, old: null });
+    const out = clone(this.img());
     out.g = [...this.g];
     out.sel = this.sel;
-    out.old = save.old;
-    Object.assign(this.img(), save.img, { old: save.old }); // (back as it was)
+    Object.assign(this.img(), save); // (back as it was)
     return out;
   }
   slotDirty(s) {
@@ -357,8 +294,7 @@ export class MockDevice {
     const f = this.flashObjects(s);
     if (!f) return true;
     const o = this.objectsOf(s === this.loaded ? this.liveImage() : this.slots[s], s), eq = (a, b) => (!a && !b) || (a && b && a.length === b.length && a.every((x, i) => x === b[i]));
-    const fp = decodeProject(f.record), fr = fp.old && fp.full ? encodeProject(fp) : f.record; // (FDRF: as converted at load)
-    return !eq(o.record, fr) || !eq(o.locks, f.locks) || !eq(o.vars, f.vars);
+    return !eq(o.record, f.record) || !eq(o.locks, f.locks) || !eq(o.vars, f.vars);
   }
   vmask(s) {
     const img = s === this.loaded ? this.img() : this.slots[s];
@@ -441,9 +377,9 @@ export class MockDevice {
     if (scope === SCOPE.GLOBAL) return this.g[id];
     return this.tracks[track === NONE ? this.sel : track].p[id];
   }
-  acidOthers(k) { return this.tracks.filter((t, i) => i !== k && t.p[this.P.MODEL] === this.d.consts.ACID).length; }
   set(scope, track, id, v) { // a knob turned to v (clamped), as the device's setter (editor.c ed_set); the value kept
-    const k = this.knob(scope, track, id), P = this.P, c = this.d.consts;
+    const k = this.knob(scope, track, id), P = this.P;
+    if (scope === SCOPE.TRACK && id === P.MODEL && v !== this.d.consts.DM_SMPL) refuse(RC.BAD, DETAIL.RANGE); // (SAMPL only)
     v = clamp(v, k.desc.min, k.desc.max);
     if (k.flags & DF.RO) refuse(RC.BAD, DETAIL.RANGE, "READ ONLY");
     this.busy();
@@ -453,24 +389,12 @@ export class MockDevice {
       return v;
     }
     const ti = track === NONE ? this.sel : track, t = this.tracks[ti];
-    if (id === P.MODEL) {
-      if (v === t.p[id]) return v;
-      if (v === c.ACID && this.acidOthers(ti) >= c.ACID_MAXTRK) refuse(RC.REFUSED, DETAIL.ACID_CAP);
-      const pre = this.d.presets.findIndex((x) => x.model === v); // drum_set_model: the model's first factory preset
-      t.p[id] = v;
-      for (let i = 0; i < 8; i++) t.p[P.E0 + i] = pre >= 0 ? this.clampKnob(v, i, this.d.presets[pre].k[i]) : this.d.models[v].edit[i].def;
-      if (v === c.DM_SMPL) this.envPut(t, null);
-      t.pre = pre >= 0 ? pre : LAYOUT.preNone;
-      t.preEd = 0;
-      return v;
-    }
+    if (id === P.MODEL) return t.p[id]; // (one model: nothing changes)
     if (id === P.RMODEL && v !== t.p[id]) { // reson.c reson_refused: the caps
       const why = this.resonRefused(ti, t.p[id], v);
       if (why) refuse(RC.REFUSED, DETAIL.NONE, why);
     }
     if (((id >= P.SLEN && id <= P.SSWING) || id === P.SRC) && this.song) return t.p[id]; // a song's rows set PATTERN
-    // presets.c preset_marks: a SOUND knob; an FX knob of a user preset that holds them
-    if (((id >= P.E0 && id <= P.E7) || (id >= P.SATK && id <= P.SCUT) || (LAYOUT.uprFx.includes(id) && this.uprFx(t.pre))) && t.p[id] !== v) t.preEd = 1;
     t.p[id] = v;
     return v;
   }
@@ -522,6 +446,7 @@ export class MockDevice {
     let reply;
     try {
       let req;
+      if (cmd === CMD.NAMES || cmd === CMD.PRESET_LOAD) refuse(RC.UNSUPPORTED, DETAIL.NO_CAP, "NOT SUPPORTED"); // (any length)
       try { req = decodeRequest(f); } catch (e) { throw new Refusal(RC.BAD, e.detail || DETAIL.LENGTH); }
       if (req.unknown) refuse(RC.BAD, DETAIL.UNKNOWN);
       if ((this.o.caps & CMD_CAP[cmd]) !== CMD_CAP[cmd]) refuse(RC.BAD, DETAIL.NO_CAP);
@@ -562,7 +487,7 @@ export class MockDevice {
       case CMD.INFO:
         return { magic: this.o.magic, firmware: this.o.firmware, major: this.o.major, minor: this.o.minor, caps: this.o.caps,
           ntrk: 8, nstep: 64, pcount: this.d.tp.length, gcount: this.d.gp.length, nmodels: this.d.models.length,
-          nfact: this.d.presets.length, nuser: this.nuser, nbanks: this.d.banks.length, nslot: 4, nvar: 8,
+          nfact: 0, nuser: 0, nbanks: 0, nslot: 4, nvar: 8, // (no presets)
           maxreq: LIMITS.req, ble: 0, state: this.state() };
       case CMD.PAGES: {
         const pages = this.pages();
@@ -599,7 +524,7 @@ export class MockDevice {
       case CMD.DUMP: {
         if (a.track !== NONE && a.track > 7) refuse(RC.BAD, DETAIL.RANGE);
         const ti = a.track === NONE ? this.sel : a.track, t = this.tracks[ti];
-        return { track: ti, model: t.p[P.MODEL], preset: t.pre === LAYOUT.preNone ? U14_NONE : t.pre, edited: t.preEd,
+        return { track: ti, model: t.p[P.MODEL], preset: U14_NONE, edited: 0, // (no presets)
           p: [...t.p], g: [...this.g] };
       }
       case CMD.SELECT:
@@ -612,38 +537,6 @@ export class MockDevice {
       case CMD.WATCH:
         if (a.on) { if (this.watchUntil < this.t) this.shadowAll(); this.watchUntil = this.t + TIMING.watch; } else this.watchUntil = -1;
         return { on: a.on ? 1 : 0 };
-      case CMD.NAMES: {
-        const b = this.d.banks[a.bank];
-        if (!b) refuse(RC.BAD, DETAIL.RANGE);
-        const presets = [];
-        for (let i = b.start + a.first; i < b.start + b.count; i++) presets.push({ id: i, model: this.d.presets[i].model, name: this.d.presets[i].name });
-        return { bank: a.bank, name: b.name, total: b.count, first: a.first, presets, $list: "presets" };
-      }
-      case CMD.PRESET_LOAD: {
-        this.busy();
-        const ti = a.track === NONE ? this.sel : a.track, nf = this.d.presets.length;
-        if (ti > 7 || a.id >= nf + this.nuser) refuse(RC.BAD, DETAIL.RANGE);
-        const p = a.id < nf ? { model: this.d.presets[a.id].model, knobs: this.d.presets[a.id].k } : this.upr[a.id - nf];
-        if (!p) refuse(RC.REFUSED, DETAIL.PRESET_EMPTY);
-        const t = this.tracks[ti];
-        if (p.model === this.d.consts.ACID && this.acidOthers(ti) >= this.d.consts.ACID_MAXTRK) refuse(RC.REFUSED, DETAIL.ACID_CAP);
-        const fx = this.uprFx(a.id);
-        t.p[P.MODEL] = p.model;
-        p.knobs.forEach((k, i) => { t.p[P.E0 + i] = this.clampKnob(p.model, i, k); });
-        if (p.model === this.d.consts.DM_SMPL) this.envPut(t, a.id >= nf ? p.env : null); // presets.c preset_apply
-        if (fx) LAYOUT.uprFx.forEach((id, k) => { // presets.c preset_fx_put: RESON within its caps (STRNG, else OFF)
-          let v = fx[k];
-          if (id === P.RMODEL) {
-            const c = this.d.consts, strng = this.d.tp[P.RMODEL].names.indexOf("STRNG");
-            if (this.resonRefused(ti, t.p[id], v)) v = strng;
-            if (this.resonRefused(ti, t.p[id], v)) v = c.RS_OFF;
-          }
-          t.p[id] = v;
-        });
-        t.pre = a.id;
-        t.preEd = 0; // (no shadow update, as editor_pattern.c: the selected track's moved knobs are pushed as CHANGED)
-        return { track: ti, id: a.id, model: p.model };
-      }
       case CMD.STEPS_GET: {
         if (a.var > 7 || a.track > 7) refuse(RC.BAD, DETAIL.RANGE);
         const s = this.slotArg(a.slot), live = s === this.loaded && a.var === this.varCur;
@@ -716,7 +609,8 @@ export class MockDevice {
       case CMD.BACKUP_LIST: this.flashOk(); return { objects: this.backupList() };
       case CMD.BACKUP_GET: {
         this.flashOk();
-        const o = this.backupList()[a.obj];
+        if (a.obj === OBJ.PRESETS) refuse(RC.UNSUPPORTED, DETAIL.NO_CAP, "NOT SUPPORTED"); // (Hortator's user presets)
+        const o = this.backupList().find((x) => x.obj === a.obj);
         if (!o) refuse(RC.BAD, DETAIL.RANGE);
         const b = this.objBytes(a.obj);
         if (!o.present) refuse(RC.REFUSED, DETAIL.NOT_PRESENT);
@@ -733,7 +627,7 @@ export class MockDevice {
   }
   pages() {
     const out = [], d = this.d, t = this.tracks[this.sel], P = this.P;
-    const snd = [P.MODEL];
+    const snd = [];
     for (let k = 0; k < 8; k++) { const l = d.models[t.p[P.MODEL]].edit[k].label; if (k < 4 || (l && l[0] !== "-")) snd.push(P.E0 + k); }
     snd.push(P.LEVEL, P.PAN, P.NOTE, P.CHOKE, P.PRIO);
     if (t.p[P.MODEL] === d.consts.DM_SMPL) { // pages.c snd_list: SAMPLE's PLAY; ATK SUS REL LOOP, a page of their own
@@ -824,19 +718,16 @@ export class MockDevice {
 
   /* backup / restore -------------------------------------------------------------- */
   objBytes(obj) {
-    if (obj === 0) return this.flash.upr && this.flash.upr.bytes;
     const s = (obj - 1) % 4, f = this.flashObjects(s);
     if (!f) return null;
     return obj < 5 ? f.record : obj < 9 ? f.locks : f.vars;
   }
-  backupList() {
+  backupList() { // objects 1 .. 12 (editor_backup.c edb_list: no presets)
     const out = [];
-    for (let obj = 0; obj < 13; obj++) {
+    for (let obj = OBJ.PROJECT; obj < OBJ.N; obj++) {
       const b = this.objBytes(obj), s = (obj - 1) % 4;
-      const src = obj === 0 ? this.flash.upr : obj < 5 ? this.flash.rec[s] : obj < 9 ? this.flash.lk[s] : this.flash.vr[s];
-      let flags = 0;
-      if (obj === 0 ? this.uprBytes().some((x, i) => x !== b[i]) : this.slotDirty(s)) flags |= BF.UNSAVED;
-      if (obj > 0 && obj < 5 && b && decodeProject(b).old) flags |= BF.OLD; // (FDRF and older: converted at load)
+      const src = obj < 5 ? this.flash.rec[s] : obj < 9 ? this.flash.lk[s] : this.flash.vr[s];
+      const flags = this.flash.rec[s] && this.slotDirty(s) ? BF.UNSAVED : 0;
       out.push(b ? { obj, present: 1, size: b.length, crc: crc32(b), seq: src.seq, flags } : { obj, present: 0, size: 0, crc: 0, seq: 0, flags });
     }
     return out;
@@ -845,32 +736,24 @@ export class MockDevice {
     const r = this.restore;
     this.restore = null;
     if (!r) return;
-    if (r.kind === RK.PROJECT) { // the RAM homes back from flash (proj_fetch): unsaved edits of that slot are gone
-      const f = this.flashObjects(r.slot);
-      this.slots[r.slot] = f ? this.imageOf(f) : r.slot === this.loaded ? this.slots[r.slot] : null;
-    } else this.readUpr();
+    // the RAM homes back from flash (proj_fetch): unsaved edits of that slot are gone
+    const f = this.flashObjects(r.slot);
+    this.slots[r.slot] = f ? this.imageOf(f) : r.slot === this.loaded ? this.slots[r.slot] : null;
   }
   restoreOp(a) {
     const r = this.restore;
-    if (a.op === RS.BEGIN) {
+    if (a.op === RS.BEGIN) { // editor_backup.c edb_begin
+      if (a.kind === RK.PRESETS) refuse(RC.UNSUPPORTED, DETAIL.NO_CAP, "NOT SUPPORTED"); // (Hortator's; a restore running goes on)
       if (this.playing) refuse(RC.STOP, DETAIL.STOP);
       if (r) this.abortRestore();
-      if (a.kind > RK.PROJECT || a.slot > 3) refuse(RC.BAD, DETAIL.RANGE);
+      if (a.kind !== RK.PROJECT || a.slot > 3) refuse(RC.BAD, DETAIL.RANGE);
       const [p0, p1, p2] = a.parts;
-      if (a.kind === RK.PRESETS) {
-        if (a.magic !== (this.uprOld ? MAGIC.UPR1 : MAGIC.UPR) || p0.size !== (this.uprOld ? SZ.PRESETS_V1 : SZ.PRESETS) || p1.size || p2.size)
-          refuse(RC.REFUSED, DETAIL.BAD_OBJECT);
-      } else {
-        const m = a.magic, txt = String.fromCharCode(m & 255, m >> 8 & 255, m >> 16 & 255);
-        if (txt === "FDR" && !OLD_PROJECTS.has(m) && m !== MAGIC.PROJ && (m >>> 24) > 0x47) refuse(RC.REFUSED, DETAIL.NEWER);
-        const size = m === MAGIC.PROJ ? SZ.PROJECT : OLD_PROJECTS.get(m);
-        if (!size || p0.size !== size || (p1.size && p1.size !== SZ.LOCKS) || (p2.size && (p2.size < SZ.VARS_MIN || p2.size > SZ.VARS_MAX))
-          || (!isFullRecord(m) && (p1.size || p2.size))) refuse(RC.REFUSED, DETAIL.BAD_OBJECT);
-      }
+      if (a.magic !== MAGIC.PROJ || p0.size !== SZ.PROJECT || (p1.size && p1.size !== SZ.LOCKS)
+        || (p2.size && (p2.size < SZ.VARS_MIN || p2.size > SZ.VARS_MAX))) refuse(RC.REFUSED, DETAIL.BAD_OBJECT);
       this.q = { slot: -1, var: -1, now: false };
       const c = this.faults.cuePark; // the park (var_buf[var_play ^ 1]) holds another slot's unsaved variations
       if (a.kind === RK.PROJECT && p2.size && c >= 0 && c !== a.slot) refuse(RC.REFUSED, DETAIL.CUE_PARK + c, `SAVE ${"ABCD"[c]} FIRST`);
-      this.restore = { kind: a.kind, slot: a.kind === RK.PROJECT ? a.slot : 0, magic: a.magic, parts: a.parts.map((p) => ({ ...p, buf: new Uint8Array(p.size), next: 0, last: -1 })), at: this.t };
+      this.restore = { kind: a.kind, slot: a.slot, magic: a.magic, parts: a.parts.map((p) => ({ ...p, buf: new Uint8Array(p.size), next: 0, last: -1 })), at: this.t };
       return { op: a.op, kind: a.kind, slot: this.restore.slot };
     }
     if (!r) refuse(RC.BAD, DETAIL.NOT_RESTORING);
@@ -895,26 +778,14 @@ export class MockDevice {
       if (this.faults.updateAtCommit) { this.faults.updateAtCommit = false; this.abortRestore(); refuse(RC.BUSY, DETAIL.NONE, "UPDATE"); }
       if (this.faults.flashError) { this.abortRestore(); refuse(RC.FLASH, DETAIL.NONE, "SAVE ERROR"); }
     };
-    if (r.kind === RK.PRESETS) {
-      let bank;
-      try { bank = decodePresets(r.parts[0].buf); } catch { bad(); }
-      if (bank.bad || bank.old !== this.uprOld || bank.slots.some((s) => s && s.model >= this.d.models.length)) bad();
-      writes();
-      this.flashWrite("upr", -1, r.parts[0].buf); // (written as sent; the bank then read back as the boot does)
-      this.readUpr();
-      this.restore = null;
-      return { op: a.op, kind: r.kind, slot: 0, state: this.state() };
-    }
     const [rec, lk, vr] = r.parts.map((p) => (p.size ? p.buf : null)), p = decodeProject(rec);
     if (!p.ok) bad();
-    if (p.full) { // FDRG, FDRF: linked
-      if (!!p.lk_n !== !!lk || !!p.var_len !== !!vr || (vr && vr.length !== p.var_len)) bad();
-      if (lk) {
-        const b = decodeLocks(lk);
-        if (b.magic !== MAGIC.LK || b.count !== p.lk_n || lockLink(lk) !== p.lk_link || b.events.some((e) => !this.d.tp[e.param] || !this.d.tp[e.param].lock || e.value < -64)) bad();
-      }
-      if (vr) { try { if (decodeVars(vr).magic !== MAGIC.VAR || varLink(vr) !== p.var_link) bad(); } catch { bad(); } }
+    if (!!p.lk_n !== !!lk || !!p.var_len !== !!vr || (vr && vr.length !== p.var_len)) bad();
+    if (lk) {
+      const b = decodeLocks(lk);
+      if (b.magic !== MAGIC.LK || b.count !== p.lk_n || lockLink(lk) !== p.lk_link || b.events.some((e) => !this.d.tp[e.param] || !this.d.tp[e.param].lock || e.value < -64)) bad();
     }
+    if (vr) { try { if (decodeVars(vr).magic !== MAGIC.VAR || varLink(vr) !== p.var_link) bad(); } catch { bad(); } }
     writes();
     const sealed = sealProject({ record: rec, locks: lk, vars: vr }, r.slot);
     if (sealed.vars) this.flashWrite("vr", r.slot, sealed.vars);
@@ -1069,7 +940,7 @@ export class MockDevice {
   }
   shadowKnob(scope, track, id) {
     if (scope === SCOPE.GLOBAL) this.sh.g[id] = this.g[id];
-    else if (track === NONE || track === this.sel) this.sh.p = [...this.tracks[this.sel].p]; // (a MODEL change moves 8 more)
+    else if (track === NONE || track === this.sel) this.sh.p = [...this.tracks[this.sel].p];
   }
   shadowSteps(k) { this.sh.steps[k] = this.hashSteps(k); }
   shadowLocks(k) { this.sh.locks[k] = this.hashLocks(k); }

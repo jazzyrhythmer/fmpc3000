@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
-// Piece 7, effects per track and live: an MD groove (BDTRX, RSTRX, CHTRX) whose rim shot runs through its track's
-// chain (FILTER, RESON, DIST, SLICER, then the delay, reverb and chorus sends), each stage switchable with one knob;
+// FMPC-1: 2026 FMPC-1 contributors
+// Piece 7, effects per track and live: a groove of three DRUMS chops (1, 6, 4) whose second voice runs through its
+// track's chain (FILTER, RESON, DIST, SLICER, then the delay, reverb and chorus sends), each stage switchable with one knob;
 // stopped, the firmware renders a bar of it. Playing, the picture is the output as heard, scrolling, and the PERFORM
 // keys (the black keys with FX held, perform.c PF_BLACK) repeat, reverse, stop, filter, freeze or shift the whole mix
 // while held.
@@ -13,10 +14,11 @@ const KEYS = [                                       // perform.c PF_BLACK: the 
   ['LPF', 'LPF'], ['HPF', 'HPF'], ['FRZ', 'FREEZE'], ['OUP', 'OCT UP'], ['ODN', 'OCT DN'],
 ];
 const GROUPS = [3, 2, 3, 2];
-const RIM = [0, 3, 6, 10, 11, 14];                   // the rimshot's figure
+const RIM = [0, 3, 6, 10, 11, 14];                   // the second voice's figure
+const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: USR3)
 
 export default function fx(plate, { lab, ids, audition, screen }) {
-  const { fs, P, DM, RS, tp, names } = ids;
+  const { fs, P, RS, tp, names } = ids;
   const ft = n => names.ftype.indexOf(n), sl = n => tp.SLCR.names.indexOf(n);
   const STAGES = [                                   // [name, on, the knob's descriptor, value, its parameters on / off]
     { name: 'FILTER', on: true, d: tp.FCUT, v: 58,
@@ -34,9 +36,9 @@ export default function fx(plate, { lab, ids, audition, screen }) {
   let player = null, buf = new Float32Array(0), queued = false, tape = null, raf = 0, looping = false;
 
   const kit = t => {
-    t.call('model', 0, DM.BDTRX);
-    t.call('model', 1, DM.RSTRX);
-    t.call('model', 2, DM.CHTRX);
+    t.call('sound', 0, DRUMS, 0);
+    t.call('sound', 1, DRUMS, 5);
+    t.call('sound', 2, DRUMS, 3);
     for (let s = 0; s < 16; s++) {
       t.call('step', 0, s, s % 4 === 0, false);
       t.call('step', 1, s, RIM.includes(s), s === 0);
@@ -129,7 +131,7 @@ export default function fx(plate, { lab, ids, audition, screen }) {
     return b;
   });
   const voice = el('div', 'stage voice');
-  voice.append(el('span', 'stage-name fixed', 'RSTRX'));
+  voice.append(el('span', 'stage-name fixed', 'DRUMS 6'));
   const sends = el('div', 'sends');
   sends.append(...blocks.slice(4));
   chainEl.append(voice, ...blocks.slice(0, 4), sends);

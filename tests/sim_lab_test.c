@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Drum machine fork: 2026 DEADACTIVE */
+ * Drum machine fork: 2026 DEADACTIVE
+ * FMPC-1: 2026 FMPC-1 contributors */
 /* The landing page's lab (tests/sim_lab.c), headless: what each feature piece computes, on the firmware's own DSP. */
 #include "sim_core.c"
 #include <stdio.h>
@@ -37,26 +38,29 @@ static uint32_t tail_len(const float *a, uint32_t n)   /* the last sample above 
 
 static float buf_a[LAB_MAX_FRAMES], buf_b[LAB_MAX_FRAMES];
 
+#define DRUMS 2u                                       /* USR3: the demo's DRUMS slot, 16 chops (sim_demo.c) */
+
 static void test_voices(void)
 {
-    uint32_t m, silent = 0, n = FS / 2u;
-    for (m = 0; m < NMODELS; m++) {
-        lab_reset();
-        lab_model(0, m);
+    uint32_t c, silent = 0, n = FS / 2u;
+    lab_reset();
+    check("voices: the demo's slots are there (CHORDS 8, BASS 8, DRUMS 16 chops)",
+          smp_slot_count(0) == 8u && smp_slot_count(1) == 8u && smp_slot_count(DRUMS) == 16u);
+    for (c = 0; c < 16u; c++) {
+        lab_sound(0, DRUMS, c);
         lab_voice(n, 0);
         if (rms(lab_buf(), n) < 1e-4f) {
-            printf("      silent: %s\n", N_MODEL[m]);
+            printf("      silent: DRUMS chop %u\n", (unsigned)c + 1u);
             silent++;
         }
     }
-    check("voices: every model's hit is heard (sample slots may be empty)", silent <= 1u);
-    lab_reset();
-    lab_model(0, DM_K808);
+    check("voices: every DRUMS chop's hit is heard", silent == 0u);
+    lab_sound(0, DRUMS, 0);
     lab_voice(n, 0);
     memcpy(buf_a, lab_buf(), n * sizeof(float));
-    lab_model(0, DM_K909);
+    lab_sound(0, DRUMS, 1);
     lab_voice(n, 0);
-    check("voices: the 909 kick is not the 808 kick", memcmp(buf_a, lab_buf(), n * sizeof(float)) != 0);
+    check("voices: chop 2 is not chop 1", memcmp(buf_a, lab_buf(), n * sizeof(float)) != 0);
     lab_param(0, P_E1, (int16_t)track_desc(&trk[0], P_E1)->max);
     lab_voice(n, 0);
     memcpy(buf_b, lab_buf(), n * sizeof(float));
@@ -69,7 +73,7 @@ static void test_reson(void)
 {
     uint32_t n = FS;
     lab_reset();
-    lab_model(0, DM_RIM);
+    lab_sound(0, DRUMS, 5);
     lab_voice(n, 1);
     memcpy(buf_a, lab_buf(), n * sizeof(float));
     lab_param(0, P_RMODEL, RS_STRNG);
@@ -92,12 +96,12 @@ static void test_grids(void)
     check("grids: the lanes differ between two corners of the map", memcmp(a, b, sizeof a) != 0);
 }
 
-static void loop_kit(void)                              /* kick 4 on the floor, hats on 8ths */
+static void loop_kit(void)                              /* DRUMS chop 1 4 on the floor, chop 4 on 8ths */
 {
     uint32_t s;
     lab_reset();
-    lab_model(0, DM_K909);
-    lab_model(1, DM_HATO);
+    lab_sound(0, DRUMS, 0);
+    lab_sound(1, DRUMS, 3);
     for (s = 0; s < 16u; s++) {
         lab_step(0, s, s % 4u == 0u, 0, 0, 0);
         lab_step(1, s, s % 2u == 0u, 0, 0, 0);

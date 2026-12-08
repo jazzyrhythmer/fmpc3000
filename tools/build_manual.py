@@ -6,8 +6,8 @@
   tools/build_manual.py [OUT.html]
 
 Each docs/manual/NN-slug.md is a section: its `# Title` line, then `##` subsections. The page shows one section
-at a time (#slug, #slug/sub), has a sidebar, previous / next links and a search over every paragraph, table row and
-heading (all in the page: no server). Markdown subset: # ## ### headings, paragraphs, - lists, 1. lists, > notes,
+at a time (#slug, #slug/sub), has the site's top bar and footer (web/brand.py), a contents column, previous / next links
+and a search over every paragraph, table row and heading (all in the page: no server). Markdown subset: # ## ### headings, paragraphs, - lists, 1. lists, > notes,
 | tables |, ``` code ```, **bold**, *italic*, `code`, [text](url), [[KEY]] for a key / knob chip, and
 ![alt](img/NN-name.png) on a line of its own: a screen (docs/manual/img, made by tests/run_drum_tests.sh from
 tests/manual_test.c), embedded in the page as a data URI with its alt text as the caption.
@@ -21,6 +21,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "docs" / "manual"
+sys.path.insert(0, str(ROOT / "web"))
+import brand  # noqa: E402  (the site's top bar, footer and styles: web/brand.py)
 
 
 def slugify(s):
@@ -110,7 +112,7 @@ def render(md):
                 raise SystemExit(f"missing image {img} (run tests/run_drum_tests.sh)")
             uri = "data:image/png;base64," + base64.b64encode(img.read_bytes()).decode()
             alt = html.escape(m.group(1))
-            out.append(f'<figure><img src="{uri}" alt="{alt}" width="240" height="240">'
+            out.append(f'<figure class="jr-screen"><img src="{uri}" alt="{alt}" width="240" height="240">'
                        f"<figcaption>{alt}</figcaption></figure>")
             i += 1
         elif ln.startswith(">"):
@@ -139,149 +141,111 @@ TEMPLATE = r"""<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FMPC3000 Manual</title>
 <meta name="description" content="The complete manual for FMPC3000, sample-chop firmware for the M-VAVE FM-1.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="preload" href="../terminus.woff" as="font" type="font/woff" crossorigin>
+<!--BRAND:CSS-->
 <style>
-@font-face { font-family: "Hortator Terminus"; src: url("../terminus.woff") format("woff"); font-display: swap; }
-:root {
-  --k:#000; --c1:#282828; --c2:#505050; --c3:#828282; --c4:#bababa; --c5:#e2e2e2; --w:#fff;
-  --mono:"Hortator Terminus", ui-monospace, monospace;
-  --d25: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%23fff'/%3E%3C/svg%3E");
-  --d50: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%23fff'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E");
-  color-scheme: dark;
-}
-* { box-sizing:border-box; }
-[hidden] { display:none !important; }
-html { scroll-padding-top:80px; }
-body { margin:0; background:var(--k); color:var(--c5); font:16px/24px var(--mono); -webkit-font-smoothing:none; min-height:100vh; display:flex; flex-direction:column; }
-::selection { background:var(--w); color:var(--k); }
-a { color:var(--w); }
-.silk { font:16px/1 var(--mono); letter-spacing:.25em; }
-header.top { position:sticky; top:0; z-index:5; background:var(--k); border-bottom:2px solid var(--c1); display:flex; gap:16px; align-items:center; padding:12px 16px; }
-header.top .brand { color:var(--w); text-decoration:none; white-space:nowrap; }
-header.top .brand span { color:var(--c3); letter-spacing:.1em; margin-left:12px; }
-.nav-links { display:flex; gap:16px; }
-.nav-links a, .btn { color:var(--w); text-decoration:none; padding:0 8px; border:2px solid var(--w); background:transparent; font:inherit; cursor:pointer; }
-.nav-links a:hover, .btn:hover, .btn:focus-visible { background:var(--w); color:var(--k); outline:none; }
-#q { flex:1; min-width:0; background:var(--k); color:var(--w); border:2px solid var(--c2); padding:0 10px; font:inherit; border-radius:0; }
-#q:focus { outline:none; border-color:var(--w); }
-#q::placeholder { color:var(--c3); }
+/* the manual on the landing page's look (web/brand.css): its top bar and footer, a contents column, a reading measure */
+html { scroll-padding-top:84px; }
+body { display:flex; flex-direction:column; }
+body > footer, body > .jr-credits { width:100%; }
+.jr-site-header { position:relative; }
+.mbar { position:sticky; top:0; z-index:40; background:var(--jr-bg); border-bottom:1px solid var(--jr-rule); }
+.mbar-in { max-width:1420px; margin:0 auto; padding:10px 5%; display:flex; gap:18px; align-items:center; min-height:61px; }
+.mbar .crumb { font:10px/1.4 var(--jr-mono); letter-spacing:1.3px; text-transform:uppercase; color:var(--jr-muted); white-space:nowrap; text-decoration:none; }
+.mbar .crumb b { color:var(--jr-paper); font-weight:400; }
+.mbar .crumb:hover b { text-decoration:underline; text-underline-offset:4px; }
+#q { flex:1; min-width:0; max-width:520px; margin-left:auto; background:transparent; border:1px solid var(--jr-line); color:var(--jr-paper); font:13px/1.2 var(--jr-mono); padding:10px 12px; min-height:40px; border-radius:0; }
+#q:focus-visible { outline:2px solid #fff; outline-offset:2px; border-color:var(--jr-paper); }
+#q::placeholder { color:var(--jr-dim); }
 #menu { display:none; }
-.layout { display:grid; grid-template-columns:288px minmax(0,1fr); width:100%; max-width:1240px; margin:0 auto; flex:1; }
-nav#side { position:sticky; top:50px; align-self:start; max-height:calc(100vh - 50px); overflow:auto; padding:24px 16px 48px; border-right:2px solid var(--c1); }
-nav#side a { display:block; color:var(--c4); text-decoration:none; padding:0 8px; }
-nav#side a:hover { color:var(--k); background:var(--w); }
-nav#side a.sec { color:var(--c5); margin-top:8px; text-transform:uppercase; }
-nav#side a.sec::before { content:"> "; color:var(--c2); }
-nav#side a.sub { display:none; padding-left:32px; color:var(--c3); }
+.layout { display:grid; grid-template-columns:250px minmax(0,1fr); gap:64px; width:100%; max-width:1420px; margin:0 auto; padding:0 5%; flex:1; }
+nav#side { position:sticky; top:61px; align-self:start; max-height:calc(100vh - 61px); overflow:auto; padding:36px 8px 48px 0; }
+nav#side a { display:block; text-decoration:none; color:var(--jr-muted); font-size:13px; line-height:1.4; padding:5px 0 5px 14px; border-left:1px solid var(--jr-rule); }
+nav#side a.sec { font:10px/1.4 var(--jr-mono); letter-spacing:1.1px; text-transform:uppercase; color:var(--jr-text); padding-top:9px; padding-bottom:9px; }
+nav#side a.sec::before { content:attr(data-n); color:var(--jr-dim); margin-right:10px; }
+nav#side a.sub { display:none; padding-left:38px; }
 nav#side a.sub.show { display:block; }
-nav#side a.on { background:var(--w); color:var(--k); }
-nav#side a.on::before { color:var(--k); }
-main { padding:48px 48px 96px; min-width:0; max-width:960px; counter-reset:sub; }
-main h1 { font:48px/48px var(--mono); margin:0 0 24px; max-width:24ch; color:var(--w); text-transform:uppercase; position:relative; }
-main h2 { counter-increment:sub; display:flex; align-items:center; gap:16px; font:16px/32px var(--mono); margin:64px 0 16px; padding-top:16px; border-top:2px solid var(--c1); color:var(--w); text-transform:uppercase; }
-main h2::before { content:counter(sub, decimal-leading-zero); padding:0 6px; color:var(--k); background:var(--w); }
-main h3 { font:16px/24px var(--mono); margin:32px 0 8px; color:var(--c3); text-transform:uppercase; }
-main p, main li { color:var(--c4); }
-main p { margin:0 0 16px; max-width:72ch; }
-main li { margin:4px 0; }
-main ul, main ol { padding-left:24px; max-width:72ch; margin:0 0 16px; }
-main b { color:var(--c5); font-weight:normal; }
-main i { color:var(--c5); font-style:normal; text-decoration:underline; text-decoration-color:var(--c2); text-underline-offset:4px; }
-code { color:var(--w); background:var(--c1); padding:0 6px; }
-kbd { font:12px/1 "Silkscreen", ui-monospace, monospace; letter-spacing:.04em; padding:3px 6px 2px; border:2px solid var(--c3); color:var(--c5); vertical-align:1px; white-space:nowrap; margin:0 1px; }
-pre { background:var(--c1); color:var(--c5); padding:16px; overflow:auto; line-height:24px; }
-figure { margin:16px 0 24px; }
-figure img { display:block; width:240px; height:240px; image-rendering:pixelated; border:2px solid var(--c2); }
-figcaption { color:var(--c3); margin-top:4px; max-width:72ch; }
-.note { border:2px dashed var(--c3); padding:8px 16px !important; color:var(--c4); }
-.tw { overflow-x:auto; margin:16px 0 24px; }
+nav#side a:hover { color:var(--jr-paper); border-left-color:var(--jr-paper); }
+nav#side a.on { color:var(--jr-paper); border-left:3px solid var(--fm-yellow); padding-left:12px; }
+main { padding:44px 0 96px; min-width:0; counter-reset:sub; }
+main:focus { outline:none; }
+main h1 { font:900 clamp(40px,6vw,88px)/.95 var(--jr-sans); letter-spacing:-.045em; color:var(--jr-paper); margin:0 0 30px; max-width:14ch; padding-right:.05em; }
+main h2 { counter-increment:sub; font:500 clamp(24px,2.6vw,34px)/1.15 var(--jr-sans); letter-spacing:-1px; color:var(--jr-paper); margin:68px 0 18px; padding-top:22px; border-top:1px solid var(--jr-rule); max-width:30ch; }
+main h2::before { content:counter(sub, decimal-leading-zero) " /"; display:block; font:10px/1.4 var(--jr-mono); letter-spacing:1.4px; color:var(--jr-dim); margin-bottom:14px; }
+main h3 { font:10px/1.4 var(--jr-mono); letter-spacing:1.4px; text-transform:uppercase; color:var(--jr-text); margin:38px 0 14px; display:flex; gap:10px; align-items:center; }
+main h3::before { content:""; width:5px; height:5px; background:var(--fm-yellow); flex-shrink:0; }
+main p, main li { color:var(--jr-body); font-size:16px; line-height:1.75; }
+main p { margin:0 0 16px; max-width:68ch; }
+main ul, main ol { padding-left:22px; max-width:68ch; margin:0 0 18px; }
+main li { margin:6px 0; }
+main li::marker { color:var(--jr-dim); }
+main b { color:var(--jr-paper); font-weight:700; }
+main i { color:var(--jr-paper); }
+main a { color:var(--jr-paper); text-underline-offset:4px; text-decoration-color:var(--jr-edge); }
+main a:hover { text-decoration-color:currentColor; }
+main kbd { vertical-align:1px; margin:0 1px; }
+pre { background:#141412; border:1px solid var(--jr-soft); color:#eeeee2; padding:16px 18px; overflow:auto; font:13px/1.65 var(--jr-mono); max-width:80ch; margin:0 0 20px; }
+main figure.jr-screen { margin:24px 0 32px; }
+.note { border:1px solid var(--jr-line); border-left:3px solid var(--fm-yellow); background:var(--jr-panel); padding:14px 18px !important; }
+.tw { overflow-x:auto; margin:20px 0 30px; border-top:1px solid var(--jr-line); }
 table { border-collapse:collapse; min-width:100%; }
-th { text-align:left; color:var(--c3); font-weight:normal; text-transform:uppercase; border-bottom:2px solid var(--c2); padding:0 16px 4px 0; white-space:nowrap; }
-td { vertical-align:top; padding:8px 16px 8px 0; border-bottom:2px solid var(--c1); color:var(--c4); }
-td:first-child { color:var(--w); }
-td:first-child b { white-space:nowrap; color:var(--w); }
-.lead { color:var(--c4); }
-.pager { display:flex; justify-content:space-between; gap:16px; margin-top:96px; padding-top:16px; border-top:2px solid var(--c1); }
-.pager a { color:var(--c5); text-decoration:none; border:2px solid var(--c2); padding:8px 16px; }
-.pager a:hover { border-color:var(--w); background:var(--w); color:var(--k); }
-.pager small { display:block; color:var(--c3); font:inherit; text-transform:uppercase; }
-.pager a:hover small { color:var(--k); }
-.hits { display:grid; gap:16px; }
-.hit { display:block; text-decoration:none; color:var(--c4); border:2px solid var(--c1); padding:12px 16px; }
-.hit:hover, .hit:focus-visible { border-color:var(--w); outline:none; }
-.hit small { color:var(--c3); display:block; text-transform:uppercase; }
-mark { background:var(--w); color:var(--k); padding:0 2px; }
-.empty { color:var(--c3); }
-.cover .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(256px,1fr)); gap:16px; margin-top:32px; }
-.cover .grid a { display:block; text-decoration:none; border:2px solid var(--c1); padding:12px 16px; color:var(--c4); }
-.cover .grid a:hover { background:var(--w); color:var(--k); border-color:var(--w); }
-.cover .grid a:hover b, .cover .grid a:hover small { color:var(--k); }
-.cover .grid b { display:block; color:var(--w); text-transform:uppercase; }
-.cover .grid small { color:var(--c3); }
-.glitch { position:relative; }
-.glitch.glitching { animation:glitch-base .5s steps(1,end) 1; }
-.glitch.glitching::before, .glitch.glitching::after { content:attr(data-text); position:absolute; inset:0; background:var(--k); pointer-events:none; }
-.glitch.glitching::before { color:var(--w); animation:glitch-a .5s steps(1,end) 1 forwards; }
-.glitch.glitching::after { color:var(--c3); animation:glitch-b .5s steps(1,end) 1 forwards; }
-@keyframes glitch-base { 0% { transform:translateX(0); } 20% { transform:translateX(-4px); } 40% { transform:translateX(4px); } 60% { transform:translateX(0); opacity:.6; } 80% { opacity:1; } }
-@keyframes glitch-a { 0% { clip-path:inset(8% 0 72% 0); transform:translateX(-12px); } 20% { clip-path:inset(52% 0 30% 0); transform:translateX(16px); } 40% { clip-path:inset(22% 0 60% 0); transform:translateX(-6px); } 60% { clip-path:inset(70% 0 8% 0); transform:translateX(10px); } 80% { clip-path:inset(40% 0 44% 0); transform:translateX(-20px); } 100% { clip-path:inset(100% 0 0 0); transform:none; } }
-@keyframes glitch-b { 0% { clip-path:inset(60% 0 20% 0); transform:translateX(8px); } 25% { clip-path:inset(12% 0 76% 0); transform:translateX(-14px); } 50% { clip-path:inset(80% 0 4% 0); transform:translateX(6px); } 75% { clip-path:inset(30% 0 50% 0); transform:translateX(12px); } 100% { clip-path:inset(100% 0 0 0); transform:none; } }
-.foot-band { width:100%; height:48px; margin-top:48px; position:relative; }
-.foot-band::before { content:""; position:absolute; left:0; right:0; top:0; height:16px; background:var(--d25); opacity:.35; }
-.foot-band::after { content:""; position:absolute; left:0; right:0; top:16px; height:16px; background:var(--d50); opacity:.5; }
-.foot { width:min(100% - 32px,1240px); margin:0 auto; display:grid; grid-template-columns:1.1fr .9fr 1.6fr; gap:40px; padding:24px 0 32px; color:var(--c3); }
-.foot p { margin:0 0 8px; max-width:60ch; color:var(--c3); }
-.foot-mark { font-size:32px !important; line-height:32px; letter-spacing:.1em; color:var(--w) !important; margin-bottom:16px !important; }
-.foot-nav { display:flex; flex-direction:column; gap:8px; }
-.foot-nav a { color:var(--c5); text-decoration:none; }
-.foot-nav a::before { content:"> "; color:var(--c2); }
-.foot-nav a:hover { color:var(--k); background:var(--w); }
-@media (max-width:860px) {
+th { text-align:left; font:9px/1.4 var(--jr-mono); letter-spacing:1px; text-transform:uppercase; color:var(--jr-dim); font-weight:400; padding:12px 20px 10px 0; border-bottom:1px solid var(--jr-line); white-space:nowrap; }
+td { vertical-align:top; padding:10px 20px 10px 0; border-bottom:1px solid var(--jr-soft); color:var(--jr-body); font-size:14px; line-height:1.6; }
+td:first-child { color:var(--jr-paper); }
+td:first-child b { white-space:nowrap; }
+.lead { font-size:18px !important; color:var(--jr-text) !important; }
+.pager { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:96px; padding-top:24px; border-top:1px solid var(--jr-rule); }
+.pager a { display:block; text-decoration:none; border:1px solid var(--jr-line); padding:16px 18px; color:var(--jr-paper); font-size:18px; letter-spacing:-.3px; }
+.pager a:last-child { text-align:right; }
+.pager a:hover { background:var(--jr-paper); color:var(--jr-ink); border-color:var(--jr-paper); }
+.pager small { display:block; font:9px/1.4 var(--jr-mono); letter-spacing:1.2px; text-transform:uppercase; color:var(--jr-dim); margin-bottom:6px; }
+.pager a:hover small { color:#4a4a44; }
+.hits { display:grid; border-top:1px solid var(--jr-rule); max-width:80ch; }
+.hit { display:block; text-decoration:none !important; color:var(--jr-body) !important; padding:16px 0; border-bottom:1px solid var(--jr-rule); font-size:15px; line-height:1.6; }
+.hit:hover { color:var(--jr-paper) !important; }
+.hit small { display:block; font:9px/1.4 var(--jr-mono); letter-spacing:1.2px; text-transform:uppercase; color:var(--jr-dim); margin-bottom:6px; }
+mark { background:var(--fm-yellow); color:var(--jr-ink); padding:0 2px; }
+.empty { color:var(--jr-muted) !important; }
+.cover .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); margin-top:44px; border-top:1px solid var(--jr-line); border-left:1px solid var(--jr-line); }
+.cover .grid a { display:block; text-decoration:none; border-right:1px solid var(--jr-line); border-bottom:1px solid var(--jr-line); padding:20px; min-height:150px; }
+.cover .grid a:hover { background:var(--jr-paper); }
+.cover .grid i { font:9px/1 var(--jr-mono); letter-spacing:1px; color:var(--jr-dim); font-style:normal; }
+.cover .grid b { display:block; font:500 20px/1.25 var(--jr-sans); color:var(--jr-paper); letter-spacing:-.4px; margin:12px 0 8px; }
+.cover .grid small { display:block; font-size:13px; line-height:1.6; color:var(--jr-muted); }
+.cover .grid a:hover b, .cover .grid a:hover small, .cover .grid a:hover i { color:var(--jr-ink); }
+@media (max-width:900px) {
   .layout { display:block; }
-  #menu { display:inline-block; }
-  .nav-links { display:none; }
-  nav#side { display:none; position:fixed; inset:50px 0 0 0; max-height:none; background:var(--k); z-index:4; border:0; }
+  .mbar-in { gap:10px; }
+  .mbar .crumb { display:none; }
+  #menu { display:inline-flex; }
+  #q { margin-left:0; }
+  nav#side { display:none; position:fixed; inset:61px 0 0 0; max-height:none; z-index:35; background:var(--jr-bg); padding:20px 5% 48px; border-top:1px solid var(--jr-rule); }
   body.open nav#side { display:block; }
-  main { padding:32px 16px 64px; }
-  main h1 { font-size:32px; line-height:32px; }
-  header.top .brand span { display:none; }
-  .foot { grid-template-columns:1fr; gap:24px; }
+  body.open { overflow:hidden; }
+  main { padding:30px 0 64px; }
+  main p, main li { font-size:15px; }
+  .pager { grid-template-columns:1fr; }
+  .pager a:last-child { text-align:left; }
 }
-@media (prefers-reduced-motion:reduce) { .glitch.glitching, .glitch.glitching::before, .glitch.glitching::after { animation:none; } }
-@media print { header.top, nav#side, .pager, .foot-band { display:none; } .layout { display:block; } body { background:#fff; color:#000; } main *, .foot * { color:#000 !important; background:none !important; } }
+@media print { .mbar, nav#side, .pager { display:none !important; } .layout { display:block; } main *, .jr-credits * { color:#000 !important; background:none !important; } }
 </style>
 </head>
 <body>
-<header class="top">
-  <button class="btn" id="menu" aria-label="Sections">MENU</button>
-  <a class="brand silk" href="#">FMPC3000<span>MANUAL</span></a>
+<a class="jr-skip" href="#main">Skip to the manual</a>
+<!--BRAND:HEADER-->
+<div class="mbar"><div class="mbar-in">
+  <button class="btn small" id="menu" aria-label="Contents" aria-expanded="false" aria-controls="side">Contents</button>
+  <a class="crumb" href="#">FMPC3000 / <b>Manual</b></a>
   <input id="q" type="search" placeholder="Search the manual ( / )" autocomplete="off" aria-label="Search the manual">
-  <span class="nav-links"><a href="../">Play</a><a href="../webapp/editor/">Editor</a><a href="../webapp/installer/">Install</a></span>
-</header>
+</div></div>
 <div class="layout">
   <nav id="side" aria-label="Sections"></nav>
   <main id="main" tabindex="-1"></main>
 </div>
-<div class="foot-band" aria-hidden="true"></div>
-<footer class="foot">
-  <div>
-    <p class="silk foot-mark">FMPC3000</p>
-    <p>A fork of Hortator by DEADACTIVE. Eight tracks, your own samples.</p>
-  </div>
-  <nav class="foot-nav" aria-label="Around the site">
-    <a href="../">Play it in the browser</a>
-    <a href="../webapp/installer/">Install on your FM-1</a>
-    <a href="../webapp/editor/">Edit it from the browser</a>
-    <a href="https://github.com/DeadActive/hortator" target="_blank" rel="noopener">Source code (GPL-3.0)</a>
-  </nav>
-  <div>
-    <p>By DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0, no warranty.</p>
-    <p>Drum algorithms (Plaits, stmlib), GRIDS and the compressor (Streams): Emilie Gillet, <a href="https://github.com/pichenettes/eurorack" target="_blank" rel="noopener">Mutable Instruments</a>. SKIN and RESON: <a href="https://github.com/electro-smith/DaisySP" target="_blank" rel="noopener">DaisySP</a>. Samples: Versilian Studios VSCO-2 CE and VCSL (CC0 1.0). Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Machinedrum is a trademark of Elektron; M-VAVE and FM-1 are trademarks of their owners; FMPC3000 is not affiliated with either.</p>
-  </div>
-</footer>
+<div class="jr-credits">
+  <p>FMPC3000 is a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic), <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>. GPL-3.0, no warranty. <a href="https://github.com/DeadActive/hortator" target="_blank" rel="noopener">Hortator source</a>.</p>
+  <p>Drum algorithms (Plaits, stmlib), GRIDS and the compressor (Streams): Emilie Gillet, <a href="https://github.com/pichenettes/eurorack" target="_blank" rel="noopener">Mutable Instruments</a>. SKIN and RESON: <a href="https://github.com/electro-smith/DaisySP" target="_blank" rel="noopener">DaisySP</a>. Samples: Versilian Studios VSCO-2 CE and VCSL (CC0 1.0). The device screens' font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Machinedrum is a trademark of Elektron; M-VAVE and FM-1 are trademarks of their owners; FMPC3000 is not affiliated with either.</p>
+</div>
+<!--BRAND:FOOTER-->
 <script>
 const SECTIONS = /*SECTIONS*/;
 const INDEX = /*INDEX*/;
@@ -292,8 +256,8 @@ const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','
 const secById = Object.fromEntries(SECTIONS.map(s => [s.id, s]));
 
 function buildNav() {
-  side.innerHTML = SECTIONS.map(s =>
-    `<a class="sec" href="#${s.id}" data-id="${s.id}">${esc(s.title)}</a>` +
+  side.innerHTML = SECTIONS.map((s, i) =>
+    `<a class="sec" href="#${s.id}" data-id="${s.id}" data-n="${String(i + 1).padStart(2, '0')}">${esc(s.title)}</a>` +
     s.subs.map(([id, t]) => `<a class="sub" href="#${s.id}/${id}" data-id="${s.id}">${esc(t)}</a>`).join('')).join('');
 }
 function mark(text, terms) {
@@ -329,7 +293,7 @@ function cover() {
   main.innerHTML = `<div class="cover"><h1>FMPC3000 manual</h1>
     <p class="lead">Everything the sample-chop firmware for the M-VAVE FM-1 does, section by section. Version ${esc(VERSION)}.</p>
     <p>New here? Start with <a href="#quick-start">Quick start</a>. Looking for one thing? Type in the search box, or press <kbd>/</kbd>.</p>
-    <div class="grid">${SECTIONS.map(s => `<a href="#${s.id}"><b>${esc(s.title)}</b><small>${esc(s.blurb)}</small></a>`).join('')}</div></div>`;
+    <div class="grid">${SECTIONS.map((s, i) => `<a href="#${s.id}"><i>${String(i + 1).padStart(2, '0')}</i><b>${esc(s.title)}</b><small>${esc(s.blurb)}</small></a>`).join('')}</div></div>`;
   side.querySelectorAll('a.on').forEach(a => a.classList.remove('on'));
   document.title = 'FMPC3000 Manual';
 }
@@ -340,7 +304,7 @@ function showSection(id, sub, hl) {
   main.innerHTML = s.html.replaceAll('{sec}', s.id) +
     `<div class="pager">${p ? `<a href="#${p.id}"><small>Previous</small>← ${esc(p.title)}</a>` : '<span></span>'}` +
     `${n ? `<a href="#${n.id}"><small>Next</small>${esc(n.title)} →</a>` : '<span></span>'}</div>`;
-  side.querySelectorAll('a.sec').forEach(a => a.classList.toggle('on', a.dataset.id === id));
+  side.querySelectorAll('a.sec').forEach(a => { a.classList.toggle('on', a.dataset.id === id); if (a.dataset.id === id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   side.querySelectorAll('a.sub').forEach(a => a.classList.toggle('show', a.dataset.id === id));
   document.title = s.title + ' · FMPC3000 Manual';
   const target = sub && document.getElementById(id + '/' + sub);
@@ -355,15 +319,13 @@ function showSection(id, sub, hl) {
     }
   }
 }
-function glitch() {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const el = main.querySelector('h1'); if (!el) return;
-  el.dataset.text = el.textContent; el.classList.add('glitch');
-  el.addEventListener('animationend', e => { if (e.animationName === 'glitch-base') el.classList.remove('glitching'); });
-  void el.offsetWidth; el.classList.add('glitching');
+function setOpen(on) {
+  document.body.classList.toggle('open', on);
+  $('#menu').setAttribute('aria-expanded', String(on));
+  if (on) window.scrollTo(0, $('.mbar').offsetTop); // the contents open under the search bar
 }
 function route() {
-  document.body.classList.remove('open');
+  setOpen(false);
   const h = decodeURIComponent(location.hash.slice(1));
   if (!h) return cover();
   const [id, sub] = h.split('/');
@@ -382,9 +344,10 @@ q.addEventListener('keydown', e => { if (e.key === 'Escape') { q.value = ''; q.b
 document.addEventListener('keydown', e => {
   if (e.key === '/' && document.activeElement !== q && !e.metaKey && !e.ctrlKey) { e.preventDefault(); q.focus(); q.select(); }
 });
-$('#menu').addEventListener('click', () => document.body.classList.toggle('open'));
-window.addEventListener('hashchange', () => { route(); glitch(); });
-buildNav(); route(); glitch();
+$('#menu').addEventListener('click', () => setOpen(!document.body.classList.contains('open')));
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('open')) { setOpen(false); $('#menu').focus(); } });
+window.addEventListener('hashchange', route);
+buildNav(); route();
 </script>
 </body>
 </html>
@@ -412,7 +375,7 @@ def build(out):
             index.append({"sec": sid, "s": r["s"], "subt": titles.get(r["s"], ""), "h": 0, "t": r["t"]})
     version = (ROOT / "VERSION.txt").read_text().strip()
     safe = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")      # nothing can close the <script>
-    page = (TEMPLATE.replace("/*SECTIONS*/", safe(sections))
+    page = (brand.apply(TEMPLATE, "../", "manual", "the manual's template").replace("/*SECTIONS*/", safe(sections))
             .replace("/*INDEX*/", safe(index))
             .replace("/*VERSION*/", json.dumps(version)))
     Path(out).write_text(page, encoding="utf-8")

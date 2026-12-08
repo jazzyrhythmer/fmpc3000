@@ -77,12 +77,14 @@ LP 레코드에서 샘플링한 루프 4개(멜로디/코드, 베이스, 드럼,
 - 트랙의 MODEL은 항상 SAMPL. MODEL 목록과 선택 UI에서 다른 44개 모델을 뺀다. 빌드에서 그 모델 소스(`dm_*.c`
   중 SAMPL 외), ACID, FM, 물리 모델을 제외해 앱 크기와 CPU를 줄인다.
 - 내장 세트 PERC와 내장 샘플 데이터(`felucca_samples.h`, `gen_samples.py` 산출물)는 제거. SET 목록은 USR1~USR4.
+- **유지:** RESON의 MODAL이 쓰는 `phys_dsp.c`, SAMPL 서스테인이 쓰는 TIE. SLIDE는 ACID 전용이라 제거.
 - **유지:** SAMPL의 모든 기능(TUNE DECAY TONE DRIVE, SET SLOT START END, PLAY CHOP/KEY, CUT, ATK SUS REL LOOP),
   LAYER(샘플 아래 두 번째 샘플 레이어, 소스도 USR1~4), 트랙 FX(DIST, INSERT, SRR, FILTER, SLICER, RESON,
   센드), 컴프레서, LFO, MOTION, 락, 변주, SONG, MIDI, USB 오디오.
 - **Grids 유지** (사용자 확정: 우선 유지). PATTERN SRC의 G-KCK/G-SNR/G-HAT은 그대로 SAMPL 트랙을 친다.
-- **제거:** ACID, MODEL 선택, 프리셋 브라우저(MODERN/CLASSIC/USER 뱅크와 SAVE > PRESETS 화면) — 사용자 확정.
-  대신 §5.5의 샘플 선택. 유저 프리셋 저장 공간은 비워 두고 예비로 남긴다 (슬롯은 44K 그대로).
+- **제거:** ACID, MODEL 선택, 프리셋 브라우저(MODERN/CLASSIC/USER 뱅크, EDIT 꾹으로 여는 목록, PRESETS 노브의 프리셋 넘기기) — 사용자 확정.
+  대신 §5.5의 샘플 선택. 유저 프리셋 저장 공간(0xDE000)은 비워 두고 예비로 남긴다. 같은 뱅크의 MIDI LEARN
+  맵(0xDC000)은 유지 (슬롯은 44K 그대로).
 - 새 트랙/INIT의 기본값: T1~T4 = SET USR1~USR4, T5~T8 = USR3(드럼) *(내 판단: 드럼을 킥/스네어/햇으로 나눠
   쓰기 쉬움)*, 전 트랙 PLAY CHOP, CUT ON.
 - **Hortator와 프로젝트·프리셋 호환은 필요 없다 (사용자 확정).** 저장 형식을 자유롭게 바꾸고, 설치 후 첫 부팅에
@@ -161,7 +163,7 @@ PLAY CHOP 트랙에서 스텝의 노트가 찹 번호(C4=1 … 16)인 기존 규
 - **EDIT 첫 페이지 = SAMPLE 페이지.** MODEL 자리에 SLOT, 그 옆에 CHOP, PLAY(CHOP/KEY), CUT. 그래프 영역은 슬롯
   파형 전체 + 찹 경계선 + 현재 찹 강조 (A안 시안의 파형 박스). 나머지 SAMPL 페이지(TUNE DECAY TONE DRIVE,
   START END, ATK SUS REL LOOP, LVL PAN NOTE CHOKE PRIO)는 순서만 유지하고 MODEL 칸이 빠진 만큼 당긴다.
-- **SLOTS 개요 (SAVE 탭).** 프리셋 화면이 있던 자리에 4슬롯 한눈 보기: 슬롯마다 이름, 찹 수, 길이, 레이트,
+- **SLOTS 개요 (EDIT 꾹).** 지금 EDIT을 꾹 누르면 열리던 프리셋 목록 자리에 4슬롯 한눈 보기: 슬롯마다 이름, 찹 수, 길이, 레이트,
   그 슬롯을 쓰는 트랙(`T1 T5`). 흰 건반 1~4로 선택된 트랙에 슬롯 지정, 검은 건반으로 그 슬롯 찹 미리듣기.
   프로젝트 저장·불러오기(SAVE의 다른 페이지)는 그대로.
 - **TRACKS / HOME 행 이름:** 모델 이름(BDTRX 등) 대신 `슬롯이름:찹` (`DRUM:05`)을 보여 트랙이 뭘 치는지 바로 보이게.

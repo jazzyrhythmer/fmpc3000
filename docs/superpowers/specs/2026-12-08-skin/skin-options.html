@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>FM-1 sample firmware: skin options</title>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen&family=VT323&family=Pixelify+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  body { background:#1b1b1d; color:#ddd; font-family: -apple-system, sans-serif; margin:24px; }
+  h1 { font-size:18px; font-weight:600; } p.sub { color:#999; margin-top:-6px; font-size:13px }
+  .row { display:flex; gap:36px; flex-wrap:wrap; }
+  .opt { width:480px; }
+  .opt h2 { font-size:15px; margin:14px 0 4px } .opt p { font-size:12px; color:#aaa; margin:0 0 10px; line-height:1.5 }
+  .lcd { width:240px; height:240px; transform:scale(2); transform-origin:0 0; position:relative; overflow:hidden; }
+  .frame { width:480px; height:480px; border:10px solid #0b0b0c; border-radius:14px; box-sizing:content-box; overflow:hidden; }
+  .cell { display:inline-block; text-align:center; box-sizing:border-box; }
+
+  /* A: MPC 1000/2500 — flat blue, white thin pixel type, boxed fields, inverted focus, soft-key tabs */
+  .a { background:#1d3fb8; color:#fff; font-family:'Silkscreen', monospace; font-size:8px; }
+  .a .top { display:flex; justify-content:space-between; padding:3px 4px; border-bottom:1px solid #fff; }
+  .a .fld { margin:4px 4px 0; display:flex; gap:3px; font-size:8px; }
+  .a .fld span { border:1px solid #fff; padding:1px 3px; } .a .fld .on { background:#fff; color:#1d3fb8; }
+  .a .grid { margin:8px 4px 0; display:grid; grid-template-columns:repeat(8, 1fr); gap:2px; }
+  .a .grid div { height:22px; border:1px solid #fff; display:flex; align-items:center; justify-content:center; font-size:9px; }
+  .a .grid .f { background:#fff; color:#1d3fb8; } .a .grid .ph { outline:2px solid #ffd84a; outline-offset:-1px }
+  .a .grid .o { color:#7f95e0; border-color:#7f95e0; }
+  .a .wave { margin:8px 4px 0; height:44px; border:1px solid #fff; position:relative; }
+  .a .knobs { position:absolute; bottom:16px; left:4px; right:4px; display:flex; justify-content:space-between; font-size:7px }
+  .a .knobs div { border:1px solid #fff; width:54px; text-align:center; padding:1px 0 } .a .knobs b { display:block; font-size:9px; font-weight:400 }
+  .a .tabs { position:absolute; bottom:0; left:0; right:0; display:flex; font-size:7px }
+  .a .tabs div { flex:1; text-align:center; border-top:1px solid #fff; border-right:1px solid #fff; padding:2px 0 }
+  .a .tabs .on { background:#fff; color:#1d3fb8 }
+
+  /* B: MPC 60/3000 — dense text, "Label:value" fields, no boxes, underline focus, VT323 */
+  .b { background:#2448c4; color:#f2f5ff; font-family:'VT323', monospace; font-size:12px; line-height:12px; }
+  .b .l { padding:0 5px; white-space:pre; } .b .hl { background:#f2f5ff; color:#2448c4 }
+  .b .dim { color:#9fb0ea } .b .u { text-decoration:underline }
+  .b .bar { border-top:1px solid #f2f5ff; margin:3px 5px }
+
+  /* C: modern MPC — deep navy gradient, white + one cyan accent, rounded pads, Pixelify Sans */
+  .c { background:linear-gradient(#0f2a7a, #0a1c55); color:#fff; font-family:'Pixelify Sans', sans-serif; font-size:8px; }
+  .c .top { display:flex; justify-content:space-between; align-items:center; padding:4px 6px; background:rgba(255,255,255,.08); font-weight:600 }
+  .c .pill { background:#4fd6ff; color:#0a1c55; border-radius:6px; padding:0 4px; font-weight:600 }
+  .c .grid { margin:8px 6px 0; display:grid; grid-template-columns:repeat(8, 1fr); gap:3px }
+  .c .grid div { height:24px; border-radius:3px; background:rgba(255,255,255,.10); display:flex; align-items:center; justify-content:center; font-size:9px; font-weight:600 }
+  .c .grid .f { background:#fff; color:#0a1c55 } .c .grid .ph { box-shadow:0 0 0 1.5px #4fd6ff inset } .c .grid .o { color:rgba(255,255,255,.3) }
+  .c .wave { margin:8px 6px 0; height:44px; border-radius:4px; background:rgba(255,255,255,.06); position:relative }
+  .c .knobs { position:absolute; bottom:6px; left:6px; right:6px; display:flex; justify-content:space-between }
+  .c .knobs div { width:52px; text-align:center; font-size:7px; color:#b9c6f0 } .c .knobs b { display:block; color:#fff; font-size:10px }
+  svg.w { position:absolute; inset:0 }
+</style></head><body>
+<h1>스킨 방향 3가지: 같은 화면(STEP 페이지, 드럼 슬롯 찹 시퀀싱)을 각 스타일로</h1>
+<p class="sub">실제 LCD는 240×240이고, 여기서는 2배로 확대했습니다. 흰 칸은 스텝이 켜져 있다는 뜻이고 숫자는 찹 번호, 노란·하늘색 테두리는 재생 위치입니다. 하단에는 노브 4개의 값이 표시됩니다.</p>
+<div class="row">
+
+<div class="opt"><div class="frame"><div class="lcd a">
+  <div class="top"><span>▶ 092.0</span><span>T3 DRUM</span><span>BANK 1/2</span></div>
+  <div class="fld"><span>SLOT:USR3</span><span class="on">CHOP:05</span><span>CUT:ON</span><span>16/16</span></div>
+  <div class="grid">
+    <div class="f">01</div><div class="o">·</div><div class="f">05</div><div class="o">·</div><div class="f ph">03</div><div class="o">·</div><div class="f">05</div><div class="f">07</div>
+    <div class="f">01</div><div class="o">·</div><div class="f">09</div><div class="o">·</div><div class="f">03</div><div class="f">12</div><div class="o">·</div><div class="f">16</div>
+  </div>
+  <div class="wave"><svg class="w" viewBox="0 0 232 44" preserveAspectRatio="none"><path d="M0 22 L6 4 L10 38 L14 10 L18 30 L24 20 L30 22 L36 8 L40 36 L44 14 L50 26 L58 22 L64 2 L68 40 L72 12 L78 28 L86 22 L94 9 L98 34 L104 18 L112 22 L120 5 L124 38 L130 16 L138 24 L146 22 L152 7 L156 36 L162 20 L170 22 L178 10 L182 33 L188 22 L196 22 L204 6 L208 37 L214 18 L222 22 L232 22" stroke="#fff" fill="none" stroke-width="1"/><rect x="58" y="0" width="29" height="44" fill="#fff" opacity=".25"/></svg></div>
+  <div class="knobs"><div>PROB<b>100%</b></div><div>RATCH<b>1</b></div><div>ACC<b>OFF</b></div><div>NUDGE<b>+0</b></div></div>
+  <div class="tabs"><div class="on">STEP</div><div>PATTN</div><div>MOTION</div><div>SONG</div></div>
+</div></div>
+<h2>A · MPC 1000/2500식 (추천)</h2>
+<p>평평한 파랑 바탕에 얇은 흰 픽셀 글씨를 씁니다. 필드는 박스로 묶고, 선택된 필드는 색을 반전시킵니다. 하단에는 소프트키 탭이 있고, 가운데 파형에서 현재 찹 구간이 강조됩니다. "MPC 느낌"이 가장 직접적으로 나고, 240px 화면에서도 정보 밀도가 적당합니다.</p></div>
+
+<div class="opt"><div class="frame"><div class="lcd b">
+<div class="l"><span class="hl">=STEP=</span>  Sq:<span class="u">01</span>-LOOPFLIP  ▶</div>
+<div class="l">Tempo:092.0  Trk:03-DRUM   </div>
+<div class="l">Slot:USR3  Chop:<span class="hl">05</span>  Cut:ON</div>
+<div class="bar"></div>
+<div class="l">Stp 01 02 03 04 05 06 07 08</div>
+<div class="l">Chp <b>01</b> <span class="dim">..</span> <b>05</b> <span class="dim">..</span> <span class="hl">03</span> <span class="dim">..</span> <b>05</b> <b>07</b></div>
+<div class="l">Stp 09 10 11 12 13 14 15 16</div>
+<div class="l">Chp <b>01</b> <span class="dim">..</span> <b>09</b> <span class="dim">..</span> <b>03</b> <b>12</b> <span class="dim">..</span> <b>16</b></div>
+<div class="bar"></div>
+<div class="l">Chop05  0.62s-0.81s  Root:C4</div>
+<div class="l">Tune:+00  Decay:127  Tone:127</div>
+<div class="bar"></div>
+<div class="l">Prob:100% Ratch:1  Acc:OFF</div>
+<div class="l">Nudge:+00            Bank:1/2</div>
+<div class="l"> </div>
+<div class="l"> </div>
+<div class="l"><span class="hl">STEP</span> PATTN MOTION SONG  </div>
+</div></div>
+<h2>B · MPC 60/3000식 (텍스트 밀도형)</h2>
+<p>"라벨:값" 형식의 텍스트 줄로 화면을 채우고, 박스 없이 반전과 밑줄로 포커스를 표시합니다. 빈티지 MPC 느낌이 가장 강하고 숫자가 많이 들어갑니다. 대신 그래픽(파형, 노브)이 거의 없어서 첫눈에 상태를 읽기는 어렵습니다.</p></div>
+
+<div class="opt"><div class="frame"><div class="lcd c">
+  <div class="top"><span>▶ 92.0</span><span>T3 · DRUM</span><span class="pill">CHOP 05</span></div>
+  <div class="grid">
+    <div class="f">1</div><div class="o">·</div><div class="f">5</div><div class="o">·</div><div class="f ph">3</div><div class="o">·</div><div class="f">5</div><div class="f">7</div>
+    <div class="f">1</div><div class="o">·</div><div class="f">9</div><div class="o">·</div><div class="f">3</div><div class="f">12</div><div class="o">·</div><div class="f">16</div>
+  </div>
+  <div class="wave"><svg class="w" viewBox="0 0 228 44" preserveAspectRatio="none"><path d="M0 22 L6 4 L10 38 L14 10 L18 30 L24 20 L30 22 L36 8 L40 36 L44 14 L50 26 L58 22 L64 2 L68 40 L72 12 L78 28 L86 22 L94 9 L98 34 L104 18 L112 22 L120 5 L124 38 L130 16 L138 24 L146 22 L152 7 L156 36 L162 20 L170 22 L178 10 L182 33 L188 22 L196 22 L204 6 L208 37 L214 18 L222 22 L228 22" stroke="#fff" fill="none" stroke-width="1"/><rect x="58" y="0" width="29" height="44" fill="#4fd6ff" opacity=".35"/></svg></div>
+  <div style="margin:8px 6px 0;font-size:8px;color:#b9c6f0">USR3 · DRUMLOOP · 16 chops · CUT</div>
+  <div class="knobs"><div>PROB<b>100%</b></div><div>RATCH<b>1</b></div><div>ACC<b>OFF</b></div><div>NUDGE<b>+0</b></div></div>
+</div></div>
+<h2>C · 최신 MPC(Live/X) 느낌</h2>
+<p>짙은 남색 그라디언트 위에 흰 글씨를 쓰고, 강조색으로 하늘색 하나만 추가합니다. 둥근 패드 모양 칸과 굵은 픽셀 산세리프를 씁니다. 가장 현대적이고 읽기 편하지만 "파란 화면에 흰 글씨"에서는 조금 벗어납니다.</p></div>
+
+</div></body></html>

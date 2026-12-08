@@ -7,14 +7,14 @@ FMPC3000 is sample-chop firmware for the **M-VAVE FM-1**, a fork of Hortator 1.0
 
 Hortator is built by DEADACTIVE on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita. On a Roman galley the *hortator* beat the drum that kept the rowers in time; Felucca is a Nile sailing boat; this is its drummer.
 
-> **Install at your own risk.** FMPC3000 is independent firmware and untested on most hardware; the author accepts no responsibility if your FM-1 is damaged or misbehaves. M-VAVE's own updater takes you back to the official firmware (see Install, update and recovery).
+> **Install at your own risk.** FMPC3000 is independent firmware; the author accepts no responsibility if your FM-1 is damaged or misbehaves. M-VAVE's own updater takes you back to the official firmware (see Install, update and recovery).
 
 ## What you need
 
 - An M-VAVE FM-1 and a USB data cable.
 - A computer with Chrome or Edge to install (the web installer uses WebUSB). The web editor works in Chrome, Edge or Opera (computer or Android), and in Firefox after a permission prompt; not in Safari (no Web MIDI).
 - Nothing else to play: the FM-1 makes sound on its own speaker or headphone output. MIDI, USB audio and Bluetooth are optional.
-- No hardware at all to try it: the **web simulator** at [deadactive.github.io/hortator](https://deadactive.github.io/hortator/) runs the real firmware in your browser.
+- No hardware at all to try it: the **web simulator** at [jazzyrhythmer.github.io/fmpc3000/simulator](https://jazzyrhythmer.github.io/fmpc3000/simulator/) runs the real firmware in your browser.
 
 ## How this manual is organised
 

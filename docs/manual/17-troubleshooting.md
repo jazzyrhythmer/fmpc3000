@@ -47,5 +47,4 @@
 ## Known issues
 
 - The Bluetooth version is experimental; while Bluetooth is on the audio has less headroom, and a saved but absent device can make the sound stutter.
-- FMPC3000 is beta software and untested on most hardware.
 - 10 CH USB audio may not work on Windows.

@@ -3,7 +3,7 @@
 
 ## Install
 
-1. Open the [web installer](https://deadactive.github.io/hortator/webapp/installer/) in **Chrome or Edge** on a computer.
+1. Open the [web installer](https://jazzyrhythmer.github.io/fmpc3000/webapp/installer/) in **Chrome or Edge** on a computer.
 2. Connect the FM-1 straight to the computer with a USB **data** cable. No probe or Transporter is needed.
 3. Press **Install** and keep the cable in until it says *Done*. The FM-1 restarts with the new firmware.
 4. **After installing FMPC3000:** the first start re-initialises the data area (`FMPC3000 INIT`), so Hortator's projects and settings are gone. Run HARDWARE CALIBRATION again (MENU, or hold OCT- and OCT+ at power-on) and redo MIDI LEARN; those two were saved under Hortator and are not read. Then load your samples from the web editor. The FM-1 now shows up over USB as **FMPC3000** (macOS may keep an older cached name such as Hortator), and ABOUT keeps its credits line `HORTATOR BY DEADACTIVE`.
@@ -19,7 +19,7 @@ Before installing: keep M-VAVE's official updater and stock firmware at hand, no
 | **Plain** (default) | `fmpc3000-X.Y.Z.fwsc` | everything except Bluetooth; never enables the radio |
 | **Bluetooth** (experimental) | `fmpc3000-X.Y.Z-bluetooth.fwsc` | adds Bluetooth MIDI, FM-Link, SMC-Mixer; no USB AUDIO 10 CH |
 
-The installer offers both with the plain one selected. Releases are on [GitHub](https://github.com/DeadActive/hortator/releases) with `LICENSE`, `LICENSING.md` and `LICENSES.zip`; the changelog says what changed in each.
+The installer offers both with the plain one selected. Releases are on [GitHub](https://github.com/jazzyrhythmer/fmpc3000/releases) with `LICENSE`, `LICENSING.md` and `LICENSES.zip`; the changelog says what changed in each.
 
 ### Installing from a terminal
 

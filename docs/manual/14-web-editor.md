@@ -5,7 +5,7 @@
 
 The FMPC3000 editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the four samples. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
 
-Open it at <https://deadactive.github.io/hortator/webapp/editor/> (the site's "Editor" link). Nothing is installed.
+Open it at <https://jazzyrhythmer.github.io/fmpc3000/webapp/editor/> (the site's "Editor" link). Nothing is installed.
 
 ## Open it and connect
 

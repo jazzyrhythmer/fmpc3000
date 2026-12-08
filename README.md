@@ -9,15 +9,15 @@ on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita.
 On a Roman galley, the *hortator* beat the drum that kept the rowers in time. Felucca is a Nile sailing boat; this
 is its drummer.
 
-- **Play it in your browser:** <https://deadactive.github.io/hortator/>. The page runs the real firmware, compiled
+- **Play it in your browser:** <https://jazzyrhythmer.github.io/fmpc3000/simulator/>. The page runs the real firmware, compiled
   to WebAssembly, on a 3D FM-1 you can play with the mouse, a touch screen or the computer keyboard.
-- **Read the manual:** <https://deadactive.github.io/hortator/manual/>, every page, knob and feature, with search.
-- **Install it on your FM-1:** <https://deadactive.github.io/hortator/webapp/installer/>, in Chrome or Edge, over
+- **Read the manual:** <https://jazzyrhythmer.github.io/fmpc3000/manual/>, every page, knob and feature, with search.
+- **Install it on your FM-1:** <https://jazzyrhythmer.github.io/fmpc3000/webapp/installer/>, in Chrome or Edge, over
   the FM-1's USB cable.
-- **Edit it from your browser** (from 1.0.0): <https://deadactive.github.io/hortator/webapp/editor/>, over USB
+- **Edit it from your browser** (from 1.0.0): <https://jazzyrhythmer.github.io/fmpc3000/webapp/editor/>, over USB
   ([below](#web-editor)).
 
-**Install at your own risk.** FMPC3000 is untested on most hardware. The author
+**Install at your own risk.** FMPC3000 is independent firmware. The author
 accepts no responsibility if your FM-1 is damaged or misbehaves. M-VAVE's own updater takes you back to the official
 firmware ([below](#back-to-the-official-firmware)).
 
@@ -541,7 +541,7 @@ The same order picks the voice to stop when too many play at once. PRIO is on th
 
 ## Web editor
 
-From 1.0.0 the [editor](https://deadactive.github.io/hortator/webapp/editor/) works on an FM-1 connected by USB:
+From 1.0.0 the [editor](https://jazzyrhythmer.github.io/fmpc3000/webapp/editor/) works on an FM-1 connected by USB:
 
 - **Sound**: every page of the selected track and the globals, both ways: a knob turned on the FM-1 moves in the
   page, a knob moved in the page plays on the FM-1. Choosing a track in the page selects it on the FM-1.
@@ -758,16 +758,16 @@ FM-1's keys as live record does. While a dialog or NAME is on the screen, the mi
 
 ## Install
 
-1. Open the [installer](https://deadactive.github.io/hortator/webapp/installer/) in Chrome or Edge on a computer.
+1. Open the [installer](https://jazzyrhythmer.github.io/fmpc3000/webapp/installer/) in Chrome or Edge on a computer.
 2. Connect the FM-1 straight to the computer with a USB data cable. No probe or Transporter is needed.
 3. Press Install and keep the cable in until it says Done. The FM-1 restarts with the new firmware.
 4. After installing FMPC3000, recalibrate the panel (MENU, HARDWARE CALIBRATION) and redo MIDI LEARN: the first start re-initialises the data area and neither is read from Hortator. The FM-1 now shows up over USB as "FMPC3000" (macOS may keep an older cached name such as "Hortator"), and ABOUT keeps `HORTATOR BY DEADACTIVE`.
 
-Releases are also on [GitHub](https://github.com/DeadActive/hortator/releases) as `fmpc3000-<version>.fwsc`, with
+Releases are also on [GitHub](https://github.com/jazzyrhythmer/fmpc3000/releases) as `fmpc3000-<version>.fwsc`, with
 what changed in each ([CHANGELOG.md](CHANGELOG.md)). `tools/fm1_install.py` installs a package from a terminal.
 
-The site counts visits and finished installs with [GoatCounter](https://www.goatcounter.com) (site code
-`deadactive`, `GC_CODE` in `web/sim/counter.js`; empty turns it off): its count.js on the landing page, the installer
+The site can count visits and finished installs with [GoatCounter](https://www.goatcounter.com) (`GC_CODE` in
+`web/sim/counter.js`; empty, as in FMPC3000 now, turns it off): its count.js on the landing page, the installer
 and the editor, and one anonymous event ("install", titled with the version) after the installer says Done. No
 cookies, no personal data; the landing page shows the install total. Nothing is counted on a local copy or a preview,
 and `tools/fm1_install.py` sends nothing.

@@ -145,7 +145,7 @@ done: stock V15 app written and verified. Unplug USB or power-cycle the FM-1.
 ## 5. Start the FM-1 and reinstall FMPC3000
 
 1. Unplug USB or switch the FM-1 off and on. It starts the stock M-VAVE firmware.
-2. Install FMPC3000 from the web installer as usual: <https://deadactive.github.io/hortator/>.
+2. Install FMPC3000 from the web installer as usual: <https://jazzyrhythmer.github.io/fmpc3000/webapp/installer/>.
 
 The data area above `0x93000` (settings, presets, user samples) was not touched: it is as it was in your
 backup.

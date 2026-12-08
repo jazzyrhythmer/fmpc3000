@@ -17,7 +17,7 @@ import { INFO_ONLY, Link } from "./link.mjs";
 
 export const LINKS = {
   installer: { text: "Open the installer", href: "../installer/" },
-  releases: { text: "FMPC3000 releases", href: "https://github.com/DeadActive/hortator/releases" },
+  releases: { text: "FMPC3000 releases", href: "https://github.com/jazzyrhythmer/fmpc3000/releases" },
 };
 export const BUSY_MSG = "FM-1 busy (update?)";
 export const ASLEEP_MSG = "FM-1 busy: Reconnect when the update is done";

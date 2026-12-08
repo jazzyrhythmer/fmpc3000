@@ -41,7 +41,7 @@ built in the cloud:
 3. makes the GitHub release "FMPC3000 X.Y.Z": `fmpc3000-X.Y.Z.fwsc`, `LICENSE`, `LICENSING.md`, `LICENSES.zip`, the
    version's notes from `CHANGELOG.md` (run again: the files are replaced);
 4. puts that build's site (landing page with the simulator, the web installer, the editor) on the `gh-pages` branch:
-   GitHub Pages, https://deadactive.github.io/hortator/.
+   GitHub Pages, https://jazzyrhythmer.github.io/fmpc3000/.
 
 `BLE=1 tools/publish.sh …` publishes two versions: the same build with Bluetooth MIDI too (`FELUCCA_BLE=1`, every
 Bluetooth gate), as `fmpc3000-X.Y.Z-bluetooth.fwsc` in the release and a choice in the web installer (the plain

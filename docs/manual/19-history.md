@@ -12,7 +12,7 @@ FMPC3000 (called FMPC-1 during development) is a fork of Hortator 1.0.1 for samp
 - **New data formats**: projects and settings have new FMPC3000 formats. Hortator's projects, presets and settings are **not carried over**: the first boot re-initialises the data area and shows `FMPC3000 INIT` once. Back up what you want with Hortator's editor before installing.
 - **Samples**: the default kit is T1 to T4 on SAMPLE1 to SAMPLE4 and T5 to T8 on SAMPLE4. SOUND page 1 is the SAMPLE page (SMPL CHOP PLAY CUT) with the sample's waveform and chop ticks; the PRESETS knob picks the track's sample; holding EDIT shows the SAMPLES list; the selected sample's key again opens **CHOP EDIT** (START, END, EQUAL, LOOP; SAVE writes the cuts, hold EDIT reverts).
 - **Chops in the sequencer**: hold a step and turn SELECT to give it a chop; new steps take the chop last played; the footer shows `CHOP:nn`; TOOLS **CHOPS** (F#5) lays a sample's chops across the pattern.
-- **SHIFT**: a per-track nudge of the whole pattern (-50 to +50), on PATTERN and INSERT 2/2.
+- **SHIFT**: a per-track nudge of the whole pattern (-50 to +50), on PATTERN and INSERT 5/8.
 - **PERFORM**: new VINYL, GATE, DUB, FLANGER (from Skiff) and PHASER; LPF and HPF moved to G4 and A4, with a THROW REVERB (B4) and THROW DELAY (C5).
 - **Look**: a blue ground with white text and a yellow playhead, in Hortator's font.
 - **Redo after installing**: the panel calibration (HARDWARE CALIBRATION) and the MIDI LEARN map saved under Hortator are not read; calibrate and learn again.

@@ -44,7 +44,7 @@
 | **SAMPLE1 to SAMPLE4** | the four user samples (44, 48, 16 and 68 KiB), each cut into up to 16 chops. Not the same as the project slots A to D. |
 | **SAMPLES** | the list shown while EDIT is held: the four samples, with chops, seconds and the tracks using them. |
 | **CHOP EDIT** | moving a sample's cut points on the FM-1 (START, END, EQUAL, LOOP; SAVE writes). |
-| **ATK / SUS / REL** | the SAMPLE model's envelope: fade-in, held level, release (SOUND 5/5). |
+| **ATK / SUS / REL** | a sample's envelope: fade-in, held level, release (SOUND 5/5). |
 | **CHOP** | one piece of a sample. The CHOP knob picks it; on PLAY CHOP the 16 white keys (and a step's note) pick it. Also the editor's Chop tool. |
 | **CUT** | SAMPLE: ON makes each hit cut the one sounding. |
 | **EDITOR** | the web editor (Sound, Projects, Patterns, Samples). |
@@ -56,9 +56,9 @@
 | **QUANT** | where live recording puts a hit: 1/16, 1/8, 1/32 or OFF (GLOBAL 3/7 KNOB 4). |
 | **REPEAT STEP** | PERFORM: a held white key (F3 to F4) repeats that track's step; D5 to G5 pick the rate. |
 | **SMPL / CHOP** | SAMPLE and LAYER: SMPL picks SAMPLE1 to SAMPLE4, CHOP one of its chops (`3/16`). |
-| **SHIFT** | a track's whole pattern early or late, -50 to +50 hundredths of a step (PATTERN KNOB 4, INSERT 2/2 KNOB 3). |
+| **SHIFT** | a track's whole pattern early or late, -50 to +50 hundredths of a step (PATTERN KNOB 4, INSERT 5/8 KNOB 3). |
 | **SOLO** | MUTE screen black keys; TGL or MOM mode. |
-| **SRR** | sample rate reduction on a track (INSERT 2/2). |
+| **SRR** | sample rate reduction on a track (INSERT 5/8). |
 | **START / END** | SAMPLE: play part of a chop, 0 to 127 over its length. (In CHOP EDIT they move the chop's cuts.) |
 | **TOOLS (hold SEQ)** | the step tools screen: copy, paste, fill, duplicate. (The SAVE page's TOOLS is a different screen.) |
 | **Write** | in the editor, sends your changes to the FM-1 (a sample). |

@@ -38,6 +38,10 @@ Hold [[HOME]] for the menu, [[SELECT]] to **BLUETOOTH**, [[OCT+]]. [[SELECT]] mo
 | a saved device | (ROLE HOST) A filled square when connected, empty when not; its name (an FM-1 shows as `FM-1` and the last four digits of its address); `CTRL` or `FM-1`; `ON`, `NEAR` (seen lately) or `AWAY`. [[KNOB 1]] left: `FORGET <name>?`, [[OCT+]] yes, [[OCT-]] no. [[OCT+]] on a `NEAR` one: use it now. |
 | **+ ADD A DEVICE** | (ROLE HOST) [[OCT+]]: an 8 s scan (`SCANNING 8 S`) lists nearby unsaved devices, BLE-MIDI ones (`MIDI`) first, then by signal. [[OCT+]] saves one and connects it; [[OCT-]] goes back; `NOTHING FOUND`: [[OCT+]] scans again. |
 
+![The Bluetooth page: ON, one device connected, two saved devices (another FM-1 near, the SMC-Mixer on)](img/12-bluetooth.png)
+
+![+ ADD A DEVICE: the scan's list, MIDI devices first](img/12-add-device.png)
+
 Above the rows, the state: OFF, STARTING, `ON, NO DEVICE SAVED`, `ON, SEARCHING`, `ON, 2 CONNECTED`, the scan, `WAITING FOR A HOST` / `CONNECTED` and the host (ROLE DEVICE), or FAILED and the reason (`NO RF TRIM IN FLASH`: this FM-1 cannot run Bluetooth; `BT START TIMEOUT`: switch off and on to retry). Under it, the last error. `BT CONNECTED` and `BT LOST` show in the top bar on any page.
 
 ### Saved devices
@@ -54,7 +58,7 @@ Notes play the tracks as over USB and TRS (GLO CH and ROUT); MIDI LEARN learns t
 
 1. Switch the controller on and make it discoverable (most BLE-MIDI controllers are, as soon as they are on).
 2. On the FM-1: ROLE **HOST**, MODE **AUTO** (or **MIDI**), BLUETOOTH **ON**.
-3. SELECT to **+ ADD A DEVICE**, OCT+. After the 8 s scan, SELECT to the controller (it says `MIDI`), OCT+. It is saved and connects; the top bar shows `BT CONNECTED`.
+3. SELECT to **+ ADD A DEVICE**, OCT+. After the 8 s scan, SELECT to the controller (it says `MIDI`), OCT+. It is saved and connects; a popup says `BT CONNECTED`.
 4. Play: notes on the drum channel (GLO CH, 10 at first) play the tracks whose NOTE matches; ROUT SEL plays the selected track pitched, ROUT TRACK plays tracks 1-8 from channels 1-8. To map its knobs use MIDI LEARN (hold GLO, press G4).
 5. To play in time with it: GLO CLK **BLE** follows its clock; GLO SYNC **BLE** (or BOTH, USB too) sends it the FM-1's.
 6. Next time it connects by itself once BLUETOOTH is ON (or set AUTOSTART ON).
@@ -95,7 +99,7 @@ The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Onl
 | --- | --- |
 | Fader 1-8 | track 1-8 LEVEL, with pickup; recorded as motion for the selected track while armed and playing |
 | Master fader | nothing |
-| Knob 1-4 | the selected track's first four knobs (TUNE DECAY TONE and DRIVE), one step a click; the top bar shows e.g. `T3 DECAY 64`; recorded as motion while armed and playing |
+| Knob 1-4 | the selected track's first four knobs (TUNE DECAY TONE and DRIVE), one step a click; a popup shows e.g. `T3 DECAY 64`; recorded as motion while armed and playing |
 | Knob 5-8 | MIDI LEARN's (CC 20-23): learned to a parameter, a click steps it by one value; while LEARN waits for a CC, turning one learns it; not learned: nothing |
 | MUTE 1-8 | mute / unmute the track, as on the MUTE screen (MUTE: NEXT BAR applies) |
 | SOLO 1-8 | solo / unsolo the track |

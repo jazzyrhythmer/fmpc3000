@@ -74,6 +74,7 @@ cc -O2 -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined 
 "$OUT/smc_test"
 cc -O2 -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined -DFELUCCA_BLE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/bt_page_test" tests/bt_page_test.c -lm
 "$OUT/bt_page_test"
+mkdir -p build/manual_shots docs/manual/img && cc -O2 -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined "-DFELUCCA_VERSION=\"DRUM-$(cat VERSION.txt)\"" -Ibuild/gen -Ifirmware/src -o "$OUT/manual_test" tests/manual_test.c -lm && { "$OUT/manual_test" > "$OUT/manual_test.txt" || { grep -v '^ok' "$OUT/manual_test.txt"; exit 1; }; } && tail -1 "$OUT/manual_test.txt" && { "$PY" -c 'import glob, os, PIL.Image as I; [I.open(p).resize((480, 480), I.NEAREST).quantize(colors=16).save("docs/manual/img/%s.png" % n, optimize=True) for p, n in [(p, os.path.basename(p)[:-4]) for p in sorted(glob.glob("build/manual_shots/*.ppm"))] + [("build/ui_shots/bt/13_devices.ppm", "12-bluetooth"), ("build/ui_shots/bt/12_add_list.ppm", "12-add-device")]]' && echo "manual screens: docs/manual/img" || echo "manual screens: not converted (no PIL?)"; }   # (the manual's screens and its survey: tests/manual_test.c)
 cc -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -Wall -Wno-unused-function \
     -Wno-int-to-pointer-cast -Wno-macro-redefined -DFELUCCA_BLE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/bt_devs_test" \
     tests/bt_devs_test.c -lm   # (the Bluetooth store, foreign records, torn writes, the saved devices: ASan + UBSan)

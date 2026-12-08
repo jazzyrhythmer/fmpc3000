@@ -39,6 +39,10 @@ Pressing a section button opens its first page. Pressing it again (it wraps to t
 
 HOME has two modes. **TRACKS** is the mixer: for each track LEVEL, LEN (length), PAN, and the track's steps on the keys. **HOME** is the performance screen: a strip under the top bar, the selected track's four main knobs, a large scope, and the four boxes above `PROJ` showing the bar of a four-bar cycle (the current bar solid, moving with the playhead and back to the first on every PLAY). [[SELECT]] on HOME goes on to the compressor's pages (see Grids and compressor).
 
+![TRACKS: TRACK, LEVEL, LEN and PAN over the eight tracks](img/03-tracks.png)
+
+![HOME while playing: the project box, the four main knobs (TUNE DEC TONE DRIV) and the scope](img/03-home.png)
+
 ### EDIT, FX, LFO and the selected track
 
 On HOME, EDIT, FX and LFO the selected track's key (a white key F3 to F4) is lit, and pressing a white key there selects that track. KEYS, COMP, the step pages, GLOBAL, SAVE and GRIDS keep their own key jobs.
@@ -53,17 +57,18 @@ On HOME, EDIT, FX and LFO the selected track's key (a white key F3 to F4) is lit
 
 The default colour is **BLUE**: white text on a blue ground, with the playhead (the step strip, the STEP, PATTERN and TRACKS grids) in yellow. The font is Hortator's (FMPC3000 keeps it). Other colours are in MENU, COLOR.
 
-The screen has an inverted **top bar** (title, track T1 to T8, tempo icon, messages such as `T3 DECAY 64`, `REC ALL`, `LOCK STEP 5`, `LOADED`, `BT CONNECTED`), a compact **knob row** with round dials and their values, the **graph area** (scope, sound graph, piano roll...), a **trig strip** of steps and a **breadcrumb** such as `T1>SAMPLE1>SOUND`.
+The screen has an inverted **top bar** (the transport sign, the tempo, a mode such as `LOCK STEP 5`, `STEP REC 03` or `KEYS F3`, the track T1 to T8, the battery), a compact **knob row** with round dials and their values, the **graph area** (scope, sound graph, piano roll...), a **trig strip** of steps and a **breadcrumb** such as `T1>CHORDS>SOUND` (the track, its sample's name, the page). Messages such as `T3 DECAY 64`, `REC ALL`, `LOADED` or `BT CONNECTED` show in a small popup over the graph area, not in the top bar.
 
 | Top-bar sign | Meaning |
 | --- | --- |
 | padlock (left of the battery) | ENV is in STEPS mode |
-| amber `FX` in place of the tempo icon | a PERFORM knob effect (FILTER, CRUSH, THROW, DEPTH) is on |
-| red CPU icon for 2 s | an audio block took over 85 %: one voice was stopped |
+| an inverted `FX` after the tempo | a PERFORM knob effect (FILTER, CRUSH, THROW, DEPTH) is on |
+| CPU chip icon for 2 s | an audio block took over 85 %: one voice was stopped |
 | Bluetooth rune | whole: linked; struck through: on but not linked; absent: off (Bluetooth version) |
-| `MIDI LEARN ON` | MIDI LEARN is active |
 | `STEP REC nn` | step record, at step nn |
-| `CLK USB` / `CLK TRS` / `CLK BLE` / `CLK LINK` | the tempo follows an outside clock |
+| `FILL`, `STEP TOOLS`, `CUE A1` | a fill is held; the step tools (SEQ held); the cue map (SAVE held) |
+
+MIDI LEARN shows `MIDI LEARN ON` in a popup and a line across the breadcrumb. An outside clock shows on the tempo controls (`CLK USB`, `CLK TRS`, `CLK BLE`, `CLK LINK`), not in the top bar.
 
 ## Common rules
 

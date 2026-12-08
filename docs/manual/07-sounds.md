@@ -1,11 +1,11 @@
 # Sounds
-<!--blurb: Samples: the user slots, chops, SAMPL's knobs and layers.-->
+<!--blurb: Samples: the four samples, chops, SAMPL's knobs and layers.-->
 
 ## How a track's sound works
 
 Press [[EDIT]] to open the selected track's sound. Every track plays SAMPL; the SOUND page shows its knobs, four per page, five pages (listed below). Besides **TUNE** (-24 to +24 semitones) and **DECAY** there are its own knobs (all 0 to 127 unless stated). **TUNE**, **DECAY**, **TONE** and **DRIVE** (SOUND page 2 of 5) are the four on HOME.
 
-The SOUND page shows VOICES, CHOKE and `+ LAYER`, and on the right a graph: SAMPL shows its sample.
+SOUND pages 2 to 5 show SAMPL, its voices (`2 VOICES`), `CHOKE n` when the track has a choke group and `+ LAYER` when its LAYER is on, and on the right the hit's waveform.
 
 Per-track extras on the SOUND pages:
 
@@ -36,26 +36,36 @@ A lower rate in the editor fits a longer sound; a higher one a shorter. Each sam
 
 SOUND page 1 is the **SAMPLE page**: its knobs are **SMPL CHOP PLAY CUT**. The left of the graph names the sample (`1 NAME`), its chops and seconds, and the current chop; the right is the whole sample as a waveform, with a tick at each chop, the current chop inverted and a playhead while it sounds. An empty sample says `EMPTY`.
 
+![SOUND 1/5, the SAMPLE page: SAMPLE1 CHORDS, 8 chops, 1.60 s, PLAY CHOP, CUT ON](img/07-sound-sample.png)
+
 - **PRESETS** picks the selected track's sample, SAMPLE1 to SAMPLE4 (it stops at the ends), on any page. A popup names it (`2 BASS  8 CHOPS`, or `4 EMPTY`) and the current chop plays.
 - **Hold EDIT** (0.4 s, or press a key with it), on any page, for the **SAMPLES list**: the four samples with name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`). The white keys 1 to 4 pick the sample for the selected track; the black keys preview its chops. Let go of EDIT and the page you were on returns. A tap on EDIT still opens SOUND. While the list shows, [[GLO]], [[SAVE]], [[SEQ]] and [[FX]] do nothing until let go (no MUTE screen, cue map, TOOLS or PERFORM under it).
 - Press the **selected sample's key again** in the list for **CHOP EDIT** (`ITS KEY AGAIN: CHOP EDIT`). An empty sample says `EMPTY` and stays on the list.
 
+![PRESETS turned: the popup 2 BASS  8 CHOPS](img/07-presets-popup.png)
+
+![EDIT held: the SAMPLES list (T1 on CHORDS, T2 on BASS, T3-8 on DRUMS, SAMPLE4 empty)](img/07-samples.png)
+
 ## SAMPL's knobs
 
-SAMPL plays one chop of a sample. **SMPL** chooses the sample (SAMPLE1 to SAMPLE4). **CHOP** picks which of its chops a hit plays (shown `3/16`, `--` for none); it matters on PLAY KEY, where the keys then transpose that chop. **TUNE** (-24 to +24) transposes it. Turning SMPL keeps CHOP inside the new sample. **START** and **END** (0 to 127 over the chop) play only part of it. **DECAY**, **TONE** (a one-pole low-pass) and **DRIVE** (a soft clip) shape it. An empty sample is silent.
+SAMPL plays one chop of a sample. **SMPL** chooses the sample (SAMPLE1 to SAMPLE4). **CHOP** picks which of its chops a hit plays (shown `3/16`, `--` for none); it matters on PLAY KEY, where the keys then transpose that chop. **TUNE** (-24 to +24) transposes it. Turning SMPL keeps CHOP inside the new sample. **START** (0 to 127) and **END** (1 to 127) over the chop play only part of it. **DECAY**, **TONE** (a one-pole low-pass) and **DRIVE** (a soft clip) shape it. An empty sample is silent.
 
 The SOUND pages: 1 SMPL CHOP PLAY CUT; 2 TUNE DECAY TONE DRIVE; 3 START END LVL PAN; 4 NOTE CHOKE PRIO; 5 ATK SUS REL LOOP.
 
+![SOUND 2/5: TUNE DECAY TONE DRIVE and the hit](img/07-sound.png)
+
 - **ATK SUS REL.** ATK fades the hit in (0 at once, up to 2 s). SUS 0 plays the sample once with DECAY; above 0, DECAY falls only to that level and the sound holds while the note is held, then REL fades it out. A step holds for one step of its track, longer through TIE steps; a KEYS key, a track's key or a MIDI note holds until you let go.
 - **LOOP** plays the part between START and END again and again: **FWD** (crossfaded seam), **PING** (forward and back; loops up to about a quarter of a second at 44.1 kHz, longer ones play FWD), **LOOPI** (loops until the track's next hit, a choke or STOP; the end of the note does nothing) or **ONE** (START to END whatever the note's length). OFF is the one-shot.
-- **PLAY KEY** is the default: the keys play the CHOP knob's chop up and down. **PLAY CHOP**: the 16 white keys play chops 1 to 16 on any octave, each at its own pitch (TUNE shifts all); the black keys and keys past the sample's chops play nothing; the screen shows `CHOP 5/12`. A step stores its chop as its note (hold a step and turn [[SELECT]], or see *Sequencer*); a MIDI note picks a chop too (C4 is chop 1, C#4 chop 2, again every 16 notes).
+- **PLAY KEY**: the keys play the CHOP knob's chop up and down. **PLAY CHOP**: the 16 white keys play chops 1 to 16 on any octave, each at its own pitch (TUNE shifts all); the black keys and keys past the sample's chops play nothing; the screen shows `CHOP 5/12`. A step stores its chop as its note (hold a step and turn [[SELECT]], or see *Sequencer*); a MIDI note picks a chop too (C4 is chop 1, C#4 chop 2, again every 16 notes).
 - **CUT ON** makes each hit cut the one still sounding (other chops included); OFF lets them overlap.
-- ATK, SUS, REL, LOOP, PLAY, START, END and CHOP take MOTION, step locks, MIDI LEARN and LFO DEST; CUT takes MIDI LEARN. All are saved with projects; their defaults are ATK 0, SUS 0, REL 40, LOOP OFF, PLAY KEY. With ATK 0, SUS 0 and LOOP OFF a hit sounds as it always did.
+- ATK, SUS, REL, LOOP, PLAY, START, END and CHOP take MOTION, step locks, MIDI LEARN and LFO DEST; CUT takes MIDI LEARN. All are saved with projects; their defaults are ATK 0, SUS 0, REL 40, LOOP OFF. The power-on kit's tracks play **PLAY CHOP** with **CUT ON**; a project saved without these settings loads PLAY KEY and CUT OFF. With ATK 0, SUS 0 and LOOP OFF a hit sounds as it always did.
 - **User samples.** SAMPLE1 to SAMPLE4 each hold up to 16 chops of one mono IMA ADPCM sound, at rates up to 44.1 kHz. Load them with the **web editor's Samples tab**, which also trims, normalizes, resamples and chops a sound; CHOP EDIT re-cuts them on the FM-1.
 
 ## CHOP EDIT: cutting on the device
 
 CHOP EDIT moves a sample's cut points on the FM-1 itself. Open it from the SAMPLES list (hold [[EDIT]], then the selected sample's white key again). The screen shows the sample as a waveform with the cuts as ticks, the chosen chop inverted and a playhead, a line such as `3 DRUMS  CHOP 04/08`, `EDITED` while there are unsaved edits, and the hint `SAVE WRITE  HOLD EDIT REVERT`.
+
+![CHOP EDIT on CHORDS: chop 3 of 8 picked (black key 3)](img/07-chop-edit.png)
 
 | Control | What it does |
 | --- | --- |
@@ -68,13 +78,19 @@ CHOP EDIT moves a sample's cut points on the FM-1 itself. Open it from the SAMPL
 | **hold EDIT** (0.6 s) | goes back to the cuts last saved (`REVERTED`) |
 | **EDIT tap** | leaves CHOP EDIT, back to the page you were on |
 
+![EQUAL 4: the sample cut into four equal chops (EDITED)](img/07-chop-edit-equal.png)
+
+![LOOP ON: the chop auditions again each time it ends](img/07-chop-edit-loop.png)
+
 - The audition plays on the selected track, so its TUNE, START / END, DECAY and LEVEL apply; a track that is not on this sample is silent.
 - **EQUAL OFF, then SAVE** puts back the chops of the uploaded sound (the ones the editor made). A cut cannot come closer than 64 samples to its neighbour. If the sample's chops are not stored in order, START and END say `NOT IN ORDER: USE EQUAL`.
 - Unsaved edits stay in memory when you leave CHOP EDIT, until power-off. A new upload of that sample clears the device cuts (it writes the uploaded chops again); a RENAME keeps them. The editor's backup keeps the cuts and restores them. A cuts-bearing backup restored to older firmware fails (`BAD LENGTH`).
 - **START on device cuts.** With cuts made on the device, the SAMPLE page's START knob works fully for one chop of a sample at a time: two tracks on different chops of the same sample with START above 0 take turns, and a hit can wait. A device chop that crosses a join between two uploaded pieces plays one-shot, without LOOP.
-- If power fails during the write of SAVE, the whole sample can be lost (the slot then reads EMPTY), as with a RENAME in the editor: upload it again.
+- If power fails during the write of SAVE, the whole sample can be lost (the sample then reads EMPTY), as with a RENAME in the editor: upload it again.
 - While CHOP EDIT is up, [[PLAY]], MIDI notes and a queued project cue keep working; the other buttons, ALGORITHM and PRESETS do nothing until you leave ([[SELECT]] picks chops instead of turning pages), and the LEDs stay as the page underneath had them.
 
-## LAYER: a sample under any model
+## LAYER: a second sample under the track
 
-Press [[EDIT]], then [[OCT+]] (with KEYS off) for the **LAYER** pages: a sample layer under any model. Page 1/2: **SMPL**, **CHOP**, **LEVEL** (0 = off, the default) and **TUNE** (-24 to +24); page 2/2: **DECAY**. SMPL and CHOP work as on the SAMPLE model. [[OCT-]] returns to SOUND. MIDI LEARN names them `T3 L.SMPL`, `L.CHOP`, `L.LEVEL`, `L.TUNE`, `L.DECAY`.
+Press [[EDIT]], then [[OCT+]] (with KEYS off) for the **LAYER** pages: a second sample layered under the track's own. Page 1/2: **SMPL**, **CHOP**, **LEVEL** (0 = off, the default) and **TUNE** (-24 to +24); page 2/2: **DECAY**. SMPL and CHOP work as on the SAMPLE model. [[OCT-]] returns to SOUND. MIDI LEARN names them `T3 L.SMPL`, `L.CHOP`, `L.LEVEL`, `L.TUNE`, `L.DECAY`.
+
+![LAYER 1/2: SMPL CHOP LEVEL TUNE, LEVEL turned up](img/07-layer.png)

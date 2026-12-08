@@ -12,6 +12,8 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 - **Tap** a white key: the step toggles on or off, on the release.
 - **Hold** a step (0.3 s): an off step turns on at once and the step can be edited; an on step stays on. While held:
 
+![STEP on the demo: T1's steps, the playhead and the bank](img/04-step.png)
+
 | Knob | Sets | Values |
 | --- | --- | --- |
 | **KNOB 1** | PROB, the chance the step plays | 0 %, 5 % to 100 % in 5 % steps; **1-SHOT** (plays once after PLAY); **1/2 ... 8/8** (plays on loop A of every B: 1/2 is every other loop, 3/4 three loops of four, and so on); **FILL** (only during a fill); **!FILL** (only outside a fill) |
@@ -19,12 +21,18 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 | **KNOB 3** | ACC, accent | turn right: on, left: off |
 | **KNOB 4** | NUDGE | -50 to +50 hundredths of a step |
 
+![Step 5 held: PROB 75 %, RATCH 3, NUDGE +25](img/04-step-held.png)
+
 - **Chop per step:** on a track that plays CHOP (see *Sounds*), hold a step and turn [[SELECT]]: the step's chop changes (and plays), `CHOP:05` in the footer. A new step takes the chop last played (a KEYS key, a MIDI note or a turn), so you can paint chops: play one, tap steps. Each on step shows its chop number in the grid. On a PLAY KEY track the same turn changes the step's note in semitones. While SELECT is turned with a step held it does not turn the page.
 - **Accent with a tap:** hold [[OCT+]] and tap a step: the step is accented (an off step turns on accented), or plain again. While [[OCT+]] is held the keys show the bank's accents.
-- **Banks:** [[KNOB 1]] on STEP shows `BANK n/m`. [[OCT+]] alone (on its release) goes to the next bank, [[OCT-]] to the previous.
-- **Grids tracks:** a track whose SRC (INSERT 2/2, KNOB 4) is a Grids lane (`G-KCK`, `G-SNR`, `G-HAT`) shows that pattern read-only.
+- **Banks:** [[KNOB 1]] on STEP is the bank (the graph shows `BANK n/m`). [[OCT+]] alone (on its release) goes to the next bank, [[OCT-]] to the previous.
+- **Grids tracks:** a track whose SRC (INSERT 5/8, KNOB 4) is a Grids lane (`G-KCK`, `G-SNR`, `G-HAT`) shows that pattern read-only.
 - **Clear:** hold [[REC]] 0.7 s on a SEQ page to be asked `CLEAR TRACK n?` ([[OCT+]] yes). It and TOOLS **CLRSQ** clear the track's steps, its MOTION events and its parameter locks. An off step's first edit turns it on; a held key beyond LEN, or on a Grids track, takes the turn and does nothing.
 - **Where the held-step knobs work:** STEP, PATTERN, MOTION, SONG and TRACKS (with no track armed). Under ENV STEPS on other pages the same hold plus a knob is a parameter lock.
+
+![A held step's chop: CHOP:05 in the footer, each step's chop number in the grid](img/04-step-chop.png)
+
+![REC held on STEP: CLEAR TRACK 1? (OCT- no, OCT+ yes)](img/04-clear-track.png)
 
 ## Fills
 
@@ -37,9 +45,13 @@ A step with PROB **FILL** plays only while a fill is active; **!FILL** plays onl
 | **KNOB 1** | LEN | 1 to 64 steps (default 16) |
 | **KNOB 2** | DIV | 4BAR, 2BAR, 1/1, 1/2, 1/4, 1/8, 8T, 1/16 (default), 16T, 1/32 |
 | **KNOB 3** | SWG | 50 to 75 % (50, straight), MPC 3000 style: see *Swing* below |
-| **KNOB 4** | SHIFT | -50 to +50 (0): the whole track early or late (see *SHIFT* below). The same value is on INSERT 2/2 |
+| **KNOB 4** | SHIFT | -50 to +50 (0): the whole track early or late (see *SHIFT* below). The same value is on INSERT 5/8 |
 
-PATTERN's second page (press [[SEQ]] again) has **SWRES** on KNOB 1: the track's swing resolution, **1/16** (default) or **1/8**.
+![PATTERN 2/5: LEN, DIV, SWG and SHIFT](img/04-pattern.png)
+
+PATTERN's second page (PATTERN 3/5: press [[SEQ]] again) has **SWRES** on KNOB 1: the track's swing resolution, **1/16** (default) or **1/8**.
+
+![PATTERN 3/5: SWRES 1/8, the swung off-beats marked](img/04-pattern-swres.png)
 
 ### Swing
 
@@ -53,7 +65,7 @@ SWG works as on the MPC 3000: it delays only the off-beat note of each pair, to 
 
 SWRES is a track parameter (like SHIFT): it stays across variations and song rows, is saved in the project, and TOOLS CLR ALL resets it. A project from before loads with SWRES 1/16.
 
-The track's **SRC** (STEP: its own steps, or **G-KCK**, **G-SNR**, **G-HAT** to follow a Grids channel, so its own steps are not played) is on INSERT 2/2, KNOB 4 (the FX button).
+The track's **SRC** (STEP: its own steps, or **G-KCK**, **G-SNR**, **G-HAT** to follow a Grids channel, so its own steps are not played) is on INSERT 5/8, KNOB 4 (the FX button).
 
 PATTERN edits are blocked while a song plays (`STOP TO EDIT`). TRACKS' LEN knob is the same length.
 
@@ -70,13 +82,15 @@ MOTION records knob turns per step while a track is armed and playing, and plays
 
 Up to **1024 events** per project are shared by all tracks and by parameter locks (`MOTION FULL`, `LOCKS FULL`). The graph shows the track's steps with event marks: solid when PLAY is on, dithered when off. Fader and knob moves from the SMC-Mixer and MIDI LEARN are recorded as motion only where stated in their sections. LFO RATE, MORPH and DEPTH knobs are recordable; SRC and DEST are not.
 
+![MOTION 4/5: PLAY ON, two recorded events, no locks](img/04-motion.png)
+
 ## SONG: chaining projects
 
 SONG chains up to **16 rows**. Each row plays one project slot a number of times.
 
 | Knob | Label | Values |
 | --- | --- | --- |
-| **KNOB 1** | ROW | `n/count`, or `+` for the add-row position |
+| **KNOB 1** | ROW | the row `n` (`n/count` in the breadcrumb), or `+` for the add-row position |
 | **KNOB 2** | SLOT | A to D |
 | **KNOB 3** | REPS | x1 to x16 |
 | **KNOB 4** | LOOP | OFF, ON |
@@ -85,6 +99,8 @@ SONG chains up to **16 rows**. Each row plays one project slot a number of times
 - Hold [[REC]] on a row: `DELETE ROW n?`; on the `+` row: `CLEAR SONG?` ([[OCT+]] yes).
 - [[PLAY]] on SONG plays the song. A row ends when its longest track has played its repeats. Each row plays its slot's variation 1 and its own project's locks.
 - Messages: `ADD A SONG ROW`, `PATTERN A EMPTY`, `STOP FIRST`, `STOP TO EDIT` (an edit during a song), `STOP SONG TO CUE`.
+
+![SONG 5/5: two rows, the second selected, and the + row](img/04-song.png)
 
 ## SHIFT: the whole track early or late
 
@@ -109,6 +125,8 @@ While a pattern plays you can queue the next project slot (A to D) or another va
 - A **slot** switch brings the slot's sounds, steps, timing and locks; the tempo, swing, clock, MIDI, master effects, Grids, mutes and selected track stay. The old sounds fade out over the last 5 ms. A **variation** switch changes the steps and timing only; the sounds ring on.
 - Each slot has **8 variations** (both versions): variation 1 is its own steps; 2 to 8 hold their own steps and timing and share the slot's sounds and locks. A variation never used before starts as a copy of the one playing. A slot comes back on the variation it played last. When a slot's variations are full: `VARIATIONS FULL`.
 - Following an external clock (USB or TRS) the switch comes on the pulse that ends the pattern.
+
+![SAVE held: the cue map, slot B queued (CUE B1 on top)](img/04-cue-map.png)
 
 ## NUDGE: a step early or late
 
@@ -146,5 +164,9 @@ Hold [[SEQ]] (0.4 s, or press a key with it) for the **TOOLS** screen for the se
 | **C#5** DUPLICATE | every track's pattern twice as long, up to 64 steps, the new half a copy (`DUPLICATED`) |
 | **D#5** CLEAR | `CLEAR TRACK n?` ([[OCT+]] yes, [[OCT-]] no) |
 | **F#5** CHOPS | on a track with a sample: lays the sample's chops across the pattern up to LEN, chop 1 first, each on the step nearest its place in the sample. It clears the steps and locks inside LEN first and has no undo (`EMPTY` if the track has no sample) |
+
+![SEQ held: the step TOOLS screen](img/04-tools.png)
+
+![TOOLS CHOPS on T3: the sample's 16 chops laid across the pattern](img/04-tools-chops.png)
 
 A copied step keeps everything: accent, PROB, ratchet, note, slide and tie, its NUDGE and its parameter locks. With the locks full a paste brings what fits and says `LOCKS FULL`. Other messages: `COPIED a-b`, `COPIED, LOCKS CUT`, `CLIPBOARD EMPTY`. Keys pressed with SEQ play nothing, send nothing and record nothing; [[PLAY]] works. While a song plays, pastes are refused (`STOP TO EDIT`), copies are fine. The clipboard is kept until power-off, across projects. Holding SEQ while switching on is still the safe start.

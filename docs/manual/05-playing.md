@@ -35,9 +35,11 @@ Start in KEYS mode, on the STEP page, with the transport **stopped**, by a [[REC
 | **KNOB 1** | STEP (cursor) |
 | **KNOB 2** | NOTE |
 | **KNOB 3** | TIME: NOTE / TIE / REST |
-| **KNOB 4** | FLAG: - / ACC / SLD / A+S |
+| **KNOB 4** | FLAG: - / ACC |
 
 [[EDIT]] writes a rest. A [[REC]] tap, [[PLAY]] or leaving the page ends step record.
+
+![Step record: STEP REC 02 on top, STEP NOTE TIME FLAG](img/05-step-rec.png)
 
 ## Clearing with REC
 
@@ -55,6 +57,8 @@ Hold [[GLO]]: the **MUTE screen**, up while GLO is held (a quick tap opens GLOBA
 | D#5 (top D#) | `MUTE: NEXT BAR` |
 | F#5 | solo mode: **TGL** (a tap solos / unsolos) or **MOM** (soloed only while the key is held, also after GLO is let go); kept over power-off (`SOLO: TOGGLE` / `SOLO: MOMENTARY`) |
 | G4 | MIDI LEARN on / off |
+
+![GLO held: the MUTE screen, track 2 muted, track 3 soloed (S)](img/05-mute.png)
 
 - The eight tracks are boxes: **filled = heard, outline = muted, half filled = hushed by a solo elsewhere**, an **S** in the corner of a soloed box; each with its number and its sample's name, and under it the key (an unnamed sample reads `SMPL1` to `SMPL4` in the narrow boxes).
 - `MUTE: NEXT BAR` (the same setting as GLOBAL 3/7 MUTE): a mute made while playing blinks, then lands on the next downbeat. It also works while following an external clock. A muted COMP source fades out just before the bar's first hit.
@@ -77,7 +81,11 @@ Hold [[FX]] for the PERFORM screen (it shows the effects, T1 to T8 and the four 
 | **B4, C5** | THROW REVERB, THROW DELAY: while held, the dry mix goes into the reverb or the delay |
 | **D5, E5, F5, G5** | the REPEAT STEP rate: 1/4, 1/8, 1/16 (power-on default), 1/32 (a tap picks it; the chosen one is lit; not saved) |
 
+![FX held: the PERFORM screen while playing](img/05-perform.png)
+
 The buffer effects (repeat, reverse, tape, vinyl, flanger, phaser, freeze) are the last pressed one playing; letting it go returns to the one held before. Repeat and reverse start on the next 1/16. A repeat or reverse longer than the loop at the tempo does nothing (shown dimmed). **VINYL** runs the mix through a moving short delay with a low-pass and crackle, **GATE** chops the mix on the 1/16s, **DUB** sends the dry mix into the delay with its feedback raised, **FLANGER** and **PHASER** sweep the whole mix (the PHASER's settings are fixed, with a two-bar sweep). VINYL, GATE, DUB and FLANGER come from Skiff (GPL), a sibling Felucca fork.
+
+![D#5 held: PHASR lit](img/05-perform-phaser.png)
 
 The four knobs become the macros:
 
@@ -88,7 +96,7 @@ The four knobs become the macros:
 | **KNOB 3** | THROW (sends the dry mix into the delay and reverb) |
 | **KNOB 4** | DEPTH (buffer-effect level) |
 
-While the PERFORM screen is up the knobs are only these, and [[SELECT]] turns no page under it. **The knob effects stay on** after FX is released and on every page; the top bar shows an amber `FX` while any is on. Turn them back to 0 on the PERFORM screen to switch off; TOOLS `INIT*` switches them all off. They are never saved. The buffer effects stop when their key is released. MENU PERFORM HOLD / PAGE: PAGE keeps the screen up after FX is released.
+While the PERFORM screen is up the knobs are only these, and [[SELECT]] turns no page under it. **The knob effects stay on** after FX is released and on every page; the top bar shows an inverted `FX` after the tempo while any is on. Turn them back to 0 on the PERFORM screen to switch off; TOOLS `INIT*` switches them all off. They are never saved. The buffer effects stop when their key is released. MENU PERFORM HOLD / PAGE: PAGE keeps the screen up after FX is released.
 
 ### REPEAT STEP
 
@@ -110,6 +118,8 @@ In STEPS, on any page whose knobs MOTION can record (HOME's macros, TRACKS' LEVE
 - A step turned off keeps its locks for when it is on again. In STEPS the footer underlines each locked step.
 - Locks and MOTION share **1024 events per project** (`LOCKS FULL`). Locks always play; MOTION's PLAY and CLEAR apply to recorded motion only.
 - STOP, a MIDI LEARN CC and a project LOAD use the knob's own value, never a lock's. Each SONG row plays its own project's locks.
+
+![ENV STEPS, step 5 held, DECAY turned: LOCK STEP 5 on top, the locked value inverted](img/05-lock.png)
 
 ## MOTION
 

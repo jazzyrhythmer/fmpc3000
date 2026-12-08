@@ -101,7 +101,7 @@ export function midiHelp(code, { action = "Install", url = "", browser = { name:
   const t = {
     granted: ["ok", "MIDI is allowed", `<p>Ready: this browser allows MIDI devices for this site.</p>`],
     prompt: ["info", "Your browser will ask", `<p>Your browser will ask to allow MIDI devices: choose <b>Allow</b>.</p>`],
-    blocked: ["warn", "MIDI is blocked for this site", `<p>Chrome or Edge is set to block MIDI devices here. To allow them:</p>${steps}`],
+    blocked: ["warn", "MIDI is blocked for this site", `<p>Chrome or Edge is set to block MIDI devices here. To allow them:</p>${steps}${url ? link : ""}`],
     dismissed: ["warn", "MIDI was not allowed", `<p>The browser's question was closed without Allow. Press ${escH(action)} again and choose <b>Allow</b>.
       If the browser does not ask any more, allow MIDI by hand:</p>${steps}`],
     denied: ["warn", "MIDI was not allowed", `<p>If the browser asked, press ${escH(action)} again and choose <b>Allow</b>. If it did not ask, MIDI is blocked for this site:</p>${steps}`],

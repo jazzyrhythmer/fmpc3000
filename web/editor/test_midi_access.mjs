@@ -72,7 +72,8 @@ export async function runMidiTests(log = console.log) {
   const url = "https://jazzyrhythmer.github.io/fmpc3000/webapp/installer/";
   const b = midiHelp("blocked", { url });
   ok(b.tone === "warn" && /site-settings icon/.test(b.html) && /Site settings/.test(b.html) && /MIDI devices/.test(b.html) && /control and reprogram/.test(b.html)
-    && /Reload/.test(b.html) && /jazzyrhythmer\.github\.io/.test(b.html) && /Rhythmer and Jazzy/.test(b.html), "blocked: the four steps and the shared origin");
+    && /Reload/.test(b.html) && /jazzyrhythmer\.github\.io/.test(b.html) && /Rhythmer and Jazzy/.test(b.html)
+    && /class="midi-copy" data-url="https:/.test(b.html) && />Copy page link</.test(b.html), "blocked: the four steps, the shared origin and Copy page link");
   ok(/Press Connect again and choose <b>Allow<\/b>/.test(midiHelp("dismissed", { action: "Connect" }).html), "dismissed: press the button again and choose Allow");
   const ia = midiHelp("inapp", { url, browser: { name: "the Claude app's browser" }, state: "denied" });
   ok(/Chrome or Edge on a computer/.test(ia.html) && ia.html.includes(`<code>${url}</code>`) && /class="midi-copy" data-url="https:/.test(ia.html)

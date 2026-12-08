@@ -862,30 +862,27 @@ static int cue_stage(uint32_t s, uint32_t v)
     cue.stg_var = (uint8_t)v;
     return 0;
 }
-static __attribute__((noinline)) void mem_swap(void *a, void *b, uint32_t n)   /* (words when both are aligned) */
+/* swaps n bytes, a word at a time when both are aligned. The arrays swapped are int16 parameters, steps and lock banks:
+ * the words go through __builtin_memcpy (a word load / store, inlined even with -fno-builtin), never a uint32_t
+ * pointer to them (strict-aliasing UB: -O2 / -Os reordered it against the arrays' own accesses: a slot switch lost
+ * the mutes) */
+static __attribute__((noinline)) void mem_swap(void *a, void *b, uint32_t n)
 {
-    if (!(((uintptr_t)a | (uintptr_t)b | n) & 3u)) {
-        uint32_t *x = a, *y = b, t;
-        for (n /= 4u; n; n--, x++, y++) {
-            t = *x;
-            *x = *y;
-            *y = t;
+    uint8_t *x = a, *y = b;
+    if (!(((uintptr_t)a | (uintptr_t)b | n) & 3u))
+        for (; n; n -= 4u, x += 4, y += 4) {
+            uint32_t s, t;
+            __builtin_memcpy(&s, x, 4);
+            __builtin_memcpy(&t, y, 4);
+            __builtin_memcpy(x, &t, 4);
+            __builtin_memcpy(y, &s, 4);
         }
-    } else if (!(((uintptr_t)a | (uintptr_t)b | n) & 1u)) {
-        uint16_t *x = a, *y = b, t;
-        for (n /= 2u; n; n--, x++, y++) {
-            t = *x;
-            *x = *y;
-            *y = t;
-        }
-    } else {
-        uint8_t *x = a, *y = b, t;
+    else
         for (; n; n--, x++, y++) {
-            t = *x;
+            uint8_t t = *x;
             *x = *y;
             *y = t;
         }
-    }
 }
 /* the ISR at the boundary (or the main loop, stopped, the IRQ off): the staged state in, the outgoing one into the
  * staging area (cue_poll files it): swaps only. A slot: the knobs (mutes kept) and the steps, the lock bank with the

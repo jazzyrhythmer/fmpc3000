@@ -9750,6 +9750,129 @@ static void test_skin(void)
     ui_frame();
 }
 
+/* flow audit A-C (2026-12-08): nothing pressed or queued in CHOP EDIT acts after it, or past it */
+static void ced_out_with(uint32_t b)                 /* b pressed in CHOP EDIT, EDIT tapped while held, b let go out */
+{
+    press(b);
+    ui_frame();
+    ui_frame();
+    press(B_EDIT);
+    ui_frame();
+    fm1_in.buttons &= ~(1u << panel.btn[B_EDIT]);
+    ui_frame();
+    ui_frame();
+    ui_frame();
+    release_all();
+    ui_frame();
+    ui_frame();
+}
+static void test_ced_no_leaks(void)
+{
+    static const struct { uint32_t b; const char *what; } HELD[4] = {
+        {B_SEQ, "SEQ"}, {B_GLO, "GLO"}, {B_SAVE, "SAVE"}, {B_ENV, "ENV"}};
+    uint32_t i, pg, env0, ok;
+    for (i = 0; i < 4u; i++) {                       /* A: held across the exit: no tap there */
+        char w[96];
+        slot_preset_ready(2);
+        ui.home = 0;                                 /* (a SOUND page: a SEQ / GLO / SAVE tap would leave it) */
+        ui.page = 0;
+        ui.force = 1;
+        ui_frame();
+        pg = ui.page;
+        env0 = ui.env;
+        ced_enter((uint32_t)TSEL->p[P_E4]);
+        ok = ui.ced != 0;
+        ced_out_with(HELD[i].b);
+        snprintf(w, sizeof w, "CHOP EDIT: %s pressed in it, let go after exit: no tap (page, ENV, screens as they were)",
+                 HELD[i].what);
+        check(w, ok && !ui.ced && !ui.home && ui.page == pg && ui.env == env0 && !ui.mute && !ui.tools &&
+                     !ui.cue_map && cur_fam() != FAM_SAVE);
+    }
+    slot_preset_ready(2);                            /* A: ENV pressed in the list, let go in CHOP EDIT */
+    ui_frame();
+    env0 = ui.env;
+    edit_hold_ms(600);
+    fm1_in.buttons |= 1u << panel.btn[B_ENV];
+    host_btn_edges |= 1u << panel.btn[B_ENV];
+    edit_hold_frames(2);
+    keys(1u << STEP_KEY[TSEL->p[P_E4]]);
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    ok = ui.ced != 0;
+    release_all();
+    ui_frame();
+    ui_frame();
+    tap(B_EDIT);
+    ui_frame();
+    ui_frame();
+    check("CHOP EDIT: ENV pressed in the list, let go in it: no STEPS / TRACKS toggle after exit", ok && !ui.ced &&
+          ui.env == env0);
+    slot_preset_ready(2);                            /* A: OCT+ pressed in the list (STEP, 2 banks), let go in it */
+    TSEL->p[P_SLEN] = 32;
+    seq_open("STEP");
+    ui.bank = 0;
+    edit_hold_ms(600);
+    fm1_in.buttons |= 1u << panel.btn[B_OCTUP];
+    host_btn_edges |= 1u << panel.btn[B_OCTUP];
+    edit_hold_frames(2);
+    keys(1u << STEP_KEY[TSEL->p[P_E4]]);
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    ok = ui.ced != 0;
+    release_all();
+    ui_frame();
+    ui_frame();
+    tap(B_EDIT);
+    ui_frame();
+    ui_frame();
+    check("CHOP EDIT: OCT+ pressed in the list, let go in it: no next bank after exit", ok && !ui.ced && ui.bank == 0u);
+    TSEL->p[P_SLEN] = 16;
+    slot_preset_ready(2);                            /* B: FX held + a black key: the screen's chop, no PERFORM */
+    ui_frame();
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    press(B_FX);
+    ui_frame();
+    keys(1u << 3);
+    render_mix(0, 0, CTL);
+    ui_frame();
+    ok = !kb_layer && ui.ce_sel == 1u;
+    keys(0);
+    render_mix(0, 0, CTL);
+    release_all();
+    ui_frame();
+    ui_frame();
+    tap(B_EDIT);
+    ui_frame();
+    ui_frame();
+    check("CHOP EDIT: FX held + a black key picks its chop (no PERFORM key); after exit no layer",
+          ok && !ui.ced && !ui.layer && !kb_layer);
+    slot_preset_ready(2);                            /* C: a learned PLAY plays there; a learned NEXT is dropped */
+    ui_frame();
+    ced_enter((uint32_t)TSEL->p[P_E4]);
+    ml_q[ml_qw % ML_QN] = ML_A_PLAY;
+    ml_qw++;
+    ui_frame();
+    ok = ui.ced && (song.playing || transport_req == 1);
+    if (song.playing || transport_req == 1) {
+        press(B_PLAY);                               /* (stopped again, in CHOP EDIT) */
+        ui_frame();
+        release_all();
+        ui_frame();
+        ui_frame();
+    }
+    ml_q[ml_qw % ML_QN] = ML_A_NEXT;
+    ml_qw++;
+    ui_frame();
+    ui_frame();
+    tap(B_EDIT);
+    ui_frame();
+    ui_frame();
+    check("CHOP EDIT: a learned PLAY acts there (as PLAY); a learned NEXT TRACK dropped, none on exit",
+          ok && !ui.ced && !song.playing && transport_req != 1 && song.sel == 0);
+}
+
 int main(void)
 {
     fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
@@ -9926,6 +10049,7 @@ int main(void)
     test_slot_empty();
     test_slot_edit_hold();
     test_chop_edit();
+    test_ced_no_leaks();
     test_slot_trks_column();
     test_slots_any_page();
     test_slot_sound_page();

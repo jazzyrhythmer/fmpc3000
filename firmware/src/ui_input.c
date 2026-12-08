@@ -1023,6 +1023,14 @@ static void ced_close(void)
     ui.home = ui.ce_home;
     ui.force = 1;
     mute_mask &= ~MUTE_LATCH;
+    if ((fm1_in.buttons >> panel.btn[B_GLO]) & 1u)       /* a button pressed in here, let go out there: no tap */
+        ui.glo_t0 = GLO_DOWN | GLO_DEAD;
+    if ((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)
+        ui.cue_t0 = 1u | 4u;                            /* (CUE_DOWN | CUE_DEAD: defined below) */
+    if ((fm1_in.buttons >> panel.btn[B_SEQ]) & 1u)
+        ui.seq_t0 = TL_DOWN | TL_DEAD;
+    if ((fm1_in.buttons >> panel.btn[B_FX]) & 1u)
+        ui.fx_t0 = FX_DOWN | FX_DEAD;
 }
 static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the panel */
 {
@@ -1106,12 +1114,18 @@ static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the 
         int r = slot_cuts_write(k);
         ui_message(r == -2 ? "STOP FIRST" : r ? "WRITE FAILED" : "CHOPS WRITTEN");
     }
-    if ((pressed >> panel.btn[B_PLAY]) & 1u)
+    if (((pressed >> panel.btn[B_PLAY]) & 1u) | (ml_drain(&s) & 1u))   /* (a learned PLAY as PLAY, once with it;
+                                                         * REC, NEXT / PREV TRACK dropped, not kept for after) */
         play_press();
     if (ui.home_t0)
         ui.home_t0 |= 2u;
     if (ui.rec_t0)
         ui.rec_t0 |= 2u;
+    if (ui.env_t0)
+        ui.env_t0 |= 2u;
+    if (acc_oct)
+        acc_oct = 2;                                    /* (OCT+ held from the list: no bank on its release) */
+    perf_mask = 0;                                      /* (FX held: the keys still the screen's; fx_layer re-arms) */
     enc_drop();
     return 1;
 }

@@ -151,7 +151,7 @@ static int32_t peak_all_tracks_playing(uint32_t n)
 static void t_empty(void)
 {
     uint32_t k, ok = 1;
-    check("SET lists only user slots", SMP_NALL == 4 && !strcmp(SMP_ALL_NAMES[0], "USR1") && !strcmp(SMP_ALL_NAMES[3], "USR4"));
+    check("SET lists only user slots", SMP_NALL == 4 && !strcmp(SMP_ALL_NAMES[0], "SAMPLE1") && !strcmp(SMP_ALL_NAMES[3], "SAMPLE4"));
     check("empty slot: smp_find finds nothing", smp_find(0, 60) == 0xFFFFu);
     for (k = 0; k < SMP_NALL; k++)
         ok &= smp_slot_count(k) == 0u && smp_find(k, 36) == 0xFFFFu;
@@ -246,7 +246,7 @@ static void t_slot_text(void)
     param_format(&DMODELS[DM_SMPL].edit[5], 62, v, &u);
     check("SLOT text of a note from before SLOT: its sample (62: 3/16)", !strcmp(v, "3/16"));
     TSEL->p[P_E4] = 0;
-    memset((void *)SMP_USER_XIP(0), 0xFF, 0x1000);   /* USR1 emptied */
+    memset((void *)SMP_USER_XIP(0), 0xFF, 0x1000);   /* SAMPLE1 emptied */
     smp_user_scan(0);
     smp_slots_sync();
     param_format(&DMODELS[DM_SMPL].edit[5], SMP_SLOT_V(0), v, &u);
@@ -290,10 +290,10 @@ static void t_slot_knob(void)
     host_smpl_old(TSEL);
     TSEL->p[P_E4] = 0;
     TSEL->p[P_E5] = SMP_SLOT_V(12);
-    memset((void *)SMP_USER_XIP(2), 0xFF, 0x1000);  /* USR3 emptied */
+    memset((void *)SMP_USER_XIP(2), 0xFF, 0x1000);  /* SAMPLE3 emptied */
     smp_user_scan(2);
     smp_slots_sync();
-    ml_set(TSEL, P_E4, 127);                        /* a learned CC: SET -> USR3 (empty) */
+    ml_set(TSEL, P_E4, 127);                        /* a learned CC: SET -> SAMPLE3 (empty) */
     check("SET by MIDI LEARN: SLOT kept inside the new set (an empty set: 1)", TSEL->p[P_E4] == SMP_NALL - 1 &&
                                                                                   TSEL->p[P_E5] == SMP_SLOT_V(0));
 }

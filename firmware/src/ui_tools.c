@@ -516,7 +516,7 @@ static void draw_tools(void)
     };
     const track_t *t = TSEL;
     uint32_t k, len = tl_len(t), a = ui.bank * 16u, lkm = lk_step_mask(&mo.b, song.sel, a), sig, ph = NSTEP;
-    char b[24];
+    char b[28];                                     /* (a message whole) */
     if (song.playing)
         ph = t->seq_idx % len;
     sig = ((ui.bank * 67u + len) * 131u + song.sel) * 16777619u ^ lkm;

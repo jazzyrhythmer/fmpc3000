@@ -91,7 +91,7 @@ static struct {
                                   * (MIDI LEARN: ui_learn.c), 7 DISCARD EDITS? (a LOAD of slot confirm_trk with unsaved
                                   * edits: CONFIRM_DISCARD), 8 OVERWRITE B*? (a SAVE onto it: CONFIRM_OVERWRITE) */
     uint8_t confirm_trk;
-    char msg[24];
+    char msg[28];                /* ("SAMPLE4 SHORTENED TO 68K") */
     uint32_t enc_t[NE];
     uint8_t enc_c[NE];           /* knob acceleration: the turn's carried sixteenths of a step (ui_input.c accel) */
     char col[4][32];

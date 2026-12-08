@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
 // FMPC-1: 2026 FMPC-1 contributors
-// Piece 1, the voices: SAMPL on a chop of one of the demo's three sample slots (ids.slots: USR1 CHORDS, USR2 BASS,
-// USR3 DRUMS, sim_demo.c), its four SOUND knobs (TUNE DECAY TONE DRIVE); one hit rendered by the firmware (lab_voice)
+// Piece 1, the voices: SAMPL on a chop of one of the demo's three sample slots (ids.slots: SAMPLE1 CHORDS, SAMPLE2 BASS,
+// SAMPLE3 DRUMS, sim_demo.c), its four SOUND knobs (TUNE DECAY TONE DRIVE); one hit rendered by the firmware (lab_voice)
 // drawn as its waveform (the window fits the hit's length) and its spectrum. Play loops the hit on the quarters; the
 // pad hits it. The chips: each slot's chops, 1 .. n.
 import { el, knob, chips, scope, hitPad } from './lab_ui.js';
 import { tailLength, spectrum } from './lab_dsp.js';
 import * as draw from './lab_draw.js';
 
-const SETS = ['USR1', 'USR2', 'USR3'];
+const SETS = ['SAMPLE1', 'SAMPLE2', 'SAMPLE3'];
 
 function groups(ids) {                               // [[title, [{ label, value }, ...]], ...]: a slot's chops
   return ids.slots.map((s, set) => [`${SETS[set]} ${s.name} (${s.chops})`,
@@ -18,7 +18,7 @@ function groups(ids) {                               // [[title, [{ label, value
 
 export default function voices(plate, { lab, ids, audition, screen }) {
   const { fs, models, P, DM } = ids, edit = models[DM.SAMPL].edit;
-  const state = { sound: 2 * 16, e: edit.slice(0, 4).map(d => d.def) };   // USR3 (DRUMS), chop 1
+  const state = { sound: 2 * 16, e: edit.slice(0, 4).map(d => d.def) };   // SAMPLE3 (DRUMS), chop 1
   let player = null, buf = new Float32Array(0), view = 0, db = new Float32Array(1), queued = false;
 
   const apply = t => {                                // the state onto an instance: the analyser or the player

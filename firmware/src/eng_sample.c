@@ -54,7 +54,7 @@ typedef struct {
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy; off stays relative to the slot's data */
 static uint8_t usr_nz[SMP_USER_SLOTS];
-static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3", "USR4"};
+static const char *const SMP_ALL_NAMES[SMP_NALL] = {"SAMPLE1", "SAMPLE2", "SAMPLE3", "SAMPLE4"};
 
 static uint32_t smp_user_base(uint32_t k) { return SMP_SLOT[k].base; }   /* slot k's flash address */
 static uint32_t smp_user_size(uint32_t k) { return SMP_SLOT[k].size; }   /* slot k's room */

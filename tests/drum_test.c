@@ -44,7 +44,7 @@ static int track_idle(const track_t *t)
     return t->dtail == 0;
 }
 
-/* the firmware has no built-in samples: a SAMPLE track plays chop 1 of the fixture's USR1 (key 60, its root) */
+/* the firmware has no built-in samples: a SAMPLE track plays chop 1 of the fixture's SAMPLE1 (key 60, its root) */
 static void smpl_on_fixture(track_t *t)
 {
     fx_slots_default();
@@ -52,7 +52,7 @@ static void smpl_on_fixture(track_t *t)
     t->p[P_E5] = 60;
 }
 
-/* a hit of SAMPL (host_smpl: chop 1 of the fixture's USR1) at velocity vel on track 0: rendered into wl, returns the
+/* a hit of SAMPL (host_smpl: chop 1 of the fixture's SAMPLE1) at velocity vel on track 0: rendered into wl, returns the
  * end sample */
 static uint32_t hit_smpl(uint32_t vel, uint32_t frames)
 {
@@ -188,7 +188,7 @@ static void test_empty_slot(void)
     host_init();
     host_smpl(&trk[0]);
     fx_none();
-    trk[0].p[P_E4] = 0;                      /* USR1, nothing uploaded */
+    trk[0].p[P_E4] = 0;                      /* SAMPLE1, nothing uploaded */
     drum_hit(&trk[0], 127);
     render_track(&trk[0], wl, SECS(0.1));
     check("SAMPLE: an empty user slot is silent, no voice left running",
@@ -543,7 +543,7 @@ static void test_layer(void)
     host_smpl(&trk[0]);
     trk[0].p[P_LLEVEL] = 100;
     fx_none();
-    trk[0].p[P_LSET] = 0;                    /* USR1, empty */
+    trk[0].p[P_LSET] = 0;                    /* SAMPLE1, empty */
     drum_hit(&trk[0], 127);
     check("layer: an empty user slot adds nothing", !trk[0].lv[0].active && !trk[0].lv[1].active);
     fx_slots_default();
@@ -861,7 +861,7 @@ static void test_golden(void)
     for (mi = 0; mi < NMODELS; mi++) {           /* the live defaults, not the old ones: the goldens follow a change of a
                                                   * model's defaults (re-pinned with it) */
         host_init();
-        fx_slots_default();                      /* (SAMPLE: chop 1 of the fixture's USR1, bit-exact through the decoder) */
+        fx_slots_default();                      /* (SAMPLE: chop 1 of the fixture's SAMPLE1, bit-exact through the decoder) */
         drum_kit_sound(&trk[0], 0);               /* the live defaults: the power-on kit's sound */
         smpl_on_fixture(&trk[0]);
         drum_hit(&trk[0], 127);
@@ -1019,7 +1019,7 @@ static void test_silent_sample_keeps_voices(void)
     before = voices_sounding();
     host_smpl(&trk[NTRK - 1]);
     fx_none();
-    trk[NTRK - 1].p[P_E4] = 0;               /* USR1, empty */
+    trk[NTRK - 1].p[P_E4] = 0;               /* SAMPLE1, empty */
     drum_hit(&trk[NTRK - 1], 127);
     fx_slots_default();                              /* a loaded set (CHORDS), a key with no zone */
     trk[NTRK - 1].p[P_E4] = 0;
@@ -2517,7 +2517,7 @@ static void rs_setup(uint32_t model, int32_t tune)
 }
 
 static void rs_click(void)                           /* track 0 a short hit (the ring's own decay and spectrum, not the
-                                                     * sample's): three whole cycles of USR3's chop 10 (END 5: 206 samples) */
+                                                     * sample's): three whole cycles of SAMPLE3's chop 10 (END 5: 206 samples) */
 {
     trk[0].p[P_E4] = 2;
     trk[0].p[P_E5] = 69;
@@ -2917,7 +2917,7 @@ static void test_reson_ring_ends(void)
 static void test_reson_cut_no_reexcite(void)
 {
     uint32_t j;
-    for (j = 0; j < 2u; j++) {                       /* (two chops of the fixture: USR1's and USR3's) */
+    for (j = 0; j < 2u; j++) {                       /* (two chops of the fixture: SAMPLE1's and SAMPLE3's) */
         int32_t pk;
         uint32_t i, zc = 0;
         host_init();
@@ -2934,9 +2934,9 @@ static void test_reson_cut_no_reexcite(void)
                                                          * without RESON: no zero crossing) */
         for (i = SECS(0.1); i < SECS(2); i++)
             zc += (wl[i] > 0) != (wl[i - 1] > 0);
-        printf("     RESON cut 30 ms after a USR%u hit: peak 0.5..2 s %d, zero crossings after 0.1 s %u, ring %u\n",
+        printf("     RESON cut 30 ms after a SAMPLE%u hit: peak 0.5..2 s %d, zero crossings after 0.1 s %u, ring %u\n",
                j ? 3u : 1u, pk, zc, trk[0].rs.ring);
-        check(j ? "RESON: a cut while USR3 sounds: no new ring from its declick" : "RESON: a cut while USR1 sounds: no new ring from its declick",
+        check(j ? "RESON: a cut while SAMPLE3 sounds: no new ring from its declick" : "RESON: a cut while SAMPLE1 sounds: no new ring from its declick",
               pk < 16 && zc <= 2u && !trk[0].rs.ring);   /* (a ring at C2 would cross zero hundreds of times) */
     }
 }
@@ -3431,7 +3431,7 @@ static void test_slicer_exact(void)
 }
 
 /* FMPC-1: one model, SAMPL. The power-on / new-project kit: every track SAMPL, PLAY CHOP, CUT ON, SET from KIT_SET
- * (T1 USR1, T2 USR2, T3..T8 USR3), the old kit's notes, no track in a choke group */
+ * (T1..T4 SAMPLE1..SAMPLE4, T5..T8 SAMPLE4), the old kit's notes, no track in a choke group */
 #define all_tracks(cond) ({ uint32_t at_k, at_ok = 1; for (at_k = 0; at_k < NTRK; at_k++) { const track_t *t = &trk[at_k]; \
     at_ok &= (cond) != 0; } at_ok; })
 static void test_one_model_kit(void)
@@ -3442,8 +3442,9 @@ static void test_one_model_kit(void)
     check("power-on kit: every track SAMPL, CHOP, CUT ON",
           all_tracks(t->p[P_MODEL] == DM_SMPL && t->model == DM_SMPL && t->p[P_SPLAY] == 1 && t->p[P_SCUT] == 1 &&
                      t->p[P_CHOKE] == 0));
-    check("power-on kit: SET T1 USR1, T2 USR2, T3..T8 USR3",
-          trk[0].p[P_E4] == 0 && trk[1].p[P_E4] == 1 && trk[2].p[P_E4] == 2 && trk[7].p[P_E4] == 2 &&
+    check("power-on kit: SET T1..T4 SAMPLE1..SAMPLE4, T5..T8 SAMPLE4",
+          trk[0].p[P_E4] == 0 && trk[1].p[P_E4] == 1 && trk[2].p[P_E4] == 2 && trk[3].p[P_E4] == 3 &&
+              trk[4].p[P_E4] == 3 && trk[7].p[P_E4] == 3 &&
               all_tracks(t->p[P_E4] == KIT_SET[t - trk]));
 }
 
@@ -3619,12 +3620,12 @@ static void test_lfo_fx_dests(void)
     check("LFO DEST MIX: restored, the INSERT off again", trk[0].p[P_IMIX] == 0 && !ins_on(&trk[0]));
 }
 
-/* Plan 2 Task 1: four slots, USR1 44K 0xA0000, USR2 48K 0xC8000, USR3 16K 0xAB000, USR4 68K 0xAF000 (eng_sample.c
+/* Plan 2 Task 1: four slots, SAMPLE1 44K 0xA0000, SAMPLE2 48K 0xC8000, SAMPLE3 16K 0xAB000, SAMPLE4 68K 0xAF000 (eng_sample.c
  * SMP_SLOT): each inside one region, 4K-aligned, none overlapping; the 68K and the 16K one play a chop */
 static void test_four_slots(void)
 {
     static const uint32_t B[4] = {0xA0000u, 0xC8000u, 0xAB000u, 0xAF000u}, S[4] = {0xB000u, 0xC000u, 0x4000u, 0x11000u};
-    uint32_t k, j, ok = SMP_USER_SLOTS == 4 && SMP_NALL == 4 && !strcmp(SMP_ALL_NAMES[3], "USR4");
+    uint32_t k, j, ok = SMP_USER_SLOTS == 4 && SMP_NALL == 4 && !strcmp(SMP_ALL_NAMES[3], "SAMPLE4");
     int32_t p3, p2, p3last;
     for (k = 0; k < 4u; k++) {
         uint32_t b = smp_user_base(k), e = b + smp_user_size(k);
@@ -3636,8 +3637,8 @@ static void test_four_slots(void)
     }
     ok &= smp_user_base(SMP_VAR_SLOT) + smp_user_size(SMP_VAR_SLOT) == 0xC0000u &&   /* the guards' slots: in front of */
           smp_user_base(SMP_LK_SLOT) + smp_user_size(SMP_LK_SLOT) == 0xD4000u;      /* the variations, the lock banks */
-    check("four slots: USR1..USR4 at 0xA0000 / 0xC8000 / 0xAB000 / 0xAF000, 44 / 48 / 16 / 68 KiB, 4K-aligned, "
-          "inside 0xA0000..0xBFFFF or 0xC8000..0xD3FFF, no overlap; USR4 ends at the variations, USR2 at the lock banks",
+    check("four slots: SAMPLE1..SAMPLE4 at 0xA0000 / 0xC8000 / 0xAB000 / 0xAF000, 44 / 48 / 16 / 68 KiB, 4K-aligned, "
+          "inside 0xA0000..0xBFFFF or 0xC8000..0xD3FFF, no overlap; SAMPLE4 ends at the variations, SAMPLE2 at the lock banks",
           (int)ok);
     fx_slot_load(3, "BIG68", 16, 8192, FX_RATE_HZ);    /* 64 KiB of data: past what any 48K slot holds */
     fx_slot_load(2, "SMALL16", 3, 8192, FX_RATE_HZ);   /* 12 KiB */
@@ -3666,8 +3667,8 @@ static void test_four_slots(void)
     ok &= p3 > 1000 && p3last > 1000 && p2 > 1000;
     if (!ok)
         printf("     nz %u %u peaks %d %d %d\n", usr_nz[3], usr_nz[2], p3, p3last, p2);
-    check("four slots: a 64 KiB set in USR4 (its first and last chop) and a set in the 16K USR3 play", (int)ok);
-    memset((uint8_t *)SMP_USER_XIP(3), 0xFF, smp_user_size(3));   /* USR4 empty again, the default fixture back */
+    check("four slots: a 64 KiB set in SAMPLE4 (its first and last chop) and a set in the 16K SAMPLE3 play", (int)ok);
+    memset((uint8_t *)SMP_USER_XIP(3), 0xFF, smp_user_size(3));   /* SAMPLE4 empty again, the default fixture back */
     smp_user_scan(3);
     fx_slots_default();
 }

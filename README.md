@@ -280,19 +280,19 @@ Since NUDGE, projects saved now (format FDRG) show an empty slot on 0.26.0 and o
 safe, not supported); every older project loads, its steps at NUDGE 0.
 Since the parameter locks, a project's motion lives in its own lock bank beside it: projects saved now show
 an empty slot on 0.23.x and older (`LOAD FAILED` at power-on; downgrading is safe, not supported: nothing breaks, the projects stay for this
-build); every older project loads with its motion. If a project's lock bank can't be read (an upload to USR3 under
+build); every older project loads with its motion. If a project's lock bank can't be read (an upload to SAMPLE3 under
 upstream Felucca overwrote it), the project still loads, without its motion, and the FM-1 says `LOCKS LOST` once.
 A project's variations 2–8 are saved with SAVE too, in their own flash object beside it (the record links it, as its
 lock bank): a project saved now still loads on 0.24.0, without its variations. If they can't be read (an upload to
-USR2 under upstream Felucca overwrote them), the project loads without them and the FM-1 says `VARIATIONS LOST` once.
+SAMPLE2 under upstream Felucca overwrote them), the project loads without them and the FM-1 says `VARIATIONS LOST` once.
 
-**User sample slots 2 and 3 (USR2, USR3) hold up to 48 KiB each** (USR1: 80 KiB, as before): the rest of USR3's
-flash holds the projects' lock banks, the rest of USR2's the projects' variations. A longer USR2 or USR3 (uploaded
-under upstream Felucca) is shortened to its first 48 KiB once, at the next power-on (`USR2 SHORTENED TO 48K`,
-`USR3 SHORTENED TO 48K`); it keeps playing, minus what was past 48 KiB. Load your own samples with the web editor's
-Samples tab ([below](#web-editor)): it never writes past a slot's limit. Don't upload to USR2 or USR3 with upstream
-Felucca's tools: an 80 KiB upload there overwrites the variations or the lock banks. (If shortening USR2 ever fails,
-`USR2 CLAMP FAILED` shows at power-on and SAVE says `USR2 ERROR: NO SAVE` until the next power-on; the editor then
+**User sample slots 2 and 3 (SAMPLE2, SAMPLE3) hold up to 48 KiB each** (SAMPLE1: 80 KiB, as before): the rest of SAMPLE3's
+flash holds the projects' lock banks, the rest of SAMPLE2's the projects' variations. A longer SAMPLE2 or SAMPLE3 (uploaded
+under upstream Felucca) is shortened to its first 48 KiB once, at the next power-on (`SAMPLE2 SHORTENED TO 48K`,
+`SAMPLE3 SHORTENED TO 48K`); it keeps playing, minus what was past 48 KiB. Load your own samples with the web editor's
+Samples tab ([below](#web-editor)): it never writes past a slot's limit. Don't upload to SAMPLE2 or SAMPLE3 with upstream
+Felucca's tools: an 80 KiB upload there overwrites the variations or the lock banks. (If shortening SAMPLE2 ever fails,
+`SAMPLE2 CLAMP FAILED` shows at power-on and SAVE says `SAMPLE2 ERROR: NO SAVE` until the next power-on; the editor then
 refuses uploads to that slot too.)
 
 ### Samples: SLOT, START, END
@@ -542,13 +542,13 @@ From 1.0.0 the [editor](https://deadactive.github.io/hortator/webapp/editor/) wo
 - **Patterns**: every track's steps in each variation (NUDGE included), and the locks, editable; click a slot or
   variation to cue it, exactly as the cue keys do; copy a variation from this slot, another slot or a backup file;
   SAVE.
-- **Samples**: the three user sample slots (USR1 80 KiB, USR2 and USR3 48 KiB each), each a **set of up to 16
+- **Samples**: the three user sample slots (SAMPLE1 80 KiB, SAMPLE2 and SAMPLE3 48 KiB each), each a **set of up to 16
   samples**, shown with its samples (name, length, size), how full it is and the room left. Load a WAV (or AIFF, if
   your browser opens it): the page mixes it to mono, lets you trim its start and end on the waveform, normalize it and
   pick the sample rate (its own up to 44.1 kHz, lower ones when the room needs them, with the resulting length),
   encodes it as the FM-1 stores it and plays you exactly what the FM-1 will play before you send it. Then **add** it
   to a set as its next sample, put it **in place of** one, or let it **replace the whole set**. A set's samples are
-  its SLOT 1, 2, 3 … on the SAMPLE model and the LAYER page (SET = USR1..USR3), in the order the page lists them.
+  its SLOT 1, 2, 3 … on the SAMPLE model and the LAYER page (SET = SAMPLE1..SAMPLE3), in the order the page lists them.
   For each sample: **Play** (as the FM-1 plays it), **Edit** (open it in the editor to trim, normalize or resample
   it, then replace it), move it up or down, rename or delete it. Moving, renaming and deleting wait for **Write**
   (the set's card says it has changes; Undo changes reads it back from the FM-1); adding, replacing and chopping
@@ -558,7 +558,7 @@ From 1.0.0 the [editor](https://deadactive.github.io/hortator/webapp/editor/) wo
   remove it; click a slice's number to hear it. The slices that fit go in as samples named after the file (`BREAK 1`,
   `BREAK 2` …), and the page says how many did not fit (no room, or a set's 16 samples). Back up a set to a file
   (`.fsmp`) and restore it into any slot, rename the set, or clear it. Writing happens only while the FM-1 is stopped
-  (the FM-1 shows UPLOAD USR1 meanwhile) and always sends the whole set: the slot reads as empty until the write is
+  (the FM-1 shows UPLOAD SAMPLE1 meanwhile) and always sends the whole set: the slot reads as empty until the write is
   complete, so a cancelled write, an unplugged cable or a power cut leaves it empty, never half a set; the page keeps
   the set so you can write it again or save it as a file. The samples' names are kept inside the set (the FM-1 itself
   shows the set's name). A set made elsewhere (for example a multi-zone set from upstream Felucca) is listed by its

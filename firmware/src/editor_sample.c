@@ -128,8 +128,8 @@ static void ed_sample_poll(void)
     if (EDS_MS() - eds.t > ED_RESTORE_IDLE_MS)
         eds_drop();
     else if (ui.msg_t < 2u) {
-        char m[] = "UPLOAD USR1";
-        m[10] = (char)('1' + eds.slot);
+        char m[] = "UPLOAD SAMPLE1";
+        m[13] = (char)('1' + eds.slot);
         ui_message(m);
     }
 }
@@ -144,7 +144,7 @@ static int eds_can_write(uint32_t cmd, uint32_t k, const char *stop)   /* k SMP_
     else if (EDS_OTA_REQ())
         ed_fail(cmd, ED_E_BUSY, ED_D_NONE, "UPDATE");
     else if ((k == SMP_VAR_SLOT && var_blocked) || (k == SMP_LK_SLOT && lk_blocked))
-        ed_fail(cmd, ED_E_REFUSED, ED_D_BLOCKED, k == SMP_VAR_SLOT ? "USR4 ERROR: NO SAVE" : "USR2 CLAMP FAILED");
+        ed_fail(cmd, ED_E_REFUSED, ED_D_BLOCKED, k == SMP_VAR_SLOT ? "SAMPLE4 ERROR: NO SAVE" : "SAMPLE2 CLAMP FAILED");
     else
         return 1;
     return 0;

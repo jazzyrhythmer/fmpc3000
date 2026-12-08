@@ -220,7 +220,7 @@ static void make_sig(uint32_t n, int noisy)
     }
 }
 
-/* a SAMPLE track 0 on user slot USR1, SLOT 1, TUNE 0, DECAY 127, TONE 127, the envelope and loop as given */
+/* a SAMPLE track 0 on user slot SAMPLE1, SLOT 1, TUNE 0, DECAY 127, TONE 127, the envelope and loop as given */
 static void smpl_on_usr(int32_t st, int32_t en, int32_t atk, int32_t sus, int32_t rel, int32_t loop)
 {
     host_init();
@@ -537,7 +537,7 @@ static void t_loop_guard(void)
 /* ---------------------------------------------------------------- a set's slots: START END LOOP in each */
 static int16_t zsig[3][24000];
 static uint32_t zlen[3] = {14000, 24000, 9001};
-static void zref(uint32_t z)                         /* ref[] = zone z of USR1 as the firmware decodes it */
+static void zref(uint32_t z)                         /* ref[] = zone z of SAMPLE1 as the firmware decodes it */
 {
     const smp_zone_t *q = &usr_zone[0][z];
     const uint8_t *d = smp_zone_data(q);

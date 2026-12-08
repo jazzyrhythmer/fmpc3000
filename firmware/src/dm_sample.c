@@ -367,7 +367,7 @@ static const uint8_t *slot_peaks(uint32_t k)
 {
     return k < SMP_USER_SLOTS && usr_nz[k] && sp_gen == smp_user_gen && ((sp_ok >> k) & 1u) ? sp_pk[k] : 0;
 }
-/* slot k's uploaded name (the header's 8 characters) into b (9 B), USR1..4 when it has none or is empty */
+/* slot k's uploaded name (the header's 8 characters) into b (9 B), SAMPLE1..4 when it has none or is empty */
 static const char *slot_name(uint32_t k, char *b)
 {
     const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(k & 3u);

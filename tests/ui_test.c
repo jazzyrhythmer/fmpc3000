@@ -3728,7 +3728,8 @@ static void test_topbar(void)
 static void test_crumb(void)
 {
     ui_host_init();
-    TSEL->p[P_E4] = 3;                               /* (an empty slot: USR4, the name as short as before Plan 2) */
+    TSEL->p[P_E4] = 1;                               /* (the fixture's BASS: a name as short as before Plan 2; an
+                                                      * empty slot's SAMPLE4 runs into the note's place) */
     tap(B_EDIT);
     ui.force = 1;
     ui_frame();
@@ -7524,7 +7525,7 @@ static void test_vg_layout(void)
     uint32_t i, k, ok = 1, okg = 1;
     char want[12], lab[20];
     ui_host_init();
-    fx_slots_default();                              /* (no built-in samples: SAMPL plays the fixture's USR1) */
+    fx_slots_default();                              /* (no built-in samples: SAMPL plays the fixture's SAMPLE1) */
     song.sel = 0;
     open_snd_page(1);
     for (i = 0; i < NMODELS; i++) {
@@ -7532,7 +7533,7 @@ static void test_vg_layout(void)
         uint32_t lit, cols = 0, x, y, sp = 0, lx = 0, ly = 0;
         const char *vs = DMODELS[mi].voices > 1 ? "2 VOICES" : "1 VOICE";
         int found;
-        host_smpl(TSEL);                             /* (chop 1 of the fixture's USR1) */
+        host_smpl(TSEL);                             /* (chop 1 of the fixture's SAMPLE1) */
         TSEL->p[P_CHOKE] = 2;
         TSEL->p[P_LLEVEL] = 100;
         engine_view_ready();
@@ -7723,7 +7724,7 @@ static void test_vg_budget(void)
     ui_host_init();
     song.sel = 0;
     open_snd_page(1);
-    host_smpl_long(TSEL);                            /* (a long voice: USR1's chop 1 looping) */
+    host_smpl_long(TSEL);                            /* (a long voice: SAMPLE1's chop 1 looping) */
     engine_view_ready();
     TSEL->p[P_E0] = (int16_t)(TSEL->p[P_E0] + 1);   /* another TUNE: a new render (as long), the old graph shown */
     vg.sig = 0;
@@ -7828,7 +7829,7 @@ static void test_slot_presets(void)
     slot_preset_ready(0);
     turn(EN_PRESET, 1);
     ui_frame();
-    check("PRESETS +1: T1 from USR1 to USR2", TSEL->p[P_E4] == 1);
+    check("PRESETS +1: T1 from SAMPLE1 to SAMPLE2", TSEL->p[P_E4] == 1);
     check("PRESETS: a popup with the slot's name and its chops (2 BASS 8 CHOPS)",
           ui.msg_t && strstr(ui.msg, "BASS") && strstr(ui.msg, "8 CHOPS") && ui.msg_slot == 2u);
     check("PRESETS: the track's current chop previewed (a voice on T1)", trk_sounds(0));
@@ -7838,7 +7839,7 @@ static void test_slot_presets(void)
     TSEL->p[P_E4] = 3;
     turn(EN_PRESET, 1);
     ui_frame();
-    check("PRESETS +1 on USR4: stays USR4 (no wrap)", TSEL->p[P_E4] == 3);
+    check("PRESETS +1 on SAMPLE4: stays SAMPLE4 (no wrap)", TSEL->p[P_E4] == 3);
     turn(EN_PRESET, -1);
     ui_frame();
     turn(EN_PRESET, -1);
@@ -7847,16 +7848,16 @@ static void test_slot_presets(void)
     ui_frame();
     turn(EN_PRESET, -1);
     ui_frame();
-    check("PRESETS -1 down to USR1, stays there", TSEL->p[P_E4] == 0);
+    check("PRESETS -1 down to SAMPLE1, stays there", TSEL->p[P_E4] == 0);
 }
 
 static void test_slot_empty(void)
 {
     uint32_t x, y, lit = 0;
-    slot_preset_ready(2);                             /* USR3 DRUMS; USR4 empty in the fixture */
+    slot_preset_ready(2);                             /* SAMPLE3 DRUMS; SAMPLE4 empty in the fixture */
     turn(EN_PRESET, 1);
     ui_frame();
-    check("PRESETS onto an empty slot: USR4, the popup says EMPTY", TSEL->p[P_E4] == 3 && ui.msg_t &&
+    check("PRESETS onto an empty slot: SAMPLE4, the popup says EMPTY", TSEL->p[P_E4] == 3 && ui.msg_t &&
           strstr(ui.msg, "EMPTY") && !trk_sounds(0));
     ui.force = 1;
     ui_frame();
@@ -7871,7 +7872,7 @@ static void test_slot_empty(void)
         for (x = SW_X; x < SW_X + SW_W; x++)
             lit += fb[y * 240u + x] == C_INK;
     check("SAMPLE page, an empty slot: EMPTY on the left, no wave on the right", graph_has_text("EMPTY") && lit == 0u);
-    song.sel = 1;                                     /* (T2: USR2's row inverted, USR4's plain) */
+    song.sel = 1;                                     /* (T2: SAMPLE2's row inverted, SAMPLE4's plain) */
     edit_hold_ms(600);
     check("SLOTS with an empty slot: drawn, EMPTY in its row", ui.slots && graph_has_text("EMPTY"));
     release_all();
@@ -7894,7 +7895,7 @@ static void test_slot_edit_hold(void)
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
-    check("SLOTS: white key 3 sets the selected track to USR3", TSEL->p[P_E4] == 2 && ui.slots);
+    check("SLOTS: white key 3 sets the selected track to SAMPLE3", TSEL->p[P_E4] == 2 && ui.slots);
     quiet_all();
     check("(every voice ended)", !trk_sounds(0));
     keys(1u << 3);                                    /* the second black key: chop 2 */
@@ -7934,7 +7935,7 @@ static void slots_from(int home, uint32_t graph, const char *what)
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
-    snprintf(b, sizeof b, "%s: SLOTS white key 3 sets USR3", what);
+    snprintf(b, sizeof b, "%s: SLOTS white key 3 sets SAMPLE3", what);
     check(b, TSEL->p[P_E4] == 2);
     quiet_all();
     release_all();
@@ -7987,9 +7988,9 @@ static void test_slot_names(void)
     snap_page("fixes/slot_names_tracks");
     check("TRACKS: T1's row shows its slot's uploaded name (CHORDS)", str_eq(trk_name(&trk[0]), "CHORDS") &&
           graph_has_text("CHORDS"));
-    check("an empty slot's name: USR4", str_eq(trk_name(&trk[7]), "USR4"));
+    check("an empty slot's name: SAMPLE4", str_eq(trk_name(&trk[7]), "SAMPLE4"));
     snprintf(nm, sizeof nm, "%s", trk_name(&trk[2]));
-    check("USR3's: DRUMS", str_eq(nm, "DRUMS"));
+    check("SAMPLE3's: DRUMS", str_eq(nm, "DRUMS"));
 }
 
 /* the slot overview: min / max per column over the slot's whole data (each zone its own stream from 0 / 0), as a
@@ -8033,30 +8034,30 @@ static void test_slot_peaks(void)
     slot_preset_ready(2);
     for (i = 0; i < 400u && !(slot_peaks(0) && slot_peaks(1) && slot_peaks(2)); i++)
         ui_frame();                                   /* (the main loop's: SP_BUDGET samples a pass) */
-    printf("      peaks of USR1..3 in %u passes\n", i);
+    printf("      peaks of SAMPLE1..3 in %u passes\n", i);
     for (k = 0; k < 3u; k++) {
         pk = slot_peaks(k);
         ref_peaks(k, ref);
         if (!pk) {
             ok = 0;
-            printf("      USR%u: no peaks\n", k + 1u);
+            printf("      SAMPLE%u: no peaks\n", k + 1u);
             continue;
         }
         for (c = 0; c < SW_W; c++) {
             int dx = (pk[c] >> 4) - (ref[c] >> 4), dn = (pk[c] & 15) - (ref[c] & 15);
             if (dx < -1 || dx > 1 || dn < -1 || dn > 1) {
                 if (ok)
-                    printf("      USR%u column %u: %02x, the reference %02x\n", k + 1u, c, pk[c], ref[c]);
+                    printf("      SAMPLE%u column %u: %02x, the reference %02x\n", k + 1u, c, pk[c], ref[c]);
                 ok = 0;
             }
             flat &= pk[c] == pk[0];
         }
     }
-    check("slot peaks: USR1..3 worked out in the main loop, as a reference decode (max / min within 1)", ok);
+    check("slot peaks: SAMPLE1..3 worked out in the main loop, as a reference decode (max / min within 1)", ok);
     check("slot peaks: not flat", !flat);
-    check("slot peaks: none for the empty USR4", slot_peaks(3) == 0);
+    check("slot peaks: none for the empty SAMPLE4", slot_peaks(3) == 0);
     tl = slot_tl_len(2);
-    check("chop 5 of USR3: zone 5 of the slot's timeline", slot_chop_bounds(2, 5, &s, &e) &&
+    check("chop 5 of SAMPLE3: zone 5 of the slot's timeline", slot_chop_bounds(2, 5, &s, &e) &&
           s == usr_zone[2][5].off * 2u && e == s + usr_zone[2][5].n && tl == usr_zone[2][15].off * 2u + usr_zone[2][15].n);
     tap(B_EDIT);
     TSEL->p[P_SPLAY] = 1;
@@ -8081,7 +8082,7 @@ static void test_slot_peaks(void)
     for (i = 0; i < 400u && !slot_peaks(2); i++)
         ui_frame();
     check("slot peaks: .. and back", slot_peaks(2) != 0);
-    slot_preset_ready(0);                             /* USR1: 8 chops; chop 13 is none (plays nothing) */
+    slot_preset_ready(0);                             /* SAMPLE1: 8 chops; chop 13 is none (plays nothing) */
     tap(B_EDIT);
     TSEL->p[P_SPLAY] = 1;
     TSEL->key_nt = 12;
@@ -9170,7 +9171,7 @@ static void test_chop_select_hold(void)
 {
     uint32_t pg;
     char fn[16];
-    chop_ready(2);                                    /* USR3 DRUMS: 16 chops */
+    chop_ready(2);                                    /* SAMPLE3 DRUMS: 16 chops */
     pg = ui.page;
     TSEL->step[4].on = 1;
     grid_down(WHITE[4]);
@@ -9191,7 +9192,7 @@ static void test_chop_select_hold(void)
     grid_up(WHITE[6]);
     chop_turn(1);
     check("chop: SELECT with no step held still turns the page", ui.page != pg);
-    chop_ready(0);                                    /* USR1 CHORDS: 8 chops */
+    chop_ready(0);                                    /* SAMPLE1 CHORDS: 8 chops */
     TSEL->step[2].on = 1;
     grid_down(WHITE[2]);
     chop_turn(20);
@@ -9293,7 +9294,7 @@ static void test_tools_chops(void)
 {
     uint32_t i, ok = 1;
     step_t before[NSTEP];
-    chop_ready(2);                                    /* USR3 DRUMS: 16 chops in order, LEN 16 */
+    chop_ready(2);                                    /* SAMPLE3 DRUMS: 16 chops in order, LEN 16 */
     TSEL->p[P_SLEN] = 16;
     TSEL->step[3].on = 1;
     TSEL->step[3].nt = 9;
@@ -9321,7 +9322,7 @@ static void test_tools_chops(void)
         ok &= i < 16u ? TSEL->step[i].on && TSEL->step[i].nt == (int8_t)i : !TSEL->step[i].on;
     check("TOOLS CHOPS: offsets out of order: one step a chop (steps 1..16), the rest off", ok);
     chops_slot_swap(2);
-    TSEL->p[P_E4] = 3;                                /* USR4: empty */
+    TSEL->p[P_E4] = 3;                                /* SAMPLE4: empty */
     memcpy(before, TSEL->step, sizeof before);
     tools_open();
     check("TOOLS CHOPS: dark on an empty slot", !led_lit(14u + TK_CHOPS));

@@ -20,8 +20,8 @@
 //                (once, after `after` more requests of cmd),
 //                m.faults.flashError, m.faults.cueFull, m.faults.cuePark = slot (the park holds that slot's unsaved
 //                variations), m.faults.noFlash (no flash this boot), m.faults.updateAtCommit (the upgrade command lands
-//                just before a COMMIT's writes; a sample BEGIN / END's), m.faults.blocked = [3] (USR4's clamp, the
-//                variations', failed this boot; 1: USR2's, the lock banks'), m.updateFrame(), m.otaReq()
+//                just before a COMMIT's writes; a sample BEGIN / END's), m.faults.blocked = [3] (SAMPLE4's clamp, the
+//                variations', failed this boot; 1: SAMPLE2's, the lock banks'), m.updateFrame(), m.otaReq()
 //   samples:     m.smp.flash[k] (the slot's flash bytes), m.smp.up (the upload running), m.smp.writes (every erase /
 //                program: { slot, off, n }), m.seedSample(k, header, data), m.powerCut({ inHeader: header })
 //   m.g[G.CLOCK] (following an external clock: BPM stays the clock's) and m.song (a song plays) as the firmware
@@ -51,7 +51,7 @@ export async function loadDeviceData() {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const N_NOTE = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-const KIT_SET = [0, 1, 2, 2, 2, 2, 2, 2], KIT_NOTE = [36, 38, 39, 42, 46, 45, 37, 49]; // drum_core.c
+const KIT_SET = [0, 1, 2, 3, 3, 3, 3, 3], KIT_NOTE = [36, 38, 39, 42, 46, 45, 37, 49]; // drum_core.c
 const RO_G = ["MIDI", "INFO", "SLOT", "NAME", "LOAD", "SAVE", "CLRSEQ", "INITSND"];
 const MSG = {
   [DETAIL.CUE_FULL]: "VARIATIONS FULL", [DETAIL.CUE_SONG]: "STOP SONG TO CUE", [DETAIL.CUE_NOSLOT]: "SAVE TO A SLOT FIRST",
@@ -108,7 +108,7 @@ export class MockDevice {
 
   /* --------------------------------------------------------------- data --- */
   /** track k of the power-on kit (drum_core.c drum_tracks_init / drum_kit_sound): SAMPL, its knobs' defaults, SET from
-   * KIT_SET (T1 USR1, T2 USR2, T3..T8 USR3), PLAY CHOP, CUT ON, NOTE from KIT_NOTE */
+   * KIT_SET (T1..T4 SAMPLE1..SAMPLE4, T5..T8 SAMPLE4), PLAY CHOP, CUT ON, NOTE from KIT_NOTE */
   newTrack(k) {
     const p = this.d.tp.map((x) => x.def), sm = this.d.consts.DM_SMPL;
     p[this.P.MODEL] = sm;
@@ -181,7 +181,7 @@ export class MockDevice {
     on(b.vars[0].steps[0], [6, 22]);
     for (const st of [2, 6, 18, 22]) b.locks.push({ track: 2, step: st, param: this.P.PAN, kind: LK.LOCK, value: st < 10 ? -30 : 30 });
     for (const st of [12, 28]) b.locks.push({ track: 1, step: st, param: this.P.E2, kind: LK.LOCK, value: 100 });
-    /* C: BASS LINE, USR2 played as notes (PLAY KEY) on track 2 */
+    /* C: BASS LINE, SAMPLE2 played as notes (PLAY KEY) on track 2 */
     const c = this.emptyImage("BASS LINE", 132, [0, 0, 0, 1, 2, 3, 4, 5]);
     c.tracks[1].p[this.P.SPLAY] = 0;
     const notes = [0, 0, 12, 0, 3, 0, 7, 10, 0, 0, 12, 15, 0, 3, -2, 0];
@@ -799,12 +799,12 @@ export class MockDevice {
 
   /* the user sample slots (§2.7) ------------------------------------------------------ */
   smpErase(k, off) { // one 4 KiB sector of slot k (never past it)
-    if (off % SECTOR || off < 0 || off + SECTOR > SLOT_SIZE[k]) throw new Error(`mock: erase outside USR${k + 1}`);
+    if (off % SECTOR || off < 0 || off + SECTOR > SLOT_SIZE[k]) throw new Error(`mock: erase outside SAMPLE${k + 1}`);
     this.smp.flash[k].fill(255, off, off + SECTOR);
     this.smp.writes.push({ slot: k, off, n: SECTOR });
   }
   smpProg(k, off, b) {
-    if (off < 0 || off + b.length > SLOT_SIZE[k]) throw new Error(`mock: write outside USR${k + 1}`);
+    if (off < 0 || off + b.length > SLOT_SIZE[k]) throw new Error(`mock: write outside SAMPLE${k + 1}`);
     const f = this.smp.flash[k];
     for (let i = 0; i < b.length; i++) f[off + i] &= b[i];
     this.smp.writes.push({ slot: k, off, n: b.length });
@@ -849,7 +849,7 @@ export class MockDevice {
         if (this.playing) refuse(RC.STOP, DETAIL.STOP, STOP_UP);
         this.busy();
         update();
-        if (this.faults.blocked.includes(k)) refuse(RC.REFUSED, DETAIL.BLOCKED, k === 3 ? "USR4 ERROR: NO SAVE" : "USR2 CLAMP FAILED");
+        if (this.faults.blocked.includes(k)) refuse(RC.REFUSED, DETAIL.BLOCKED, k === 3 ? "SAMPLE4 ERROR: NO SAVE" : "SAMPLE2 CLAMP FAILED");
         drop();
         this.smpErase(k, 0); // the header sector: the slot reads empty from here
         this.smp.up = { slot: k, len: a.len, crc: a.crc, next: 0, last: -1, at: this.t };

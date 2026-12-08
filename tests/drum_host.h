@@ -113,9 +113,14 @@ static void host_reset_fx(void)                     /* FX buses, master, slicer,
 
 static void host_init_live(void)                    /* power-on as the firmware's (bench_reset): today's defaults */
 {
+    uint32_t k;
     host_reset_fx();
     memset(&song, 0, sizeof song);
     drum_tracks_init();
+    for (k = 3; k < NTRK; k++)                      /* (the kit's T4..T8 SAMPLE4 is empty in the fixture: they play its
+                                                     * SAMPLE3 DRUMS, as before Plan 2 Task 3; drum_test
+                                                     * test_one_model_kit checks drum_tracks_init's own) */
+        trk[k].p[P_E4] = 2;
 }
 
 static void host_init(void) { host_init_live(); }   /* power-on: the kit (every track SAMPL, its KIT_SET slot; the
@@ -140,8 +145,8 @@ static void host_smpl_old(track_t *t)
         t->p[P_E0 + i] = OLD[i];
 }
 
-/* a track playing chop 1 of USR1 (key 60) the way SAMPL's old defaults did (the tests that need "a sound"): the
- * power-on kit's sound, PLAY KEY, CUT OFF (hits overlap), SET USR1, SLOT key 60 */
+/* a track playing chop 1 of SAMPLE1 (key 60) the way SAMPL's old defaults did (the tests that need "a sound"): the
+ * power-on kit's sound, PLAY KEY, CUT OFF (hits overlap), SET SAMPLE1, SLOT key 60 */
 static void host_smpl(track_t *t)
 {
     drum_kit_sound(t, 0);
@@ -151,7 +156,7 @@ static void host_smpl(track_t *t)
     t->p[P_E5] = 60;
 }
 
-/* .. chop `chop` of USR3 (DRUMS: 16 chops, a tone each) instead: a kit of distinct sounds (where the tests had a
+/* .. chop `chop` of SAMPLE3 (DRUMS: 16 chops, a tone each) instead: a kit of distinct sounds (where the tests had a
  * kick, a snare, a hat ...) */
 static void host_smpl_drum(track_t *t, uint32_t chop)
 {

@@ -245,7 +245,7 @@ static void var_old_record_empty(void)
          var_who[var_play] == 3u;
     check("variations: a 0.24.0 record (no variation link) loads, variations 2..8 empty, nothing lost", (int)ok);
 }
-static void usr_image(uint32_t at, uint32_t data_len) /* a user sample upload longer than USR4 (68 KiB) */
+static void usr_image(uint32_t at, uint32_t data_len) /* a user sample upload longer than SAMPLE4 (68 KiB) */
 {
     smp_user_hdr_t h;
     uint32_t i;
@@ -289,7 +289,7 @@ static void var_upload_over_vars(void)
         ui_frame();
         if (ui.msg_t && !str_eq(ui.msg, last)) {
             snprintf(last, sizeof last, "%s", ui.msg);
-            if (str_eq(ui.msg, "USR4 SHORTENED TO 68K"))
+            if (str_eq(ui.msg, "SAMPLE4 SHORTENED TO 68K"))
                 n4++;
             if (str_eq(ui.msg, "VARIATIONS LOST")) {
                 nlost++;
@@ -303,8 +303,8 @@ static void var_upload_over_vars(void)
     if (!ok)
         printf("     usr4 over variations: nz %u note %u lost %x mask %x count %u n4 %u nlost %u msg %s\n", usr_nz[3],
                persist_note, var_lost, var_mask(live_bank()), mo.b.count, n4, nlost, ui.msg);
-    check("variations: an 80 KiB USR4 over them: shortened, the projects and their locks load, variations empty, "
-          "VARIATIONS LOST once after the USR4 note", (int)ok);
+    check("variations: an 80 KiB SAMPLE4 over them: shortened, the projects and their locks load, variations empty, "
+          "VARIATIONS LOST once after the SAMPLE4 note", (int)ok);
 }
 static void flash_is_truth_after_reset(void)
 {
@@ -353,7 +353,7 @@ static void var_blocked_refuses(void)
     memset(hflash, 0xFF, sizeof hflash);
     rs = 82;
     usr_image(0xAF000u, 0x13E00u);
-    host_fail_at = 0;                                 /* the USR4 clamp's erase fails */
+    host_fail_at = 0;                                 /* the SAMPLE4 clamp's erase fails */
     power_on();
     host_fail_at = -1;
     ok = var_blocked == 1u;
@@ -361,11 +361,11 @@ static void var_blocked_refuses(void)
         ui_frame();
     host_nflog = 0;
     project_save(0);
-    ok &= str_eq(ui.msg, "USR4 ERROR: NO SAVE") && host_nflog == 0u;
+    ok &= str_eq(ui.msg, "SAMPLE4 ERROR: NO SAVE") && host_nflog == 0u;
     project_rename(0, "NOPE");
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
         ok &= !(host_flog[i].off >= 0xC0000u && host_flog[i].off < 0xC8000u);
-    check("variations: a failed USR4 clamp: SAVE says USR4 ERROR: NO SAVE and writes nothing that boot", (int)ok);
+    check("variations: a failed SAMPLE4 clamp: SAVE says SAMPLE4 ERROR: NO SAVE and writes nothing that boot", (int)ok);
 }
 
 /* ---- Task 4: the RAM model (write-back, unsaved marks, park, LOAD / SAVE-as / RENAME) */

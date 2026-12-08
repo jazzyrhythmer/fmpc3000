@@ -25,8 +25,8 @@ static int st_read(uint32_t off, void *dst, uint32_t n)
 static struct { uint8_t erase; uint32_t off, n; } host_flog[HOST_NFLOG];
 static uint32_t host_nflog, host_fl_stray, host_fl_bt;
 static int host_fail_at = -1;
-/* the map (spec 2026-10-24 parameter locks, 2026-10-26 cue / variations): projects 0x97000..0x9EFFF, USR4's header
- * sector 0xAF000 (its one-time clamp), the variations 0xC0000..0xC7FFF, USR2's header sector 0xC8000 (its clamp), the
+/* the map (spec 2026-10-24 parameter locks, 2026-10-26 cue / variations): projects 0x97000..0x9EFFF, SAMPLE4's header
+ * sector 0xAF000 (its one-time clamp), the variations 0xC0000..0xC7FFF, SAMPLE2's header sector 0xC8000 (its clamp), the
  * lock banks 0xD4000..0xDBFFF, the user objects 0xDC000..0xDFFFF, the settings 0xFC000..0xFDFFF. Not in it: the
  * Bluetooth store's 0x9F000 and 0xFE000 (the Bluetooth build's bt_set.c, its own record; host_fl_bt) */
 static int host_fl_in_map(uint32_t off, uint32_t n)

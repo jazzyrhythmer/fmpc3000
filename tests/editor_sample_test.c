@@ -123,7 +123,7 @@ static void check(const char *what, int ok)
 }
 
 /* ---- the law: the slots' flash ranges */
-/* USR1 44K, USR2 48K (the lock banks after it), USR3 16K, USR4 68K (the variations after it): slot order is not
+/* SAMPLE1 44K, SAMPLE2 48K (the lock banks after it), SAMPLE3 16K, SAMPLE4 68K (the variations after it): slot order is not
  * address order */
 static const uint32_t SLOT_LO[4] = {0xA0000u, 0xC8000u, 0xAB000u, 0xAF000u}, SLOT_HI[4] = {0xAB000u, 0xD4000u, 0xAF000u, 0xC0000u};
 static const uint32_t SLOT_MAX[4] = {44544u, 48640u, 15872u, 69120u};
@@ -466,7 +466,7 @@ static void t_limits(void)
     ok &= piece(0, 0, D, 256) == ED_E_BAD && rc_detail == ED_D_NOT_RESTORING;     /* another slot: none running */
     ok &= flog_in(1);
     check("DATA: past the length, a far offset, a misaligned or skipped offset, a wrong length, another slot: "
-          "refused; only USR2 written",
+          "refused; only SAMPLE2 written",
           (int)ok);
     ok = 1;
     for (k = 0; k < 4u; k++) {
@@ -687,22 +687,22 @@ static void t_refusals(void)
     host_ota_req = 1;
     ok &= begin(0, 3000, st_crc32(D, 3000)) == ED_E_BUSY && rc_detail == 0u && host_nflog == 0;
     host_ota_req = 0;
-    var_blocked = 1;                                 /* the guards follow the regions: USR4 ends at the variations */
+    var_blocked = 1;                                 /* the guards follow the regions: SAMPLE4 ends at the variations */
     ok &= begin(3, 3000, st_crc32(D, 3000)) == ED_E_REFUSED && rc_detail == ED_D_BLOCKED && host_nflog == 0;
-    ok &= !strcmp((const char *)erp + 8, "USR4 ERROR: NO SAVE");
+    ok &= !strcmp((const char *)erp + 8, "SAMPLE4 ERROR: NO SAVE");
     ok &= begin(1, 3000, st_crc32(D, 3000)) == 0;
     ok &= begin(2, 3000, st_crc32(D, 3000)) == 0;
     var_blocked = 0;
     eds_drop();
-    lk_blocked = 1;                                  /* .. USR2 ends at the lock banks */
+    lk_blocked = 1;                                  /* .. SAMPLE2 ends at the lock banks */
     host_nflog = 0;
     ok &= begin(1, 3000, st_crc32(D, 3000)) == ED_E_REFUSED && rc_detail == ED_D_BLOCKED && host_nflog == 0;
-    ok &= !strcmp((const char *)erp + 8, "USR2 CLAMP FAILED");
+    ok &= !strcmp((const char *)erp + 8, "SAMPLE2 CLAMP FAILED");
     ok &= begin(3, 3000, st_crc32(D, 3000)) == 0;
     ok &= begin(2, 3000, st_crc32(D, 3000)) == 0;
     lk_blocked = 0;
-    check("restoring rc 6 detail 40; the upgrade command pending rc 6 'UPDATE'; USR4 while the variations' clamp failed, "
-          "USR2 while the lock banks' clamp failed: rc 2 detail 29, nothing erased; the other slots upload",
+    check("restoring rc 6 detail 40; the upgrade command pending rc 6 'UPDATE'; SAMPLE4 while the variations' clamp failed, "
+          "SAMPLE2 while the lock banks' clamp failed: rc 2 detail 29, nothing erased; the other slots upload",
           (int)ok);
 
     ok = 1;
@@ -841,7 +841,7 @@ static void t_sets(void)
     fresh();
     for (i = 0, tot = 0; i < 15u; i++)
         tot += (lens[i] = L16[i]);
-    lens[15] = SLOT_MAX[1] - tot - 8u * 16u - 5u;      /* the last sample fills USR2 to its last byte */
+    lens[15] = SLOT_MAX[1] - tot - 8u * 16u - 5u;      /* the last sample fills SAMPLE2 to its last byte */
     len = make_set(16, lens, 81, "KIT16");
     host_nflog = 0;
     ok &= len == SLOT_MAX[1] && upload(1, len) == 0 && usr_nz[1] == 16u && slot_holds(1, len) && flog_in(1) && sweep_clean();
@@ -851,7 +851,7 @@ static void t_sets(void)
         tot += lens[i];
     }
     ok &= info(1, &o) == 0 && o.valid && o.nz == 16u && o.len == len;
-    check("a set of 16 samples filling USR2: one upload, every zone where the page put it, only USR2 written", (int)ok);
+    check("a set of 16 samples filling SAMPLE2: one upload, every zone where the page put it, only SAMPLE2 written", (int)ok);
 
     ok = 1;
     for (sec = 1; sec < 8u; sec++) {                     /* a record in a later sample's bytes, at sector sec's +0xF00 */
@@ -970,7 +970,7 @@ static void t_clear_rename(void)
     fresh();
     make_sample(20000, 91, "HAT");
     ok &= upload(3, 20000) == 0;
-    memset(&v, 0, sizeof v);                          /* a voice in USR4's sample (its data is read through the
+    memset(&v, 0, sizeof v);                          /* a voice in SAMPLE4's sample (its data is read through the
                                                        * slot's XIP base) */
     v.sv.s[4] = (int32_t)(0x8000u | 3u << 5);
     v.sv.s[5] = 65536;

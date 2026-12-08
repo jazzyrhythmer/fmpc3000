@@ -111,7 +111,7 @@ int main(void)
         }
         printf("]}");
     }
-    printf("],\n\"slots\": [");                   /* the demo's sample slots (USR1..3): name, chops */
+    printf("],\n\"slots\": [");                   /* the demo's sample slots (SAMPLE1..3): name, chops */
     sim_flash_reset();
     sim_init(1);
     for (m = 0; m < SMP_USER_SLOTS; m++) {

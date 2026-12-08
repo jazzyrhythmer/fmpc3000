@@ -1568,7 +1568,7 @@ static int reson_extremes(void)
                         }
     return ok;
 }
-/* ---- USR2 at 48 KiB (0xC8000, the lock banks after it: spec 2026-10-24 parameter locks) and USR4 at 68 KiB (0xAF000,
+/* ---- SAMPLE2 at 48 KiB (0xC8000, the lock banks after it: spec 2026-10-24 parameter locks) and SAMPLE4 at 68 KiB (0xAF000,
  * the variations after it: spec 2026-10-26 cue / variations): an older, longer upload there is shortened once */
 #define U2 0xC8000u
 #define U4 0xAF000u
@@ -1660,7 +1660,7 @@ static int usr2_short_untouched(void)
 }
 static int usr2_clamp_fails_safe(void)
 {
-    static uint8_t usr134[0x20000];                   /* USR1, USR3, USR4: 0xA0000..0xBFFFF */
+    static uint8_t usr134[0x20000];                   /* SAMPLE1, SAMPLE3, SAMPLE4: 0xA0000..0xBFFFF */
     uint32_t ok, i;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 79;
@@ -1687,7 +1687,7 @@ static int usr2_note_shown(void)
     power_on(0);
     for (i = 0; i < 3u; i++)
         ui_frame();
-    return !strcmp(ui.msg, "USR2 SHORTENED TO 48K") && ui.msg_t && persist_note == 0;
+    return !strcmp(ui.msg, "SAMPLE2 SHORTENED TO 48K") && ui.msg_t && persist_note == 0;
 }
 
 static int flog_only_header(uint32_t at, uint32_t from, uint32_t erases_want)   /* writes from..: inside at's sector */
@@ -1736,7 +1736,7 @@ static int usr4_short_untouched(void)
 }
 static int usr4_clamp_fails_safe(void)
 {
-    static uint8_t usr13[0xF000];                      /* USR1, USR3: 0xA0000..0xAEFFF */
+    static uint8_t usr13[0xF000];                      /* SAMPLE1, SAMPLE3: 0xA0000..0xAEFFF */
     uint32_t ok, i;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 179;
@@ -1764,14 +1764,14 @@ static int usr4_usr2_both(void)
     host_nflog = 0;
     power_on(0);
     ok = rd32(U4 + 16u) == 0x10E00u && rd32(U2 + 16u) == 0xBE00u && usr_nz[3] == 2 && usr_nz[1] == 2;
-    ok &= host_nflog >= 2u && host_flog[0].erase && host_flog[0].off == U4;   /* USR4 first */
+    ok &= host_nflog >= 2u && host_flog[0].erase && host_flog[0].off == U4;   /* SAMPLE4 first */
     for (f = 0; f < 200u; f++) {
         ui_frame();
         if (ui.msg_t && !str_eq(ui.msg, last)) {
             snprintf(last, sizeof last, "%s", ui.msg);
-            if (str_eq(ui.msg, "USR4 SHORTENED TO 68K"))
+            if (str_eq(ui.msg, "SAMPLE4 SHORTENED TO 68K"))
                 n4++;
-            if (str_eq(ui.msg, "USR2 SHORTENED TO 48K")) {
+            if (str_eq(ui.msg, "SAMPLE2 SHORTENED TO 48K")) {
                 n2++;
                 order &= n4 == 1u;
             }
@@ -1925,8 +1925,8 @@ static int all_writes_in_map(void)
         ok &= host_fl_in_map(host_flog[i].off, host_flog[i].n);
     return (int)ok;
 }
-/* Review Focus 2: an 80 KiB upload at 0xC8000 (upstream Felucca's USR3) over the banks: USR2 shortened, every project
- * loads with an empty bank, LOCKS LOST said once after the USR2 note, later loads say LOADED */
+/* Review Focus 2: an 80 KiB upload at 0xC8000 (upstream Felucca's SAMPLE3) over the banks: SAMPLE2 shortened, every project
+ * loads with an empty bank, LOCKS LOST said once after the SAMPLE2 note, later loads say LOADED */
 static int usr2_upload_over_banks(void)
 {
     uint32_t s, f, ok = 1, n_usr2 = 0, n_lost = 0, order = 1;
@@ -1954,7 +1954,7 @@ static int usr2_upload_over_banks(void)
         ui_frame();
         if (ui.msg_t && !str_eq(ui.msg, last)) {
             snprintf(last, sizeof last, "%s", ui.msg);
-            if (str_eq(ui.msg, "USR2 SHORTENED TO 48K"))
+            if (str_eq(ui.msg, "SAMPLE2 SHORTENED TO 48K"))
                 n_usr2++;
             if (str_eq(ui.msg, "LOCKS LOST")) {
                 n_lost++;
@@ -2056,8 +2056,8 @@ static int save_error_rename_writes_bank(void)
     i = lk_find(&mo.b, lk_key(0, 4, P_E1), 1);
     return i >= 0 && mo.b.val[i] == 100 && str_eq(ui.msg, "LOADED") && project_name(1, b) && str_eq(b, "");
 }
-/* review fix 2: the USR2 clamp failed (USR2 still longer than 48 KiB in flash): no lock-bank write that boot (they
- * would play as USR2's sound), said once; SAVE and RENAME refuse to write */
+/* review fix 2: the SAMPLE2 clamp failed (SAMPLE2 still longer than 48 KiB in flash): no lock-bank write that boot (they
+ * would play as SAMPLE2's sound), said once; SAVE and RENAME refuse to write */
 static int usr2_clamp_fail_blocks_banks(void)
 {
     uint32_t i, f, ok = 1, said = 0, bank_writes = 0;
@@ -2070,13 +2070,13 @@ static int usr2_clamp_fail_blocks_banks(void)
     host_fail_at = -1;
     for (f = 0; f < 60u; f++) {
         ui_frame();
-        said |= str_eq(ui.msg, "USR2 CLAMP FAILED") && ui.msg_t;
+        said |= str_eq(ui.msg, "SAMPLE2 CLAMP FAILED") && ui.msg_t;
     }
     ok &= said >= 1u && rd32(U2 + 16u) == 0x13E00u && usr_nz[1] == 0;
     host_nflog = 0;
     lk_put(&mo.b, lk_key(0, 4, P_E1), 100, 1);
     project_save(0);
-    ok &= str_eq(ui.msg, "USR2 CLAMP FAILED");
+    ok &= str_eq(ui.msg, "SAMPLE2 CLAMP FAILED");
     project_rename(0, "NOPE");
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
         bank_writes += host_flog[i].off >= 0xC9000u && host_flog[i].off < 0xDC000u;
@@ -2163,25 +2163,25 @@ int main(void)
     check("FDRF: 1024 events: every bank sector's +0xF00..+0xF4F stays erased (the loader's scan)", bank_scan_offset_erased());
     check("FDRF: a save torn in the project record, the bank's commit or its payload: the old pair loads together",
           bank_torn_keeps_pair());
-    check("FDRF: an 80 KiB USR2 over the banks: shortened, banks empty, LOCKS LOST once after the USR2 note",
+    check("FDRF: an 80 KiB SAMPLE2 over the banks: shortened, banks empty, LOCKS LOST once after the SAMPLE2 note",
           usr2_upload_over_banks());
     check("FDRF: a bank wrong inside (magic, slot, order, count, not the linked one) loads empty, LOCKS LOST",
           bad_bank_never_misread());
     check("FDRF: boot, four saves of 1024 events and a rename write only inside the flash map", writes_stay_in_map());
     check("FDRF: a RENAME after a SAVE ERROR is RAM's only (unsaved edits); flash's pair loads whole after a reset",
           save_error_rename_writes_bank());
-    check("USR2: a failed clamp: no lock-bank write that boot (SAVE / RENAME refuse), USR2 CLAMP FAILED said",
+    check("SAMPLE2: a failed clamp: no lock-bank write that boot (SAVE / RENAME refuse), SAMPLE2 CLAMP FAILED said",
           usr2_clamp_fail_blocks_banks());
-    check("USR2: an 80 KiB sample is shortened to 48 KiB once (zones past cut, CRC new, the data kept)", usr2_clamped_once());
-    check("USR2: a 48 KiB sample is not touched", usr2_short_untouched());
-    check("USR2: a failed clamp leaves USR2 unusable (never read past 0xD3FFF), USR1 / USR3 / USR4 as they were",
+    check("SAMPLE2: an 80 KiB sample is shortened to 48 KiB once (zones past cut, CRC new, the data kept)", usr2_clamped_once());
+    check("SAMPLE2: a 48 KiB sample is not touched", usr2_short_untouched());
+    check("SAMPLE2: a failed clamp leaves SAMPLE2 unusable (never read past 0xD3FFF), SAMPLE1 / SAMPLE3 / SAMPLE4 as they were",
           usr2_clamp_fails_safe());
-    check("USR2: the boot says USR2 SHORTENED TO 48K once", usr2_note_shown());
-    check("USR4: an 80 KiB sample is shortened to 68 KiB once (zones past cut, CRC new, the data kept)", usr4_clamped_once());
-    check("USR4: a 68 KiB sample is not touched", usr4_short_untouched());
-    check("USR4: a failed clamp leaves USR4 unusable, no variation write that boot, USR1 / USR3 as they were",
+    check("SAMPLE2: the boot says SAMPLE2 SHORTENED TO 48K once", usr2_note_shown());
+    check("SAMPLE4: an 80 KiB sample is shortened to 68 KiB once (zones past cut, CRC new, the data kept)", usr4_clamped_once());
+    check("SAMPLE4: a 68 KiB sample is not touched", usr4_short_untouched());
+    check("SAMPLE4: a failed clamp leaves SAMPLE4 unusable, no variation write that boot, SAMPLE1 / SAMPLE3 as they were",
           usr4_clamp_fails_safe());
-    check("USR4 and USR2 both long: one boot shortens both (USR4 SHORTENED first, then USR2's), the next writes nothing",
+    check("SAMPLE4 and SAMPLE2 both long: one boot shortens both (SAMPLE4 SHORTENED first, then SAMPLE2's), the next writes nothing",
           usr4_usr2_both());
     for (k = 0; k < F_KINDS; k++)
         for (s = 0; s < (k == F_RANDOM || k == F_HEADERS ? 8 : 1); s++)
@@ -2190,7 +2190,7 @@ int main(void)
                 check(what, boot(k, (uint32_t)s + 1u, seq));
             }
     hortator_flash();
-    check("flash: no erase or program in any test outside the map (projects, USR2's header, the variations, USR3's "
+    check("flash: no erase or program in any test outside the map (projects, SAMPLE2's header, the variations, SAMPLE3's "
           "header, lock banks, user objects, settings)", host_fl_stray == 0);
     check("flash: nothing in the core writes the Bluetooth store's sectors (0x9F000 / 0xFE000)", host_fl_bt == 0);
     printf(fails ? "boot_test: %d FAILED\n" : "boot_test: all passed\n", fails);

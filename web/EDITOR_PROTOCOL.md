@@ -228,7 +228,8 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
   variations hold the park).
 - **SAVE** is the device's SAVE of the loaded slot (variations, lock bank, then the record; ~0.2 s, allow 2 s):
   stopped only (rc 3 detail 42 "STOP TO SAVE"); rc 2 detail 22 nothing loaded, 28 no flash this boot (state flag
-  NOFLASH), 21 VARIATIONS FULL, 29 the USR2 / USR3 guard blocks writes this boot; rc 4 "SAVE ERROR". A slot other
+  NOFLASH), 21 VARIATIONS FULL, 29 the SAMPLE4 / SAMPLE2 guard blocks writes this boot (SAMPLE4 next to the
+  variations, SAMPLE2 next to the lock banks); rc 4 "SAVE ERROR". A slot other
   than 7F / the loaded one: rc 1 detail 45.
 
 ### 2.5 Backup: BACKUP_LIST, BACKUP_GET
@@ -300,15 +301,15 @@ One restore at a time: **BEGIN → DATA … → COMMIT** (or ABORT). The transpo
 
 ### 2.7 Samples: SMP_INFO, SMP_BEGIN, SMP_DATA, SMP_END, SMP_READ, SMP_CLEAR, SMP_RENAME
 
-The four user sample slots USR1..USR4 (the SAMPLE model's and the LAYER's sets after the built-in ones), in flash,
+The four user sample slots SAMPLE1..SAMPLE4 (the SAMPLE model's and the LAYER's sets after the built-in ones), in flash,
 in upstream Felucca's slot format (Appendix): a 480-byte header at the slot's start, IMA ADPCM data at +512.
 
 | slot | Name | Flash | Size | Data at most (`max`) |
 | --- | --- | --- | --- | --- |
-| 0 | USR1 | 0xA0000..0xAAFFF | 44 KiB | 44,544 B |
-| 1 | USR2 | 0xC8000..0xD3FFF | 48 KiB | 48,640 B (the lock banks follow at 0xD4000) |
-| 2 | USR3 | 0xAB000..0xAEFFF | 16 KiB | 15,872 B |
-| 3 | USR4 | 0xAF000..0xBFFFF | 68 KiB | 69,120 B (the variations follow at 0xC0000) |
+| 0 | SAMPLE1 | 0xA0000..0xAAFFF | 44 KiB | 44,544 B |
+| 1 | SAMPLE2 | 0xC8000..0xD3FFF | 48 KiB | 48,640 B (the lock banks follow at 0xD4000) |
+| 2 | SAMPLE3 | 0xAB000..0xAEFFF | 16 KiB | 15,872 B |
+| 3 | SAMPLE4 | 0xAF000..0xBFFFF | 68 KiB | 69,120 B (the variations follow at 0xC0000) |
 
 **The slot limits are law**: the device never erases or writes a byte outside the slot a command names, whatever
 the request says (lengths, offsets, header fields), and never touches the Bluetooth store, the settings, the
@@ -317,15 +318,16 @@ projects, the variations or the lock banks.
 - **SMP_INFO**: valid 1 = the slot holds a sample the device plays (its header passes the device's checks; then
   name (the header's 8 characters, trailing 0s dropped), len (data bytes), crc (the header's CRC-32 of the data), nz
   (zones), n (zone 1's samples) and rate (zone 1's rate, Hz / 44,100 × 65,536) are the header's); valid 0: empty
-  (name "", len / crc / nz / n / rate 0). max = the data bytes the slot holds (the table). Slot > 2: rc 1 detail 45.
+  (name "", len / crc / nz / n / rate 0). max = the data bytes the slot holds (the table). Slot > 3: rc 1 detail 45.
 - **Upload: SMP_BEGIN → SMP_DATA … → SMP_END.** One at a time; the transport stopped throughout (the flash writes
   stall the audio).
   - **BEGIN** (allow 2 s): len = the data bytes (1..max; more: rc 2 detail 31 "TOO BIG", nothing changes), crc =
     the zlib CRC-32 of the data. Playing: rc 3 detail 42 "STOP TO UPLOAD". A restore running: rc 6 detail 40. The
-    update command pending: rc 6 detail 0 "UPDATE". No flash this boot: rc 2 detail 28. USR2 / USR3 when its 48 KiB
-    clamp failed this boot (the guard of §2.4's SAVE): rc 2 detail 29. Then the device stops the voices playing the
+    update command pending: rc 6 detail 0 "UPDATE". No flash this boot: rc 2 detail 28. SAMPLE4 when its 68 KiB clamp
+    (the variations') or SAMPLE2 when its 48 KiB clamp (the lock banks') failed this boot (the guard of §2.4's SAVE):
+    rc 2 detail 29. Then the device stops the voices playing the
     slot and **erases the slot's first sector (its header)**: from here the slot reads empty, until END. An upload
-    running is dropped first (its slot stays empty). The device shows "UPLOAD USR1".
+    running is dropped first (its slot stays empty). The device shows "UPLOAD SAMPLE1".
   - **DATA** (allow 2 s): the data in order, 256 bytes a piece (the last one what is left) at offset 0, 256, 512 …
     (offsets in the data: the bytes go to the slot's +512 + offset). The first piece into a flash sector erases that
     sector. A repeat of the last piece (a retry) is answered again when flash holds it; another offset: rc 5 detail
@@ -442,7 +444,7 @@ projects, the variations or the lock banks.
 | 16 | SLOT c EMPTY (steps / locks) | 26 | INVALID DATA |
 | 17 | (Hortator's: EMPTY SLOT, a user preset) | 27 | INCOMPLETE |
 | 18 | (Hortator's: ACID ON 2 TRACKS) | 28 | NO FLASH |
-| 19 | NOT LOCKABLE | 29 | USR2 ERROR: NO SAVE / USR3 CLAMP FAILED |
+| 19 | NOT LOCKABLE | 29 | SAMPLE4 ERROR: NO SAVE / SAMPLE2 CLAMP FAILED |
 | 20 | LOCKS FULL | 30 | NO DATA (not present) |
 | 31 | TOO BIG (a sample longer than the slot) | 35 | DATA REFUSED (a sample sector that could read as an update record) |
 | 41 | NO RESTORE / NO UPLOAD (rc 1) | | |
@@ -487,9 +489,9 @@ File names: `hortator-project-<A..D>-<date>.json`, `hortator-backup-<date>.json`
 ```
 
 **Sample backups** (minor 3) are not JSON: the raw slot, byte for byte as SMP_READ gives it — the 512-byte header
-block, then the data (512 + len bytes) — named `hortator-sample-<USR1..3>-<name>-<date>.fsmp`. The page restores
+block, then the data (512 + len bytes) — named `hortator-sample-<SAMPLE1..4>-<name>-<date>.fsmp`. The page restores
 one into any slot after checking it: magic "FSMP", version 1, 1..16 zones, file size = 512 + the header's data
-length, the CRC-32 of the data = the header's, the data length ≤ that slot's `max` (else "Too big for USR2 (48 KiB)"),
+length, the CRC-32 of the data = the header's, the data length ≤ that slot's `max` (else "Too big for SAMPLE2 (48 KiB)"),
 every zone inside the data; it sends the header's bytes 0..479 as SMP_END's header, unchanged. Before sending any
 sample the page checks the loader windows (Appendix) and refuses a file that has one ("This file cannot be written
 safely"; a file the device made never has one).

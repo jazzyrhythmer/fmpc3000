@@ -8,7 +8,7 @@ import { el, knob, scope, INK } from './lab_ui.js';
 import * as draw from './lab_draw.js';
 
 const HAT = { TONE: 64, DECAY: 40 };                 // SAMPL: the two knobs the LFOs move, set mid-way to swing both ways
-const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: USR3)
+const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: SAMPLE3)
 const STEPS = 32;                                    // two bars of 16ths
 
 export default function lfo(plate, { lab, ids, screen }) {

@@ -9,7 +9,7 @@ import { tailLength, spectrum } from './lab_dsp.js';
 import * as draw from './lab_draw.js';
 
 const EXCITERS = [5, 6, 1, 3, 7];                    // DRUMS chops (0-based), shown 1-based
-const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: USR3)
+const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: SAMPLE3)
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const note = n => `${NOTES[n % 12]}${Math.floor(n / 12) - 1}`;   // params.c F_NOTEO: 60 = C4
 const FIGURE = [0, 3, 6, 10, 12];                    // the loop's hits in a 16-step bar

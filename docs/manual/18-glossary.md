@@ -45,7 +45,7 @@
 | **SYNC** | MIDI clock out. |
 | **THRU** | pass MIDI from each input to the other outputs. |
 | **THROW** | PERFORM macro that sends the dry mix into the delay and reverb. |
-| **USR1 to USR3** | user sample slots, each a set of up to 16 samples. |
+| **SAMPLE1 to SAMPLE3** | user sample slots, each a set of up to 16 samples. |
 | **ATK / SUS / REL** | the SAMPLE model's envelope: fade-in, held level, release (SOUND 5/5). |
 | **CHOP** | SAMPLE PLAY CHOP: the 16 white keys (and a step's NOTE) pick a sample of the set. Also the editor's Chop tool. |
 | **CUT** | SAMPLE: ON makes each hit cut the one sounding. |
@@ -59,7 +59,7 @@
 | **PLAY** | SAMPLE: KEY (the keys play one sample up and down) or CHOP. |
 | **QUANT** | where live recording puts a hit: 1/16, 1/8, 1/32 or OFF (GLOBAL 3/7 KNOB 4). |
 | **REPEAT STEP** | PERFORM: a held white key (F3 to F4) repeats that track's step; D5 to G5 pick the rate. |
-| **SET / SLOT** | SAMPLE and LAYER: SET picks PERC or USR1 to USR3, SLOT one of its samples (`3/16`). |
+| **SET / SLOT** | SAMPLE and LAYER: SET picks PERC or SAMPLE1 to SAMPLE3, SLOT one of its samples (`3/16`). |
 | **SOLO** | MUTE screen black keys; TGL or MOM mode. |
 | **SRR** | sample rate reduction on a track (INSERT 2/2). |
 | **START / END** | SAMPLE: play part of a sample, 0 to 127 over its length. |

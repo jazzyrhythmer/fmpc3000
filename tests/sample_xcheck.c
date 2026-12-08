@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Drum machine fork: 2026 DEADACTIVE */
 /* The firmware's own sample decoder on a slot the web editor made (tests/sample_xcheck.mjs drives it): the slot image
- * (header + data, as SMP_READ / a .fsmp file hold it) goes into USR1's place, eng_sample.c's smp_user_scan reads it
+ * (header + data, as SMP_READ / a .fsmp file hold it) goes into SAMPLE1's place, eng_sample.c's smp_user_scan reads it
  * (its header checks), then sample_next decodes zone 1 as a voice plays it. Writes "nz n" and the n samples (int16,
  * little endian) to stdout; exit 2 when the firmware refuses the slot.
  *   sample_xcheck SLOT_FILE > decoded.bin */

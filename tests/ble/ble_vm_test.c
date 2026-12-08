@@ -54,7 +54,7 @@ int main(void)
         CHECK(ble_vm_rf_trim(SECTOR, 60, out) == 0, "a record cut off by the buffer end is not read");
     }
     {   /* the kept copy (ble_vm_rf_pick): the firmware keeps the record in its settings, since its own data may later
-         * cover the config store (Skiff's pattern bank, SLOOP's USR4, Felucca's autosave sit in 0xE5000..0xFC000) */
+         * cover the config store (Skiff's pattern bank, SLOOP's SAMPLE4, Felucca's autosave sit in 0xE5000..0xFC000) */
         const uint8_t *rec = SECTOR + 25;
         uint8_t other[68], got[68];
         int keep;

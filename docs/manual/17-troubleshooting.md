@@ -38,8 +38,8 @@
 | `BT CONNECTED`, `BT LOST`, `BT AUTOSTART SKIPPED`, `WAITING FOR A HOST`, `NOTHING FOUND` | Bluetooth |
 | `FM-LINK: LEADING` / `FM-LINK: FOLLOWING`, `FOLLOWING LINK` | FM-Link |
 | `NO RF TRIM IN FLASH`, `BT START TIMEOUT` | Bluetooth cannot start: this FM-1 lacks RF data, or switch off and on |
-| `USR2 SHORTENED TO 48K`, `USR3 SHORTENED TO 48K`, `USR2 CLAMP FAILED`, `USR3 CLAMP FAILED`, `USR2 ERROR: NO SAVE` | sample slot trimmed at power-on |
-| `RESTORING`, `UPLOAD USR1` (USR2, USR3), `UPDATE THE FM-1 FIRST`, `NO FLASH` | web editor transfers and refusals (see Web editor) |
+| `SAMPLE2 SHORTENED TO 48K`, `SAMPLE3 SHORTENED TO 48K`, `SAMPLE2 CLAMP FAILED`, `SAMPLE3 CLAMP FAILED`, `SAMPLE2 ERROR: NO SAVE` | sample slot trimmed at power-on |
+| `RESTORING`, `UPLOAD SAMPLE1` (SAMPLE2, SAMPLE3), `UPDATE THE FM-1 FIRST`, `NO FLASH` | web editor transfers and refusals (see Web editor) |
 | `3 PRESETS LOST`, `PRESET -` | USER presets moved to 96 slots at the first start of 1.0.0 |
 | `CHOP 5/12`, `SOLO: TOGGLE`, `SOLO: MOMENTARY`, `COPIED A`, `PASTE UNDONE` | SAMPL chop, solo mode, slot copy |
 | `SAFE START`, `NO AUDIO - USB UPDATE READY` | safe start screen |

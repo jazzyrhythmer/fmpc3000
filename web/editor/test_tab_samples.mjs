@@ -43,14 +43,14 @@ export async function runSamplesTests(log = console.log) {
   await sm.refresh();
   ok(sm.available && sm.slots.length === 4 && sm.slots.every((x, k) => x && !x.valid && x.max === S.SLOT_MAX[k]), "the four slots, empty, each with its room");
 
-  /* a 3 s stereo file at 48 kHz: mono, offered for USR2 at the highest rate that fits */
+  /* a 3 s stereo file at 48 kHz: mono, offered for SAMPLE2 at the highest rate that fits */
   sm.setSource({ name: "deep kick.wav", rate: 48000, channels: [sine(144000, 60, 48000), sine(144000, 60, 48000)] });
   ok(sm.edit.name === "DEEP KIC" && sm.edit.start === 0 && sm.edit.end === 144000 && sm.edit.slot === 0 && sm.edit.hz === S.pickRate(sm.choices()).hz
-    && sm.edit.hz < 44100 && sm.plan().fits, `a file loaded: its name, all of it, the first empty slot, the highest rate that fits USR1 (${sm.edit.hz} Hz)`);
+    && sm.edit.hz < 44100 && sm.plan().fits, `a file loaded: its name, all of it, the first empty slot, the highest rate that fits SAMPLE1 (${sm.edit.hz} Hz)`);
   sm.setEdit({ slot: 1 });
   const c = sm.choices();
   ok(!c[0].fits && sm.edit.hz === S.pickRate(c).hz && sm.edit.hz < 44100 && sm.plan().fits && sm.plan().bytes <= S.SLOT_MAX[1],
-    `USR2: 44.1 kHz does not fit, the highest rate that fits is picked (${sm.edit.hz} Hz)`);
+    `SAMPLE2: 44.1 kHz does not fit, the highest rate that fits is picked (${sm.edit.hz} Hz)`);
   sm.setEdit({ end: 48000, normalize: true });
   ok(sm.edit.hz === 44100 && sm.plan().fits && Math.abs(sm.plan().seconds - 1) < 0.001, "trimmed to 1 s: back to 44.1 kHz (the highest that fits)");
   const enc = sm.prepare(), pv = sm.preview();
@@ -61,8 +61,8 @@ export async function runSamplesTests(log = console.log) {
   let from = m.received.length;
   await sm.upload();
   ok(eqb(m.smp.flash[1].subarray(512, 512 + enc.data.length), enc.data) && eqb(m.smp.flash[1].subarray(0, 480), enc.header)
-    && sm.slots[1].valid && sm.slots[1].name === "DEEP KIC" && Math.abs(sm.slots[1].seconds - 1) < 0.001 && !sm.error && /USR2/.test(sm.message),
-  "upload: the mock's USR2 = the encoded sample, its card read again");
+    && sm.slots[1].valid && sm.slots[1].name === "DEEP KIC" && Math.abs(sm.slots[1].seconds - 1) < 0.001 && !sm.error && /SAMPLE2/.test(sm.message),
+  "upload: the mock's SAMPLE2 = the encoded sample, its card read again");
   const cmds = sent(from);
   ok(cmds[0] === CMD.SMP_BEGIN && cmds.filter((x) => x === CMD.SMP_DATA).length === Math.ceil(enc.data.length / 256) && cmds.includes(CMD.SMP_END)
     && !s.restoring, "upload: BEGIN, the pieces, END; the lock released");
@@ -73,17 +73,17 @@ export async function runSamplesTests(log = console.log) {
   const sp = await sm.slotPreview(1);
   ok(eqb(sp.pcm, S.adpcmDecode(enc.data, enc.n)) && Math.abs(sp.hz - 44100) < 1, "the slot's sample previewed (after READ)");
   const bk = await sm.backup(1);
-  ok(eqb(bk.bytes, S.backupBytes(enc.header, enc.data)) && /^hortator-sample-USR2-DEEP-KIC-/.test(bk.name), "backup: the raw slot to a .fsmp file");
+  ok(eqb(bk.bytes, S.backupBytes(enc.header, enc.data)) && /^hortator-sample-SAMPLE2-DEEP-KIC-/.test(bk.name), "backup: the raw slot to a .fsmp file");
   await sm.restore(3, bk.bytes);
   ok(eqb(m.smp.flash[3].subarray(0, 512 + enc.data.length), bk.bytes.map((b, i) => (i >= 480 && i < 512 ? 255 : b))) && sm.slots[3].valid
-    && sm.slots[3].name === "DEEP KIC", "restore: the file into USR4");
+    && sm.slots[3].name === "DEEP KIC", "restore: the file into SAMPLE4");
   sm.setSource({ name: "long", rate: 44100, channels: [sine(150000, 100, 44100)] });
-  sm.setEdit({ slot: 3, hz: 32000 });                 // (USR4, 68 KiB: 53 KiB, more than USR2 holds)
+  sm.setEdit({ slot: 3, hz: 32000 });                 // (SAMPLE4, 68 KiB: 53 KiB, more than SAMPLE2 holds)
   await sm.upload();
   const big = await sm.backup(3);
   from = m.received.length;
   let e = await fail(sm.restore(1, big.bytes));
-  ok(e && /Too big for USR2/.test(e.message) && sent(from).length === 0 && sm.error, "restore: a file too big for USR2 refused, nothing sent");
+  ok(e && /Too big for SAMPLE2/.test(e.message) && sent(from).length === 0 && sm.error, "restore: a file too big for SAMPLE2 refused, nothing sent");
   const bad = Uint8Array.from(bk.bytes); bad[700] ^= 4;
   e = await fail(sm.restore(1, bad));
   ok(e && /damaged/.test(e.message) && sent(from).length === 0, "restore: a damaged file refused, nothing sent");
@@ -111,8 +111,8 @@ export async function runSamplesTests(log = console.log) {
   await until(() => m.smp.up && m.smp.up.next >= 2048);
   m.play();
   e = await fail(p);
-  ok(e && /playing/i.test(e.message) && /USR2 is empty/.test(e.message) && !(await (async () => { await sm.refresh(); return sm.slots[1].valid; })()),
-    "the FM-1 starts playing mid-upload: stopped, the page says USR2 is empty");
+  ok(e && /playing/i.test(e.message) && /SAMPLE2 is empty/.test(e.message) && !(await (async () => { await sm.refresh(); return sm.slots[1].valid; })()),
+    "the FM-1 starts playing mid-upload: stopped, the page says SAMPLE2 is empty");
   m.stop();
   await until(() => !s.state.playing);
   p = sm.upload();
@@ -121,13 +121,13 @@ export async function runSamplesTests(log = console.log) {
   sm.cancel();
   e = await fail(p);
   ok(e && e.cancelled && sent(from).includes(CMD.SMP_CLEAR) && !m.smp.up && !sm.slots[1].valid && /Cancelled/.test(sm.message) && !s.restoring,
-    "Cancel: CLEAR sent, the upload dropped, USR2 empty, the lock released");
+    "Cancel: CLEAR sent, the upload dropped, SAMPLE2 empty, the lock released");
 
   /* rename, clear */
   await sm.rename(3, "new snare");
   ok(sm.slots[3].name === "NEW SNAR" && m.request(CMD.SMP_INFO, { slot: 3 }).name === "NEW SNAR", "rename: upper case, 8 characters");
   await sm.clear(3);
-  ok(!sm.slots[3].valid && /USR4/.test(sm.message), "clear: USR4 empty");
+  ok(!sm.slots[3].valid && /SAMPLE4/.test(sm.message), "clear: SAMPLE4 empty");
   sm.destroy();
   s.close();
 
@@ -208,12 +208,12 @@ export async function runSamplesTests(log = console.log) {
     await until(() => !s2.state.playing);
     const pend = sm2.setFile(1);
     const pf = S.parseBackup(pend.bytes, 1);
-    ok(pf.info.nz === 16 && /^hortator-sample-USR2-/.test(pend.name), "the set as edited saved as a file (it restores like a backup)");
+    ok(pf.info.nz === 16 && /^hortator-sample-SAMPLE2-/.test(pend.name), "the set as edited saved as a file (it restores like a backup)");
     let pr = sm2.writeSet(1);
     await until(() => m2.smp.up && m2.smp.up.next >= 256);
     m2.play();
     e = await fail(pr);
-    ok(e && /empty/.test(e.message) && sm2.sets[1].dirty && sm2.sets[1].failed, "the FM-1 starts playing mid-write: USR2 empty, the set kept to write again");
+    ok(e && /empty/.test(e.message) && sm2.sets[1].dirty && sm2.sets[1].failed, "the FM-1 starts playing mid-write: SAMPLE2 empty, the set kept to write again");
     m2.stop();
     await until(() => !s2.state.playing);
     await sm2.writeSet(1);
@@ -258,15 +258,15 @@ export async function runSamplesTests(log = console.log) {
       sm2.chopCut("remove", 1);
       ok(sm2.chop.cuts.join() === "11100,33000,33075,44100,55125,66150,77175" && sm2.chop.edited, `chop: cuts added, moved, removed (${sm2.chop.cuts})`);
       const pl = sm2.chopPlan();
-      ok(pl.slices.length === 8 && pl.fit === 8 && pl.lost === 0 && pl.slices[2].n === 75, "chop plan: every slice fits USR4");
+      ok(pl.slices.length === 8 && pl.fit === 8 && pl.lost === 0 && pl.slices[2].n === 75, "chop plan: every slice fits SAMPLE4");
       const sp = sm2.chopPreview(0);
       ok(sp.pcm.length === pl.slices[0].n && sp.hz === sm2.edit.hz, "a slice previewed (decoded as the FM-1 plays it)");
       await sm2.chopAdd();
       const q = T.parseSet(hdr(3), dat(3));
       ok(q.slots.length === 8 && q.slots.map((x) => x.name).join() === "BREAK 1,BREAK 2,BREAK 3,BREAK 4,BREAK 5,BREAK 6,BREAK 7,BREAK 8"
         && /8 slices/.test(sm2.message) && !sm2.chop && q.slots.every((x, i) => x.n === pl.slices[i].n), "chop: the slices added as slots, named after the file");
-      // too many for the room: USR3 (2 slots of 3000 B) gets what fits
-      sm2.setSource({ name: "big", rate: 44100, channels: [sine(44100 * 2, 300, 44100)] });   // (USR3: 16 KiB)
+      // too many for the room: SAMPLE3 (2 slots of 3000 B) gets what fits
+      sm2.setSource({ name: "big", rate: 44100, channels: [sine(44100 * 2, 300, 44100)] });   // (SAMPLE3: 16 KiB)
       sm2.setEdit({ slot: 2 });
       sm2.chopStart();
       sm2.chopSet({ mode: "equal", count: 8 });
@@ -276,7 +276,7 @@ export async function runSamplesTests(log = console.log) {
       sm2.chopSet({ count: 8 });
       ok(sm2.edit.hz === 44100, "chop: a rate chosen by hand stays");
       const pl2 = sm2.chopPlan();
-      ok(pl2.fit < 8 && pl2.fit > 0 && pl2.lost === 8 - pl2.fit, `chop plan: ${pl2.fit} of 8 fit USR3`);
+      ok(pl2.fit < 8 && pl2.fit > 0 && pl2.lost === 8 - pl2.fit, `chop plan: ${pl2.fit} of 8 fit SAMPLE3`);
       await sm2.chopAdd();
       ok(T.parseSet(hdr(2), dat(2)).slots.length === 2 + pl2.fit && new RegExp(`${pl2.lost} did not fit`).test(sm2.message), "chop: what fits added, the page says how many did not");
     }

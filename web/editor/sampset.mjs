@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
 //
-// A user sample set (USR1..USR4) of several samples, the page's side (web/EDITOR_PROTOCOL.md §5 "Sets the page
+// A user sample set (SAMPLE1..SAMPLE4) of several samples, the page's side (web/EDITOR_PROTOCOL.md §5 "Sets the page
 // makes"). Pure: no DOM; node tests drive it (test_sampset.mjs; tests/sample_xcheck.mjs plays every slot on the
 // firmware's own decoder and checks its SLOT order).
 // - a set = up to 16 slots, each one zone of the slot format (sample.mjs: IMA ADPCM from predictor 0 / index 0, its own

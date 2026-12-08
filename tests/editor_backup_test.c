@@ -493,7 +493,7 @@ static void t_restore_refusals(void)
     var_dirty &= (uint8_t)~4u;
     ok &= !ed_restoring() && same_flash(keep);
     check("RESTORE BEGIN refusals: length, kind / slot range, wrong magic (Hortator's FDRG / FDRF / FDRE, Felucca's) or "
-          "sizes, USR3 guard, the park holding another slot's unsaved variations (SAVE C FIRST); nothing staged, flash "
+          "sizes, SAMPLE3 guard, the park holding another slot's unsaved variations (SAVE C FIRST); nothing staged, flash "
           "untouched", (int)ok);
 
     ok = rs_begin(ED_RK_PROJECT, 1, &o) == ED_OK && r_b() == ED_RS_BEGIN && r_b() == ED_RK_PROJECT && r_b() == 1u &&

@@ -66,13 +66,13 @@ static void persist_note_show(void)                 /* every frame: with no mess
         return;
     if (persist_note & PN_USR4) {                   /* (USR4 before USR2: the order the boot shortened them) */
         persist_note &= (uint8_t)~PN_USR4;
-        ui_message("USR4 SHORTENED TO 68K");
+        ui_message("SAMPLE4 SHORTENED TO 68K");
     } else if (persist_note & PN_USR4F) {
         persist_note &= (uint8_t)~PN_USR4F;
-        ui_message("USR4 CLAMP FAILED");
+        ui_message("SAMPLE4 CLAMP FAILED");
     } else if (persist_note & PN_USR2) {
         persist_note &= (uint8_t)~PN_USR2;
-        ui_message("USR2 SHORTENED TO 48K");
+        ui_message("SAMPLE2 SHORTENED TO 48K");
     } else if (persist_note & PN_LOCKS) {           /* (said once: not again at those slots' LOAD) */
         persist_note &= (uint8_t)~PN_LOCKS;
         if (lk_lost)
@@ -85,7 +85,7 @@ static void persist_note_show(void)                 /* every frame: with no mess
         var_lost = 0;
     } else {
         persist_note &= (uint8_t)~PN_USR2F;
-        ui_message("USR2 CLAMP FAILED");
+        ui_message("SAMPLE2 CLAMP FAILED");
     }
 }
 /* fixes 2026-10-21 item 2: the keys show the selected track (its white key lit, as the keys select it there) on the
@@ -818,7 +818,7 @@ static void mute_ups(void)                             /* SOLO MOMENTARY: a solo
             if ((ups >> CUE_BK[k]) & 1u)
                 track_solo_set(k, 0u);
 }
-/* ---- the slot (Plan 2 R2 R3 R4): PRESETS steps the selected track's SET (P_E4) through USR1..4 (no wrap, an empty slot
+/* ---- the slot (Plan 2 R2 R3 R4): PRESETS steps the selected track's SET (P_E4) through SAMPLE1..4 (no wrap, an empty slot
  * too) and says it (a popup: draw_msg's slot row); EDIT held TL_HOLD_MS (the SEQ hold's timing), or EDIT + a key: the
  * SLOTS list in the graph band while held (ui_draw.c graph_slots): white keys 1..4 the slot, a black key previews chop
  * 1..11 (F#3 up); the keys pressed with EDIT are the list's until let go (seq.c keyboard_block, mute_mask), as SEQ's.
@@ -1491,7 +1491,7 @@ static void ui_input(void)
     if (home == BT_TAP)
         home_tap();                                     /* HOME: TRACKS <-> HOME; elsewhere HOME as last shown */
     settings_poll();
-    persist_note_show();                                /* USR2 SHORTENED TO 48K, LOCKS LOST (persist_boot) */
+    persist_note_show();                                /* SAMPLE2 SHORTENED TO 48K, LOCKS LOST (persist_boot) */
     song.act[2] = (int16_t)settings.mutebar;
     song.act[3] = (int16_t)fx_metro;
     song.act[4] = (int16_t)midi_thru;

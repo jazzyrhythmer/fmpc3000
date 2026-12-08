@@ -9,9 +9,9 @@ static uint32_t dblock;                                  /* blocks rendered (dru
 static uint8_t safe_start;                            /* SEQ held at power-on: no drum audio (drum_boot_init) */
 
 /* power-on kit (a new project, TOOLS INIT ALL too; FMPC-1): every track SAMPL, PLAY CHOP, CUT ON, its SET from
- * KIT_SET (T1 USR1, T2 USR2, T3..T8 USR3), the knobs' defaults otherwise; the drum kit's MIDI notes (36 38 39 42 46 45
- * 37 49); no track in a choke group (CHOKE's default OFF) */
-static const uint8_t KIT_SET[NTRK] = {0, 1, 2, 2, 2, 2, 2, 2};
+ * KIT_SET (T1..T4 SAMPLE1..SAMPLE4, T5..T8 SAMPLE4), the knobs' defaults otherwise; the drum kit's MIDI notes (36 38 39
+ * 42 46 45 37 49); no track in a choke group (CHOKE's default OFF) */
+static const uint8_t KIT_SET[NTRK] = {0, 1, 2, 3, 3, 3, 3, 3};
 static const uint8_t KIT_NOTE[NTRK] = {36, 38, 39, 42, 46, 45, 37, 49};
 
 static const dmodel_t *trk_model(const track_t *t) { return &DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS]; }

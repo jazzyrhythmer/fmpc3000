@@ -16,8 +16,8 @@
 // - the update loader's sweep: windows at a sector's +0xF00 that could read as an update record are found and avoided
 import { crc32 } from "./proto.mjs";
 
-export const SLOT_NAMES = ["USR1", "USR2", "USR3", "USR4"];
-export const SLOT_SIZE = [0xB000, 0xC000, 0x4000, 0x11000]; // eng_sample.c SMP_SLOT: USR1 44 KiB, USR2 48, USR3 16, USR4 68
+export const SLOT_NAMES = ["SAMPLE1", "SAMPLE2", "SAMPLE3", "SAMPLE4"];
+export const SLOT_SIZE = [0xB000, 0xC000, 0x4000, 0x11000]; // eng_sample.c SMP_SLOT: SAMPLE1 44 KiB, SAMPLE2 48, SAMPLE3 16, SAMPLE4 68
 export const DATA_OFF = 512, HDR_SIZE = 480, SECTOR = 4096, WINDOW = 0xf00, WINDOW_N = 80;
 export const SLOT_MAX = SLOT_SIZE.map((s) => s - DATA_OFF); // data bytes a slot holds
 export const MAGIC = 0x504d5346; // "FSMP"

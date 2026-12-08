@@ -216,7 +216,7 @@ int main(void)
         bad += check("a 3208-B lock bank round-trips (OBJ_LOCKS0 + 3)", n == (int)sizeof big && !memcmp(big, back, sizeof big));
     }
     {   /* the variations (spec 2026-10-26 cue / variations): OBJ_VAR0..3 at 0xC0000 + slot * 2 sectors + copy, cut from
-         * USR2; a 3584-B payload (the largest) leaves its sector's +0xF00..+0xFFF erased (the loader's erase scan) */
+         * SAMPLE2; a 3584-B payload (the largest) leaves its sector's +0xF00..+0xFFF erased (the loader's erase scan) */
         static uint8_t big[3584], back[3584];
         uint32_t c, s, ok = 1;
         for (s = 0; s < 4u; s++)

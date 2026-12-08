@@ -15,7 +15,7 @@ const LINE = [                                       // the bass line: [NOTE fro
   [0, 1], [0, 0], [12, 0], [0, 0], [3, 0], [0, 1], [7, 0], [12, 0],
   [0, 1], [0, 0], [10, 0], [0, 0], [5, 0], [0, 1], [7, 0], [12, 0],
 ];
-const DRUMS = 2, BASS = 1;                           // the demo's slots (ids.slots): USR3, USR2
+const DRUMS = 2, BASS = 1;                           // the demo's slots (ids.slots): SAMPLE3, SAMPLE2
 
 export default function comp(plate, { lab, ids, screen }) {
   const { fs, P, G, gp, names } = ids;

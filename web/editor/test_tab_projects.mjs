@@ -146,9 +146,9 @@ export async function runProjectsTests(log = console.log) {
   /* one restore at a time across the tabs: the session's restore lock (here held as the Samples tab holds it) */
   {
     const ev = [], offR = s.on("restore", (l) => ev.push(l && l.owner));
-    const release = s.lockRestore("Samples", "a sample into USR1");
+    const release = s.lockRestore("Samples", "a sample into SAMPLE1");
     const blocked = pm.restoreBlocked, eCopy = await fail(pm.copySlot(0, 3)), eAll = await fail(pm.restoreAll(file));
-    ok(/Writing a sample into USR1 to the FM-1 \(Samples tab\)/.test(blocked) && eCopy && /Wait for it/.test(eCopy.message)
+    ok(/Writing a sample into SAMPLE1 to the FM-1 \(Samples tab\)/.test(blocked) && eCopy && /Wait for it/.test(eCopy.message)
       && eAll && /Samples tab/.test(eAll.message) && !s.restoreBlocked("Samples"),
     "restore lock: while Samples writes, Projects' copy and restore are refused before sending, with the reason");
     release();

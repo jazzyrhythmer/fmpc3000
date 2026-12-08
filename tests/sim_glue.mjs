@@ -371,7 +371,7 @@ test('lab: ids from the firmware, a voice rendered, the Grids lanes, the probes 
   const lab = await Lab.create(WASM, ids);
   assert.deepEqual(ids.models.map(m => m.name), ['SAMPL']);
   lab.reset();
-  lab.sound(0, 2, 0);                                // DRUMS (USR3), chop 1: the demo's generated slot
+  lab.sound(0, 2, 0);                                // DRUMS (SAMPLE3), chop 1: the demo's generated slot
   const hit = lab.voice(ids.fs / 2, false);
   assert.equal(hit.length, ids.fs / 2);
   assert.ok(Math.max(...hit.map(Math.abs)) > 0.01, 'DRUMS chop 1 is heard');
@@ -621,7 +621,7 @@ test('lab: the pump under a DRUMS kick: chop 1 keys the compressor, a BASS line 
   const run = src => {
     lab.reset();
     lab.sound(0, 2, 0);
-    lab.sound(1, 1, 0);                              // BASS (USR2), chop 1
+    lab.sound(1, 1, 0);                              // BASS (SAMPLE2), chop 1
     for (let s = 0; s < 16; s++) {
       lab.step(0, s, s % 4 === 0);
       lab.step(1, s, true, s % 4 === 2);

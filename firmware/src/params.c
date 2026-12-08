@@ -270,7 +270,7 @@ static const char *lfo_dest_label(const track_t *t, int32_t dest)
     return d->label && d->label[0] != '-' ? d->label : "--";
 }
 
-/* value string (<= 5 chars) and unit for a parameter value */
+/* value string (<= 5 chars; a name <= 7: SET's SAMPLE1) and unit for a parameter value (val: 8 B at least) */
 static void param_format(const param_desc_t *d, int32_t v, char *val, const char **unit)
 {
     *unit = "";
@@ -409,7 +409,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "st";
         break;
     case F_ENUM:
-        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 6);
+        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 8);
         if (d->unit)
             *unit = d->unit;
         break;

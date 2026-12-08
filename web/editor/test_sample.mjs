@@ -62,7 +62,7 @@ export async function runSampleTests(log = console.log) {
 
   /* ---- constants: the slots of §2.7 */
   ok(S.SLOT_MAX.join() === "44544,48640,15872,69120" && S.SLOT_SIZE.join() === `${0xb000},${0xc000},${0x4000},${0x11000}` && S.DATA_OFF === 512
-    && S.HDR_SIZE === 480 && S.SLOT_NAMES.join() === "USR1,USR2,USR3,USR4", "slots: USR1 44 KiB, USR2 48, USR3 16, USR4 68, data at +512");
+    && S.HDR_SIZE === 480 && S.SLOT_NAMES.join() === "SAMPLE1,SAMPLE2,SAMPLE3,SAMPLE4", "slots: SAMPLE1 44 KiB, SAMPLE2 48, SAMPLE3 16, SAMPLE4 68, data at +512");
   ok(S.crc16(new TextEncoder().encode("123456789")) === 0x31c3 && S.crc16(new Uint8Array(78).fill(255)) === 0xb613,
     "CRC-16 (poly 0x1021, init 0): the check value; 78 erased bytes give 0xB613 (an erased window never matches)");
   ok(S.rateQ16(44100) === 65536 && S.rateQ16(22050) === 32768 && S.rateQ16(11025) === 16384 && Math.abs(S.hzOfQ16(S.rateQ16(32000)) - 32000) < 1,
@@ -110,17 +110,17 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
 
   /* ---- rates offered */
   {
-    const one = S.rateChoices(48000, 48000, S.SLOT_MAX[1]); // 1 s at 48 k into USR2
+    const one = S.rateChoices(48000, 48000, S.SLOT_MAX[1]); // 1 s at 48 k into SAMPLE2
     ok(one[0].hz === 44100 && one[0].fits && one[0].n === 44100 && one[0].bytes === 22050 && S.pickRate(one).hz === 44100,
-      "rates: 48 kHz -> 44.1 kHz (the highest kept), 1 s fits USR2");
+      "rates: 48 kHz -> 44.1 kHz (the highest kept), 1 s fits SAMPLE2");
     const three = S.rateChoices(44100, 3 * 44100, S.SLOT_MAX[1]);
     const best = S.pickRate(three);
     ok(!three[0].fits && three.some((c) => c.hz === 32000 && c.fits) && best.fits && best.hz >= 32000 && best.bytes <= S.SLOT_MAX[1]
-      && three.every((c) => c.bytes === Math.ceil(c.n / 2) && c.fits === (c.bytes <= S.SLOT_MAX[1])), "rates: 3 s at 44.1 k does not fit USR2; lower rates offered, the highest that fits picked");
+      && three.every((c) => c.bytes === Math.ceil(c.n / 2) && c.fits === (c.bytes <= S.SLOT_MAX[1])), "rates: 3 s at 44.1 k does not fit SAMPLE2; lower rates offered, the highest that fits picked");
     const low = S.rateChoices(22050, 22050, S.SLOT_MAX[0]);
     ok(low[0].hz === 22050 && low.every((c) => c.hz <= 22050) && low.some((c) => c.hz === 11025), "rates: a 22.05 kHz source stays at its rate (never up), halving offered");
     const huge = S.rateChoices(44100, 60 * 44100, S.SLOT_MAX[2]);
-    ok(!S.pickRate(huge).fits || S.pickRate(huge).hz < 2000, "rates: a minute into USR3: nothing sensible fits (the page says so)");
+    ok(!S.pickRate(huge).fits || S.pickRate(huge).hz < 2000, "rates: a minute into SAMPLE3: nothing sensible fits (the page says so)");
     ok(three.every((c) => typeof c.label === "string" && c.label.length > 0 && Math.abs(c.seconds - c.n / c.hz) < 1e-9), "rates: each with its length and a quality word");
   }
 
@@ -188,9 +188,9 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     const planted = plantRecord(Uint8Array.from(file.subarray(512)));
     const hdr2 = S.buildHeader({ name: "P", n: planted.length * 2, data: planted, hz: 22050 });
     ok(/CRC/i.test(err(flip)) && /not a sample/i.test(err(mag)) && /size/i.test(err(file.subarray(0, file.length - 1)))
-      && /Too big for USR2/.test(err(bigFile, 1)) && /Too big for USR1/.test(err(bigFile, 0)) && err(bigFile, 3) === "" && /cannot be written safely/.test(err(S.backupBytes(hdr2, planted)))
+      && /Too big for SAMPLE2/.test(err(bigFile, 1)) && /Too big for SAMPLE1/.test(err(bigFile, 0)) && err(bigFile, 3) === "" && /cannot be written safely/.test(err(S.backupBytes(hdr2, planted)))
       && /not a sample/i.test(err(new Uint8Array(100))), "backup file: refused when damaged, not a sample, the wrong size, too big for the slot, or holding a loader window");
-    ok(/^hortator-sample-USR2-KICK-01-\d{4}-\d\d-\d\d\.fsmp$/.test(S.backupName(1, "KICK 01")), "backup file name");
+    ok(/^hortator-sample-SAMPLE2-KICK-01-\d{4}-\d\d-\d\d\.fsmp$/.test(S.backupName(1, "KICK 01")), "backup file name");
   }
 
   /* ---- a file's own rate (WAV / AIFF headers), so decoding keeps it */
@@ -265,7 +265,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     const back = readAll(1);
     ok(back && eqb(back, S.backupBytes(enc.header, enc.data)), "READ: the raw slot (header block, then the data) = what was sent");
     ok(m.smp.writes.every((w) => w.slot === 1 && w.off >= 0 && w.off + w.n <= S.SLOT_SIZE[1]) && m.smp.writes.at(-1).off === 0 && m.smp.writes.at(-1).n === 4
-      && m.smp.writes.at(-2).off === 4, "the header written last, its magic last of all; every write inside USR2");
+      && m.smp.writes.at(-2).off === 4, "the header written last, its magic last of all; every write inside SAMPLE2");
     const rp = q(CMD.SMP_READ, { slot: 1, offset: 0, crc: 1 });
     ok(refusal(rp, RC.STALE, DETAIL.CHANGED) && refusal(q(CMD.SMP_READ, { slot: 0, offset: 0, crc: 0 }), RC.REFUSED, DETAIL.NOT_PRESENT)
       && refusal(q(CMD.SMP_READ, { slot: 1, offset: 100, crc: i.crc }), RC.BAD, DETAIL.RANGE)
@@ -293,10 +293,10 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     m.faults.noFlash = false;
     m.faults.blocked = [3];
     const bl = q(CMD.SMP_BEGIN, { slot: 3, len: 100, crc: 0 });
-    ok(refusal(bl, RC.REFUSED, DETAIL.BLOCKED) && bl.msg === "USR4 ERROR: NO SAVE" && q(CMD.SMP_BEGIN, { slot: 0, len: 100, crc: 0 }).rc === 0, "USR4's clamp (the variations') failed this boot: USR4 refused, USR1 not");
+    ok(refusal(bl, RC.REFUSED, DETAIL.BLOCKED) && bl.msg === "SAMPLE4 ERROR: NO SAVE" && q(CMD.SMP_BEGIN, { slot: 0, len: 100, crc: 0 }).rc === 0, "SAMPLE4's clamp (the variations') failed this boot: SAMPLE4 refused, SAMPLE1 not");
     m.faults.blocked = [1];
     const bl2 = q(CMD.SMP_BEGIN, { slot: 1, len: 100, crc: 0 });
-    ok(refusal(bl2, RC.REFUSED, DETAIL.BLOCKED) && bl2.msg === "USR2 CLAMP FAILED" && q(CMD.SMP_BEGIN, { slot: 2, len: 100, crc: 0 }).rc === 0, "USR2's clamp (the lock banks') failed this boot: USR2 refused, USR3 not");
+    ok(refusal(bl2, RC.REFUSED, DETAIL.BLOCKED) && bl2.msg === "SAMPLE2 CLAMP FAILED" && q(CMD.SMP_BEGIN, { slot: 2, len: 100, crc: 0 }).rc === 0, "SAMPLE2's clamp (the lock banks') failed this boot: SAMPLE2 refused, SAMPLE3 not");
     m.faults.blocked = [];
     m.restore = { kind: 1, slot: 0, parts: [], at: m.t };
     ok(refusal(q(CMD.SMP_BEGIN, { slot: 0, len: 100, crc: 0 }), RC.BUSY, DETAIL.RESTORING), "a restore running: BEGIN refused (rc 6 detail 40)");
@@ -344,7 +344,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     m.advance(P.TIMING.restoreIdle + 1);
     ok(!m.smp.up && info(2).valid === 0, "3 s without a request: the upload dropped");
     go(2);
-    ok(q(CMD.SMP_END, { slot: 2, header: e.header }).valid === 1 && info(2).valid === 1, "an upload into USR3");
+    ok(q(CMD.SMP_END, { slot: 2, header: e.header }).valid === 1 && info(2).valid === 1, "an upload into SAMPLE3");
     m.powerCut();
     ok(info(2).valid === 1 && info(2).name === "SNARE", "a power cut after END: the sample stays");
     go(2);

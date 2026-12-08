@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Drum machine fork: 2026 DEADACTIVE */
 /* A sample set the web editor made (several slots), read and played by the firmware itself (tests/sample_xcheck.mjs
- * drives it): the slot image (header + data, as a .fsmp file holds it) goes into USR1's place, eng_sample.c's
+ * drives it): the slot image (header + data, as a .fsmp file holds it) goes into SAMPLE1's place, eng_sample.c's
  * smp_user_scan reads it (its header checks) and dm_sample.c's SLOT list is made (smp_slots_sync: the set's samples
  * in key order, as the SAMPLE model's and the LAYER's SLOT knob step through them); then each SLOT 1..N's zone
  * (smp_slot_zone) is decoded by sample_next from its start, as a voice plays it. Writes int32 little endian: N, then per

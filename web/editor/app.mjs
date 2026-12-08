@@ -163,7 +163,7 @@ function stopped(r) {
 }
 
 /* ?mock: the FM-1's side, by hand -------------------------------------------------------- */
-async function seedMockSample(m) { // USR1 holds a short decaying tone, USR2 a kit of four, so the Samples tab has something to show
+async function seedMockSample(m) { // SAMPLE1 holds a short decaying tone, SAMPLE2 a kit of four, so the Samples tab has something to show
   const S = await import("./sample.mjs"), T = await import("./sampset.mjs"), hz = 22050;
   const x = Float32Array.from({ length: hz }, (_, i) => Math.exp(-i / 4000) * Math.sin(2 * Math.PI * 110 * i / hz * (1 + 2 * Math.exp(-i / 800))));
   const e = S.encodeSample(S.toPcm16(S.normalize(x)), hz, "MOCK BD");

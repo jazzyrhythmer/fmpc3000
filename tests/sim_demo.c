@@ -2,11 +2,11 @@
  * Drum machine fork: 2026 DEADACTIVE
  * FMPC-1: 2026 FMPC-1 contributors */
 /* The web simulator's first visit: three generated loops in the user slots (tests/fixture_slots.h, the host tests'
- * own: USR1 CHORDS 8 chops, USR2 BASS 8, USR3 DRUMS 16, integer triangle tones), marked dirty so the page keeps them,
+ * own: SAMPLE1 CHORDS 8 chops, SAMPLE2 BASS 8, SAMPLE3 DRUMS 16, integer triangle tones), marked dirty so the page keeps them,
  * then four demo projects saved to project slots 1-4 with the firmware's own project_save; slot 1 is then loaded (and
  * remembered as the last project, so a returning visit opens it), so PLAY grooves at once.
- * Every demo is the power-on kit (drum_tracks_init: SAMPL on every track, PLAY CHOP; T1 USR1, T2 USR2, T3..T8 USR3)
- * with its own steps: 'x' = a hit, 'X' = an accent; a step's chop (its NOTE) from nt[] ('0'..'9', 'a'..'f' = chop
+ * Every demo is the power-on kit (drum_tracks_init: SAMPL on every track, PLAY CHOP) on its own slots (T1 SAMPLE1, T2
+ * SAMPLE2, T3..T8 SAMPLE3: the kit's T4..T8 SAMPLE4 is empty here) with its own steps: 'x' = a hit, 'X' = an accent; a step's chop (its NOTE) from nt[] ('0'..'9', 'a'..'f' = chop
  * 1..16 of the set), or the track's chop[] where nt[] is 0 or the step's char is '.'. */
 #include "fixture_slots.h"
 
@@ -54,6 +54,7 @@ static void sim_demo_install(void)
         drum_tracks_init();
         for (i = 0; i < NTRK; i++) {
             track_t *t = &trk[i];
+            t->p[P_E4] = (int16_t)(i < 2u ? i : 2u);       /* (the demo's three slots) */
             if (kit->level)
                 t->p[P_LEVEL] = kit->level;
             for (k = 0; k < 16u; k++) {

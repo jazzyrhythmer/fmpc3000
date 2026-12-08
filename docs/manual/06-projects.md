@@ -53,5 +53,5 @@ PASTE again on the same slot before saving undoes it (`PASTE UNDONE`). Not while
 - Projects saved by 1.0.0 or later (they carry NUDGE) show an empty slot (`LOAD FAILED` at power-on) on 0.26.0 and older; going back is safe but not supported. Every older project loads, its steps at NUDGE 0. Projects saved before INSERT and SRR load them OFF; before the delay's MODE, NORM; before HALL they keep ROOM or SPRNG.
 - If a project's lock bank cannot be read, it loads without its locks and says `LOCKS LOST` once; unreadable variations say `VARIATIONS LOST`.
 - **1.0.1:** FM-1s sold recently with a different flash chip of the same size (a UC25HQ80) now save projects and settings; before, they stayed in RAM (`SAVED (RAM)`).
-- **User sample slots** USR2 and USR3 hold 48 KiB each: the rest of their flash holds the projects' variations and lock banks (see Sounds).
+- **User sample slots** SAMPLE2 and SAMPLE3 hold 48 KiB each: the rest of their flash holds the projects' variations and lock banks (see Sounds).
 - Backups made with the web editor hold what is saved on the FM-1 (see Web editor).

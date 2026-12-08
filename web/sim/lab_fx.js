@@ -15,7 +15,7 @@ const KEYS = [                                       // perform.c PF_BLACK: the 
 ];
 const GROUPS = [3, 2, 3, 2];
 const RIM = [0, 3, 6, 10, 11, 14];                   // the second voice's figure
-const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: USR3)
+const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: SAMPLE3)
 
 export default function fx(plate, { lab, ids, audition, screen }) {
   const { fs, P, RS, tp, names } = ids;

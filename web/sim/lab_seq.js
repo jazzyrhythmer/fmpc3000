@@ -17,7 +17,7 @@ export default function seq(plate, { lab, ids, audition, screen }) {
   const posOf = name => conds.findIndex(c => c.name === name);
   const steps = PATTERN.map((n, s) => ({ on: true, pos: posOf(n), rat: s === 14 ? 3 : 0 }));
   const toneAt = models[DM.SAMPL].edit.findIndex(d => d.label === 'TONE'), TONE = P.E0 + toneAt;   // dark to bright
-  const tone = models[DM.SAMPL].edit[toneAt], DRUMS = 2;   // (the demo's DRUMS slot, ids.slots: USR3)
+  const tone = models[DM.SAMPL].edit[toneAt], DRUMS = 2;   // (the demo's DRUMS slot, ids.slots: SAMPLE3)
   const live = { atBar: true, rec: false, tone: tone.def };
   let sel = 1, player = null, dice = [], queued = false, playing = false;
   let now = -1, lastIdx = -1, muteQ = 0, muted = 0, motionVals = new Array(16).fill(null);

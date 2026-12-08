@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 # Drum machine fork: 2026 DEADACTIVE
-"""Hortator's user sample slots (USR1..USR4) from the command line, over USB-MIDI. The web editor's Samples tab
+"""Hortator's user sample slots (SAMPLE1..SAMPLE4) from the command line, over USB-MIDI. The web editor's Samples tab
 does the same with a waveform, trim and preview; this is for scripts.
 
   fm1_sample_upload.py info
@@ -15,7 +15,7 @@ does the same with a waveform, trim and preview; this is for scripts.
 
 Each file becomes one zone: mono, 22050 Hz, IMA ADPCM (sampleio.py, the same encoder as the built-in sets and the
 web editor). ROOT is a MIDI note (default: from the file name, C4 = 60, else 60); without LO-HI the zones split the
-keyboard between their roots. USR1 holds 43.5 KiB of data (about 4.0 s at 22050 Hz), USR2 47.5, USR3 15.5, USR4 67.5 KiB.
+keyboard between their roots. SAMPLE1 holds 43.5 KiB of data (about 4.0 s at 22050 Hz), SAMPLE2 47.5, SAMPLE3 15.5, SAMPLE4 67.5 KiB.
 The FM-1 must be stopped. Protocol: web/EDITOR_PROTOCOL.md §2.7 (Hortator editor protocol 1.3, SMP_INFO ..
 SMP_RENAME). Needs mido (and a backend such as python-rtmidi) for the device commands.
 """
@@ -147,7 +147,7 @@ class Link:
     def read(self, k):
         i = self.info(k)
         if not i["valid"]:
-            sys.exit(f"USR{k + 1} is empty")
+            sys.exit(f"SAMPLE{k + 1} is empty")
         out = bytearray()
         for off in range(0, DATA_OFF + i["len"], PIECE):
             r = self.req(SMP_READ, [k] + u35(off) + u35(i["crc"]), 0.5)
@@ -205,33 +205,33 @@ def main():
         except (OSError, ValueError) as e:
             sys.exit(f"cannot build the slot: {e}")
         if len(data) > SLOT_MAX[k]:
-            sys.exit(f"too long for USR{k + 1}: {len(data)} B of ADPCM, it holds {SLOT_MAX[k]} B")
+            sys.exit(f"too long for SAMPLE{k + 1}: {len(data)} B of ADPCM, it holds {SLOT_MAX[k]} B")
     link = Link()
     if cmd == "info":
         for s in range(len(SLOT_MAX)):
             i = link.info(s)
-            print(f"USR{s + 1}: " + (f"{i['name']}, {i['nz']} zone(s), {i['len']} of {i['max']} B, "
+            print(f"SAMPLE{s + 1}: " + (f"{i['name']}, {i['nz']} zone(s), {i['len']} of {i['max']} B, "
                                      f"{i['n'] / (i['rate'] * 44100 / 65536):.2f} s" if i["valid"] else f"empty ({i['max']} B)"))
     elif cmd in ("clear", "erase"):
         link.req(SMP_CLEAR, [k])
-        print(f"USR{k + 1} cleared")
+        print(f"SAMPLE{k + 1} cleared")
     elif cmd == "rename":
         nm = re.sub(r"[^\x20-\x7E]", "", " ".join(a[2:]).upper())[:8].strip() or "SAMPLE"
         link.req(SMP_RENAME, [k] + list(nm.encode()) + [0])
-        print(f"USR{k + 1}: {nm}")
+        print(f"SAMPLE{k + 1}: {nm}")
     elif cmd == "backup":
         Path(a[2]).write_bytes(link.read(k))
-        print(f"USR{k + 1} -> {a[2]}")
+        print(f"SAMPLE{k + 1} -> {a[2]}")
     elif cmd == "restore":
         b = Path(a[2]).read_bytes()
         n = int.from_bytes(b[16:20], "little")
         if b[:4] != b"FSMP" or len(b) != DATA_OFF + n or zlib.crc32(b[DATA_OFF:]) != int.from_bytes(b[20:24], "little"):
             sys.exit("not a sample backup (.fsmp), or damaged")
         if n > SLOT_MAX[k] or loader_windows(b[DATA_OFF:]):
-            sys.exit(f"cannot be written to USR{k + 1} (too big, or not safely)")
+            sys.exit(f"cannot be written to SAMPLE{k + 1} (too big, or not safely)")
         print("ok" if link.write(k, b[:HDR_LEN], b[DATA_OFF:]) else "FAILED")
     else:
-        print(f"USR{k + 1} {a[2]}: {len(data)} B ADPCM, {hdr[6]} zones")
+        print(f"SAMPLE{k + 1} {a[2]}: {len(data)} B ADPCM, {hdr[6]} zones")
         t0 = time.time()
         ok = link.write(k, hdr, data)
         print(f"  {time.time() - t0:.1f} s, end:", "ok" if ok else "FAILED")

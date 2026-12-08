@@ -491,11 +491,11 @@ static void project_save_go(uint32_t slot)
     if (flash_ok) {                                     /* the variations, the bank, then the record (the commit) */
         lk_dirty |= (uint8_t)(1u << slot);              /* (until all are written) */
         if (var_blocked) {                              /* USR4 not shortened: no variation write (RAM keeps it) */
-            ui_message("USR4 ERROR: NO SAVE");   /* (this boot: USR4's clamp failed, see the power-on note) */
+            ui_message("SAMPLE4 ERROR: NO SAVE");   /* (this boot: USR4's clamp failed, see the power-on note) */
             return;
         }
         if (lk_blocked) {                               /* USR2 not shortened: no bank write (RAM keeps the save) */
-            ui_message("USR2 CLAMP FAILED");
+            ui_message("SAMPLE2 CLAMP FAILED");
             return;
         }
         if ((p->var_len && var_write(slot, vb)) ||
@@ -1740,7 +1740,7 @@ static void project_rename(uint32_t slot, const char *name)   /* only the name; 
 #if FELUCCA_FLASH
     if (flash_ok) {
         if (lk_blocked) {                               /* (USR2 not shortened: the pair is not written) */
-            ui_message("USR2 CLAMP FAILED");
+            ui_message("SAMPLE2 CLAMP FAILED");
             return;
         }
         /* (its variations: flash's, a slot with unsaved ones renamed in RAM above) */

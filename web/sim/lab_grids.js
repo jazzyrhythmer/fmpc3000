@@ -21,7 +21,7 @@ export default function grids(plate, { lab, ids, screen }) {
     t.call('global', G.GCHAOS, state.chaos);
     state.fill.forEach((f, ch) => t.call('global', G.GFILL1 + ch, f));
   };
-  const kit = t => [0, 1, 3].forEach((c, k) => {     // DRUMS chops 1, 2, 4 (the demo's USR3, ids.slots)
+  const kit = t => [0, 1, 3].forEach((c, k) => {     // DRUMS chops 1, 2, 4 (the demo's SAMPLE3, ids.slots)
     t.call('sound', k, 2, c);
     t.call('param', k, P.SRC, k + 1);                // the track follows Grids' channel k + 1 (SEQ > PATTERN SRC)
   });

@@ -222,11 +222,11 @@ static void test_demos_and_flash(void)
     for (k = 0; k < 4u; k++)
         on += (uint32_t)project_used(k);
     check("demos: four used project slots", on == 4u);
-    check("demos: three generated loops in USR1..3 (CHORDS 8, BASS 8, DRUMS 16 chops)",
+    check("demos: three generated loops in SAMPLE1..3 (CHORDS 8, BASS 8, DRUMS 16 chops)",
           smp_slot_count(0) == 8u && smp_slot_count(1) == 8u && smp_slot_count(2) == 16u);
     for (k = 0, on = 0; k < NTRK; k++)
         on += trk[k].p[P_MODEL] == DM_SMPL && trk[k].p[P_SPLAY] == 1 && trk[k].p[P_E4] == (k < 2u ? (int16_t)k : 2);
-    check("demos: every track plays the slots' chops (SAMPL, PLAY CHOP; T1 USR1, T2 USR2, T3..T8 USR3)", on == NTRK);
+    check("demos: every track plays the slots' chops (SAMPL, PLAY CHOP; T1 SAMPLE1, T2 SAMPLE2, T3..T8 SAMPLE3)", on == NTRK);
     for (k = 0, on = 0; k < 16u; k++)
         on += trk[0].step[k].on;
     check("demos: the current project is demo 1 (track 1 has steps)", on > 0u);

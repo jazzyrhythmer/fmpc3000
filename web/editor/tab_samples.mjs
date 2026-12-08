@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
-// The Samples tab: the FM-1's four user sample slots USR1–USR4 (the SAMPLE model's and the LAYER's own sets;
+// The Samples tab: the FM-1's four user sample slots SAMPLE1–SAMPLE4 (the SAMPLE model's and the LAYER's own sets;
 // web/EDITOR_PROTOCOL.md §2.7, §5). Each slot holds a set of up to 16 samples (sampset.mjs): its name, the bytes used
 // of its room, its samples (each: name, length, size, Play decoded as the FM-1 decodes it, Edit, up / down, Delete,
 // Rename), Back up (.fsmp), Restore…, Rename…, Clear. A sound file (WAV, AIFF — whatever the browser decodes) becomes
@@ -22,7 +22,7 @@ const PIECE = LIMITS.piece;
 class Cancelled extends Error { constructor(m = "Cancelled.") { super(m); this.cancelled = true; } }
 const isSilence = (e) => !!(e && (e.timeout || e.message === BUSY_MSG));
 const kib = (n) => `${(n / 1024).toFixed(1)} KiB`;
-/** the slots' rooms from sample.mjs's table: "USR1 holds 44 KiB (about 4.0 s at 22 kHz), USR2 48 KiB (4.4 s), …" */
+/** the slots' rooms from sample.mjs's table: "SAMPLE1 holds 44 KiB (about 4.0 s at 22 kHz), SAMPLE2 48 KiB (4.4 s), …" */
 const slotSizesText = () => S.SLOT_NAMES.map((n, k) => `${n}${k ? "" : " holds"} ${S.SLOT_SIZE[k] / 1024} KiB (${k ? "" : "about "}` +
   `${(2 * S.SLOT_MAX[k] / 22050).toFixed(1)} s${k ? "" : " at 22 kHz"})`).join(", ");
 const hzText = (hz) => `${Math.round(hz).toLocaleString("en-US")} Hz`;
@@ -647,7 +647,7 @@ function cardHtml(m, k, lock) {
 export function mountSamples(el, ctx) {
   style();
   const m = new SamplesModel(ctx.session);
-  el.innerHTML = `<div class="snd-head"><h2>Samples</h2><span class="snd-sub">USR1–USR4: the SAMPLE model's and the LAYER's own sets</span>
+  el.innerHTML = `<div class="snd-head"><h2>Samples</h2><span class="snd-sub">SAMPLE1–SAMPLE4: the SAMPLE model's and the LAYER's own sets</span>
     <span class="snd-load" hidden>Reading the FM-1…</span></div>
     <div class="smp-acts"><button type="button" class="smp-btn main" data-a="open">Load a sound file…</button>
       <button type="button" class="smp-btn" data-a="reload">Read again</button></div>

@@ -38,7 +38,7 @@ static uint32_t tail_len(const float *a, uint32_t n)   /* the last sample above 
 
 static float buf_a[LAB_MAX_FRAMES], buf_b[LAB_MAX_FRAMES];
 
-#define DRUMS 2u                                       /* USR3: the demo's DRUMS slot, 16 chops (sim_demo.c) */
+#define DRUMS 2u                                       /* SAMPLE3: the demo's DRUMS slot, 16 chops (sim_demo.c) */
 
 static void test_voices(void)
 {

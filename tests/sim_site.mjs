@@ -353,7 +353,7 @@ test('the type is the firmware\'s: Terminus from its BDF as a web font, every ch
 });
 
 // ---- the voices: one model (dmodels.c N_MODEL: SAMPL) on the three user sample slots; the plates and the demos play
-// the simulator's generated slots (tests/sim_demo.c: tests/fixture_slots.h, USR1 CHORDS, USR2 BASS, USR3 DRUMS)
+// the simulator's generated slots (tests/sim_demo.c: tests/fixture_slots.h, SAMPLE1 CHORDS, SAMPLE2 BASS, SAMPLE3 DRUMS)
 const FW = (() => {
   const src = f => readFileSync(f, 'utf8');
   const names = [...src('firmware/src/dmodels.c').match(/N_MODEL\[NMODELS\] = \{([^}]*)\}/)[1].matchAll(/"(\w+)"/g)]
@@ -411,7 +411,7 @@ test('the compressor pumps a bass line (BASS chops, NOTE per step) under a DRUMS
 test('the first-visit demos (tests/sim_demo.c): the generated slots, then four kits of chops; no model named', () => {
   const src = readFileSync('tests/sim_demo.c', 'utf8');
   assert.match(src, /#include "fixture_slots\.h"/);
-  assert.match(src, /fx_slots_default\(\);/, 'the three generated loops in USR1..3');
+  assert.match(src, /fx_slots_default\(\);/, 'the three generated loops in SAMPLE1..3');
   assert.match(src, /sim_demo_slots\(\);\s*for \(s = 0; s < 4u; s\+\+\)/, 'before the four projects are saved');
   assert.match(src, /SIM_KITS\[4\]/);
   assert.doesNotMatch(src, /DM_(?!SMPL)\w+|acid|slide/, 'no removed model, no ACID line, no SLIDE');

@@ -360,7 +360,8 @@ static void draw_frame(void)
 /* a knob cell (spec 2026-10-19-md-ui §5, §6), 59 x 43 at x c*60+1: the label centred over a dotted rule; a
  * continuous parameter (ratio 0..1000): the MD knob, its LFO's live value (mod) a hollow dot outside it, the value
  * right of it; a discrete one (ratio < 0): its text centred, no knob. st CV_HOT: touched (the value inverted, and
- * the breadcrumb shows it whole: ui.focus_*); CV_DIM: inactive (the value dithered). At most 4 glyphs of the value. */
+ * the breadcrumb shows it whole: ui.focus_*); CV_DIM: inactive (the value dithered). At most 4 glyphs of a continuous
+ * value, 7 of a discrete one (a slot's name, SAMPLE1). */
 static void draw_column_m(uint32_t c, const char *label, const char *val, const char *unit, uint32_t st,
                           int32_t ratio, int32_t mod)
 {
@@ -368,7 +369,7 @@ static void draw_column_m(uint32_t c, const char *label, const char *val, const 
     int32_t w = c == 3u ? 58 : 59, vw, vx;
     uint32_t touched = st == CV_HOT, dim = st == CV_DIM, n;
     md_fit(l, label, sizeof l, w - 2);
-    md_fit(v, val, 5, ratio >= 0 ? 30 : w - 4);
+    md_fit(v, val, ratio >= 0 ? 5u : sizeof v, ratio >= 0 ? 30 : w - 4);
     n = str_len(v);
     if (n > 1u && v[n - 1u] == '.')                  /* "-24." -> "-24" */
         v[n - 1u] = 0;
@@ -418,7 +419,7 @@ static void draw_column(uint32_t c, const char *label, const char *val, const ch
 }
 
 /* a track's name on the mixer, the MUTE screen and the breadcrumb (Plan 2 R2): its SET's slot's uploaded name (8
- * characters at most), USR1..4 when it has none (dm_sample.c slot_name) */
+ * characters at most), SAMPLE1..4 when it has none (dm_sample.c slot_name) */
 static const char *trk_name(const track_t *t)
 {
     static char nm[SMP_USER_SLOTS][9];

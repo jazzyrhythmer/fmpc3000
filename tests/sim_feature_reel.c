@@ -23,7 +23,7 @@ typedef struct { const char *name; float seconds; const act_t *acts; uint32_t n;
 #define W5 7u
 #define W6 9u
 
-static const act_t VOICES[] = {                           /* SOUND: demo 1's track 1 (SAMPL on USR1's chops): TUNE,
+static const act_t VOICES[] = {                           /* SOUND: demo 1's track 1 (SAMPL on SAMPLE1's chops): TUNE,
                                                            * DECAY, TONE to their ends; then SOUND 2/5: SET through
                                                            * the three slots and back, START swept */
     {0.3f, 'b', B_EDIT, 0, 0},

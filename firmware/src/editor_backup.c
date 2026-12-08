@@ -239,7 +239,7 @@ static int edb_can_write(int guards)
     if (transport_busy() || chain_busy())
         ed_fail(ED_RESTORE, ED_E_STOP, ED_D_STOP, "STOP FIRST");
     else if (guards && (var_blocked || lk_blocked))
-        ed_fail(ED_RESTORE, ED_E_REFUSED, ED_D_BLOCKED, var_blocked ? "USR4 ERROR: NO SAVE" : "USR2 CLAMP FAILED");
+        ed_fail(ED_RESTORE, ED_E_REFUSED, ED_D_BLOCKED, var_blocked ? "SAMPLE4 ERROR: NO SAVE" : "SAMPLE2 CLAMP FAILED");
     else
         return 1;
     return 0;

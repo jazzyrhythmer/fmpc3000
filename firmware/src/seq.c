@@ -280,8 +280,11 @@ static void rat_due(track_t *t, uint32_t cur_len)
     }
 }
 
-/* MICRO (spec 2026-10-31 §1): a step's micro, -50..+50 */
-static int32_t step_micro(const step_t *s) { return clamp(s->micro, -MICRO_MAX, MICRO_MAX); }
+/* MICRO (spec 2026-10-31 §1): a step's micro of track t, -50..+50: its own + the track's SHIFT (Plan 2 R7) */
+static int32_t step_micro(const track_t *t, const step_t *s)
+{
+    return clamp(s->micro + t->p[P_SHIFT], -MICRO_MAX, MICRO_MAX);
+}
 
 /* live recording: into a step of the track's own grid, as swung, by QUANT (spec 2026-10-31 §2): 1/16 the nearest step
  * (the playing one, or the next one past its middle), micro 0; 1/8 the nearest even step (an odd one's neighbours),
@@ -648,7 +651,7 @@ static __attribute__((noinline)) int seq_cut_ahead(uint32_t rem)
  * then the hit (PROB decided then), its roll over the rest of the step */
 static __attribute__((noinline)) void mic_due(track_t *t, uint32_t cur)
 {
-    int32_t m = step_micro(&seq_steps(t)[t->seq_idx]);
+    int32_t m = step_micro(t, &seq_steps(t)[t->seq_idx]);
     uint32_t at = m > 0 ? cur * (uint32_t)m / 100u : 0u;
     if (t->seq_pos < at)
         return;
@@ -665,7 +668,7 @@ static __attribute__((noinline)) void mic_early(track_t *t, uint32_t cur)
 {
     uint32_t div = (uint32_t)t->p[P_SDIV], len = t->p[P_SLEN] > 0 ? (uint32_t)t->p[P_SLEN] : 1u;
     uint32_t cnt = t->seq_cnt + 1u, nx = cnt % len, idx = t->seq_idx, at, nl;
-    int32_t m = step_micro(&seq_steps(t)[nx]);
+    int32_t m = step_micro(t, &seq_steps(t)[nx]);
     if (m >= 0)
         return;
     at = cur * (uint32_t)(100 + m) / 100u;
@@ -728,7 +731,7 @@ static void seq_tick(track_t *t, uint32_t n)
             continue;
         }
         t->mic = 0;
-        late = seq_steps(t)[t->seq_idx].micro > 0 && !(t->rskip && t->rskip_idx == t->seq_idx);
+        late = step_micro(t, &seq_steps(t)[t->seq_idx]) > 0 && !(t->rskip && t->rskip_idx == t->seq_idx);
         motion_step(t, t->seq_idx, late ? MS_REL | MS_MOT : MS_ALL);   /* motion.c: its knobs at this step (before
                                                      * the hit; a late hit's locks at the hit) */
         if (t->rskip && t->rskip_idx == t->seq_idx) {

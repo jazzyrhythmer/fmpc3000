@@ -122,6 +122,7 @@ static const param_desc_t TP[P_COUNT] = {
                                                     * never released); ONE (to END whatever the gate) */
     [P_SPLAY] = PE("PLAY", N_SPLAY, 0),            /* KEY as before; CHOP: a hit's note picks the sample (chop) */
     [P_SCUT] = PE("CUT", N_ONOFF, 0),              /* OFF as before (hits overlap); ON: a hit cuts the one sounding */
+    [P_SHIFT] = PD("SHIFT", F_INT, -MICRO_MAX, MICRO_MAX, 0),   /* the track's nudge, NUDGE's units (% of a step) */
 };
 
 static const param_desc_t GP[G_COUNT] = {

@@ -80,10 +80,10 @@ export const SZ = { PROJECT: 3840, LOCKS: 3208, VARS_MIN: 22, VARS_MAX: 3584 };
 export const MAGIC = { PROJ: 0x31504d46, LK: 0x31424b4c, VAR: 0x31524156 };
 /** byte layouts (little endian) of the objects as flash stores them; checked against the firmware by the tests */
 export const LAYOUT = {
-  ntrk: 8, nstep: 64, pcount: 82, gcount: 42, pStored: 69, gStored: 41, nvar: 8, lkMax: 1024, nameLen: 12,
+  ntrk: 8, nstep: 64, pcount: 83, gcount: 42, pStored: 69, gStored: 41, nvar: 8, lkMax: 1024, nameLen: 12,
   xpDef: [0, 0, 0, 64, 96, 96, 127], // P_RKEY P_SRR P_ITYPE P_IA P_IB P_IC P_IMIX: their power-on values (xp)
   xp2Def: [0, 0, 40, 0], // P_SATK P_SSUS P_SREL P_SLOOP (SAMPL's ATK SUS REL LOOP): xp2, each its offset from these
-  xp3Def: [0, 0], // P_SPLAY P_SCUT (SAMPL's PLAY: KEY 0, CHOP 1; CUT OFF 0, ON 1): xp3
+  xp3Def: [0, 0, 0], // P_SPLAY P_SCUT (SAMPL's PLAY: KEY 0, CHOP 1; CUT OFF 0, ON 1), P_SHIFT (the track's nudge): xp3
   timing: [22, 23, 24, 30], // P_SLEN P_SDIV P_SSWING P_SRC: a variation's own timing
   // rsv_pre / rsv_pre_ed: Hortator's preset references, reserved (rsvPre in each word, 0 in each byte)
   project: { size: 3840, g: 8, sel: 90, rsv: 91, t: 94, trk: 394, trkStep: 138, lk_n: 3246, lk_link: 3248, var_link: 3252,
@@ -465,7 +465,7 @@ export function decodeProject(b) {
     lk_n: v.getUint16(L.lk_n, true), lk_link: v.getUint32(L.lk_link, true), var_link: v.getUint32(L.var_link, true),
     var_len: v.getUint16(L.var_len, true), sum: v.getUint32(L.sum, true) };
 }
-/** p: { g[42], sel, tracks[8] { p[82], steps[64] (micro: NUDGE) }, name, song?, lk_n, lk_link, var_link, var_len } ->
+/** p: { g[42], sel, tracks[8] { p[83], steps[64] (micro: NUDGE) }, name, song?, lk_n, lk_link, var_link, var_len } ->
  * the FMP1 record (3840 B) with its sum; the reserved preset references as the firmware writes them */
 export function encodeProject(p) {
   const b = new Uint8Array(SZ.PROJECT), v = dv(b), L = LAYOUT.project, nx = LAYOUT.xpDef.length;

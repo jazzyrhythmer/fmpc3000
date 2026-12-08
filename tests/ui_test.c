@@ -6190,6 +6190,20 @@ static void test_insert_screens(void)
         param_format(&TP[P_SRR], TSEL->p[P_SRR], v, &u);
         check("SRR turned down to 0 reads OFF", TSEL->p[P_SRR] == 0 && str_eq(v, "OFF"));
     }
+    check("INSERT 2/2 KNOB 3: the track's SHIFT (Plan 2 R7), 0 by default, its label whole in the column",
+          page_id(cur_page(), 2) == P_SHIFT && str_eq(page_desc(cur_page(), 2, &vp)->label, "SHIFT") &&
+              TSEL->p[P_SHIFT] == 0 && md_text_w(&MD_F3, 2, "SHIFT") <= 59 - 2);
+    turn(EN_K1 + 2, 200);
+    ui_frame();
+    k = (uint32_t)TSEL->p[P_SHIFT];
+    turn(EN_K1 + 2, -400);
+    ui_frame();
+    check("SHIFT turns -50 .. +50 (NUDGE's range), the selected track's only",
+          k == 50u && TSEL->p[P_SHIFT] == -50 && trk[(song.sel + 1u) % NTRK].p[P_SHIFT] == 0);
+    TSEL->p[P_SHIFT] = 25;
+    ui.force = 1;
+    snap_page("insert/mix_srr_shift");
+    TSEL->p[P_SHIFT] = 0;
     TSEL->p[P_ITYPE] = IT_OFF;
 }
 

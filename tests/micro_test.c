@@ -362,6 +362,66 @@ static void quant_off_replaces_due(void)
           live == 1u && dvage - a == 1u && m > 0 && m < 45);
 }
 
+/* ---- SHIFT (Plan 2 R7): a track's nudge as a whole, added to each step's micro when it fires, the sum clamped */
+/* the hits of tracks 0 and 1 (each step in ON[] on both), T2 SHIFT sh, its steps' micro m; want: T1 on the grid, T2 at
+ * due(c, clamp(m + sh)) */
+static int shift_run(int32_t sh, int8_t m, const char *what)
+{
+    static const uint8_t ON[3] = {0, 5, 10};
+    uint32_t a0[64], a1[64], n0, n1, w0 = 0, w1 = 0, c, k, ok = 1, end;
+    int32_t e = m + sh < -MICRO_MAX ? -MICRO_MAX : m + sh > MICRO_MAX ? MICRO_MAX : m + sh;
+    fresh();
+    starts(2, 0);
+    for (k = 0; k < 3u; k++) {
+        trk[0].step[ON[k]].on = trk[1].step[ON[k]].on = 1;
+        trk[1].step[ON[k]].micro = m;
+    }
+    trk[1].p[P_SHIFT] = (int16_t)sh;
+    play();
+    end = S0[48] - CTL;
+    {
+        uint32_t f, h0 = hit_age(&trk[0]), h1 = hit_age(&trk[1]);
+        n0 = n1 = 0;
+        for (f = 0; f < end; f += CTL) {
+            render_mix(0, 0, CTL);
+            if (hit_age(&trk[0]) != h0) {
+                h0 = hit_age(&trk[0]);
+                if (n0 < 64u)
+                    a0[n0] = f / CTL;
+                n0++;
+            }
+            if (hit_age(&trk[1]) != h1) {
+                h1 = hit_age(&trk[1]);
+                if (n1 < 64u)
+                    a1[n1] = f / CTL;
+                n1++;
+            }
+        }
+    }
+    for (c = 0; c <= 48u; c++) {
+        uint32_t s = c % 16u;
+        if (s != 0u && s != 5u && s != 10u)
+            continue;
+        if (S0[c] < end)
+            ok &= w0 < n0 && a0[w0++] == CEILB(S0[c]);
+        if (due(c, e) < end)
+            ok &= w1 < n1 && a1[w1++] == CEILB(due(c, e));
+    }
+    ok &= n0 == w0 && n1 == w1;
+    return check(what, ok);
+}
+static void shift_timing(void)
+{
+    shift_run(25, 0, "SHIFT +25 on T2: its hits 25 % of a step late, T1 unchanged");
+    shift_run(-25, 0, "SHIFT -25 on T2: its hits 25 % early (in the step before), T1 unchanged");
+    shift_run(40, 30, "SHIFT +40 + a step's NUDGE +30: clamped to +50");
+    shift_run(-40, -30, "SHIFT -40 + a step's NUDGE -30: clamped to -50");
+    shift_run(-50, 0, "SHIFT -50: step 1's hit at the loop wrap from the bar before (at PLAY at once), as NUDGE -50");
+    shift_run(20, -20, "SHIFT +20 + NUDGE -20: on the grid");
+    check("SHIFT: -50 .. +50 (NUDGE's range), 0 by default, labelled SHIFT", TP[P_SHIFT].def == 0 &&
+          TP[P_SHIFT].min == -MICRO_MAX && TP[P_SHIFT].max == MICRO_MAX && !strcmp(TP[P_SHIFT].label, "SHIFT"));
+}
+
 int main(void)
 {
     fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
@@ -374,6 +434,7 @@ int main(void)
     quant_modes();
     quant_off_no_double();
     quant_off_replaces_due();
+    shift_timing();
     printf(fails ? "micro_test: %d FAILED\n" : "micro_test: all passed\n", fails);
     return fails ? 1 : 0;
 }

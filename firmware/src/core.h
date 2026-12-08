@@ -69,6 +69,8 @@ enum {                          /* per-track parameters */
     P_SPLAY,                     /* the SAMPLE model's PLAY (dm_sample.c): 0 KEY (as before), 1 CHOP (a hit's note picks
                                   * the set's sample); SOUND 4/5. project.c xp3 */
     P_SCUT,                      /* .. CUT: 0 OFF (as before: hits overlap), 1 ON (a hit cuts the sounding one); xp3 */
+    P_SHIFT,                     /* SHIFT (Plan 2 R7): the track's nudge, added to each step's MICRO as it fires (seq.c
+                                  * step_micro, the sum clamped to +-MICRO_MAX); INSERT 2/2. xp3 */
     P_COUNT
 };
 #define P_NSTORED P_RKEY         /* the parameters in a project's block (FDRE: P_MODEL .. P_LS4DEPTH) */

@@ -37,11 +37,13 @@ const fresh = (o) => createMockDevice(data, o);
 {
   const rec = P.decodeProject(fresh().flashObjects(0).record), ia = data.P.indexOf("SATK");
   rec.tracks[4].p[ia] = 9; rec.tracks[4].p[ia + 1] = 100; rec.tracks[4].p[ia + 2] = 127; rec.tracks[4].p[ia + 3] = 2; rec.tracks[4].p[ia + 4] = 0; rec.tracks[4].p[ia + 5] = 0;
+  rec.tracks[4].p[ia + 6] = -25;
   const rb = P.encodeProject(rec), back = P.decodeProject(rb), x2 = P.LAYOUT.project.xp2 + 4 * 4;
-  ok(back.tracks[4].p.length === 82 && same(back.tracks[4].p.slice(ia), [9, 100, 127, 2, 0, 0]) && same(back.tracks[0].p.slice(ia), [0, 0, 40, 0, 1, 1])
-    && rb[x2] === 9 && rb[x2 + 2] === 87 && rb[P.LAYOUT.project.xp2] === 0 && rb[P.LAYOUT.project.xp3 + 2 * 4] === 0 && rb[P.LAYOUT.project.xp3] === 1
-    && rb[P.LAYOUT.project.xp3 + 1] === 1 && eqb(P.encodeProject(back), rb),
-  "project: ATK SUS REL LOOP in xp2, PLAY CUT in xp3 (their offset from the power-on value; the kit's PLAY CHOP, CUT ON), round trip");
+  ok(back.tracks[4].p.length === 83 && same(back.tracks[4].p.slice(ia), [9, 100, 127, 2, 0, 0, -25]) && same(back.tracks[0].p.slice(ia), [0, 0, 40, 0, 1, 1, 0])
+    && rb[x2] === 9 && rb[x2 + 2] === 87 && rb[P.LAYOUT.project.xp2] === 0 && rb[P.LAYOUT.project.xp3 + 3 * 4] === 0 && rb[P.LAYOUT.project.xp3] === 1
+    && rb[P.LAYOUT.project.xp3 + 1] === 1 && rb[P.LAYOUT.project.xp3 + 2] === 0 && rb[P.LAYOUT.project.xp3 + 3 * 4 + 2] === 256 - 25
+    && eqb(P.encodeProject(back), rb),
+  "project: ATK SUS REL LOOP in xp2, PLAY CUT SHIFT in xp3 (their offset from the power-on value; the kit's PLAY CHOP, CUT ON), round trip");
   const L = P.LAYOUT.project;
   ok(P.magicText(new DataView(rb.buffer).getUint32(0, true)) === "FMP1" && back.format === "FMP1" && back.full && back.ok
     && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => rb[L.rsv_pre + 2 * k] === 0xff && rb[L.rsv_pre + 2 * k + 1] === 0xff && rb[L.rsv_pre_ed + k] === 0)
@@ -137,9 +139,9 @@ const fresh = (o) => createMockDevice(data, o);
     && P.LAYOUT.lkMax === c.LK_MAX && P.LAYOUT.nameLen === c.NAME_LEN && P.SZ.VARS_MAX === c.VAR_BYTES
     && P.NAME_SET === data.nameSet, "layout: counts = the firmware's");
   ok(P.LAYOUT.xp2Def.every((d, j) => data.tp[data.P.indexOf("SATK") + j].def === d) && P.LAYOUT.xp2Def.length === 4
-    && data.P.indexOf("SATK") === c.P_NSTORED + P.LAYOUT.xpDef.length && data.P.indexOf("SCUT") === c.P_COUNT - 1
-    && same(P.LAYOUT.xp3Def, ["SPLAY", "SCUT"].map((n) => data.tp[data.P.indexOf(n)].def)),
-  "layout: ATK SUS REL LOOP (xp2), PLAY CUT (xp3), their defaults");
+    && data.P.indexOf("SATK") === c.P_NSTORED + P.LAYOUT.xpDef.length && data.P.indexOf("SHIFT") === c.P_COUNT - 1
+    && same(P.LAYOUT.xp3Def, ["SPLAY", "SCUT", "SHIFT"].map((n) => data.tp[data.P.indexOf(n)].def)),
+  "layout: ATK SUS REL LOOP (xp2), PLAY CUT SHIFT (xp3), their defaults");
   ok(P.LAYOUT.xpDef.every((d, j) => data.tp[c.P_NSTORED + j].def === d)
     && same(P.LAYOUT.timing, ["SLEN", "SDIV", "SSWING", "SRC"].map((n) => data.P.indexOf(n))), "layout: the step-byte parameters' defaults, the timing ids");
   ok(P.MAGIC.PROJ === data.magic.PROJ && P.MAGIC.LK === data.magic.LK && P.MAGIC.VAR === data.magic.VAR && P.magicText(P.MAGIC.PROJ) === "FMP1"
@@ -195,7 +197,7 @@ m.feed = (f) => { const out = feed0(f); seen.push(...out); return out; };
 const q = (cmd, args) => m.request(cmd, args);
 {
   const info = q(CMD.INFO);
-  ok(info.rc === 0 && info.magic === "HORTATOR" && info.major === 1 && info.minor === 3 && info.caps === 0xbd && !(info.caps & (CAP.PRESETS | CAP.UPR2)) && info.ntrk === 8 && info.pcount === 82
+  ok(info.rc === 0 && info.magic === "HORTATOR" && info.major === 1 && info.minor === 3 && info.caps === 0xbd && !(info.caps & (CAP.PRESETS | CAP.UPR2)) && info.ntrk === 8 && info.pcount === 83
     && info.gcount === 42 && info.nmodels === 1 && info.nfact === 0 && info.nuser === 0 && info.nbanks === 0 && info.nslot === 4 && info.maxreq === 640
     && info.state.slot === 0 && info.state.used === 7 && info.state.dirty === 0 && P.checkInfo(info).ok, "INFO: the device, A loaded, nothing unsaved");
   ok(info.state.vmask[0] === 0b10111 && info.state.vmask[1] === 0b11 && info.state.vmask[3] === 1, "INFO: the variations used per slot");
@@ -218,8 +220,8 @@ const q = (cmd, args) => m.request(cmd, args);
     && pages[0].title === "SOUND" && same(pages[0].ids, ["E4", "E5", "SPLAY", "SCUT"].map((n) => data.P.indexOf(n))) && !pages.some((p) => p.scope === 0 && p.ids.includes(P.ID.MODEL))
     && pages.some((p) => p.title === "DLY" && p.ids[0] === data.G.indexOf("DMODE")),
   "PAGES: paged, DEST x 4, no slot / motion / song / tools pages, SOUND list from the SAMPLE page SET SLOT PLAY CUT (no MODEL knob), DLY MODE");
-  ok(t0.p.length === 82 && t0.g.length === 42 && t0.p[0] === data.consts.DM_SMPL && t0.model === data.consts.DM_SMPL && t0.preset === U14_NONE && t0.edited === 0,
-    "DUMP: 82 parameters, 42 globals, SAMPL, no preset (U14_NONE), not edited");
+  ok(t0.p.length === 83 && t0.g.length === 42 && t0.p[0] === data.consts.DM_SMPL && t0.model === data.consts.DM_SMPL && t0.preset === U14_NONE && t0.edited === 0,
+    "DUMP: 83 parameters, 42 globals, SAMPL, no preset (U14_NONE), not edited");
   const names = [];
   let d0;
   for (let first = 0; ;) {

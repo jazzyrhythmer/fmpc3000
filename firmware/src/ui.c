@@ -521,7 +521,7 @@ static void track_clear(track_t *t)               /* its steps, its motion and i
     lock_clear_track((uint32_t)(t - trk));
 }
 
-/* TOOLS CLR*: every track's pattern cleared and its pattern settings (LEN DIV SWG SRC) at default; sounds, FX,
+/* TOOLS CLR*: every track's pattern cleared and its pattern settings (LEN DIV SWG SRC SHIFT) at default; sounds, FX,
  * Grids, COMP and the globals untouched */
 static void seq_clear_all(void)
 {
@@ -533,6 +533,7 @@ static void seq_clear_all(void)
         t->p[P_SDIV] = TP[P_SDIV].def;
         t->p[P_SSWING] = TP[P_SSWING].def;
         t->p[P_SRC] = TP[P_SRC].def;
+        t->p[P_SHIFT] = TP[P_SHIFT].def;
     }
     memset(&chain.cfg, 0, sizeof chain.cfg);           /* the song too */
     ui.song_row = 0;

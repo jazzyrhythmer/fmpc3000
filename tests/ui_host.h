@@ -106,6 +106,7 @@ static void ui_host_init(void)
 {
     host_init();
     memset(&ui, 0, sizeof ui);
+    memset(&boot_anim, 0, sizeof boot_anim);         /* (the start screen's animation: armed only by draw_boot_title) */
     memset(fb, 0, sizeof fb);
     panel = PANEL_DEFAULT;
     settings.magic = 0;

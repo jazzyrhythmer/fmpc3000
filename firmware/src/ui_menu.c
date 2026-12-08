@@ -279,23 +279,101 @@ static void menu_close(void)
 }
 
 static uint8_t persist_init;                        /* project.c: this boot erased Hortator's data (data_area_init) */
-/* the start screen (main.c fm1_main, right after lcd_init; spec 2026-10-19-md-ui §9a): the VU mark still on its
- * downbeat frame, FMPC3000 under it, in the stored theme; FMPC3000 INIT below when this boot re-initialised the data
- * area (once: the next boot finds nothing to erase); two bands of 120 rows (the canvas holds 124) */
-static void draw_boot_title(void)
+/* the start screen (main.c fm1_main, right after lcd_init; spec 2026-10-19-md-ui §9a), animated (user 2026-12-08):
+ * the VU mark still on its downbeat frame, FMPC3000 under it in MD_F3 at 4x, a letter every 60 ms from the left, then
+ * the accent playhead sweeps under it, then BOOT_BY pops in; FMPC3000 INIT at the bottom when this boot re-initialised
+ * the data area (once: the next boot finds nothing to erase); in the stored theme (BLUE by default: white ink, the
+ * yellow accent on the playhead only). main.c draws its first frame (the mark, no title) before the engine starts;
+ * the main loop's ui_draw draws the rest frame by frame from fm1_ms (boot_anim_draw), never waiting: the audio runs
+ * from then on. Any key or button skips to the normal screen (boot_anim_input). */
+#define BOOT_TITLE "FMPC3000"
+#define BOOT_BY "by Jazzy Rhythmer"               /* (MD_F3 has capitals only: shown BY JAZZY RHYTHMER) */
+#define BOOT_LETTER_MS 60u
+#define BOOT_SWEEP_MS 480u                        /* the playhead: 480 .. 680 ms */
+#define BOOT_BY_MS 700u
+#define BOOT_END_MS 1000u
+static struct {
+    uint8_t on, started, drawn;                     /* on: armed by draw_boot_title, until its end or a key */
+    uint32_t t0, sig;                               /* t0: fm1_ms at the loop's first frame; sig: the state last drawn */
+} boot_anim;
+/* the start screen with n letters of the title, the playhead's sweep bar px wide, by: BOOT_BY shown; whole (two bands
+ * of 120 rows: the canvas holds 124), or only the part that moves (part: x 40..199, rows 152..223, ~11,500 px; the LCD
+ * transfer is the cost) */
+static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
 {
-    uint32_t pass;
-    for (pass = 0; pass < 2u; pass++) {
-        cv_begin_at(240, 120, pass * 120u, C_BG);
-        cv_oy = -(int32_t)(pass * 120u);             /* (drawn in screen rows) */
-        cv_vu(48, 34, 0, 0, 0);
-        md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000") / 2, 168, &MD_F3, 2, "FMPC3000", C_INK);
+    uint32_t pass, tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE), tx = 120u - tw / 2u, i;
+    for (pass = 0; pass < (part ? 1u : 2u); pass++) {
+        if (part) {
+            cv_begin_win(40, 152, 160, 72, 0, C_BG);
+        } else {
+            cv_begin_at(240, 120, pass * 120u, C_BG);
+            cv_oy = -(int32_t)(pass * 120u);         /* (drawn in screen rows) */
+            cv_vu(48, 34, 0, 0, 0);
+        }
+        for (i = 0; i < n && BOOT_TITLE[i]; i++) {   /* letter by letter, where the whole title puts it */
+            char c[2] = {BOOT_TITLE[i], 0};
+            uint32_t x = tx + (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE) - (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE + i);
+            md_text((int32_t)x, 156, &MD_F3, 4, c, C_INK);
+        }
+        if (bar)
+            cv_rect((int32_t)tx, 180, (int32_t)(bar < tw ? bar : tw), 3, C_ACC);
+        if (by)
+            md_text(120 - md_text_w(&MD_F3, 2, BOOT_BY) / 2, 189, &MD_F3, 2, BOOT_BY, C_INK);
         if (persist_init)
-            md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000 INIT") / 2, 196, &MD_F3, 2, "FMPC3000 INIT", C_INK);
-        cv_frame(0, 0, 240, 240, C_INK);
+            md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000 INIT") / 2, 212, &MD_F3, 2, "FMPC3000 INIT", C_INK);
+        if (!part)
+            cv_frame(0, 0, 240, 240, C_INK);
         cv_oy = 0;
-        cv_blit(0, pass * 120u);
+        cv_blit(0, part ? 0u : pass * 120u);
     }
+}
+static void draw_boot_title(void)                   /* main.c: the first frame; the animation armed */
+{
+    boot_screen(0, 0, 0, 0);
+    boot_anim.on = 1;
+    boot_anim.started = boot_anim.drawn = 0;
+}
+static void boot_anim_end(void)                     /* the normal screen, drawn whole (as after an update session) */
+{
+    boot_anim.on = 0;
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    ui.force = 1;
+}
+/* ui_draw: the animation's frame (1), or 0 (not running: the normal screen). After the first, only the part that
+ * moves is drawn, and only when its state moved on */
+static int boot_anim_draw(void)
+{
+    uint32_t t, n, bar, by, sig, tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE);
+    if (!boot_anim.on)
+        return 0;
+    if (!boot_anim.started) {
+        boot_anim.started = 1;
+        boot_anim.t0 = fm1_ms;
+    }
+    t = fm1_ms - boot_anim.t0;
+    if (t >= BOOT_END_MS) {
+        boot_anim_end();
+        return 0;
+    }
+    n = t / BOOT_LETTER_MS + 1u;
+    bar = t < BOOT_SWEEP_MS ? 0u : t >= BOOT_BY_MS - 20u ? tw : (t - BOOT_SWEEP_MS) * tw / (BOOT_BY_MS - 20u - BOOT_SWEEP_MS);
+    by = t >= BOOT_BY_MS;
+    sig = (n > 8u ? 8u : n) | bar << 4 | by << 12;
+    if (!boot_anim.drawn || sig != boot_anim.sig)
+        boot_screen(n, bar, (int)by, boot_anim.drawn);   /* (the first: the whole screen, main.c's black fill
+                                                         * over it) */
+    boot_anim.drawn = 1;
+    boot_anim.sig = sig;
+    return 1;
+}
+/* ui_input: while it runs, a key or button pressed ends it, and does nothing else (1: the panel owned) */
+static int boot_anim_input(uint32_t pressed, uint32_t notes)
+{
+    if (!boot_anim.on)
+        return 0;
+    if (pressed || notes)
+        boot_anim_end();
+    return 1;
 }
 
 /* menu: SELECT moves, OCT+ confirms, OCT- cancels (ABOUT -> list -> close) */

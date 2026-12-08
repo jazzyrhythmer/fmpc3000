@@ -1548,6 +1548,8 @@ static void ui_input(void)
     int32_t s, dt;
     if (safe_start)                                     /* safe start: no pages, no edits */
         return;
+    if (boot_anim_input(pressed, notes))                /* the start screen's animation: a key skips it (ui_menu.c) */
+        return;
 #if USB8_OK
     usb_mode_service();                                 /* MENU > USB AUDIO: the reconnect, once the menu closed */
 #endif

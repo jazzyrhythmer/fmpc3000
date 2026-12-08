@@ -1343,6 +1343,7 @@ static uint32_t boot_ink_rows(uint32_t y0, uint32_t y1)   /* the start screen dr
     uint32_t x, y, n = 0;
     memset(fb, 0, sizeof fb);
     draw_boot_title();
+    boot_anim.on = 0;                                /* (its first frame only: no main loop here) */
     for (y = y0; y < y1; y++)
         for (x = 1; x < 239u; x++)
             n += fb[y * 240u + x] == C_INK;
@@ -1369,10 +1370,10 @@ static int hortator_flash(void)
     check("Hortator flash: projects read as empty", !project_used(0) && !project_used(3));
     check("Hortator flash: settings at defaults, theme BLUE", settings.palette == (THEME_TAG | 2u) &&
           settings.zoom == 0u && settings.accel == 1u && settings.lowcut == 0u && !lastp.set && !ui.confirm);
-    ok = persist_init == 1u && boot_ink_rows(190, 210) > 0u;   /* (main.c: the start screen after settings_init) */
+    ok = persist_init == 1u && boot_ink_rows(208, 226) > 0u;   /* (main.c: the start screen after settings_init) */
     hortator_power_on();
     check("Hortator flash: FMPC3000 INIT on the first boot's start screen only",
-          ok && persist_init == 0u && boot_ink_rows(190, 210) == 0u);
+          ok && persist_init == 0u && boot_ink_rows(208, 226) == 0u);
     check("second boot: no re-init, no loop", boot_inits == 1u && host_nflog == 0u);
     check("MIDI LEARN map area untouched by init", st_crc32(hflash + 0xDC000u, 0x2000u) == crc_dc000);
     check("settings sectors (outside the data area) untouched by init", st_crc32(hflash + 0xFC000u, 0x2000u) == crc_fc000);

@@ -3458,7 +3458,8 @@ static void test_backlight_menu(void)
 }
 
 /* the start screen (main.c fm1_main, spec 2026-10-19-md-ui §9a): the VU galley mark (the user's pick, C3-4) still on
- * its downbeat frame, FMPC3000 under it, the frame; two tones only, in the stored theme */
+ * its downbeat frame, the frame; two tones only, in the stored theme. Its first frame (main.c's) has no title yet: the
+ * main loop animates it in (test_boot_anim) */
 static void test_boot_title(void)
 {
     uint32_t t, i, ok = 1;
@@ -3482,12 +3483,15 @@ static void test_boot_title(void)
     check("boot: a dithered bar beside it (+ its peak dot), the dotted centre line between",
           fb_count(66, 60, 12, 32, C_INK) > 30u && fb_count(66, 60, 12, 32, C_INK) <= 12u * 32u / 2u + 24u &&
           fb[94u * 240u + 48u] == C_INK && fb[94u * 240u + 49u] == C_BG);
-    check("boot: FMPC3000 under the mark, the 1 px frame", fb_count(80, 168, 80, 10, C_INK) > 100u &&
+    check("boot: the first frame: no title yet, the 1 px frame", fb_count(1, 154, 238, 70, C_INK) == 0u &&
           fb[0] == C_INK && fb[239u * 240u + 120u] == C_INK);
-    check("boot: FMPC3000 and FMPC3000 INIT inside the frame (1 px each side, 2 px clear)",
-          md_text_w(&MD_F3, 2, "FMPC3000") <= 234 && md_text_w(&MD_F3, 2, "FMPC3000 INIT") <= 234);
-    printf("  (boot title widths: FMPC3000 %d px, FMPC3000 INIT %d px of 240)\n", (int)md_text_w(&MD_F3, 2, "FMPC3000"),
+    check("boot: FMPC3000 (4x), BOOT_BY and FMPC3000 INIT (2x) inside the frame (1 px each side, 2 px clear)",
+          md_text_w(&MD_F3, 4, BOOT_TITLE) <= 234 && md_text_w(&MD_F3, 2, BOOT_BY) <= 234 &&
+          md_text_w(&MD_F3, 2, "FMPC3000 INIT") <= 234);
+    printf("  (boot widths: FMPC3000 %d px at 4x, %s %d px, FMPC3000 INIT %d px, of 240)\n",
+           (int)md_text_w(&MD_F3, 4, BOOT_TITLE), BOOT_BY, (int)md_text_w(&MD_F3, 2, BOOT_BY),
            (int)md_text_w(&MD_F3, 2, "FMPC3000 INIT"));
+    boot_anim.on = 0;
     theme_set(settings.palette);
 }
 
@@ -3509,6 +3513,123 @@ static int near_c(uint16_t a, uint16_t b)             /* the same colour, retune
         ok &= d <= 0x30u;
     }
     return (int)ok;
+}
+
+/* user 2026-12-08: the start screen animated by the main loop's frames (ui_menu.c boot_anim_*): FMPC3000 a letter every
+ * 60 ms, the accent playhead's sweep under it, then BOOT_BY, the normal screen at 1 s; a key skips it (and does nothing
+ * else); the engine renders the same blocks with it as without it (no dropout, no extra latency) */
+static uint32_t ba_ink(uint32_t x, uint32_t y, uint32_t w, uint32_t h) { return fb_count(x, y, w, h, C_INK); }
+static uint32_t ba_audio(int anim, int32_t *l, int32_t *r, uint32_t nblk)   /* nblk frames, one block each, from power-on */
+{
+    uint32_t k, frames = 0;
+    ui_host_init();
+    fx_slots_default();                              /* (the fixture's samples: the kit sounds) */
+    kit_session();
+    transport_req = 1;                               /* PLAY, taken by the first block */
+    fm1_ms = 50000u;
+    if (anim)
+        draw_boot_title();
+    for (k = 0; k < nblk; k++) {
+        ui_input();
+        ui_leds();
+        ui_draw();
+        frames += boot_anim.on;
+        render_mix(l + k * CTL, r + k * CTL, CTL);
+        fm1_ms += 16u;
+    }
+    transport_req = 0;
+    song.playing = 0;
+    return frames;
+}
+static void test_boot_anim(void)
+{
+    static int32_t l0[80 * CTL], r0[80 * CTL], l1[80 * CTL], r1[80 * CTL];
+    uint32_t tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE), tx = 120u - tw / 2u, w1 = (uint32_t)md_text_w(&MD_F3, 4, "F");
+    uint32_t page, nf, ok;
+    uint16_t norm[240 * 240];
+    ui_host_init();
+    theme_set(THEME_TAG | 2u);                       /* BLUE: white ink, the yellow accent */
+    fm1_ms = 10000u;
+    draw_boot_title();
+    check("boot anim: armed by the start screen, not started before the main loop", boot_anim.on && !boot_anim.started);
+    ui_frame();                                      /* t 0: F */
+    check("boot anim: 0 ms: the first letter only, no playhead, no byline, the mark kept",
+          ba_ink(tx, 156, w1, 20) > 0u && ba_ink(tx + w1 + 4u, 156, tw - w1 - 4u, 20) == 0u &&
+          fb_count(1, 178, 238, 8, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u && fb_count(48, 40, 12, 52, C_INK) == 624u);
+    shot("build/ui_shots/boot/0_early.ppm");
+    fm1_ms = 10250u;
+    ui_frame();                                      /* 250 ms: FMPC3 */
+    nf = (uint32_t)md_text_w(&MD_F3, 4, "FMPC3");
+    check("boot anim: 250 ms: five letters, from the left",
+          ba_ink(tx, 156, nf, 20) > 0u && ba_ink(tx + nf + 4u, 156, tw - nf - 4u, 20) == 0u);
+    fm1_ms = 10580u;
+    ui_frame();                                      /* 580 ms: the whole title, the sweep halfway */
+    check("boot anim: 580 ms: the title whole, the playhead sweeping (accent, under it), no byline yet",
+          ba_ink(tx + tw - 8u, 156, 8, 20) > 0u && fb_count(tx, 180, 8, 3, C_ACC) == 24u &&
+          fb_count(tx + tw - 8u, 180, 8, 3, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u);
+    shot("build/ui_shots/boot/1_mid.ppm");
+    fm1_ms = 10800u;
+    ui_frame();                                      /* 800 ms: the playhead across, the byline */
+    check("boot anim: 800 ms: the playhead the title's width, BY JAZZY RHYTHMER under it, still running",
+          fb_count(tx, 180, tw, 3, C_ACC) == tw * 3u && fb_count(1, 178, 238, 8, C_ACC) == tw * 3u &&
+          ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
+    shot("build/ui_shots/boot/2_final.ppm");
+    fm1_ms = 11000u;
+    ui_frame();                                      /* 1 s: the normal screen */
+    memcpy(norm, fb, sizeof norm);
+    ui.force = 1;
+    ui_frame();
+    check("boot anim: 1 s: over, the normal screen drawn whole (= a forced redraw)", !boot_anim.on &&
+          !memcmp(norm, fb, sizeof norm));
+
+    persist_init = 1;                                /* the first boot after Hortator: FMPC3000 INIT kept under it */
+    ui_host_init();
+    fm1_ms = 15000u;
+    draw_boot_title();
+    ok = ba_ink(2, 212, 236, 10) > 0u;
+    ui_frame();
+    fm1_ms = 15800u;
+    ui_frame();
+    check("boot anim: FMPC3000 INIT (the data area re-initialised) on its first frame and while it runs",
+          ok && ba_ink(2, 212, 236, 10) > 0u && ba_ink(2, 189, 236, 10) > 0u);
+    persist_init = 0;
+    ui_host_init();                                  /* a key skips it, and does nothing else */
+    theme_set(THEME_TAG | 2u);
+    fm1_ms = 20000u;
+    draw_boot_title();
+    ui_frame();
+    page = ui.page;
+    press(B_EDIT);
+    ui_frame();
+    release_all();
+    ok = !boot_anim.on && ui.page == page;
+    ui_frame();
+    memcpy(norm, fb, sizeof norm);
+    ui.force = 1;
+    ui_frame();
+    check("boot anim: EDIT pressed at 0 ms: skipped to the normal screen, EDIT not acted on", ok &&
+          !memcmp(norm, fb, sizeof norm) && ui.page == page);
+    ui_host_init();
+    theme_set(THEME_TAG | 2u);
+    fm1_ms = 30000u;
+    draw_boot_title();
+    ui_frame();
+    keys(1u << 3);
+    ui_frame();
+    keys(0);
+    check("boot anim: a step key skips it too, no step set", !boot_anim.on && !TSEL->step[3].on);
+
+    nf = ba_audio(1, l1, r1, 80);
+    ba_audio(0, l0, r0, 80);
+    check("boot anim: ~1 s of frames (16 ms each) animated, the audio blocks the same as without it",
+          nf >= 60u && nf <= 63u && !memcmp(l0, l1, sizeof l0) && !memcmp(r0, r1, sizeof r0));
+    {
+        uint32_t i, any = 0;
+        for (i = 0; i < 80u * CTL; i++)
+            any |= (uint32_t)(l1[i] | r1[i]);
+        check("boot anim: .. and the kit is heard while it runs (playing from the first block)", any != 0u);
+    }
+    ui_host_init();
 }
 
 static void test_theme_list(void)
@@ -4240,6 +4361,7 @@ static void test_theme_sheet(void)
     for (sheet_t = 0; sheet_t < NTHEMES; sheet_t++) {
         sheet_open();
         draw_boot_title();
+        boot_anim.on = 0;
         shot("build/ui_shots/themes/boot.ppm");
         sheet_snap("00_home");
         sheet_open();
@@ -10055,6 +10177,7 @@ int main(void)
     test_backlight_beats_everywhere();
     test_backlight_menu();
     test_boot_title();
+    test_boot_anim();
     test_theme_list();
     test_theme_stored();
     test_theme_menu();

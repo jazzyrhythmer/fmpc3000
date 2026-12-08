@@ -3017,6 +3017,7 @@ static void draw_columns(void)
 
 /* inlined into fm1_main (main.c), as before M2: fm1_main then stays a function of its own, the shape H2 compares
  * with upstream (the boot sequence up to the fm1_main call) */
+static int boot_anim_draw(void);                    /* ui_menu.c: the animated start screen */
 __attribute__((always_inline)) static inline void ui_draw(void)
 {
     if (safe_start) {                                 /* safe start: one static screen, drawn again after */
@@ -3032,6 +3033,8 @@ __attribute__((always_inline)) static inline void ui_draw(void)
         return;
     }
     ui.frame++;
+    if (boot_anim_draw())                             /* the start screen's animation (ui_menu.c), then the pages */
+        return;
     if (ui.menu) {
         draw_menu();
         ui.force = 0;

@@ -13,6 +13,8 @@ FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries
   downloads are `fmpc3000-project-…`, `fmpc3000-backup-…` and `fmpc3000-sample-…` (their contents, and the files
   of earlier builds, are unchanged and still read). The USB name and the Bluetooth name are unchanged for now
   (USB: Hortator / Hortator 8ch; Bluetooth: Felucca FM-1), and ABOUT keeps the credit `HORTATOR BY DEADACTIVE`.
+- **Animated start screen**: FMPC3000 is spelled out a letter at a time, a yellow playhead sweeps under it, then
+  "by Jazzy Rhythmer" (about a second; the sound engine already runs). Any key or button skips it.
 
 - **Sample workflow**: four user samples, SAMPLE1 to SAMPLE4 (44, 48, 16 and 68 KiB), uploaded from the web editor. The default kit is T1..T4 on SAMPLE1..SAMPLE4 and T5..T8 on SAMPLE4.
   - SOUND page 1 is the SAMPLE page (SMPL CHOP PLAY CUT) with the sample's waveform and chop ticks. The PRESETS knob picks the track's sample; holding EDIT shows the SAMPLES list (name, chops, seconds, tracks); the selected sample's key again opens CHOP EDIT.

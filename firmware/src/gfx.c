@@ -203,26 +203,21 @@ static int md_glyph(const md_font_t *f, uint32_t ch, uint32_t *gi)
 }
 
 /* 1-bit text: font pixels as sc x sc blocks of colour c (the background is left as it is); returns the pen x after
- * the string (each glyph advances its width + 1, times sc). F3 at an even sc draws as MD_T3 at sc / 2, the thin
- * font (FMPC-1 Plan 2 R6), centred in F3's cell: the advance and md_text_w as F3's, no layout moves */
+ * the string (each glyph advances its width + 1, times sc) */
 static int32_t md_text(int32_t x, int32_t y, const md_font_t *f, uint32_t sc, const char *s, uint16_t c)
 {
-    const md_font_t *g = f == &MD_F3 && !(sc & 1u) ? &MD_T3 : f;   /* (T3 has F3's first .. last) */
-    uint32_t gs = g == f ? sc : sc / 2u;
     for (; *s; s++) {
         uint32_t gi, w, r, k;
-        int32_t ox;
         if (!md_glyph(f, (uint8_t)*s, &gi))
             continue;
-        w = g->w[gi];
-        ox = (int32_t)((f->w[gi] * sc - w * gs) / 2u / gs * gs);
-        for (r = 0; r < g->h; r++) {
-            uint32_t bits = g->rows[gi * g->h + r];
+        w = f->w[gi];
+        for (r = 0; r < f->h; r++) {
+            uint32_t bits = f->rows[gi * f->h + r];
             for (k = 0; k < w; k++)
                 if (bits >> (w - 1u - k) & 1u)
-                    cv_rect(x + ox + (int32_t)(k * gs), y + (int32_t)(r * gs), (int32_t)gs, (int32_t)gs, c);
+                    cv_rect(x + (int32_t)(k * sc), y + (int32_t)(r * sc), (int32_t)sc, (int32_t)sc, c);
         }
-        x += (int32_t)((f->w[gi] + 1u) * sc);
+        x += (int32_t)((w + 1u) * sc);
     }
     return x;
 }

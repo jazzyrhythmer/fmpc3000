@@ -3481,7 +3481,7 @@ static void test_boot_title(void)
     check("boot: a dithered bar beside it (+ its peak dot), the dotted centre line between",
           fb_count(66, 60, 12, 32, C_INK) > 30u && fb_count(66, 60, 12, 32, C_INK) <= 12u * 32u / 2u + 24u &&
           fb[94u * 240u + 48u] == C_INK && fb[94u * 240u + 49u] == C_BG);
-    check("boot: FMPC-1 under the mark, the 1 px frame", fb_count(80, 168, 80, 10, C_INK) > 60u &&   /* (thin, R6) */
+    check("boot: FMPC-1 under the mark, the 1 px frame", fb_count(80, 168, 80, 10, C_INK) > 100u &&
           fb[0] == C_INK && fb[239u * 240u + 120u] == C_INK);
     theme_set(settings.palette);
 }
@@ -3899,8 +3899,7 @@ static void test_graph_model_name(void)
                 y1 = y > y1 ? y : y1;
                 x0 = x < x0 ? x : x0;
             }
-    check("SOUND: the model's name in F3 at 4x (thin T3 at 2x: 18 px tall), left, on the theme's ground",
-          y1 - y0 + 1u == 18u &&
+    check("SOUND: the model's name in F3 at 4x (20 px tall), left, on the theme's ground", y1 - y0 + 1u == 20u &&
           x0 == 4u &&
           fb_count(2, Y_GRAPH + G_OY, 236, 60, C_BG) > 236u * 60u / 2u);
 }
@@ -3967,7 +3966,7 @@ static void test_graph_off_word(void)
     word = fb_count(87, Y_GRAPH + G_OY + 35u, 66, 30, C_INK);
     check("FILTER OFF: OFF in F3 at 6x, a 3-row dither band above and below it",
           top > 78u * 3u * 4u / 10u && top < 78u * 3u * 6u / 10u && bot > 78u * 3u * 4u / 10u && bot < 78u * 3u * 6u / 10u &&
-          word > 66u * 30u / 6u);                  /* (the thin font, R6: 3 px strokes at 6x) */
+          word > 66u * 30u / 3u);
 }
 
 static void test_graph_comp_meter(void)
@@ -4317,7 +4316,7 @@ static void test_fix_value_4_glyphs(void)
                 x0 = x < x0 ? x : x0;
                 x1 = x > x1 ? x : x1;
             }
-    check("cell: PAN fully left shows -100 whole (4 glyphs, 29 px thin: R6), not -10", x1 - x0 + 1u == 29u);
+    check("cell: PAN fully left shows -100 whole (4 glyphs, 30 px), not -10", x1 - x0 + 1u == 30u);
     TSEL->p[P_PAN] = 0;
 }
 
@@ -9721,14 +9720,11 @@ static void test_tools_chops(void)
 }
 
 /* Plan 2 Task 7 (R6): the blue MPC skin. BLUE: ground #1d3fb8, white ink, the playhead in the accent #ffd84a (the
- * other themes: accent = ink). The thin font draws F3 at 2x inside F3's old cell (md_text_w and the advance as
- * before); 0/O, 5/S, 1/I are apart */
+ * other themes: accent = ink); the font as before (user decision: the original font kept) */
 static void test_skin(void)
 {
-    static const char *const PAIR[3][2] = {{"0", "O"}, {"5", "S"}, {"1", "I"}};
-    static uint16_t a[16 * 12];
     const uint16_t BG = RGB(0x1d, 0x3f, 0xb8), INK = RGB(0xff, 0xff, 0xff), ACC = RGB(0xff, 0xd8, 0x4a);
-    uint32_t k, ch, ok = 1, out = 0, n;
+    uint32_t k, ok = 1, n;
     ui_host_init();
     check("skin: BLUE the default, #1d3fb8 ground, white ink, #ffd84a accent",
           theme_index(settings.palette) == 2u && C_BG == BG && C_INK == INK && C_ACC == ACC);
@@ -9736,28 +9732,6 @@ static void test_skin(void)
         ok &= k == 2u ? THEMES[k].acc == ACC : THEMES[k].acc == THEMES[k].ink;
     check("skin: the other themes' accent is their ink", ok);
     check("skin: md_text_w(\"TEMPO 120\") as before (70)", md_text_w(&MD_F3, 2, "TEMPO 120") == 70);
-    for (ok = 1, k = 0; k < 3u; k++) {
-        cv_begin(16, 12, C_BG);
-        md_text(0, 0, &MD_F3, 2, PAIR[k][0], C_INK);
-        memcpy(a, cv_px, sizeof a);
-        cv_begin(16, 12, C_BG);
-        md_text(0, 0, &MD_F3, 2, PAIR[k][1], C_INK);
-        ok &= memcmp(a, cv_px, sizeof a) != 0;
-    }
-    check("skin: 0 / O, 5 / S, 1 / I draw apart at 2x", ok);
-    for (ch = 32; ch < 127u; ch++) {                 /* every glyph at 2x inside its cell: 2w x 10 */
-        char s[2] = {(char)ch, 0};
-        uint32_t gi, x, y, w;
-        if (!md_glyph(&MD_F3, ch, &gi))
-            continue;
-        w = 2u * MD_F3.w[gi];
-        cv_begin(24, 14, C_BG);
-        md_text(4, 2, &MD_F3, 2, s, C_INK);
-        for (y = 0; y < 14u; y++)
-            for (x = 0; x < 24u; x++)
-                out += cv_px[y * 24u + x] == swap16(C_INK) && (x < 4u || x >= 4u + w || y < 2u || y >= 12u);
-    }
-    check("skin: every glyph at 2x inside F3's cell (2w x 10)", out == 0u);
     kit_session();
     ui_frame();
     check("skin: the screen's ground is #1d3fb8", fb_count(0, 0, 240, 240, BG) > 240u * 240u / 4u);

@@ -87,11 +87,10 @@ static void sl_enter(const track_t *t, sl_t *s)
         uint32_t den = SL_DEN[(uint32_t)t->p[P_SLRATE] % 6u], x = beat_samples() + s->rem;
         s->base = x / den;
         s->rem = (uint8_t)(x % den);
-        sw = swing_delay(t, beat_samples() / den, den, s->ph + 1u) -
-             swing_delay(t, beat_samples() / den, den, s->ph);   /* as seq.c step_samples: the plain length */
+        sw = swing_delay(t, 1u, den, s->ph + 1u) - swing_delay(t, 1u, den, s->ph);   /* as seq.c step_samples */
         s->ph = (uint8_t)((s->ph + 1u) % 24u);
     }
-    s->len = s->base + (uint32_t)sw;
+    s->len = (int32_t)s->base + sw > 0 ? (uint32_t)((int32_t)s->base + sw) : 0u;   /* (never below 0) */
     s->pos = 0;
     s->bit = (uint8_t)((sl_pattern(t) >> s->idx) & 1u);
     s->rp = 0;

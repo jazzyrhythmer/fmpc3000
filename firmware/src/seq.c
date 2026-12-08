@@ -77,15 +77,17 @@ static uint32_t div_rem_next(uint32_t div, uint32_t rem)
     uint32_t den, num = div_num_den(div, &den);
     return (beat_samples() * num + rem) % den;
 }
-/* the length of the step played as number cnt since PLAY: SWING (the track's + the global) starts the off-beat steps
- * late (drum_core.c swing_delay: a step pair's odd one, as before; MPC 3000), so the step before is longer and the
- * swung one shorter (0 when it meets the next: both play). Counted from PLAY, not from the step index, so a pattern of
- * any length (1, 3, ...) keeps the swing on the bar. */
+/* the length of the step played as number cnt since PLAY: SWING (the track's, the global) starts the off-beat steps
+ * late (drum_core.c swing_delay: MPC 3000, on the 96 PPQN grid), so the step before is longer and the swung one
+ * shorter (0 when it meets the next: both play). Counted from PLAY, not from the step index, so a pattern of any length
+ * (1, 3, ...) keeps the swing on the bar. */
 static uint32_t step_samples(const track_t *t, uint32_t period, uint32_t cnt)
 {
-    uint32_t den, div = (uint32_t)t->p[P_SDIV], len = div_samples(div), s = div_num_den(div, &den) > 1u ? 1u : den;
-    cnt += t->seq_par;
-    return period + (uint32_t)(swing_delay(t, len, s, cnt + 1u) - swing_delay(t, len, s, cnt));
+    uint32_t den, num = div_num_den((uint32_t)t->p[P_SDIV], &den);
+    int32_t l;
+    cnt += t->seq_par + 24u;                        /* (+ 24: count -1, the step before PLAY's, mod 3 too) */
+    l = (int32_t)period + swing_delay(t, num, den, cnt + 1u) - swing_delay(t, num, den, cnt);
+    return l > 0 ? (uint32_t)l : 0u;                /* (a swung step meets the next at most: never below 0) */
 }
 
 /* Grids' clock: one Grids step per 1/32, counted on the 1/16 grid exactly as a 1/16 step track (no track swing)
@@ -101,8 +103,9 @@ static struct { uint8_t on, free; int8_t nt[NTRK]; uint8_t vel[NTRK]; uint32_t f
 static uint32_t grids_l16(uint32_t cnt)
 {
     uint32_t p16 = div_period(2u, gclk.rem);
-    int32_t sw = song.g[G_SWING] * (int32_t)div_samples(2u) / 250;
-    return p16 + (uint32_t)((cnt & 1u) ? -sw : sw);
+    int32_t a = sw_samples(1u, 4u, cnt, sw_res(song.g[G_SWING], 4u, 1u, 4u, cnt)),
+            b = sw_samples(1u, 4u, cnt + 1u, sw_res(song.g[G_SWING], 4u, 1u, 4u, cnt + 1u)), l = (int32_t)p16 + b - a;
+    return l > 0 ? (uint32_t)l : 0u;                /* (the global SWING as a 1/16 track's: drum_core.c) */
 }
 
 static void grids_fire(void)                        /* one Grids step: the tracks on a channel that fired play */

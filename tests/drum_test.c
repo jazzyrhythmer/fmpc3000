@@ -1450,7 +1450,8 @@ static void test_ratchet_times(void)
     for (sw = 0; sw <= 50u; sw += 50u)
         for (r = 2; r <= 4u; r++) {
             uint32_t at[16], want[16], n, k, m = 0, l0, l1;
-            int32_t s = (int32_t)sw * (int32_t)p / 250;
+            int32_t s = sw ? (int32_t)((24u + (48u * sw + 250u) / 500u) * 22050u / 96u - 22050u / 4u) : 0;   /* (96 PPQN
+                                                      * swing: the odd 16th on round(48 x %) ticks) */
             host_init();
             song.g[G_SWING] = (int16_t)sw;
             l0 = p + (uint32_t)s;
@@ -3250,12 +3251,8 @@ static void test_slow_divisions(void)
     song.g[G_BPM] = 40;
     trk[0].p[P_SDIV] = 9;
     trk[0].p[P_SSWING] = 100;
-    {
-        uint64_t p = 1058400u, sw = p * (uint64_t)track_swing(&trk[0]) / 250u;
-        check("divisions: swing on a 4BAR step at 40 BPM (no overflow)",
-              track_swing(&trk[0]) > 0 && step_samples(&trk[0], 1058400u, 0) == p + sw &&
-              step_samples(&trk[0], 1058400u, 1) == p - sw);
-    }
+    check("divisions: a 4BAR step at 40 BPM never swings (strict MPC 3000 swing: no 16th / 8th off-beat on it)",
+          step_samples(&trk[0], 1058400u, 0) == 1058400u && step_samples(&trk[0], 1058400u, 1) == 1058400u);
 
     host_init();
     song.g[G_BPM] = 240;
@@ -3469,6 +3466,32 @@ static void test_slicer_exact(void)
           slicer_exact_run(0, 0, 0, 120u, 400u));
     check("SWRES 1/8 (SWG 60 %, global 54 %): the SLICER's slices follow the swung steps (5 rates, 20 s)",
           slicer_exact_run(50, 20, 1, 20u, 60u));
+    check("75 % (track + global max), SWRES 1/16 and 1/8: the slices still follow the steps (5 rates, 10 s)",
+          slicer_exact_run(125, 125, 0, 10u, 30u) && slicer_exact_run(125, 125, 1, 10u, 30u));
+    {   /* the 1/12 rate (no step DIV of its own) at 75 %: never stalls (a slice meets the next at most) */
+        uint32_t f, r, n = 0, ok = 1;
+        for (r = 0; r < 2u; r++) {
+            uint8_t idx;
+            host_init();
+            song.g[G_BPM] = 120;
+            trk[0].step[0].on = 1;
+            trk[0].p[P_SLCR] = 1;
+            trk[0].p[P_SLRATE] = 5;
+            trk[0].p[P_SSWING] = 125;
+            trk[0].p[P_SWRES] = (int16_t)r;
+            song.g[G_SWING] = 125;
+            play();
+            idx = sl[0].idx;
+            for (f = 0, n = 0; f < 2u * FS; f += CTL) {
+                render_mix(0, 0, CTL);
+                n += (uint32_t)((sl[0].idx - idx) & 15u);
+                idx = sl[0].idx;
+            }
+            ok &= n >= 46u && n <= 49u && sl[0].len <= 2u * 22050u / 12u;
+            song.g[G_SWING] = 0;
+        }
+        check("SLICER 1/12 at 75 %: 48 slices in 2 s (never stuck)", ok);
+    }
 }
 
 /* FMPC-1: one model, SAMPL. The power-on / new-project kit: every track SAMPL, PLAY CHOP, CUT ON, SET from KIT_SET

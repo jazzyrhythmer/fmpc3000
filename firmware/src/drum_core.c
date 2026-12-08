@@ -16,35 +16,41 @@ static const uint8_t KIT_NOTE[NTRK] = {36, 38, 39, 42, 46, 45, 37, 49};
 
 static const dmodel_t *trk_model(const track_t *t) { return &DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS]; }
 
-/* a track's swing: its own + the global one, capped at 125 (75 %; upstream #31: uncapped, 1.8 / 0.2 steps); seq.c,
- * slicer.c. SWG is MPC 3000's: shown 50 .. 75 % (params.c F_SWG), the off-beat note at that share of its pair; kept as
- * the offset it always was (v = (% - 50) x 5: a step pair's off-beat v / 250 of a step late), so projects load as they
- * played */
+/* SWING (seq.c, slicer.c, the Grids clock) is MPC 3000's: SWG 50 .. 75 % (params.c F_SWG) puts the off-beat note of
+ * each pair at that share of the pair on the 96 PPQN tick grid: tick = round(pair x %), pair 48 ticks for the 16ths, 96
+ * for the 8ths. SWG is kept as the offset it always was (v = (% - 50) x 5, 0 .. 125), so projects load as they were */
 #define SWING_MAX 125
+#define SW_PPQN 96u
 static uint32_t beat_samples(void);               /* fx.c: a quarter note, the clock's when following */
-static inline int32_t track_swing(const track_t *t)
+static inline int32_t sw_ticks(int32_t v, uint32_t pair)   /* round(pair x %) - pair / 2: the off-beat's delay */
 {
-    int32_t sw = t->p[P_SSWING] + song.g[G_SWING];
-    return sw < 0 ? 0 : sw > SWING_MAX ? SWING_MAX : sw;
+    v = v < 0 ? 0 : v > SWING_MAX ? SWING_MAX : v;
+    return (int32_t)((pair * (uint32_t)v + 250u) / 500u);
 }
-/* the delay of a swing at resolution u (a beat's 16ths: 4, 8ths: 2) on the step played as count c, s steps a beat
- * (1: a beat or longer), of plain length len: a step as long as u's or longer swings its step pairs (the odd step
- * late), as before; a shorter one only where it sits on u's off-beat (MPC 3000: the other steps straight) */
-static inline int32_t swing_at(int32_t v, uint32_t u, uint32_t s, uint32_t len, uint32_t c)
+/* the delay in ticks of a swing v at resolution u (a beat's 16ths 4, 8ths 2) on the step played as count c, a step num
+ * / den beats: only a step on u's off-beat (the 2nd 16th / 8th of a pair) moves; every other step stays straight
+ * (MPC 3000: a 1/4 or slower step never swings, nor a 1/8 one at 1/16, nor a triplet on a 16th) */
+static inline int32_t sw_res(int32_t v, uint32_t u, uint32_t num, uint32_t den, uint32_t c)
 {
-    if (s <= u)
-        return (c & 1u) ? v * (int32_t)len / 250 : 0;
-    c %= s;
-    return !(c * u % s) && ((c * u / s) & 1u) ? v * (int32_t)(beat_samples() / u) / 250 : 0;
+    uint32_t h = SW_PPQN / u, tick = (c % den) * (SW_PPQN / den);
+    return num == 1u && !(tick % h) && ((tick / h) & 1u) ? sw_ticks(v, 2u * h) : 0;
 }
-/* the swing delay of the step played as count c (its phase since PLAY: seq.c, slicer.c): the global SWG on the 16ths'
- * off-beats; the track's on SWRES's (1/16, as before: with the global's, their sum capped; 1/8: the 8ths', apart) */
-static inline int32_t swing_delay(const track_t *t, uint32_t len, uint32_t s, uint32_t c)
+/* the onset delay in samples of the step played as count c (its phase since PLAY: den | 24) delayed by off ticks: its
+ * tick in the beat to samples (the fraction of a tick kept: no tick rounded) less its straight start (the steps'
+ * remainder carry: k x beat / den), so the bar stays exact at any tempo */
+static inline int32_t sw_samples(uint32_t num, uint32_t den, uint32_t c, int32_t off)
 {
-    int32_t g = song.g[G_SWING] < 0 ? 0 : song.g[G_SWING] > SWING_MAX ? SWING_MAX : song.g[G_SWING];
-    if (!t->p[P_SWRES] || s <= 2u)                  /* the two on the same steps */
-        return swing_at(track_swing(t), 4u, s, len, c);
-    return swing_at(t->p[P_SSWING] < SWING_MAX ? t->p[P_SSWING] : SWING_MAX, 2u, s, len, c) + swing_at(g, 4u, s, len, c);
+    uint32_t b = beat_samples(), k = num > 1u ? 0u : c % den;
+    return off ? (int32_t)((k * SW_PPQN / den + (uint32_t)off) * b / SW_PPQN - k * b / den) : 0;
+}
+/* the swing delay (samples) of t's step played as count c, num / den beats a step: the global SWG on the 16ths, the
+ * track's on SWRES's (1/16 or 1/8); on the same step their ticks add, capped at the pair's 75 %; and at most a step
+ * (a 1/32 or a triplet step shorter than the delay: the next step's onset) */
+static inline int32_t swing_delay(const track_t *t, uint32_t num, uint32_t den, uint32_t c)
+{
+    int32_t ot = sw_res(t->p[P_SSWING], t->p[P_SWRES] ? 2u : 4u, num, den, c), og = sw_res(song.g[G_SWING], 4u, num, den, c);
+    int32_t off = ot && og && ot + og > 12 ? 12 : ot + og, st = (int32_t)(SW_PPQN / den);   /* (both: a 16th's, 75 % 12) */
+    return sw_samples(num, den, c, off > st ? st : off);   /* never past the next step: it meets it, both play */
 }
 
 static void dv_cut(track_t *t, dvoice_t *v)

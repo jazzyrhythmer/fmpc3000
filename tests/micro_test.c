@@ -18,34 +18,35 @@ static int check(const char *what, int ok)
 static void play(void) { transport_req = 1; }
 #define CEILB(x) (((x) + CTL - 1u) / CTL)            /* a hit due at sample x plays in the first block at or after it */
 
-/* the steps' starts from PLAY as the sequencer counts them (an independent model): division div (ids 0..5) at 120 BPM,
- * each step's period carrying its remainder, plus its swing delay (MPC 3000): a swing at resolution u (a beat's 16ths
- * 4, 8ths 2) of v (% = 50 + v / 5) delays the odd step of each pair by v / 250 of a step where the step is as long as
- * u's or longer, else only a step on u's off-beat, by v / 250 of u's. The global swing on the 16ths; the track's
- * (tsw) on SWRES's (swres 0: the 16ths, the two summed, capped at 125) */
-static uint32_t S0[400];
-static int32_t sw_model(int32_t v, uint32_t u, uint32_t den, uint32_t c)
+/* the steps' starts from PLAY as the sequencer counts them (an independent model): division div (ids 0..5) at the
+ * tempo's beat (120 BPM unless set), each step's period carrying its remainder, plus its swing (MPC 3000, 96 PPQN): a
+ * step on the off-beat of a swing's resolution (16ths: tick 24 / 72 of the beat, pair 48; 8ths: 48, pair 96) moves to
+ * round(pair x %) of its pair, % = 50 + v / 5; every other step straight. The global swing on the 16ths, the track's
+ * (tsw) on SWRES's; on one step their ticks add, capped at 75 % (12); a delay at most a step (it meets the next) */
+static uint32_t S0[1100];
+static uint32_t beat_now = 22050u;
+static int32_t tk(int32_t v, uint32_t pair) { return (int32_t)((pair * (uint32_t)(v > 125 ? 125 : v) + 250u) / 500u); }
+static int32_t res_ticks(int32_t v, uint32_t u, uint32_t den, uint32_t c)
 {
-    uint32_t beat = FS * 60u / 120u;
-    if (den <= u)
-        return (c & 1u) ? v * (int32_t)(beat / den) / 250 : 0;
-    c %= den;
-    return c * u % den == 0u && ((c * u / den) & 1u) ? v * (int32_t)(beat / u) / 250 : 0;
+    uint32_t h = 96u / u, tick = (c % den) * (96u / den);
+    return tick % h == 0u && ((tick / h) & 1u) ? tk(v, 2u * h) : 0;
 }
 static void starts_mpc(uint32_t div, int32_t tsw, int32_t gsw, int swres)
 {
     static const uint32_t DEN[6] = {1, 2, 4, 8, 3, 6};
-    uint32_t beat = FS * 60u / 120u, den = DEN[div], rem = 0, c, at = 0;
-    int32_t sum = tsw + gsw > 125 ? 125 : tsw + gsw;
-    for (c = 0; c < 400u; c++) {
-        S0[c] = at + (uint32_t)(!swres || den <= 2u ? sw_model(sum, 4u, den, c)
-                                                     : sw_model(tsw > 125 ? 125 : tsw, 2u, den, c) +
-                                                           sw_model(gsw > 125 ? 125 : gsw, 4u, den, c));
+    uint32_t beat = beat_now, den = DEN[div], rem = 0, c, at = 0;
+    for (c = 0; c < 1100u; c++) {
+        int32_t ot = res_ticks(tsw, swres ? 2u : 4u, den, c), og = res_ticks(gsw, 4u, den, c);
+        int32_t off = ot && og && ot + og > 12 ? 12 : ot + og;
+        uint32_t k = c % den;
+        if (off > (int32_t)(96u / den))
+            off = (int32_t)(96u / den);
+        S0[c] = at + (off ? (k * 96u / den + (uint32_t)off) * beat / 96u - k * beat / den : 0u);
         at += (beat + rem) / den;
         rem = (beat + rem) % den;
     }
 }
-static void starts(uint32_t div, int32_t sw) { starts_mpc(div, sw, 0, 0); }   /* swing sw (the track's + the global) */
+static void starts(uint32_t div, int32_t sw) { starts_mpc(div, 0, sw, 0); }   /* the global swing sw */
 static uint32_t L0(uint32_t c) { return S0[c + 1u] - S0[c]; }
 /* where the hit of the step played as count c with micro m is due: late, m / 100 of its own step in; early, (100 + m)
  * / 100 into the step before (-50: halfway between their starts); step 0 at PLAY: at once */
@@ -546,94 +547,116 @@ static void seq_lens(uint32_t div, uint32_t par, uint32_t *len, uint32_t n)
     }
 }
 static int near(uint32_t a, double want) { return (double)a >= want - 1.0 && (double)a <= want + 1.0; }
+static void tempo(uint32_t beat)                     /* a beat of beat samples (93.7 BPM: an outside clock's) */
+{
+    beat_now = beat;
+    song.g[G_CLOCK] = beat != 22050u;
+    midi_beat_samples = beat != 22050u ? beat : 0u;
+}
+/* the 50 .. 75 % table: the off-beat on round(pair x %) ticks, at 1/16 (step 1, pair 48) and 1/8 (step 2, pair 96), at
+ * 120 and 93.7 BPM; the bar exact over 64 bars */
+static void swing_table(void)
+{
+    static const uint32_t BEAT[2] = {22050u, 28239u};   /* 120 BPM; 93.7 (44100 x 60 / 93.7) */
+    uint32_t b, r, p, ok = 1, ok2 = 1, len[1024];
+    for (b = 0; b < 2u; b++)
+        for (r = 0; r < 2u; r++)
+            for (p = 50; p <= 75u; p++) {
+                uint32_t pair = r ? 96u : 48u, tick = (pair * p + 50u) / 100u, c, at = 0;
+                double want = (double)tick * BEAT[b] / 96.0;
+                fresh();
+                tempo(BEAT[b]);
+                trk[0].p[P_SSWING] = (int16_t)((p - 50u) * 5u);
+                trk[0].p[P_SWRES] = (int16_t)r;
+                seq_lens(2, 0, len, 1024);
+                for (c = 0; c < 1024u; c++) {
+                    if (c % 4u == (r ? 2u : 1u) && c < 16u)
+                        ok &= near(at - c / 4u * BEAT[b], want) ||
+                              (printf("     step %u beat %u SWRES %s %u %%: at %u want %.1f\n", c, BEAT[b], r ? "1/8" : "1/16",
+                                      p, at - c / 4u * BEAT[b], want), 0);
+                    at += len[c];
+                }
+                ok2 &= at == 256u * BEAT[b];
+            }
+    tempo(22050u);
+    check("SWG 50 .. 75 %: the off-beat 16th / 8th on round(pair x %) ticks of 96 PPQN, at 120 and 93.7 BPM", ok);
+    check(".. 64 bars exactly 64 bars long at both tempos", ok2);
+}
 static void swing_mpc(void)
 {
-    uint32_t len[64], c, at, ok, ok2;
-    const double B = 22050.0;
-    /* SWG 66 % (v 80), SWRES 1/8, DIV 1/16: in each beat 0, 1/4, 0.66 x the 8th pair (a beat), 3/4 */
+    uint32_t len[64], c, at, ok;
+    const double T = 22050.0 / 96.0;
+    swing_table();
+    /* SWG 66 % (v 80): 1/8: the 3rd 16th at tick 63 (round(96 x .66)), the others straight */
     fresh();
     trk[0].p[P_SSWING] = 80;
     trk[0].p[P_SWRES] = 1;
     seq_lens(2, 0, len, 64);
-    for (c = 0, at = 0, ok = 1, ok2 = 1; c < 64u; c++) {
-        static const double F[4] = {0.0, 0.25, 0.66, 0.75};
-        ok &= near(at, (double)(c / 4u) * B + F[c % 4u] * B);
-        if (c % 16u == 0u)
-            ok2 &= at == c / 16u * 88200u;
+    for (c = 0, at = 0, ok = 1; c < 64u; c++) {
+        static const double F[4] = {0.0, 24.0, 63.0, 72.0};
+        ok &= near(at, (double)(c / 4u) * 96.0 * T + F[c % 4u] * T);
         at += len[c];
     }
-    check("SWG 66 % SWRES 1/8, DIV 1/16: the 3rd 16th of each beat at 66 % of the 8th pair, the others straight", ok);
-    check(".. every bar exactly as long as before (88200 at 120 BPM)", ok2 && at == 4u * 88200u);
-    /* SWG 66 % SWRES 1/16: the odd 16ths at 66 % of the 16th pair (half a beat) */
+    check("SWG 66 % SWRES 1/8, DIV 1/16: the 3rd 16th of each beat at tick 63, the others straight", ok);
     trk[0].p[P_SWRES] = 0;
     seq_lens(2, 0, len, 64);
     for (c = 0, at = 0, ok = 1; c < 64u; c++) {
-        ok &= near(at, (double)(c / 2u) * B / 2.0 + ((c & 1u) ? 0.66 * B / 2.0 : 0.0)) ||
-              near(at + 1u, (double)(c / 2u) * B / 2.0 + ((c & 1u) ? 0.66 * B / 2.0 : 0.0));   /* (as before: the
-              * step's plain length 5512 of 5512.5 and the remainder's step each round down: 2 samples early) */
+        ok &= near(at, (double)(c / 2u) * 48.0 * T + ((c & 1u) ? 32.0 * T : 0.0));
         at += len[c];
     }
-    check("SWG 66 % SWRES 1/16: the odd 16ths at 66 % of the 16th pair, the even ones straight", ok && at == 4u * 88200u);
-    /* SWG 50 % (0): straight */
-    trk[0].p[P_SSWING] = 0;
-    for (ok = 1, c = 0; c < 2u; c++) {
-        uint32_t k;
-        trk[0].p[P_SWRES] = (int16_t)c;
-        seq_lens(2, 0, len, 16);
-        for (k = 0, at = 0; k < 16u; k++)
-            ok &= near(at, (double)k * B / 4.0), at += len[k];
-    }
-    check("SWG 50 % (the default, an old project's 0): straight, SWRES 1/16 or 1/8", ok && TP[P_SSWING].def == 0);
+    check("SWG 66 % SWRES 1/16: the odd 16ths at tick 32 of the 16th pair, the even ones straight", ok);
+    trk[0].p[P_SSWING] = 100;
+    seq_lens(2, 0, len, 2);
+    check("an old project's SWG 100: 70 %, tick 34 at 1/16", near(len[0], 34.0 * T));
+    trk[0].p[P_SSWING] = 80;
+    song.g[G_SWING] = 80;
+    seq_lens(2, 0, len, 2);
+    check("SWG 66 % + global 66 % (8 + 8 ticks): capped at 75 %, tick 36", near(len[0], 36.0 * T));
     swing_hits(2, 80, 0, 1, "SWG 66 % SWRES 1/8: the hits on that grid (2 bars)");
     swing_hits(2, 80, 0, 0, "SWG 66 % SWRES 1/16: the hits on that grid (2 bars)");
     swing_hits(2, 125, 0, 1, "SWG 75 % SWRES 1/8: the off-beat 8th meets the 4th 16th: both play (2 bars)");
     swing_hits(2, 0, 50, 1, "global SWG 60 % on a SWRES 1/8 track: the odd 16ths at 60 %, the 3rd 16th straight");
     swing_hits(2, 80, 50, 1, "SWRES 1/8 66 % + global 60 %: each on its own off-beats");
-    swing_hits(2, 80, 50, 0, "SWRES 1/16 66 % + global 60 %: their sum on the odd 16ths, capped at 75 %");
-    swing_hits(2, 100, 100, 0, "SWG 70 % + global 70 %: capped at 75 %");
+    swing_hits(2, 80, 50, 0, "SWRES 1/16 66 % + global 60 %: their ticks added on the odd 16ths, capped at 75 %");
     swing_hits(3, 60, 20, 0, "DIV 1/32: only the 32nds on the 16ths' off-beats move");
     swing_hits(3, 60, 20, 1, "DIV 1/32 SWRES 1/8: the 8th off-beat (the track's), the 16th ones (the global's)");
     swing_hits(5, 60, 20, 0, "DIV 16T: no 16T on a 16th off-beat: straight");
     swing_hits(5, 60, 20, 1, "DIV 16T SWRES 1/8: the 16T on the 8th off-beat moves");
-    swing_hits(1, 60, 20, 0, "DIV 1/8 (coarser than 1/16): the step pairs, as before");
-    swing_hits(4, 60, 20, 1, "DIV 8T SWRES 1/8: the global's step pairs");
-    {   /* a step of an 8th or longer: the step pairs, SWRES 1/8 as 1/16 */
-        static const uint8_t DIV[4] = {1, 0, 6, 8};
-        uint32_t a[32], b[32], d, p;
+    swing_hits(1, 60, 20, 0, "DIV 1/8 SWRES 1/16: no 16th off-beat: straight");
+    swing_hits(1, 60, 20, 1, "DIV 1/8 SWRES 1/8: the off-beat 8ths at the track's %");
+    swing_hits(0, 60, 20, 1, "DIV 1/4: never swings");
+    swing_hits(4, 60, 20, 1, "DIV 8T: never swings");
+    {   /* 75 % everywhere (track + global at their max): every DIV and SWRES, never a step below 0 (C1), every step
+         * played (a swung one meets the next at most) */
+        uint32_t d, r, l[64], k;
         ok = 1;
-        for (d = 0; d < 4u; d++)
-            for (p = 0; p < 2u; p++) {
+        for (d = 0; d < 10u; d++)
+            for (r = 0; r < 2u; r++) {
                 fresh();
-                trk[0].p[P_SDIV] = DIV[d];
-                trk[0].p[P_SSWING] = 60;
-                song.g[G_SWING] = 25;
-                seq_lens(DIV[d], p, a, 32);
-                trk[0].p[P_SWRES] = 1;
-                seq_lens(DIV[d], p, b, 32);
-                ok &= !memcmp(a, b, sizeof a) && a[0] != a[1];
+                trk[0].p[P_SDIV] = (int16_t)d;
+                trk[0].p[P_SSWING] = 125;
+                trk[0].p[P_SWRES] = (int16_t)r;
+                song.g[G_SWING] = 125;
+                seq_lens(d, 0, l, 64);
+                for (k = 0; k < 64u; k++)
+                    ok &= l[k] <= 2u * div_samples(d) + 1u;
             }
-        check("SWRES 1/8 on DIV 1/8 1/4 1/2 2BAR: the step pairs, as 1/16", ok);
-    }
-    {   /* SWRES 1/16 at DIV 1/16 and coarser: step_samples as before (the track's + the global swing, the even counts
-         * long by v / 250 of a step) */
-        static const uint8_t DIV[4] = {0, 1, 2, 4};
-        uint32_t a[32], d, p, rem;
+        check("75 % (track + global max), every DIV, SWRES 1/16 and 1/8: no step length wraps below 0", ok);
         ok = 1;
-        for (d = 0; d < 4u; d++)
-            for (p = 0; p < 2u; p++) {
-                fresh();
-                trk[0].p[P_SDIV] = DIV[d];
-                trk[0].p[P_SSWING] = 45;
-                song.g[G_SWING] = 30;
-                seq_lens(DIV[d], p, a, 32);
-                for (c = 0, rem = 0; c < 32u; c++) {
-                    int32_t sw = 75 * (int32_t)div_samples(DIV[d]) / 250;
-                    ok &= a[c] == div_period(DIV[d], rem) + (uint32_t)(((c ^ p) & 1u) ? -sw : sw);
-                    rem = div_rem_next(DIV[d], rem);
-                }
-            }
-        check("SWRES 1/16 (the default) at 1/16 and coarser: the step pairs as before", ok && TP[P_SWRES].def == 0);
+        for (d = 0; d < 6u; d++)
+            for (r = 0; r < 2u; r++)
+                ok &= swing_hits(d, 125, 125, (int)r, "     (75 % hits)");
+        check(".. and every step plays, on the model's grid (DIV 1/4 .. 16T)", ok);
     }
+    for (c = 0, ok = 1; c < 2u; c++) {
+        uint32_t k;
+        fresh();
+        trk[0].p[P_SWRES] = (int16_t)c;
+        seq_lens(2, 0, len, 16);
+        for (k = 0, at = 0; k < 16u; k++)
+            ok &= near(at, (double)k * 24.0 * T), at += len[k];
+    }
+    check("SWG 50 % (the default, an old project's 0): straight, SWRES 1/16 or 1/8", ok && TP[P_SSWING].def == 0);
     {
         char v[8];
         const char *u;
@@ -653,7 +676,7 @@ static void swing_mpc(void)
     }
     check("SWRES: 1/16 1/8, 1/16 by default, labelled SWRES", TP[P_SWRES].min == 0 && TP[P_SWRES].max == 1 &&
           !strcmp(TP[P_SWRES].names[0], "1/16") && !strcmp(TP[P_SWRES].names[1], "1/8") &&
-          !strcmp(TP[P_SWRES].label, "SWRES"));
+          !strcmp(TP[P_SWRES].label, "SWRES") && TP[P_SWRES].def == 0);
 }
 /* NUDGE and SHIFT on a SWRES 1/8 track: relative to the swung step (due() on starts_mpc's grid) */
 static void swres_micro(void)

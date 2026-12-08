@@ -43,14 +43,13 @@ PATTERN's second page (press [[SEQ]] again) has **SWRES** on KNOB 1: the track's
 
 ### Swing
 
-SWG works as on the MPC 3000: it delays only the off-beat note of each pair, to SWG % of the pair. 50 % is straight, 66 % is close to a triplet feel and 75 % a dotted feel. Every other note stays on its straight time.
+SWG works as on the MPC 3000: it delays only the off-beat note of each pair, to SWG % of the pair, on the MPC's 96 PPQN tick grid (the off-beat lands on the tick nearest SWG % of the pair). 50 % is straight, 66 % is close to a triplet feel and 75 % a dotted feel. Every other note stays on its straight time.
 
-- **SWRES 1/16** (default): the 2nd 16th of each pair of 16ths moves. On a 1/16 track that is every odd step.
+- **SWRES 1/16** (default): only the 2nd 16th of each pair of 16ths moves (on a 1/16 track, every odd step).
 - **SWRES 1/8**: only the off-beat 8th moves (the 3rd 16th of each beat on a 1/16 track). The 1st, 2nd and 4th 16ths stay straight. At 75 % the off-beat 8th lands on the 4th 16th, and both play.
-- With a DIV finer than the resolution (1/32, 16T), only the steps that sit exactly on an off-beat move. A 16T track has no step on a 16th off-beat, so SWRES 1/16 leaves it straight.
-- With a DIV as coarse as the resolution or coarser (1/8, 8T, 1/4 ...), the odd step of each pair of steps moves.
-- **GLOBAL SWG** (GLOBAL 1/7) swings the 16ths of every track the same way. On SWRES 1/16 tracks it adds to the track's SWG (the sum capped at 75 %); on SWRES 1/8 tracks it moves the 16th off-beats and the track's SWG the 8th ones.
-- Projects from before keep their swing: an old 0 to 100 % reads 50 to 70 % (100 % was 70 %), and plays as it did.
+- Only a step that sits exactly on one of those off-beats moves. A 1/4 or slower DIV never swings, a 1/8 DIV swings only with SWRES 1/8, and triplet DIVs (8T, 16T) do not swing at SWRES 1/16 (16T's middle step moves at SWRES 1/8). On a 1/32 track only the steps on the off-beats move. A swung step never passes the next step: at most they meet, and both play.
+- **GLOBAL SWG** (GLOBAL 1/7) swings the 16th off-beats of every track. On a step the track's SWG also moves, the two add (capped at 75 %).
+- **Projects from before:** an old SWG 0 to 100 % reads 50 to 70 % (100 % was 70 %). Swung tracks can play slightly differently than before: the off-beat now snaps to the 96 PPQN grid (an old 100 % moves by part of a tick), and coarse DIVs (1/8, 1/4 and slower), 1/32 and triplet tracks no longer swing the way they used to (their step pairs no longer alternate long and short).
 
 SWRES is a track parameter (like SHIFT): it stays across variations and song rows, is saved in the project, and TOOLS CLR ALL resets it. A project from before loads with SWRES 1/16.
 

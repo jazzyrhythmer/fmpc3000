@@ -261,6 +261,9 @@ def sim_page(out):
     (out / "simulator").mkdir(parents=True, exist_ok=True)
     for f in files:
         shutil.copy(f, out / "simulator" / f.name)
+    for n in ("terminus.woff", "terminus-license.txt", "source.tar.gz"):   # at the root too: the manual's typeface
+        if (SIM / n).exists():                     # (../terminus.woff) and the installer's GPL source (../../source.tar.gz)
+            shutil.copy(SIM / n, out / n)
     page = out / "simulator" / "index.html"          # its links to the site's pages: one folder up
     if page.exists():
         page.write_text(re.sub(r'href="(webapp/|manual/)', r'href="../\1', page.read_text(encoding="utf-8")),

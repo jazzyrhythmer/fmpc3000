@@ -38,7 +38,8 @@ from html import escape
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LIB = ("fm1pkg.js", "fm1ota.js", "sim/counter.js")   # inlined into the installer (sim/counter.js: the install count)
+LIB = ("fm1pkg.js", "fm1ota.js", "sim/counter.js",   # inlined into the installer (sim/counter.js: the install count;
+       "editor/midi_access.mjs")                     # midi_access.mjs: the MIDI permission's preflight, shared with the editor)
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F
 
 

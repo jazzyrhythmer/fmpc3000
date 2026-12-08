@@ -625,6 +625,12 @@ function restore(dev, kind, slot, parts) {
   passed += r.passed;
   failed += r.failed;
 }
+/* Web MIDI before and after the browser's question: midi_access.mjs (test_midi_access.mjs) */
+{
+  const r = await (await import("./test_midi_access.mjs")).runMidiTests((x) => console.log(x));
+  passed += r.passed;
+  failed += r.failed;
+}
 
 ok(seen.length > 100 && seen.every((f) => f.length <= P.LIMITS.reply && P.isEditorFrame(f)), "every reply and push <= 400 bytes, editor framed");
 ok(m.received.every((f) => P.isEditorFrame(f) && f.length - 2 <= P.LIMITS.req), "every request the tests built <= 640 bytes, editor framed");

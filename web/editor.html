@@ -49,6 +49,12 @@
   #msg { margin: 24px 0; padding: 16px; border: 2px solid var(--c2); max-width: 70ch; }
   #msg p { margin: 0 0 12px; color: var(--w); }
   #msg p:last-child { margin: 0; }
+  #midi-check { margin: 24px 0; padding: 16px; border: 2px dashed var(--c3); max-width: 70ch; color: var(--c4); }
+  #midi-check.is-warn { border: 2px solid var(--w); }
+  #midi-check p { margin: 0 0 12px; } #midi-check p:last-child { margin: 0; }
+  .midi-title { color: var(--w); text-transform: uppercase; } .midi-fine { color: var(--c3); }
+  .midi-steps { margin: 0 0 12px; padding-left: 24px; } .midi-link code { overflow-wrap: anywhere; color: var(--w); }
+  .midi-copy { background: var(--k); color: var(--w); border: 2px solid var(--w); cursor: pointer; margin-left: 8px; }
   #taken { margin: 24px 0; padding: 16px; border: 2px solid var(--w); max-width: 70ch; }
   #taken p { margin: 0 0 12px; color: var(--w); }
 
@@ -138,6 +144,7 @@
     <h1>Edit your FM-1 from the browser.</h1>
     <p class="lead">Live sound on every page, projects, patterns and your own samples, over USB MIDI. For an FM-1 running FMPC3000.</p>
     <button type="button" id="connect" class="cta">Connect</button><span id="mode"></span>
+    <div id="midi-check" role="status" aria-live="polite" hidden></div>
     <div id="msg" role="status" hidden></div>
     <div id="taken" role="status" hidden><p></p><button type="button" id="usehere" class="cta ghost">Use here</button></div>
     <p class="fine">Chrome, Edge or Opera (desktop or Android); Firefox asks for a site permission first; Safari has no

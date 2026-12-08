@@ -327,7 +327,42 @@ def official():
     ok(rc == 2 and "official V15" in err and dev.sent == [], "a modified V15 is still refused (no MIDI)")
 
 
+JSC = Path("/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc")
+
+
+def web_midi():
+    """the web installer's MIDI permission (web/editor/midi_access.mjs, shared with the editor): its tests against fake
+    navigators (denied -> the blocked steps, prompt dismissed, SecurityError, in-app browsers, granted -> unchanged),
+    run by node or macOS jsc; and the page wiring it: the preflight on load, the failure mapped, the old keys kept"""
+    test = ROOT / "web" / "editor" / "test_midi_access.mjs"
+    run = (f"import {{ runMidiTests }} from {str(test)!r};\n"
+           "const log = globalThis.print || console.log;\n"
+           "const r = await runMidiTests(log);\nlog(`MIDI ${r.passed} ${r.failed}`);\n")
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "run.mjs"
+        f.write_text(run, encoding="utf-8")
+        cmd = (["node", str(f)] if shutil.which("node") else [str(JSC), "-m", str(f)] if JSC.exists() else None)
+        if cmd is None:
+            print("web installer MIDI preflight: skipped (needs node or jsc)")
+        else:
+            out = subprocess.run(cmd, capture_output=True, text=True).stdout
+            got = [ln.split() for ln in out.splitlines() if ln.startswith("MIDI ")]
+            ok(bool(got) and got[-1][2] == "0" and int(got[-1][1]) > 20,
+               f"midi_access.mjs: preflight and failure mapping ({got[-1][1] if got else '?'} checks, {cmd[0].rsplit('/', 1)[-1]})"
+               + ("" if got and got[-1][2] == "0" else "\n" + out[-800:]))
+    page = (ROOT / "web" / "index_pkg.html").read_text(encoding="utf-8")
+    sys.path.insert(0, str(ROOT / "web"))
+    import make_site
+    ok("editor/midi_access.mjs" in make_site.LIB and 'id="midi-check"' in page
+       and "midiWatch((st) => { midiState = st; if (!writing) showMidi(midiPreflight(browser, st)); });" in page,
+       "installer: the MIDI preflight on load, following the permission")
+    ok("const code = await midiFailure(e, navigator);" in page and "sayK(code);" in page and "showMidi(code, e && e.name);" in page
+       and all(f"{k}: " in page for k in ("denied", "nomidi", "blocked", "dismissed", "insecure", "midierr")),
+       "installer: a refused MIDI request named by its cause (the old keys kept)")
+
+
 wire()
+web_midi()
 port_names()
 installs()
 errors()

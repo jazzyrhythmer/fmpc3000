@@ -11,6 +11,7 @@ import { connect, refusal } from "./session.mjs";
 import { SingleTab } from "./instance.mjs";
 import { mountHeader } from "./header.mjs";
 import { esc, h } from "./ui.mjs";
+import { midiBrowser, midiFailure, midiHelp, midiPreflight, midiWatch, midiWireCopy } from "./midi_access.mjs";
 import { tab as sound } from "./tab_sound.mjs";
 import { tab as patterns } from "./tab_patterns.mjs";
 import { tab as projects } from "./tab_projects.mjs";
@@ -42,6 +43,7 @@ function say(r) { // a message under Connect, with its links
   const el = $("#msg");
   el.hidden = !r;
   if (!r) return;
+  if (MIDI_HELP.has(r.why)) showMidi(r.why, r.error);
   el.innerHTML = `<p>${esc(r.message)}</p>${(r.links || []).map((l) =>
     `<a class="cta ghost" href="${esc(l.href)}"${/^https?:/.test(l.href) ? ' rel="noopener"' : ""}>${esc(l.text)}</a>`).join(" ")}`;
   if (r.search) el.append(" ", h("button", { type: "button", class: "cta ghost", onclick: () => onConnect({ all: true }) },
@@ -84,7 +86,29 @@ async function access() {
     return mock.access;
   }
   if (!navigator.requestMIDIAccess) throw refusal("nomidi");
-  try { return await navigator.requestMIDIAccess({ sysex: true }); } catch { throw refusal("denied"); }
+  try { return await navigator.requestMIDIAccess({ sysex: true }); } catch (e) { // why: blocked, dismissed, insecure...
+    throw Object.assign(refusal(await midiFailure(e, navigator)), { error: e?.name || "" });
+  }
+}
+
+/* MIDI before the browser's question (midi_access.mjs, shared with the installer): the browser and the site's MIDI
+ * permission under Connect, followed while the page is open; a refused Connect shows the same steps. Not in ?mock. */
+const MIDI_HELP = new Set(["blocked", "dismissed", "denied", "insecure", "nomidi", "midierr"]);
+const midiNav = { browser: null, state: "unknown" };
+function showMidi(code, error = "") {
+  const el = $("#midi-check");
+  const help = el && midiHelp(code, { action: "Connect", url: location.href.split("#")[0], browser: midiNav.browser || {}, state: midiNav.state, error });
+  if (!el) return;
+  el.hidden = !help;
+  if (!help) return;
+  el.className = `jr-notice is-${help.tone}`;
+  el.innerHTML = help.html;
+}
+function midiPreflightOnLoad() {
+  if (MOCK) return;
+  midiNav.browser = midiBrowser(navigator);
+  midiWireCopy($("#midi-check"));
+  midiWatch((st) => { midiNav.state = st; if (!session) showMidi(midiPreflight(midiNav.browser, st, { firefoxOk: true })); });
 }
 
 /** opts.all: the user asked to search every MIDI port (INFO only, until one answers as a Hortator) */
@@ -194,6 +218,7 @@ function mockBar(m) {
 $("#connect").addEventListener("click", () => onConnect());
 $("#usehere").addEventListener("click", useHere);
 if (!MOCK && !navigator.requestMIDIAccess) say(refusal("nomidi"));
+midiPreflightOnLoad();
 if (MOCK) $("#mode").textContent = "Mock device: no FM-1 needed.";
 single.claim().then((mine) => { // the editor is this tab's from the start, unless another tab has it
   if (!mine) taken(TAKEN);

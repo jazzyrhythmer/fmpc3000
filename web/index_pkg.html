@@ -75,6 +75,11 @@
   pre { font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
   footer { font-size: 13px; color: var(--ink-soft); border-top: 1px solid var(--rule); padding-top: 14px; }
   footer p { margin: 0 0 8px; }
+  .midi-check { background: var(--card); border-left: 4px solid var(--ink-soft); border-radius: 12px; padding: 14px 18px; margin: 0 0 24px; font-size: 15px; }
+  .midi-check.is-warn { background: var(--warn-bg); color: var(--warn-ink); border-left-color: var(--warn-ink); }
+  .midi-check p { margin: 0 0 8px; } .midi-check p:last-child { margin: 0; }
+  .midi-title { font-weight: 600; } .midi-fine { font-size: 13px; opacity: .85; }
+  .midi-link code { overflow-wrap: anywhere; } .midi-copy { font: inherit; font-size: 13px; margin-left: 6px; cursor: pointer; }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 </style>
 </head>
@@ -87,6 +92,7 @@
     <p>Sample-chop firmware for the M-VAVE FM-1. It installs over USB from this page, in a few minutes.</p>
   </header>
 
+  <div id="midi-check" class="midi-check" role="status" aria-live="polite" hidden></div>
   <ol class="steps">
     <li><h2>Use Chrome or Edge</h2><p data-t="intro"></p></li>
     <li><h2>Connect the FM-1</h2><p data-t="direct"></p></li>
@@ -148,6 +154,10 @@ const TEXT = {
     reboot: "Restarting", done: "Done. The FM-1 restarts with FMPC3000.", stopped: "Stopped. Replug the USB cable and press Install again.",
     error: "Error: ",
     denied: "MIDI (SysEx) access was not allowed. Allow MIDI in the site settings (address bar) and press Install again.",
+    blocked: "MIDI is blocked for this site in the browser's settings: follow the steps above, then reload the page.",
+    dismissed: "MIDI was not allowed. Press Install again and choose Allow.",
+    insecure: "MIDI cannot be used inside another page or without https. Open this page directly.",
+    midierr: "MIDI could not start. Replug the USB cable, close other apps that use MIDI and press Install again.",
     notfound: "FM-1 not found. Check the USB cable (a data cable), close other apps that use MIDI, and press Install again.",
     model: "The connected device is not an FM-1.",
     lost: "The USB connection was lost. Replug it and press Install again.",
@@ -176,9 +186,23 @@ const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textCont
 const say = (txt) => { lastKey = null; $("status").textContent = txt; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
+let writing = false;
 const meta = /*META*/;
 
-let writing = false;
+// MIDI before the browser's question (midi_access.mjs): the browser, the site permission, followed while the page is open
+const PAGE_URL = location.href.split("#")[0];
+const browser = midiBrowser(navigator);
+let midiState = "unknown";
+const showMidi = (code, error = "") => {
+  const el = $("midi-check"), help = midiHelp(code, { action: "Install", url: PAGE_URL, browser, state: midiState, error });
+  el.hidden = !help;
+  if (!help) return;
+  el.className = `midi-check is-${help.tone}`;
+  el.innerHTML = help.html;
+};
+midiWireCopy($("midi-check"));
+midiWatch((st) => { midiState = st; if (!writing) showMidi(midiPreflight(browser, st)); });
+
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
 
 const load = async () => {
@@ -213,7 +237,14 @@ $("go").addEventListener("click", async () => {
   $("go").disabled = true;
   let midi;
   try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
-  catch (e) { sayK("denied"); $("go").disabled = false; return; }
+  catch (e) {   // why, by the error and the permission after it: blocked, dismissed, insecure, no MIDI, other
+    const code = await midiFailure(e, navigator);
+    log(`MIDI: ${e && e.name}: ${e && e.message} (${code})`);
+    sayK(code);
+    showMidi(code, e && e.name);
+    $("go").disabled = false;
+    return;
+  }
   writing = true;
   try {
     const up = new Updater(midi, log);

@@ -25,6 +25,11 @@ const restoreBusy = (l) => `Writing ${l.what} to the FM-1 (${l.owner} tab).`;
 const REFUSAL = {
   nomidi: { message: "This browser has no Web MIDI. Use Chrome, Edge or Opera (desktop or Android), or Firefox.", links: [] },
   denied: { message: "MIDI access was refused. Allow MIDI (with SysEx) for this page, then connect again.", links: [] },
+  // (midi_access.mjs midiFailure: the page shows its steps beside the message)
+  blocked: { message: "MIDI is blocked for this site in the browser's settings: allow it, reload, then connect again.", links: [] },
+  dismissed: { message: "MIDI was not allowed: the browser's question was closed. Connect again and choose Allow.", links: [] },
+  insecure: { message: "MIDI cannot be used inside another page or without https: open the editor directly.", links: [] },
+  midierr: { message: "MIDI could not start. Replug the USB cable, close other apps that use MIDI, then connect again.", links: [] },
   none: { message: "No FMPC3000 found. Connect it by USB (Bluetooth is not an editor link), then connect again. " +
     "If it is connected under another name, search the other MIDI ports.", links: [LINKS.installer], search: true },
   update: { message: "The FM-1 is in update mode: finish the update in the installer, then connect again. Nothing was sent to it.",

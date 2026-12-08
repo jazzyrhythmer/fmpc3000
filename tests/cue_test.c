@@ -94,6 +94,7 @@ static void wipe_ram(void)                            /* a power cycle's RAM: .n
 static void fresh(void)                               /* nothing in flash, booted */
 {
     memset(hflash, 0xFF, sizeof hflash);
+    fx_slots_default();                               /* (the user slots: the fixture's sounds, the kit's SAMPL plays) */
     host_init();
     memset(&ui, 0, sizeof ui);
     wipe_ram();
@@ -1014,22 +1015,21 @@ static void cue_fade(void)
     uint32_t ok = 1, wrap = 4u * 22050u, i, n, b0;
     int32_t pk20, pkend;
     four_slots();
-    proj_load_from(1);                                /* B: a conga on step 0 (no noise: a noise source runs on, a
-                                                       * fresh PLAY's starts again), no sends */
+    proj_load_from(1);                                /* B: a hit on step 0 (a DRUMS chop: no noise, as a fresh
+                                                       * PLAY's), no sends */
     for (i = 0; i < NTRK; i++) {
         memset(trk[i].step, 0, sizeof trk[i].step);
         trk[i].p[P_REV] = trk[i].p[P_DLY] = trk[i].p[P_CHOR] = 0;
     }
-    old_set_model(&trk[0], DM_CONGA);
+    host_smpl_drum(&trk[0], 4);
     trk[0].step[0].on = 1;
     trk[0].p[P_LEVEL] = 110;
     project_save(1);
     proj_load_from(0);
     for (i = 0; i < NTRK; i++)
         memset(trk[i].step, 0, sizeof trk[i].step);
-    trk[0].step[15].on = 1;                           /* A: an ACID note held through its step, into the boundary */
-    old_set_model(&trk[0], DM_ACID);
-    trk[0].p[P_E0 + 7] = 127;                         /* (GATE 100 %) */
+    trk[0].step[15].on = 1;                           /* A: a note sounding on through its step, into the boundary */
+    host_smpl_long(&trk[0]);
     trk[0].p[P_LEVEL] = 100;
     for (i = 0; i < NTRK; i++)
         trk[i].p[P_REV] = trk[i].p[P_DLY] = trk[i].p[P_CHOR] = 0;
@@ -1442,6 +1442,7 @@ static void cue_black_keys_elsewhere(void)
         stop();
     }
     two_slots();                                      /* KEYS: the black keys play the track */
+    trk[song.sel].p[P_SPLAY] = 0;                     /* (PLAY KEY: on the kit's CHOP a black key plays nothing) */
     play();
     release_all();
     go_page(PG_HOME);

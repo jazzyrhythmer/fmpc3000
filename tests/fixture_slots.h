@@ -7,6 +7,8 @@
  * encoded by the IMA rule of sample_next.
  * Include after the firmware (smp_user_hdr_t, smp_user_scan, smp_slots_sync) and after SMP_USER_XIP is defined. */
 
+#ifndef FIXTURE_SLOTS_H
+#define FIXTURE_SLOTS_H
 #define FX_RATE_HZ 22050u
 #define FX_CHOP_LEN 4410u
 
@@ -114,3 +116,4 @@ static void fx_none(void)
     }
     smp_slots_sync();
 }
+#endif

@@ -241,7 +241,7 @@ static void t_info(void)
           "sizes, the state block",
           rc_is(f, 0, 0) && ends_ok(f, &r) && !strcmp(magic, "HORTATOR") && !strcmp(fw, "DEV") && v[0] == 1u &&
               v[1] == ED_PROTO_MINOR && ED_PROTO_MINOR == 3u && v[2] == (ED_CAP_LIVE | ED_CAP_UPR2) && v[3] == 8u && v[4] == 64u && v[5] == P_COUNT && v[6] == G_COUNT &&
-              v[7] == NMODELS && v[8] == 151u && v[9] == 96u && v[10] == 3u && v[11] == 4u && v[12] == 8u &&
+              v[7] == NMODELS && v[8] == PRE_NFACT && v[9] == 96u && v[10] == 3u && v[11] == 4u && v[12] == 8u &&
               v[13] == 640u && v[14] == 0u && f->b[f->n - 1u - ED_STATE_N + 1u] == ED_NONE &&
               f->b[f->n - 1u - ED_STATE_N + 5u] == song.sel);
     rq_begin(ED_INFO, 3);
@@ -277,7 +277,7 @@ static void t_pages(void)
                       ids[3] == ED_U14_NONE && graph == GR_LDEST && scope == 0u;
             }
             if (!strcmp(title, "SOUND") && !sound++)
-                ok &= ids[0] == P_MODEL && ids[1] == P_E0 && ids[2] == P_E1 && ids[3] == P_E2 && graph == GR_MODEL;
+                ok &= ids[0] == P_E0 && ids[1] == P_E1 && ids[2] == P_E2 && ids[3] == P_E3 && graph == GR_MODEL;
             if (graph == GR_GRIDS && ids[1] == G_GLEN1 && ids[2] == G_GLEN2 && ids[3] == G_GLEN3)
                 grids_len = 1;
             banned |= !strcmp(title, "PROJECT") || !strcmp(title, "TOOLS") || !strcmp(title, "MOTION") ||
@@ -290,8 +290,8 @@ static void t_pages(void)
             break;
         first += n;
     }
-    check("PAGES: the device's pages for the selected track, cut to fit 400 B and read on from `first`; SOUND = MODEL "
-          "E0.., DEST 1..4 = the LFO slots, GRIDS in EUCLID = LEN K / S / H; no PROJECT / TOOLS / MOTION / SONG / STEP",
+    check("PAGES: the device's pages for the selected track, cut to fit 400 B and read on from `first`; SOUND = E0.. "
+          "(no MODEL), DEST 1..4 = the LFO slots, GRIDS in EUCLID = LEN K / S / H; no PROJECT / TOOLS / MOTION / SONG / STEP",
           ok && seen == total && total > 20u && dest == 4u && sound >= 2u && grids_len && !banned && first > 0u);
 }
 static void t_desc(void)
@@ -351,11 +351,11 @@ static void t_desc(void)
                                                                   cnt == 28u && !strcmp(nm, "OFF"));
     f = req_knob(ED_DESC, ED_SC_TRACK, 0, P_E0, 0);
     check("DESC a SOUND knob: CONTEXT and LOCK", rc_is(f, 0, 0) && (f->b[12] & ED_DF_CONTEXT) && (f->b[12] & ED_DF_LOCK));
-    f = req_knob(ED_DESC, ED_SC_MODEL, DM_ACID, 0, 0);
+    f = req_knob(ED_DESC, ED_SC_MODEL, DM_SMPL, 0, 0);
     r = rd_of(f, 7 + 4 + 2 + 6);
     rd_str(&r, label, sizeof label);
     check("DESC scope MODEL: a model's SOUND knob, independent of the tracks",
-          rc_is(f, 0, 0) && !strcmp(label, DMODELS[DM_ACID].edit[0].label));
+          rc_is(f, 0, 0) && !strcmp(label, DMODELS[DM_SMPL].edit[0].label));
     f = req_knob(ED_DESC, ED_SC_TRACK, 8, P_LEVEL, 0);
     ok = rc_is(f, 1, ED_D_RANGE);
     f = req_knob(ED_DESC, ED_SC_TRACK, 0, P_COUNT, 0);
@@ -452,18 +452,11 @@ static void t_get_set(void)
         trk[1].pre = PRE_NONE;
     }
     {
-        int16_t m = TSEL->p[P_MODEL];
-        f = req_knob(ED_SET, ED_SC_TRACK, 0x7F, P_MODEL, m == DM_K909 ? DM_K808 : DM_K909);
-        check("SET MODEL: the model with its default sound (drum_set_model)",
-              rc_is(f, 0, 0) && TSEL->p[P_MODEL] == (m == DM_K909 ? DM_K808 : DM_K909) && TSEL->model == TSEL->p[P_MODEL]);
+        int16_t e1 = TSEL->p[P_E1];
+        f = req_knob(ED_SET, ED_SC_TRACK, 0x7F, P_MODEL, DM_SMPL);
+        check("SET MODEL SAMPL (the one model): ok, the track's sound as it was",
+              rc_is(f, 0, 0) && TSEL->p[P_MODEL] == DM_SMPL && TSEL->model == DM_SMPL && TSEL->p[P_E1] == e1);
     }
-    trk[0].p[P_MODEL] = DM_ACID;
-    trk[1].p[P_MODEL] = DM_ACID;
-    trk[2].p[P_MODEL] = DM_K808;
-    f = req_knob(ED_SET, ED_SC_TRACK, 2, P_MODEL, DM_ACID);
-    check("SET MODEL ACID onto a third track: rc 2 detail 18, unchanged", rc_is(f, 2, ED_D_ACID_CAP) &&
-                                                                            trk[2].p[P_MODEL] == DM_K808);
-    trk[0].p[P_MODEL] = trk[1].p[P_MODEL] = DM_K808;
     v = song.g[G_MIDI];
     f = req_knob(ED_SET, ED_SC_GLOBAL, 0, G_MIDI, v + 1);
     check("SET a read-only global: rc 1 detail 45", rc_is(f, 1, ED_D_RANGE) && song.g[G_MIDI] == v);

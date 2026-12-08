@@ -74,14 +74,13 @@ static uint32_t crossings(const int32_t *a, uint32_t from, uint32_t to)   /* wit
     return n;
 }
 
-/* the 808 kit of the sound pack demos: kick on the beats, snare on 2 / 4, hats on the 1/8s */
+/* a kit (DRUMS chops 1..3): kick on the beats, snare on 2 / 4, hats on the 1/8s */
 static void kit(void)
 {
     static const char *const PAT[3] = {"X...x...x...x...", "....X.......X...", "x.x.x.x.x.x.x.x."};
-    static const uint32_t MODEL[3] = {DM_K808, DM_S808, DM_HATC};
     uint32_t i, k;
     for (i = 0; i < 3u; i++) {
-        old_set_model(&trk[i], MODEL[i]);
+        host_smpl_drum(&trk[i], i);
         for (k = 0; k < 16u; k++) {
             trk[i].step[k].on = PAT[i][k] != '.';
             trk[i].step[k].acc = PAT[i][k] == 'X';
@@ -192,7 +191,7 @@ static void rep_kit_n(uint32_t div, uint32_t every)
 {
     uint32_t k;
     kit();
-    old_set_model(&trk[7], DM_HATC);
+    host_smpl_drum(&trk[7], 2);
     trk[7].p[P_LEVEL] = 0;
     trk[7].p[P_SDIV] = (int16_t)div;
     for (k = 0; k < NSTEP; k++)
@@ -906,6 +905,7 @@ static void test_key_before_fx(void)
 
 int main(void)
 {
+    fx_slots_default();
     test_idle_identical();
     test_rep_grid();
     test_rep_swing32();

@@ -68,7 +68,7 @@ static void smpl_raw(const int16_t *k)
 {
     uint32_t i;
     host_init();
-    drum_set_model(&trk[0], DM_SMPL);
+    host_smpl_def(&trk[0]);
     for (i = 0; i < 8u; i++)
         trk[0].p[P_E0 + i] = k[i];
     trk[0].p[P_LLEVEL] = 0;
@@ -133,7 +133,7 @@ static int32_t peak_all_tracks_playing(uint32_t n)
     host_init();
     for (t = 0; t < NTRK; t++) {
         track_t *q = &trk[t];
-        drum_set_model(q, DM_SMPL);
+        host_smpl_def(q);
         q->p[P_E4] = (int16_t)(t % SMP_NALL);
         q->p[P_E5] = t & 1u ? (int16_t)(60 + t) : SMP_SLOT_V(t % 16u);
         q->p[P_LLEVEL] = 0;
@@ -194,7 +194,7 @@ static void t_labels(void)
         ui.ml.id = P_LLEVEL;
         ml_name(b);
         ok &= !strcmp(b, "T3 L.LEVEL");
-        old_set_model(&trk[2], DM_SMPL);
+        host_smpl_old(&trk[2]);
         ui.ml.id = P_E5;
         ml_name(b);
         ok &= !strcmp(b, "T3 SLOT");
@@ -239,7 +239,7 @@ static void t_slot_text(void)
     char v[16];
     const char *u;
     ui_host_init();
-    old_set_model(TSEL, DM_SMPL);
+    host_smpl_old(TSEL);
     TSEL->p[P_E4] = 2;
     param_format(&DMODELS[DM_SMPL].edit[5], SMP_SLOT_V(2), v, &u);
     check("SLOT text: 3/16", !strcmp(v, "3/16"));
@@ -261,7 +261,7 @@ static void t_slot_knob(void)
     char v[16];
     const char *u;
     ui_host_init();
-    old_set_model(TSEL, DM_K909);
+    host_smpl_def(TSEL);
     TSEL->p[P_LSET] = 2;
     TSEL->p[P_LKEY] = SMP_SLOT_V(0);
     ui.home = 0;
@@ -287,7 +287,7 @@ static void t_slot_knob(void)
     ui_frame();
     check("SET changed: SLOT clamped to the new set's samples (8/8)",
           TSEL->p[P_LSET] == 1 && TSEL->p[P_LKEY] == SMP_SLOT_V(7));
-    old_set_model(TSEL, DM_SMPL);
+    host_smpl_old(TSEL);
     TSEL->p[P_E4] = 0;
     TSEL->p[P_E5] = SMP_SLOT_V(12);
     memset((void *)SMP_USER_XIP(2), 0xFF, 0x1000);  /* USR3 emptied */
@@ -334,14 +334,14 @@ static void t_slot_play(void)
     {
         static int32_t la[SECS(0.5)];
         host_init();
-        old_set_model(&trk[0], DM_K909);
+        host_smpl_def(&trk[0]);
         trk[0].p[P_LLEVEL] = 100;
         trk[0].p[P_LSET] = 2;
         trk[0].p[P_LKEY] = 62;
         trk[0].p[P_LTUNE] = 3;
         hit(la, SECS(0.5));
         host_init();
-        old_set_model(&trk[0], DM_K909);
+        host_smpl_def(&trk[0]);
         trk[0].p[P_LLEVEL] = 100;
         trk[0].p[P_LSET] = 2;
         trk[0].p[P_LKEY] = (int16_t)SMP_SLOT_V(smp_slot_of(2, 62));
@@ -402,7 +402,7 @@ static void t_project(void)
         uint32_t i;
         track_t keep;
         host_init();
-        drum_set_model(&trk[k], DM_SMPL);
+        host_smpl_def(&trk[k]);
         for (i = 0; i < 8u; i++)
             trk[k].p[P_E0 + i] = K[k][i];
         keep = trk[k];
@@ -415,7 +415,7 @@ static void t_project(void)
     user_slot(0, (const uz_t[]){{3000, 30, 59, 48}, {2000, 60, 127, 72}}, 2);
     for (k = 0; k < 2u; k++) {
         uint32_t i;
-        drum_set_model(&trk[k], DM_SMPL);
+        host_smpl_def(&trk[k]);
         for (i = 0; i < 8u; i++)
             trk[k].p[P_E0 + i] = K[k][i];
     }
@@ -496,7 +496,7 @@ static void t_presets(void)
 static void t_locks(void)
 {
     host_init();
-    old_set_model(&trk[0], DM_SMPL);
+    host_smpl_old(&trk[0]);
     trk[0].p[P_E5] = SMP_SLOT_V(0);
     memset(&mo.b, 0, sizeof mo.b);
     trk[0].step[3].on = 1;

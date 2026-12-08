@@ -224,7 +224,7 @@ static void make_sig(uint32_t n, int noisy)
 static void smpl_on_usr(int32_t st, int32_t en, int32_t atk, int32_t sus, int32_t rel, int32_t loop)
 {
     host_init();
-    drum_set_model(&trk[0], DM_SMPL);
+    host_smpl_def(&trk[0]);
     trk[0].p[P_E0] = 0;
     trk[0].p[P_E1] = 127;
     trk[0].p[P_E2] = 127;
@@ -284,28 +284,21 @@ static void t_knobs(void)
     ok &= !strcmp(b, "PING");
     check("LOOP reads OFF / FWD / PING", ok);
     ui_host_init();
-    old_set_model(TSEL, DM_SMPL);
+    host_smpl_old(TSEL);
     n = snd_list(TSEL, ids);
-    check("SAMPLE's sound list: 5 pages, the fifth ATK SUS REL LOOP (the fourth CHOKE PRIO PLAY CUT)",
+    check("SAMPLE's sound list: 5 pages, the fifth ATK SUS REL LOOP (the fourth PRIO PLAY CUT; no MODEL)",
           n == 20u && ids[16] == P_SATK && ids[17] == P_SSUS && ids[18] == P_SREL && ids[19] == P_SLOOP &&
-              ids[12] == P_CHOKE && ids[13] == P_PRIO && ids[14] == P_SPLAY && ids[15] == P_SCUT);
+              ids[11] == P_CHOKE && ids[12] == P_PRIO && ids[13] == P_SPLAY && ids[14] == P_SCUT && ids[15] == 0xFFu);
     {
         uint32_t pos, np = fam_pages(FAM_SND, &pos), i5 = page_first(FAM_SND) + 4u;
         check("SOUND has 5 pages on a SAMPLE track, the fifth shown", np == 5u && !page_hidden(i5) &&
                                                                           PAGES[i5].fam == FAM_SND);
-        old_set_model(TSEL, DM_K909);
-        n = snd_list(TSEL, ids);
-        ok = 1;
-        for (i = 0; i < n; i++)
-            ok &= ids[i] != P_SATK && ids[i] != P_SLOOP && ids[i] != P_SPLAY;
-        check("another model: no ATK .. LOOP, 4 pages at most, the fifth hidden",
-              ok && n <= 16u && page_hidden(i5) && fam_pages(FAM_SND, &pos) <= 4u);
     }
     ok = 1;
     for (i = 0; i < 4u; i++)
         ok &= motion_param(P_SATK + i) && ml_param_ok(P_SATK + i);
     check("ATK SUS REL LOOP: LOCK / MOTION and MIDI LEARN take them", ok);
-    old_set_model(&trk[2], DM_SMPL);
+    host_smpl_old(&trk[2]);
     ui.ml.act = 0;
     ui.ml.trk = 2;
     ui.ml.id = P_SATK;
@@ -652,10 +645,10 @@ static void t_play(void)
     ok = !strcmp(b, "CHOP");
     param_format(&TP[P_SPLAY], 0, b, &u);
     check("PLAY reads KEY / CHOP", ok && !strcmp(b, "KEY"));
-    old_set_model(TSEL, DM_SMPL);
+    host_smpl_old(TSEL);
     snd_list(TSEL, ids);
-    check("PLAY on SOUND 4/5 (CHOKE PRIO PLAY)", ids[12] == P_CHOKE && ids[13] == P_PRIO && ids[14] == P_SPLAY &&
-                                                 ids[15] == P_SCUT);
+    check("PLAY on SOUND 4/5 (PRIO PLAY CUT; no MODEL: CHOKE on 3/5)", ids[11] == P_CHOKE && ids[12] == P_PRIO &&
+                                                                     ids[13] == P_SPLAY && ids[14] == P_SCUT);
     check("PLAY: LOCK / MOTION, MIDI LEARN take it", motion_param(P_SPLAY) && ml_param_ok(P_SPLAY));
     enc_set(0, pc, zlen, 3, 1);
     /* KEY: the selected SLOT's sample, chromatic from its root */
@@ -774,9 +767,9 @@ static void t_loopi_one_cut(void)
     check("CUT: OFF / ON, OFF by default; MIDI LEARN takes it", !strcmp(TP[P_SCUT].label, "CUT") &&
                                                                   TP[P_SCUT].def == 0 && TP[P_SCUT].max == 1 &&
                                                                   ml_param_ok(P_SCUT));
-    old_set_model(TSEL, DM_SMPL);
+    host_smpl_old(TSEL);
     snd_list(TSEL, ids);
-    check("SOUND 4/5: CHOKE PRIO PLAY CUT", ids[14] == P_SPLAY && ids[15] == P_SCUT);
+    check("SOUND 4/5: PRIO PLAY CUT", ids[13] == P_SPLAY && ids[14] == P_SCUT);
     make_sig(40000, 0);
     enc_slot(0, sig, 40000);
     /* LOOPI: no release, the gate's end does nothing; ATK then the full level (SUS 0) */
@@ -855,7 +848,7 @@ static void t_loopi_one_cut(void)
 static void t_project(void)
 {
     fresh();
-    drum_set_model(&trk[2], DM_SMPL);
+    host_smpl_def(&trk[2]);
     trk[2].p[P_SATK] = 12;
     trk[2].p[P_SSUS] = 99;
     trk[2].p[P_SREL] = 3;
@@ -892,7 +885,7 @@ static void t_presets(void)
     upr_slot_t before;
     fresh();
     host_init();
-    drum_set_model(&trk[0], DM_SMPL);
+    host_smpl_def(&trk[0]);
     preset_user_save(4, &trk[0]);                   /* the defaults: the slot as before (no bit set) */
     before = upr.s[4];
     for (i = 0; i < UPR_NFX; i++)
@@ -913,7 +906,7 @@ static void t_presets(void)
     check("the record keeps its size (3204 B, 96 slots)", sizeof upr == 3204u);
     power_cycle();
     host_init();
-    drum_set_model(&trk[3], DM_K909);
+    host_smpl_def(&trk[3]);
     preset_load(&trk[3], PRE_NFACT + 5u);
     check("a SAMPLE user preset brings ATK SUS REL LOOP back (after a power cycle)",
           trk[3].p[P_SATK] == 127 && trk[3].p[P_SSUS] == 1 && trk[3].p[P_SREL] == 0 && trk[3].p[P_SLOOP] == 4 &&
@@ -933,16 +926,12 @@ static void t_presets(void)
                                                                          trk[3].p[P_SREL] == 40);
     check("ATK .. LOOP mark a preset edited (SOUND knobs)", preset_marks(&trk[3], P_SATK) &&
                                                              preset_marks(&trk[3], P_SLOOP));
-    drum_set_model(&trk[1], DM_K909);
-    trk[1].p[P_SATK] = 50;
-    preset_user_save(6, &trk[1]);
-    check("another model's preset stores none (its bytes as before)", upr_env(&upr.s[6]) == 0);
     (void)before;
 }
 static void t_locks(void)
 {
     host_init();
-    old_set_model(&trk[0], DM_SMPL);
+    host_smpl_old(&trk[0]);
     memset(&mo.b, 0, sizeof mo.b);
     trk[0].step[3].on = 1;
     lk_put(&mo.b, lk_key(0, 3, P_SATK), 30, 1);

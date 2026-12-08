@@ -364,6 +364,7 @@ static void quant_off_replaces_due(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     micro_zero_unchanged();
     micro_timing();
     micro_ratchets();

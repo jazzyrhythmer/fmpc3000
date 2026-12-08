@@ -5,7 +5,8 @@ ref 1566
 # extreme: 8 tracks of the heaviest model kept busy, every FX, voice cap 8 = 2388 measured (2026-10-05);
 #          by the user's decision it may exceed ref (M1-B overload shedding on the device), but must not grow
 #          past +10 %.
-extreme_max 2993
+# 2026-12-08 (FMPC-1 one-model table, COST_UPDATE): 8 x SAMPL measured 2596 -> 2856.
+extreme_max 2856
 # upstream Felucca's idle mix (its tests/cpu_baseline.txt, cpu/mix/idle, host instructions / sample): the
 # first seconds of the drum firmware stay within 1.25 x of it (device-readiness spec H4)
 upstream_idle 286
@@ -14,7 +15,12 @@ upstream_idle 286
 #          sheds voices on the device; the realistic heavy kit with RESON on 2 tracks stays within ref.
 # 2026-12-08 (FMPC-1, Apple clang host): worst measured 3962 (varies run to run by ~3 %) -> limit 4358 (+10 %).
 # 2026-10-07 (PHYS, user decision): 2 CHORD + 2 MODAL on the extreme kit = 3595 measured: the limit moves to it + 10 %.
-extreme_reson_max 4358
+# 2026-12-08 (FMPC-1 one-model table, COST_UPDATE): worst of the 4 RESON kits measured 3689 -> 4059.
+extreme_reson_max 4059
 # 2026-10-08 (FILTER, user decision): the extreme kit (8 x SMPL, every FX) with the FILTER on all 8 = 2813 measured: its
 #          own limit, + 10 % (extreme_max stays for the kit without it; the device sheds as for RESON).
-extreme_filter_max 3094
+# 2026-12-08 (FMPC-1 one-model table, COST_UPDATE): measured 2942 -> 3236.
+extreme_filter_max 3236
+# 2026-12-08 (FMPC-1 one-model table): 8 x SAMPL PLAY CHOP, CUT OFF, every step on, RATCH 4 at 240 BPM, every FX
+#          (drum_test test_smpl8): measured + 10 % (COST_UPDATE=1 re-records it with the others).
+smpl8 1997

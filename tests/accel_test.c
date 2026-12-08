@@ -11,7 +11,8 @@
  *     20 .. 60 clicks/s on a light page;
  *   - a single click after a pause, the first click of a reversal: one step;
  *   - KNOB ACCEL OFF: one step a click at any speed;
- *   - a list of names (MODEL, 45 entries; F_ENUM): one entry a click at any speed (upstream: lists never accelerate).
+ *   - a list of names (45 entries, F_ENUM: what MODEL's was before FMPC-1's one-model table): one entry a click at any
+ *     speed (upstream: lists never accelerate).
  * Prints the clicks to sweep 0..127: this firmware's, upstream's. */
 #include "ui_host.h"
 
@@ -154,8 +155,13 @@ int main(void)
         }
     check("KNOB ACCEL OFF: one step a click at any speed", ok);
     settings.accel = 1;
-    {   /* MODEL, a list of 45 names, turned at 100 clicks/s, one click a read: one entry a click */
-        const param_desc_t *md = &TP[P_MODEL];
+    {   /* a list of 45 names (MODEL's length before FMPC-1), turned at 100 clicks/s, one click a read: one entry a click */
+        static const char *const N45[45] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15",
+                                            "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28",
+                                            "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41",
+                                            "42", "43", "44", "45"};
+        static const param_desc_t L45 = PE("LIST", N45, 0);
+        const param_desc_t *md = &L45;
         int32_t v = param_turn(md, md->min, -100), v0;   /* (the first in the shown order) */
         memset(ui.enc_t, 0, sizeof ui.enc_t);
         clock_ms = 40000u;
@@ -164,8 +170,8 @@ int main(void)
             v = knob_turn(EN_K1, md, v, 1);
         }
         v0 = enum_rank(md, param_turn(md, md->min, -100));
-        printf("MODEL after 30 clicks at 100/s: %d entries on (of %d)\n", (int)(enum_rank(md, v) - v0), (int)(md->max - md->min + 1));
-        check("a list of names (MODEL, 45): one entry a click at 100 clicks/s", md->max - md->min > 32 && enum_rank(md, v) - v0 == 30);
+        printf("a 45-name list after 30 clicks at 100/s: %d entries on (of %d)\n", (int)(enum_rank(md, v) - v0), (int)(md->max - md->min + 1));
+        check("a list of names (45): one entry a click at 100 clicks/s", md->max - md->min > 32 && enum_rank(md, v) - v0 == 30);
     }
     printf(fails ? "accel_test: %d FAILED\n" : "accel_test: all passed\n", fails);
     return fails != 0;

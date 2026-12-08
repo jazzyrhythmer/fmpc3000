@@ -459,26 +459,6 @@ static void lock_stop_releases(void)
     stop();
     check("lock: STOP during the locked step puts the knob's value back", trk[0].p[P_E1] == 64);
 }
-static void lock_model_change(void)
-{
-    int ok = 1, i;
-    fresh();
-    lock_set(0, 4, P_E1, 100);
-    play();
-    to_step(4, 100);
-    fm1_irq_off();
-    drum_set_model(&trk[0], (uint32_t)(trk[0].p[P_MODEL] + 1) % NMODELS);
-    motion_rebase(0);
-    fm1_irq_on();
-    i = trk[0].p[P_E1];
-    to_step(5, 100);
-    ok = trk[0].p[P_E1] == i && i != 100;
-    to_step(4, 100);                                   /* (the lock's model is gone: E events skipped? no, locks follow
-                                                        * the track's own model: still the lock's value) */
-    stop();
-    check("lock: a model change during the locked step: the new model's own values, no 100 in its base", ok &&
-          mo.base[0][P_E1] != 100);
-}
 static void lock_preset_rest(void)                  /* (what project.c preset_user_save stores: tests/preset_test.c) */
 {
     int ok;
@@ -525,7 +505,6 @@ int main(void)
     lock_song_row_change();
     lock_turn_while_held();
     lock_stop_releases();
-    lock_model_change();
     lock_preset_rest();
     printf(fails ? "lock_test: %d FAILED\n" : "lock_test: all passed\n", fails);
     return fails ? 1 : 0;

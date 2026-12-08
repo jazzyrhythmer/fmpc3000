@@ -1,8 +1,20 @@
-/* WAV renders for listening: one file per model, the kit demo, the demo kits (808, 909, Plaits, mixed) and the
- * M2 demos (Grids map / Euclidean, PROB / RATCH).
+/* WAV renders for listening: one file per model (SAMPL), the kit demo, the demo kits (their old names: DRUMS chops) and
+ * the M2 demos (Grids map / Euclidean, PROB / RATCH).
  * drumsim OUTDIR */
 #include "drum_host.h"
 #include <sys/stat.h>
+
+/* the demo kits' voices, named as the synthesis models they were up to FMPC-1's one-model table: each is now SAMPL on a
+ * chop of the fixture's DRUMS (tests/fixture_slots.h), one chop per name */
+enum { DM_K808 = 1, DM_S808, DM_C808, DM_HATC, DM_HATO, DM_TOM, DM_COWB, DM_CYMB, DM_K909, DM_S909, DM_C909, DM_RIM,
+       DM_CLAVE, DM_CONGA, DM_KBOOM, DM_SSNAP, DM_SCRAK, DM_HMETL, DM_HNOIS, DM_KPUNC };
+static void old_set_model(track_t *t, uint32_t m)
+{
+    if (m == DM_SMPL)
+        host_smpl_old(t);
+    else
+        host_smpl_drum(t, m - 1u);
+}
 
 static void wav_hdr(FILE *f, uint32_t frames)
 {
@@ -477,7 +489,7 @@ static void write_song(const char *dir)
     memset(&chain, 0, sizeof chain);
 }
 
-/* PHYS: MEMB voicings and MODAL on RESON, 4 bars each of a 1/4 pattern on track 1 */
+/* PHYS: MODAL on RESON, 4 bars each of a 1/4 pattern on track 1 */
 static void phys_bar(uint32_t b) { (void)b; }
 static void phys_demo(const char *dir, const char *name, uint32_t model, const int16_t *e, int16_t rs, const int16_t *r)
 {
@@ -505,15 +517,8 @@ static void phys_demo(const char *dir, const char *name, uint32_t model, const i
 }
 static void write_phys(const char *dir)
 {
-    /* MEMB knobs: TUNE DECAY TONE HEAD POS BEND STICK (-99: the old default) */
-    static const int16_t TOM[7] = {-99, -99, -99, 10, -99, 30, -99}, TIMP[7] = {-12, 110, -99, 0, 30, -99, -99};
-    static const int16_t TABLA[7] = {7, -99, -99, 120, -99, 60, 50}, RIM[7] = {-99, -99, -99, -99, 127, -99, 90};
     /* RESON: TUNE DECAY MIX TONE STRCT POS */
     static const int16_t PLATE[6] = {48, 90, 80, 80, 110, 20}, BELL[6] = {72, 100, 90, 100, 120, 10}, BAR[6] = {60, 80, 90, 70, 70, 20};
-    phys_demo(dir, "memb_tom.wav", DM_MEMB, TOM, 0, 0);
-    phys_demo(dir, "memb_timpani.wav", DM_MEMB, TIMP, 0, 0);
-    phys_demo(dir, "memb_tabla.wav", DM_MEMB, TABLA, 0, 0);
-    phys_demo(dir, "memb_rim.wav", DM_MEMB, RIM, 0, 0);
     phys_demo(dir, "modal_kick_plate.wav", DM_K909, 0, RS_MODAL, PLATE);
     phys_demo(dir, "modal_snare_bell.wav", DM_S909, 0, RS_MODAL, BELL);
     phys_demo(dir, "modal_clap_bar.wav", DM_C909, 0, RS_MODAL, BAR);
@@ -555,349 +560,13 @@ static void write_filter(const char *dir)
     filter_one(dir, "filter_lfo_clap.wav", DM_C909, "....x.......x...", FT_BP, 60, 70, 0, 40, filter_bar_none);
 }
 
-/* FM demos: one track, 4 bars at 120 BPM */
-static void fm_one(const char *dir, const char *name, const int16_t *k, const char *pat)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], DM_FM);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++)
-        trk[0].step[i].on = pat[i] == 'x';
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_fm(const char *dir)
-{
-    /* TUNE DECAY INDEX RATIO MDEC SWEEP FBK VEL (RATIO: index into 0.5 1 1.41 1.5 2 2.76 3 3.5 4 5.4 ...) */
-    static const int16_t BELL[8] = {19, 110, 70, 7, 90, 0, 0, 64}, MTOM[8] = {-10, 80, 50, 2, 30, 20, 20, 64};
-    static const int16_t WOOD[8] = {12, 25, 40, 5, 10, 0, 0, 64}, ZAP[8] = {12, 50, 90, 1, 25, 110, 0, 64};
-    static const int16_t KICK[8] = {-24, 70, 30, 1, 15, 60, 0, 64};
-    fm_one(dir, "fm_bell.wav", BELL, "x.......x.......");
-    fm_one(dir, "fm_metal_tom.wav", MTOM, "x..x..x...x.x...");
-    fm_one(dir, "fm_woodblock.wav", WOOD, "x.x.xx.x.x.xx.x.");
-    fm_one(dir, "fm_zap.wav", ZAP, "x...x...x...x.x.");
-    fm_one(dir, "fm_kick.wav", KICK, "x...x...x...x...");
-}
-
-/* KTRX demos: one track, 4 bars at 120 BPM (TUNE DECAY SWEEP SDEC PUNCH NOISE SUB CLIP) */
-static void ktrx_one(const char *dir, const char *name, const int16_t *k, const char *pat)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], DM_KTRX);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++)
-        trk[0].step[i].on = pat[i] == 'x';
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_ktrx(const char *dir)
-{
-    static const int16_t DEF[8] = {0, 64, 64, 32, 0, 0, 0, 0}, BOOM[8] = {-5, 100, 40, 90, 0, 0, 90, 0};
-    static const int16_t PUNCH[8] = {3, 50, 80, 20, 127, 70, 0, 0}, ZAP[8] = {7, 60, 127, 50, 0, 0, 0, 0};
-    static const int16_t DIRT[8] = {0, 70, 60, 30, 60, 40, 0, 120};
-    ktrx_one(dir, "ktrx_default.wav", DEF, "x...x...x...x...");
-    ktrx_one(dir, "ktrx_boom_sub.wav", BOOM, "x.........x.....");
-    ktrx_one(dir, "ktrx_punch_noise.wav", PUNCH, "x...x...x...x.x.");
-    ktrx_one(dir, "ktrx_zap.wav", ZAP, "x..x..x...x.x...");
-    ktrx_one(dir, "ktrx_clip.wav", DIRT, "x...x...x...x...");
-}
-
-/* CBTRX CHTRX OHTRX CYTRX demos: 4 bars at 120 BPM; track 0 the model (its knobs in its page order), hats_choke: a
- * closed hat on track 0 cutting an open one on track 1 (choke group 1) */
-static void trxm_one(const char *dir, const char *name, uint32_t mi, const int16_t *k, const char *pat)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], mi);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++) {
-        trk[0].step[i].on = pat[i] == 'x' || pat[i] == 'X';
-        trk[0].step[i].acc = pat[i] == 'X';
-    }
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_trxmetal(const char *dir)
-{
-    static const int16_t CB[8] = {0, 64, 0, 0, 64, 0, 64, 0}, CBE[8] = {0, 80, 64, 0, 90, 40, 64, 0},
-                         CBD[8] = {-5, 50, 0, 100, 64, 0, 64, 0};
-    static const int16_t CH[8] = {0, 64, 64, 0, 127, 64, 0, 0}, CHM[8] = {0, 30, 40, 64, 100, 127, 0, 0},
-                         CHN[8] = {0, 20, 30, 100, 127, 0, 0, 0};
-    static const int16_t OH[8] = {0, 64, 64, 0, 127, 64, 0, 0}, OHD[8] = {0, 127, 64, 0, 127, 100, 0, 0};
-    static const int16_t CY[8] = {0, 64, 64, 64, 64, 64, 0, 0}, CYP[8] = {0, 100, 100, 90, 80, 64, 100, 0},
-                         CYS[8] = {-3, 40, 127, 127, 127, 20, 30, 0};
-    uint32_t i;
-    trxm_one(dir, "cbtrx_default.wav", DM_CBTRX, CB, "x..x..x.x..x..x.");
-    trxm_one(dir, "cbtrx_enh.wav", DM_CBTRX, CBE, "X..x..x.X..x.x..");
-    trxm_one(dir, "cbtrx_damp.wav", DM_CBTRX, CBD, "x.x.x.x.x.x.x.x.");
-    trxm_one(dir, "chtrx_default.wav", DM_CHTRX, CH, "x.x.x.x.x.x.x.x.");
-    trxm_one(dir, "chtrx_metal.wav", DM_CHTRX, CHM, "xxXxxxXxxxXxxxXx");
-    trxm_one(dir, "chtrx_noise.wav", DM_CHTRX, CHN, "x.xxx.xxx.xxx.xX");
-    trxm_one(dir, "ohtrx_default.wav", DM_OHTRX, OH, "..x...x...x...x.");
-    trxm_one(dir, "ohtrx_dip.wav", DM_OHTRX, OHD, "x.......x.......");
-    trxm_one(dir, "cytrx_default.wav", DM_CYTRX, CY, "x...............");
-    trxm_one(dir, "cytrx_peak.wav", DM_CYTRX, CYP, "x.......x.......");
-    trxm_one(dir, "cytrx_small.wav", DM_CYTRX, CYS, "x...x...x...x...");
-    host_init();                                    /* the choke: CH on track 0, OH on track 1 (group 1) */
-    old_set_model(&trk[0], DM_CHTRX);
-    old_set_model(&trk[1], DM_OHTRX);
-    trk[0].p[P_CHOKE] = trk[1].p[P_CHOKE] = 1;
-    for (i = 0; i < 16u; i++) {
-        trk[0].step[i].on = (i & 1u) == 0 && (i & 3u) != 2u;
-        trk[1].step[i].on = (i & 3u) == 2u;
-    }
-    write_demo(dir, "trx_hats_choke.wav", 4, filter_bar_none);
-}
-
-/* CPTRX / MATRX demos: one track, 4 bars at 120 BPM */
-static void trxn_one(const char *dir, const char *name, uint32_t mi, const int16_t *k, const char *pat)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], mi);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++)
-        trk[0].step[i].on = pat[i] == 'x';
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_trxn(const char *dir)
-{
-    /* CPTRX: TUNE DECAY CLPY HARD RATE ROOM RSIZ RTUN */
-    static const int16_t CDEF[8] = {0, 64, 64, 64, 64, 0, 64, 64}, CROOM[8] = {-3, 70, 90, 80, 56, 110, 100, 60};
-    static const int16_t CSNAP[8] = {6, 20, 40, 100, 30, 0, 64, 64}, CWIDE[8] = {-6, 110, 127, 40, 110, 60, 80, 40};
-    /* MATRX: TUNE DECAY ATT REV DAMP RATL TONE HARD */
-    static const int16_t MDEF[8] = {0, 64, 0, 0, 0, 0, 64, 64}, MSHAK[8] = {0, 30, 0, 0, 60, 0, 90, 80};
-    static const int16_t MSWEL[8] = {-2, 90, 70, 60, 30, 90, 50, 64}, MRATL[8] = {3, 127, 10, 0, 100, 127, 40, 30};
-    trxn_one(dir, "cptrx_default.wav", DM_CPTRX, CDEF, "....x.......x...");
-    trxn_one(dir, "cptrx_room.wav", DM_CPTRX, CROOM, "....x.......x..x");
-    trxn_one(dir, "cptrx_snap.wav", DM_CPTRX, CSNAP, "....x..x....x...");
-    trxn_one(dir, "cptrx_wide.wav", DM_CPTRX, CWIDE, "....x.......x...");
-    trxn_one(dir, "matrx_default.wav", DM_MATRX, MDEF, "x.x.x.x.x.x.x.x.");
-    trxn_one(dir, "matrx_shaker.wav", DM_MATRX, MSHAK, "xxxxxxxxxxxxxxxx");
-    trxn_one(dir, "matrx_swell.wav", DM_MATRX, MSWEL, "x...x...x...x...");
-    trxn_one(dir, "matrx_rattle.wav", DM_MATRX, MRATL, "x.....x.....x...");
-}
-
-/* SDTRX, B2TRX demos: one track, 4 bars at 120 BPM (SDTRX: TUNE DECAY SNAP TONE BUMP BENV CLIP; B2TRX: TUNE DECAY RAMP
- * HOLD TICK NOISE DIRT DIST) */
-static void trx_one(const char *dir, const char *name, uint32_t model, const int16_t *k, const char *pat)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], model);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++)
-        trk[0].step[i].on = pat[i] == 'x';
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_sdtrx_b2trx(const char *dir)
-{
-    static const int16_t SDEF[8] = {0, 64, 64, 64, 0, 64, 0, 0}, SRING[8] = {-3, 100, 40, 100, 60, 40, 0, 0};
-    static const int16_t SCRACK[8] = {2, 40, 127, 30, 90, 0, 0, 0}, SCLIP[8] = {0, 64, 80, 64, 0, 64, 120, 0};
-    static const int16_t BDEF[8] = {0, 64, 0, 0, 0, 0, 0, 0}, BBOOM[8] = {-5, 90, 60, 80, 40, 0, 0, 0};
-    static const int16_t BDIRT[8] = {0, 70, 40, 0, 60, 40, 104, 0}, BDIST[8] = {3, 64, 90, 20, 80, 0, 0, 64};
-    trx_one(dir, "sdtrx_default.wav", DM_SDTRX, SDEF, "....x.......x...");
-    trx_one(dir, "sdtrx_ring.wav", DM_SDTRX, SRING, "....x.......x..x");
-    trx_one(dir, "sdtrx_crack.wav", DM_SDTRX, SCRACK, "....x...x...x.x.");
-    trx_one(dir, "sdtrx_clip.wav", DM_SDTRX, SCLIP, "....x.......x...");
-    trx_one(dir, "b2trx_default.wav", DM_B2TRX, BDEF, "x...x...x...x...");
-    trx_one(dir, "b2trx_boom.wav", DM_B2TRX, BBOOM, "x.........x.....");
-    trx_one(dir, "b2trx_dirt.wav", DM_B2TRX, BDIRT, "x..x..x...x.x...");
-    trx_one(dir, "b2trx_dist.wav", DM_B2TRX, BDIST, "x...x...x...x...");
-}
-
-/* XTTRX / XCTRX / CLTRX / RSTRX demos: one track, 4 bars at 120 BPM; nt: the steps' notes (NULL: none) */
-static void trxp_one(const char *dir, const char *name, uint32_t mi, const int16_t *k, const char *pat, const int8_t *nt)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], mi);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++) {
-        trk[0].step[i].on = pat[i] == 'x';
-        trk[0].step[i].nt = nt ? nt[i] : 0;
-    }
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_trxp(const char *dir)
-{
-    /* XTTRX / XCTRX: TUNE DECAY RAMP RDEC DAMP DIST DTYP; CLTRX: TUNE DECAY DUAL ENH TUNE2 CLICK; RSTRX: TUNE DECAY
-     * DIST */
-    static const int16_t XDEF[8] = {0, 64, 0, 64, 0, 0, 0, 0}, XZAP[8] = {-5, 90, 110, 40, 0, 0, 0, 0};
-    static const int16_t XDIRT[8] = {0, 80, 30, 64, 40, 110, 127, 0}, CDEF[8] = {0, 64, 0, 0, 64, 0, 0, 0};
-    static const int16_t CDUAL[8] = {0, 80, 64, 90, 100, 127, 0, 0}, RDEF[8] = {0, 64, 0, 0, 0, 0, 0, 0};
-    static const int16_t RDIST[8] = {-5, 90, 127, 0, 0, 0, 0, 0};
-    static const int8_t FILL[16] = {7, 7, 5, 5, 3, 3, 0, 0, -2, -2, -5, -5, -7, -7, -9, -9};
-    static const int8_t TUMB[16] = {0, 0, 0, 7, 0, 0, 5, 0, 0, 7, 0, 0, 12, 0, 7, 0};
-    trxp_one(dir, "xttrx_default.wav", DM_XTTRX, XDEF, "x...x...x...x...", NULL);
-    trxp_one(dir, "xttrx_fill.wav", DM_XTTRX, XDEF, "x.x.x.x.x.x.x.x.", FILL);
-    trxp_one(dir, "xttrx_ramp.wav", DM_XTTRX, XZAP, "x..x..x...x.x...", NULL);
-    trxp_one(dir, "xttrx_dist.wav", DM_XTTRX, XDIRT, "x...x...x...x.x.", NULL);
-    trxp_one(dir, "xctrx_default.wav", DM_XCTRX, XDEF, "x..x..x...x.x...", TUMB);
-    trxp_one(dir, "xctrx_dist.wav", DM_XCTRX, XDIRT, "x..x..x...x.x...", TUMB);
-    trxp_one(dir, "cltrx_default.wav", DM_CLTRX, CDEF, "x..x..x...x.x...", NULL);
-    trxp_one(dir, "cltrx_dual.wav", DM_CLTRX, CDUAL, "x..x..x...x.x...", TUMB);
-    trxp_one(dir, "rstrx_default.wav", DM_RSTRX, RDEF, "....x.......x...", NULL);
-    trxp_one(dir, "rstrx_dist.wav", DM_RSTRX, RDIST, "..x...x.x...x..x", NULL);
-}
-
-/* BDEFM / XTEFM demos: one track, 4 bars at 120 BPM (TUNE DECAY RAMP RDEC MOD MFRQ MDEC MFB / CLIC); nt: the steps'
- * notes (NULL: none) */
-static void bdefm_one(const char *dir, const char *name, uint32_t mi, const int16_t *k, const char *pat, const int8_t *nt)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], mi);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++) {
-        trk[0].step[i].on = pat[i] == 'x';
-        trk[0].step[i].nt = nt ? nt[i] : 0;
-    }
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_bdefm(const char *dir)
-{
-    static const int16_t BDEF[8] = {0, 64, 0, 64, 64, 64, 64, 0}, BBOOM[8] = {-12, 100, 48, 40, 24, 16, 30, 0};
-    static const int16_t BZAP[8] = {-5, 80, 127, 30, 64, 32, 40, 0}, BGRIT[8] = {0, 70, 32, 50, 80, 40, 50, 96};
-    static const int16_t XDEF[8] = {0, 64, 0, 64, 64, 64, 64, 0}, XCLEAN[8] = {0, 90, 32, 50, 0, 64, 64, 64};
-    static const int16_t XGRIT[8] = {3, 80, 64, 40, 40, 40, 60, 127};
-    static const int8_t FILL[16] = {7, 7, 5, 5, 3, 3, 0, 0, -2, -2, -5, -5, -7, -7, -9, -9};
-    bdefm_one(dir, "bdefm_default.wav", DM_BDEFM, BDEF, "x...x...x...x...", NULL);
-    bdefm_one(dir, "bdefm_boom.wav", DM_BDEFM, BBOOM, "x.........x.....", NULL);
-    bdefm_one(dir, "bdefm_zap.wav", DM_BDEFM, BZAP, "x..x..x...x.x...", NULL);
-    bdefm_one(dir, "bdefm_grit.wav", DM_BDEFM, BGRIT, "x...x...x...x.x.", NULL);
-    bdefm_one(dir, "xtefm_default.wav", DM_XTEFM, XDEF, "x...x...x...x...", NULL);
-    bdefm_one(dir, "xtefm_clean_fill.wav", DM_XTEFM, XCLEAN, "x.x.x.x.x.x.x.x.", FILL);
-    bdefm_one(dir, "xtefm_grit.wav", DM_XTEFM, XGRIT, "x..x..x...x.x...", NULL);
-}
-
-/* SDEFM / CPEFM / RSEFM demos: one track, 4 bars at 120 BPM; nt: the steps' notes (NULL: none) */
-static void efmn_one(const char *dir, const char *name, uint32_t mi, const int16_t *k, const char *pat, const int8_t *nt)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], mi);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++) {
-        trk[0].step[i].on = pat[i] == 'x';
-        trk[0].step[i].nt = nt ? nt[i] : 0;
-    }
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_efmn(const char *dir)
-{
-    /* SDEFM: TUNE DECAY NOIS NDEC MOD MFRQ MDEC HPF */
-    static const int16_t SDEF[8] = {0, 64, 64, 64, 64, 64, 64, 0}, SRING[8] = {-3, 96, 30, 50, 24, 32, 90, 0};
-    static const int16_t SCRSH[8] = {2, 50, 110, 80, 127, 100, 40, 24};
-    /* CPEFM: TUNE DECAY CLPS CDEC MOD MFRQ MDEC HPF */
-    static const int16_t CDEF[8] = {0, 64, 64, 64, 64, 64, 64, 0}, CWIDE[8] = {-5, 80, 127, 100, 90, 16, 100, 0};
-    static const int16_t CTONE[8] = {-12, 50, 32, 40, 0, 64, 64, 0};
-    /* RSEFM: TUNE DECAY MOD HPF SNAR SPTC SDEC SMOD */
-    static const int16_t RDEF[8] = {0, 64, 64, 0, 64, 64, 64, 64}, RRIM[8] = {0, 40, 20, 16, 0, 64, 64, 64};
-    static const int16_t RSNR[8] = {-2, 50, 100, 32, 127, 40, 80, 127};
-    static const int8_t TUMB[16] = {0, 0, 0, 7, 0, 0, 5, 0, 0, 7, 0, 0, 12, 0, 7, 0};
-    efmn_one(dir, "sdefm_default.wav", DM_SDEFM, SDEF, "....x.......x...", NULL);
-    efmn_one(dir, "sdefm_ring.wav", DM_SDEFM, SRING, "....x.......x..x", NULL);
-    efmn_one(dir, "sdefm_crush.wav", DM_SDEFM, SCRSH, "....x..x....x.x.", NULL);
-    efmn_one(dir, "cpefm_default.wav", DM_CPEFM, CDEF, "....x.......x...", NULL);
-    efmn_one(dir, "cpefm_wide.wav", DM_CPEFM, CWIDE, "....x.......x...", NULL);
-    efmn_one(dir, "cpefm_tone.wav", DM_CPEFM, CTONE, "x..x..x...x.x...", TUMB);
-    efmn_one(dir, "rsefm_default.wav", DM_RSEFM, RDEF, "....x.......x...", NULL);
-    efmn_one(dir, "rsefm_rim.wav", DM_RSEFM, RRIM, "x..x..x...x.x...", TUMB);
-    efmn_one(dir, "rsefm_snare.wav", DM_RSEFM, RSNR, "....x...x...x..x", NULL);
-}
-
-/* ACID demos (120 BPM): track 0 plays a classic 303 figure, the others are empty. nt relative to C4; flags 1 ACC,
- * 2 SLIDE, 4 TIE (not on), 8 rest. acid_reso: RESO 0 -> 127 across 16 bars, CUTOF 30 */
-static void acid_kit(int sqr)
-{
-    static const int8_t NT[16] = {-36, -24, -22, -24, 0, -29, -27, -24, -36, -34, 0, -24, -19, -24, -22, -31};
-    static const uint8_t FL[16] = {1, 2, 0, 4, 8, 0, 3, 0, 0, 1, 8, 2, 0, 1, 4, 2};
-    uint32_t k;
-    host_init();
-    old_set_model(&trk[0], DM_ACID);
-    for (k = 0; k < 16u; k++) {
-        trk[0].step[k].on = !(FL[k] & 12u);
-        trk[0].step[k].acc = FL[k] & 1u;
-        trk[0].step[k].slide = (FL[k] >> 1) & 1u;
-        trk[0].step[k].tie = (FL[k] >> 2) & 1u;
-        trk[0].step[k].nt = NT[k];
-    }
-    trk[0].p[P_E6] = (int16_t)sqr;
-}
-
-static void acid_reso_bar(uint32_t b)
-{
-    trk[0].p[P_E2] = 30;
-    trk[0].p[P_E3] = (int16_t)(b * 127u / 15u);
-}
-
-/* CBEFM HHEFM CYEFM demos: 4 bars at 120 BPM; track 0 the model (its knobs in its page order); efm_hats_choke: HHEFM
- * on track 0 and HATO on track 1 (choke group 1) */
-static void efmm_one(const char *dir, const char *name, uint32_t mi, const int16_t *k, const char *pat)
-{
-    uint32_t i;
-    host_init();
-    old_set_model(&trk[0], mi);
-    for (i = 0; i < 8u; i++)
-        trk[0].p[P_E0 + i] = k[i];
-    for (i = 0; i < 16u; i++) {
-        trk[0].step[i].on = pat[i] == 'x' || pat[i] == 'X';
-        trk[0].step[i].acc = pat[i] == 'X';
-    }
-    write_demo(dir, name, 4, filter_bar_none);
-}
-
-static void write_efmmetal(const char *dir)
-{
-    static const int16_t CB[8] = {0, 64, 0, 0, 64, 64, 64, 0}, CBS[8] = {0, 96, 96, 0, 80, 64, 40, 0},
-                         CBF[8] = {-5, 70, 40, 40, 40, 32, 80, 0};
-    static const int16_t HH[8] = {0, 64, 0, 64, 64, 64, 64, 0}, HHT[8] = {0, 110, 100, 100, 64, 64, 64, 0},
-                         HHF[8] = {0, 40, 0, 64, 32, 96, 64, 16};
-    static const int16_t CY[8] = {0, 64, 0, 0, 64, 64, 64, 0}, CYB[8] = {0, 100, 24, 64, 96, 20, 100, 0},
-                         CYS[8] = {3, 40, 8, 96, 32, 127, 32, 0};
-    uint32_t i;
-    efmm_one(dir, "cbefm_default.wav", DM_CBEFM, CB, "x..x..x.x..x..x.");
-    efmm_one(dir, "cbefm_snap.wav", DM_CBEFM, CBS, "X..x..x.X..x.x..");
-    efmm_one(dir, "cbefm_fb.wav", DM_CBEFM, CBF, "x.x.x.x.x.x.x.x.");
-    efmm_one(dir, "hhefm_default.wav", DM_HHEFM, HH, "x.x.x.x.x.x.x.x.");
-    efmm_one(dir, "hhefm_trem.wav", DM_HHEFM, HHT, "..x...x...x...x.");
-    efmm_one(dir, "hhefm_fb.wav", DM_HHEFM, HHF, "xxXxxxXxxxXxxxXx");
-    efmm_one(dir, "cyefm_default.wav", DM_CYEFM, CY, "x...............");
-    efmm_one(dir, "cyefm_bright.wav", DM_CYEFM, CYB, "x.......x.......");
-    efmm_one(dir, "cyefm_short.wav", DM_CYEFM, CYS, "x...x...x...x...");
-    host_init();                                    /* the choke: HHEFM on track 0, HATO on track 1 (group 1) */
-    old_set_model(&trk[0], DM_HHEFM);
-    old_set_model(&trk[1], DM_HATO);
-    trk[0].p[P_CHOKE] = trk[1].p[P_CHOKE] = 1;
-    for (i = 0; i < 16u; i++) {
-        trk[0].step[i].on = (i & 1u) == 0 && (i & 3u) != 2u;
-        trk[1].step[i].on = (i & 3u) == 2u;
-    }
-    write_demo(dir, "efm_hats_choke.wav", 4, filter_bar_none);
-}
-
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : "build/drum_renders";
     char path[256];
     uint32_t mi, frames, i, k;
     mkdir(dir, 0755);
+    fx_slots_default();
     for (mi = 0; mi < NMODELS; mi++) {
         static const uint8_t VEL[4] = {127, 96, 64, 32};
         FILE *f;
@@ -992,12 +661,6 @@ int main(int argc, char **argv)
     write_demo(dir, "reson_sweep.wav", 4, reson_none_bar);
     reson_kit(RS_PIPE);
     write_demo(dir, "reson_dist.wav", 4, reson_dist_bar);      /* RESON into DIST, every other bar */
-    acid_kit(0);
-    write_demo(dir, "acid_line.wav", 8, reson_none_bar);
-    acid_kit(0);
-    write_demo(dir, "acid_reso.wav", 16, acid_reso_bar);
-    acid_kit(1);
-    write_demo(dir, "acid_sqr.wav", 8, reson_none_bar);
     write_sound_pack(dir);
     write_delay(dir);
     write_perform(dir);
@@ -1008,14 +671,5 @@ int main(int argc, char **argv)
     write_song(dir);
     write_phys(dir);
     write_filter(dir);
-    write_fm(dir);
-    write_ktrx(dir);
-    write_trxmetal(dir);
-    write_trxn(dir);
-    write_sdtrx_b2trx(dir);
-    write_trxp(dir);
-    write_efmmetal(dir);
-    write_efmn(dir);
-    write_bdefm(dir);
     return 0;
 }

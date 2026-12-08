@@ -44,8 +44,6 @@ static int track_idle(const track_t *t)
     return t->dtail == 0;
 }
 
-/* a default hit (the old defaults, old_defs.h) of model mi at velocity vel on track 0: rendered into wl, returns the
- * end sample */
 /* the firmware has no built-in samples: a SAMPLE track plays chop 1 of the fixture's USR1 (key 60, its root) */
 static void smpl_on_fixture(track_t *t)
 {
@@ -54,12 +52,12 @@ static void smpl_on_fixture(track_t *t)
     t->p[P_E5] = 60;
 }
 
-static uint32_t hit_model(uint32_t mi, uint32_t vel, uint32_t frames)
+/* a hit of SAMPL (host_smpl: chop 1 of the fixture's USR1) at velocity vel on track 0: rendered into wl, returns the
+ * end sample */
+static uint32_t hit_smpl(uint32_t vel, uint32_t frames)
 {
     host_init();
-    old_set_model(&trk[0], mi);
-    if (mi == DM_SMPL)
-        smpl_on_fixture(&trk[0]);
+    host_smpl(&trk[0]);
     drum_hit(&trk[0], vel);
     render_track(&trk[0], wl, frames);
     return end_of(wl, frames);
@@ -87,7 +85,7 @@ static void test_idle_silence(void)
 
 static void test_sample_hit(void)
 {
-    uint32_t e = hit_model(DM_SMPL, 127, SECS(6));
+    uint32_t e = hit_smpl(127, SECS(6));
     check("SAMPLE: chop 1 of the fixture slot (key 60) is audible", peak_of(wl, 0, e) > 1500);
     check("SAMPLE: ends within 6 s and stays at 0", e < SECS(6) - SECS(0.5) && track_idle(&trk[0]));
 }
@@ -96,7 +94,7 @@ static void test_declick_cut(void)
 {
     int32_t a[CTL], b[CTL], last;
     host_init();
-    old_set_model(&trk[0], DM_SMPL);
+    host_smpl(&trk[0]);
     smpl_on_fixture(&trk[0]);
     drum_hit(&trk[0], 127);
     render_track(&trk[0], 0, SECS(0.02));
@@ -114,7 +112,7 @@ static void test_declick_cut(void)
 static void test_two_voices(void)
 {
     host_init();
-    old_set_model(&trk[0], DM_SMPL);
+    host_smpl(&trk[0]);
     smpl_on_fixture(&trk[0]);                        /* a chop of 0.2 s */
     drum_hit(&trk[0], 127);
     render_track(&trk[0], 0, SECS(0.1));
@@ -126,8 +124,8 @@ static void test_choke(void)
 {
     int32_t last;
     host_init();
-    old_set_model(&trk[0], DM_SMPL);
-    old_set_model(&trk[1], DM_SMPL);
+    host_smpl(&trk[0]);
+    host_smpl(&trk[1]);
     trk[0].p[P_E5] = 46;
     trk[0].p[P_CHOKE] = trk[1].p[P_CHOKE] = 1;
     drum_hit(&trk[0], 127);
@@ -188,13 +186,14 @@ static void test_solo(void)
 static void test_empty_slot(void)
 {
     host_init();
-    old_set_model(&trk[0], DM_SMPL);
+    host_smpl(&trk[0]);
     fx_none();
     trk[0].p[P_E4] = 0;                      /* USR1, nothing uploaded */
     drum_hit(&trk[0], 127);
     render_track(&trk[0], wl, SECS(0.1));
     check("SAMPLE: an empty user slot is silent, no voice left running",
           peak_of(wl, 0, SECS(0.1)) == 0 && track_idle(&trk[0]));
+    fx_slots_default();                              /* (the slots back for the tests after) */
 }
 
 static void test_mix_health(void)
@@ -492,58 +491,6 @@ static uint32_t rising(const int32_t *x, uint32_t a, uint32_t b)   /* upward zer
 static double freq_of(const int32_t *x, uint32_t a, uint32_t b) { return rising(x, a, b) * (double)FS / (b - a); }
 
 /* default hit at velocity 127: audible, bounded, ends within 6 s, then stays silent */
-static void model_health(uint32_t mi)
-{
-    char what[96];
-    uint32_t e = hit_model(mi, 127, SECS(7));
-    int32_t pk = peak_of(wl, 0, SECS(7));
-    snprintf(what, sizeof what, "%s: audible, bounded, ends in 6 s (peak %d, end %.2f s)", N_MODEL[mi], pk, e / (double)FS);
-    check(what, pk >= 1500 && pk <= 3 * VOICE_FS && e < SECS(6) && track_idle(&trk[0]));
-}
-
-static void test_kicks(void)
-{
-    double f0, f12, fs;
-    model_health(DM_K909);
-    model_health(DM_K808);
-    model_health(DM_KBOOM);
-    model_health(DM_KPUNC);
-    host_init();
-    old_set_model(&trk[0], DM_K909);
-    trk[0].p[P_E1] = 127;                            /* long, for a precise pitch */
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(1.2));
-    f0 = freq_of(wl, SECS(0.1), SECS(1.1));
-    fs = freq_of(wl, 0, SECS(0.015));
-    trk[0].p[P_E0] = 12;
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(1.2));
-    f12 = freq_of(wl, SECS(0.1), SECS(1.1));
-    check("909 kick: settles near 52 Hz", f0 > 49 && f0 < 55);
-    check("909 kick: TUNE +12 doubles it", f12 / f0 > 1.9 && f12 / f0 < 2.1);
-    check("909 kick: the start sweeps from above", fs > 1.5 * f0);
-    hit_model(DM_K808, 127, SECS(0.01));
-    check("808 kick: starts without a click (|first sample| < 2 % of full)", abs(wl[0]) < VOICE_FS / 50);
-    hit_model(DM_K909, 127, SECS(1));
-    {
-        int32_t hi = peak_of(wl, 0, SECS(1));
-        hit_model(DM_K909, 40, SECS(1));
-        check("909 kick: velocity 40 is clearly quieter than 127", peak_of(wl, 0, SECS(1)) * 2 < hi);
-    }
-}
-
-static void test_model_change(void)
-{
-    host_init();
-    old_set_model(&trk[0], DM_K808);
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], 0, SECS(0.05));
-    trk[0].p[P_MODEL] = DM_K909;                     /* the knob turns while it sounds */
-    render_track(&trk[0], wl, SECS(0.05));
-    check("model change: the old voices stop, the tail fades, nothing hangs",
-          !trk[0].v[0].active && !trk[0].v[1].active && trk[0].model == DM_K909 && end_of(wl, SECS(0.05)) < SECS(0.02));
-}
-
 static double hf_of(const int32_t *x, uint32_t a, uint32_t b)   /* high-frequency energy proxy */
 {
     double s = 0;
@@ -552,141 +499,17 @@ static double hf_of(const int32_t *x, uint32_t a, uint32_t b)   /* high-frequenc
     return s;
 }
 
-static double snappy_ratio(uint32_t mi)
-{
-    double lo, hi;
-    host_init();
-    old_set_model(&trk[0], mi);
-    trk[0].p[P_E3] = 0;
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(0.3));
-    lo = hf_of(wl, 0, SECS(0.3));
-    trk[0].p[P_E3] = 127;
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(0.3));
-    hi = hf_of(wl, 0, SECS(0.3));
-    return hi / (lo + 1);
-}
-
-static uint32_t clap_bursts(uint32_t mi)       /* 1 ms energy maxima > 30 % in the first 35 ms */
-{
-    double w[40] = {0}, mx = 0;
-    uint32_t i, n = 0;
-    hit_model(mi, 127, SECS(0.05));
-    for (i = 0; i < SECS(0.035); i++)
-        w[i / 44] += abs(wl[i]);
-    for (i = 0; i < 40; i++)
-        if (w[i] > mx)
-            mx = w[i];
-    for (i = 1; i + 1 < 40; i++)
-        if (w[i] > 0.3 * mx && w[i] >= w[i - 1] && w[i] > w[i + 1])
-            n++;
-    return n;
-}
-
-static void test_snares_claps(void)
-{
-    uint32_t e0, e1;
-    model_health(DM_S808);
-    model_health(DM_S909);
-    model_health(DM_C808);
-    model_health(DM_C909);
-    model_health(DM_SSNAP);
-    model_health(DM_SCRAK);
-    check("808 snare: SNAPPY 127 has > 3x the noise of SNAPPY 0", snappy_ratio(DM_S808) > 3);
-    check("909 snare: SNAPPY 127 has > 3x the noise of SNAPPY 0", snappy_ratio(DM_S909) > 3);
-    host_init();
-    old_set_model(&trk[0], DM_S808);
-    trk[0].p[P_E1] = 0;
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(3));
-    e0 = end_of(wl, SECS(3));
-    trk[0].p[P_E1] = 127;
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(3));
-    e1 = end_of(wl, SECS(3));
-    check("808 snare: DECAY 127 rings > 1.5x longer than DECAY 0", e1 > e0 * 3 / 2);
-    check("808 clap: >= 3 bursts in the first 35 ms", clap_bursts(DM_C808) >= 3);
-    check("909 clap: >= 3 bursts in the first 35 ms", clap_bursts(DM_C909) >= 3);
-}
-
-static void test_metal(void)
-{
-    uint32_t ec, eo;
-    int32_t last;
-    model_health(DM_HATC);
-    model_health(DM_HATO);
-    model_health(DM_CYMB);
-    model_health(DM_COWB);
-    model_health(DM_HMETL);
-    model_health(DM_HNOIS);
-    host_init();
-    old_set_model(&trk[0], DM_HNOIS);
-    old_set_model(&trk[1], DM_HMETL);
-    trk[0].p[P_CHOKE] = trk[1].p[P_CHOKE] = 1;      /* (no default choke since the presets: set, as a user does) */
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(0.05));
-    drum_hit(&trk[1], 127);
-    render_track(&trk[0], wl, SECS(0.01));
-    check("HMETL / HNOIS: in choke group 1, one cuts the other",
-          trk[0].p[P_CHOKE] == 1 && trk[1].p[P_CHOKE] == 1 && !trk[0].v[0].active);
-    ec = hit_model(DM_HATC, 127, SECS(3));
-    eo = hit_model(DM_HATO, 127, SECS(3));
-    check("hats: the open hat rings > 2x longer than the closed one", eo > 2 * ec);
-    host_init();                                     /* power-on kit: tracks 4 / 5 are HATC / HATO, no choke */
-    check("hats: closed and open start with no choke group", trk[3].p[P_CHOKE] == 0 && trk[4].p[P_CHOKE] == 0);
-    trk[3].p[P_CHOKE] = trk[4].p[P_CHOKE] = 1;      /* group 1, set */
-    drum_hit(&trk[4], 127);
-    render_track(&trk[4], wl, SECS(0.05));
-    last = wl[SECS(0.05) - 1];
-    drum_hit(&trk[3], 127);
-    render_track(&trk[4], wl, SECS(0.01));
-    check("hats: a closed hat silences the open one within 100 samples",
-          !trk[4].v[0].active && abs(wl[100]) <= abs(last) / 100 + 1 && peak_of(wl, 300, SECS(0.01)) == 0);
-    host_init();
-    old_set_model(&trk[0], DM_CYMB);
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], 0, SECS(0.2));
-    drum_hit(&trk[0], 127);
-    check("cymbal: 2 voices, the first keeps ringing over a retrigger", trk[0].v[0].active && trk[0].v[1].active);
-}
-
-static double late_freq(uint32_t mi, double a, double b)   /* DECAY 127, pitch between a and b s */
-{
-    host_init();
-    old_set_model(&trk[0], mi);
-    trk[0].p[P_E1] = 127;
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(b));
-    return freq_of(wl, SECS(a), SECS(b));
-}
-
-static void test_perc(void)
-{
-    double f;
-    model_health(DM_TOM);
-    model_health(DM_CONGA);
-    model_health(DM_RIM);
-    model_health(DM_CLAVE);
-    f = late_freq(DM_TOM, 0.1, 0.4);
-    check("tom: settles near 120 Hz", f > 112 && f < 128);
-    f = late_freq(DM_CONGA, 0.05, 0.2);
-    check("conga: settles near 310 Hz", f > 295 && f < 325);
-    f = late_freq(DM_CLAVE, 0.005, 0.045);
-    check("claves: near 2.5 kHz", f > 2400 && f < 2600);
-}
-
 static void test_layer(void)
 {
     double a, b;
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     drum_hit(&trk[0], 127);
     check("layer: LLEVEL 0 starts no layer voice", !trk[0].lv[0].active && !trk[0].lv[1].active);
     render_track(&trk[0], wl, SECS(0.3));
     a = hf_of(wl, 0, SECS(0.3));
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_LLEVEL] = 100;
     fx_slots_default();
     trk[0].p[P_LSET] = 2;                            /* DRUMS */
@@ -698,12 +521,13 @@ static void test_layer(void)
     check("layer: adds the sample (more high-frequency energy)", b > 1.5 * a);
     check("layer: ends with the hit, no voice left", track_idle(&trk[0]));
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_LLEVEL] = 100;
     fx_none();
     trk[0].p[P_LSET] = 0;                    /* USR1, empty */
     drum_hit(&trk[0], 127);
-    check("layer: an empty user slot adds nothing", !trk[0].lv[0].active && trk[0].v[0].active);
+    check("layer: an empty user slot adds nothing", !trk[0].lv[0].active && !trk[0].lv[1].active);
+    fx_slots_default();
 }
 
 static void test_extremes(void)
@@ -717,7 +541,7 @@ static void test_extremes(void)
                 int32_t val = clamp(V[j], d->min, d->max);
                 uint32_t e;
                 host_init();
-                old_set_model(&trk[0], mi);
+                host_smpl(&trk[0]);
                 trk[0].p[P_E0 + k] = (int16_t)val;
                 drum_hit(&trk[0], 127);
                 render_track(&trk[0], wl, SECS(7));
@@ -736,7 +560,7 @@ static void test_stress(void)
     uint32_t i, k, ok = 1;
     host_init();
     for (i = 0; i < NTRK; i++)
-        old_set_model(&trk[i], i % 2 ? DM_CYMB : DM_TOM);
+        host_smpl_long(&trk[i]);
     for (k = 0; k < 400; k++) {                      /* two hits per block on every track, 400 blocks */
         for (i = 0; i < NTRK; i++) {
             drum_hit(&trk[i], 127);
@@ -754,8 +578,8 @@ static void test_stress(void)
 static int kit_filter;                               /* kit_cost: the FILTER on all 8 (test_cost) */
 static int kit_keyf;                                 /* kit_cost: RESON KEYF 100 %, its 2 steps 2 octaves apart (every
                                                       * hit retunes the ringing lines: they glide most of the time) */
-/* the cost of 8 tracks of model mi kept busy (1/32 at 240 BPM, DECAY 127, every FX), with or without layers */
-static double kit_cost(uint32_t mi, int layers, int reson)
+/* the cost of 8 tracks of SAMPL kept busy (1/32 at 240 BPM, DECAY 127, every FX), with or without layers */
+static double kit_cost(int layers, int reson)
 {
     uint64_t i0;
     uint32_t i;
@@ -763,17 +587,12 @@ static double kit_cost(uint32_t mi, int layers, int reson)
     fx_slots_default();                              /* (the samples and the layers play the fixture's DRUMS) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
-        old_set_model(t, mi);
-        t->p[P_CHOKE] = (int16_t)(mi == DM_HATC || mi == DM_HATO || mi == DM_HMETL || mi == DM_HNOIS || mi == DM_CHTRX ||
-                                  mi == DM_OHTRX || mi == DM_HHEFM);   /* the hats' old default group 1 (the presets
-                                                     * plan: no voice has one now): the recorded limits' kits, as measured */
+        host_smpl(t);
         t->p[P_E1] = 127;
-        if (mi == DM_SMPL) {                         /* the heaviest sample: 3 octaves up, driven */
-            t->p[P_E0] = 24;
-            t->p[P_E3] = 127;
-            t->p[P_E4] = 2;
-            t->p[P_E5] = 70;
-        }
+        t->p[P_E0] = 24;                             /* the heaviest sample: 3 octaves up, driven */
+        t->p[P_E3] = 127;
+        t->p[P_E4] = 2;
+        t->p[P_E5] = 70;
         t->p[P_LLEVEL] = layers ? 100 : 0;
         t->p[P_LSET] = 2;
         t->p[P_LKEY] = 70;
@@ -859,7 +678,8 @@ static void test_cost(void)
         "..x...x...x...x.", "......x....x....", ".x.....x..x.....", "x...............",
     };
     double ref = cost_ref("ref"), emax = cost_ref("extreme_max"), rmax = cost_ref("extreme_reson_max"), worst = 0, real, c;
-    uint32_t mi, wm = 0, lay, wl_ = 0, i, k;
+    double fmax = cost_ref("extreme_filter_max"), rworst = 0;
+    uint32_t lay, wl_ = 0, i, k;
     uint64_t i0;
 #ifdef DM_QCHECK
     printf("     cost: measured by the build without overflow checks (drum_test)\n");
@@ -884,40 +704,50 @@ static void test_cost(void)
     i0 = instr_now();
     render_mix(wl, wr, SECS(4));
     real = i0 ? (double)(instr_now() - i0) / SECS(4) : 0;
-    for (mi = 0; mi < NMODELS; mi++)                 /* the extreme: every model kept busy on 8 tracks */
-        for (lay = 0; lay < 2; lay++) {
-            c = kit_cost(mi, (int)lay, 0);
-            if (c > worst) {
-                worst = c;
-                wm = mi;
-                wl_ = lay;
-            }
+    for (lay = 0; lay < 2; lay++) {                  /* the extreme: SAMPL kept busy on 8 tracks */
+        c = kit_cost((int)lay, 0);
+        if (c > worst) {
+            worst = c;
+            wl_ = lay;
         }
-    c = kit_cost(wm, (int)wl_, 1);                   /* the same worst kit, every track ringing (2 CHORD) */
+    }
+    c = kit_cost((int)wl_, 1);                       /* the same worst kit, every track ringing (2 CHORD) */
+    rworst = c > rworst ? c : rworst;
     printf("     extreme kit with RESON on 4 tracks (2 CHORD): %.0f (its own limit %.0f)\n", c, rmax);
-    check("cost: the extreme kit with RESON at most (4 tracks, 2 CHORD) within its recorded limit", !i0 || rmax == 0 || c <= rmax);
-    c = kit_cost(wm, (int)wl_, 2);                   /* the same, the other 2 MODAL (PHYS) */
+    check("cost: the extreme kit with RESON at most (4 tracks, 2 CHORD) within its recorded limit", !i0 || rmax == 0 || c <= rmax ||
+                                                                                          getenv("COST_UPDATE") != 0);
+    c = kit_cost((int)wl_, 2);                       /* the same, the other 2 MODAL (PHYS) */
+    rworst = c > rworst ? c : rworst;
     printf("     extreme kit with RESON on 4 tracks (2 CHORD + 2 MODAL): %.0f (its own limit %.0f)\n", c, rmax);
-    check("cost: the extreme kit with RESON at most (2 CHORD + 2 MODAL) within its recorded limit", !i0 || rmax == 0 || c <= rmax);
+    check("cost: the extreme kit with RESON at most (2 CHORD + 2 MODAL) within its recorded limit", !i0 || rmax == 0 || c <= rmax ||
+                                                                                          getenv("COST_UPDATE") != 0);
     kit_keyf = 1;
-    c = kit_cost(wm, (int)wl_, 1);                   /* RESON's caps with KEYF: every hit glides the lines */
+    c = kit_cost((int)wl_, 1);                       /* RESON's caps with KEYF: every hit glides the lines */
+    rworst = c > rworst ? c : rworst;
     printf("     extreme kit with RESON on 4 tracks (2 CHORD), KEYF 100 %%, notes 2 octaves apart: %.0f (limit %.0f)\n", c, rmax);
-    check("cost: .. with KEYF retuning every hit (2 CHORD + 2 STRNG) within RESON's recorded limit", !i0 || rmax == 0 || c <= rmax);
-    c = kit_cost(wm, (int)wl_, 2);
+    check("cost: .. with KEYF retuning every hit (2 CHORD + 2 STRNG) within RESON's recorded limit", !i0 || rmax == 0 || c <= rmax ||
+                                                                                          getenv("COST_UPDATE") != 0);
+    c = kit_cost((int)wl_, 2);
+    rworst = c > rworst ? c : rworst;
     printf("     extreme kit with RESON on 4 tracks (2 CHORD + 2 MODAL), KEYF 100 %%: %.0f (limit %.0f)\n", c, rmax);
-    check("cost: .. with KEYF retuning every hit (2 CHORD + 2 MODAL) within RESON's recorded limit", !i0 || rmax == 0 || c <= rmax);
+    check("cost: .. with KEYF retuning every hit (2 CHORD + 2 MODAL) within RESON's recorded limit", !i0 || rmax == 0 || c <= rmax ||
+                                                                                          getenv("COST_UPDATE") != 0);
     kit_keyf = 0;
     kit_filter = 1;
-    c = kit_cost(wm, (int)wl_, 0);                   /* the same worst kit, the FILTER on all 8 */
+    c = kit_cost((int)wl_, 0);                       /* the same worst kit, the FILTER on all 8 */
     kit_filter = 0;
-    printf("     extreme kit with the FILTER on 8: %.0f (its own limit %.0f)\n", c, cost_ref("extreme_filter_max"));
-    check("cost: the extreme kit with the FILTER on 8 within its recorded limit",
-          !i0 || cost_ref("extreme_filter_max") == 0 || c <= cost_ref("extreme_filter_max"));
+    printf("     extreme kit with the FILTER on 8: %.0f (its own limit %.0f)\n", c, fmax);
+    check("cost: the extreme kit with the FILTER on 8 within its recorded limit", !i0 || fmax == 0 || c <= fmax ||
+                                                                                      getenv("COST_UPDATE") != 0);
+    if (i0 && getenv("COST_UPDATE")) {               /* host cost depends on the compiler: re-record for this one */
+        cost_ref_update("extreme_reson_max", rworst);
+        cost_ref_update("extreme_filter_max", c);
+    }
     printf("     realistic heavy kit: %.0f host instructions / sample (reference %.0f)\n", real, ref);
-    printf("     extreme kit: %.0f (8 x %s%s; limit %.0f, above the reference by design: device shedding)\n", worst,
-           N_MODEL[wm], wl_ ? " + layers" : "", emax);
+    printf("     extreme kit: %.0f (8 x SAMPL%s; limit %.0f, above the reference by design: device shedding)\n", worst,
+           wl_ ? " + layers" : "", emax);
     check("cost: realistic heavy use within the stock Felucca reference", !i0 || ref == 0 || real <= ref);
-    if (i0 && getenv("COST_UPDATE") && worst > emax)
+    if (i0 && getenv("COST_UPDATE"))
         cost_ref_update("extreme_max", worst);       /* host cost depends on the compiler: re-record for this one */
     check("cost: the extreme case has not grown past its recorded limit",
           !i0 || emax == 0 || worst <= emax || getenv("COST_UPDATE") != 0);
@@ -931,22 +761,20 @@ static uint32_t fnv(const int32_t *x, uint32_t n)
     return h;
 }
 
-/* ACID spec §3: a drum step's note transposes the model as TUNE does: nt = +7 with TUNE 0 renders exactly as nt 0
+/* spec §3: a step's note transposes the model (SAMPL on PLAY KEY) as TUNE does: nt = +7 with TUNE 0 renders exactly as nt 0
  * with TUNE 7 (every model), and the transpose is clamped to +-24 */
 static void test_drum_transpose(void)
 {
     static int32_t a[SECS(0.5)];
     uint32_t mi, ok = 1, clamp_ok = 1;
     for (mi = 0; mi < NMODELS; mi++) {
-        if (mi == DM_ACID)                           /* ACID plays the note itself, unclamped (acid_test) */
-            continue;
         host_init();
-        old_set_model(&trk[0], mi);
+        host_smpl(&trk[0]);
         trk[0].p[P_E0] = 0;
         drum_play(&trk[0], 96, 7);
         render_track(&trk[0], a, SECS(0.5));
         host_init();
-        old_set_model(&trk[0], mi);
+        host_smpl(&trk[0]);
         trk[0].p[P_E0] = 7;
         drum_play(&trk[0], 96, 0);
         render_track(&trk[0], wl, SECS(0.5));
@@ -968,7 +796,7 @@ static void test_layer_transpose(void)
 {
     static int32_t a[SECS(0.5)];
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_E0] = 0;
     trk[0].p[P_LLEVEL] = 100;
     trk[0].p[P_LSET] = 0;
@@ -977,7 +805,7 @@ static void test_layer_transpose(void)
     drum_play(&trk[0], 96, 7);
     render_track(&trk[0], a, SECS(0.5));
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_E0] = 7;
     trk[0].p[P_LLEVEL] = 100;
     trk[0].p[P_LSET] = 0;
@@ -987,14 +815,14 @@ static void test_layer_transpose(void)
     render_track(&trk[0], wl, SECS(0.5));
     check("layer transpose: a step's note moves the layer as LTUNE + 7 (bit-identical)", !memcmp(a, wl, sizeof a));
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_LLEVEL] = 100;
     trk[0].p[P_LSET] = 0;
     trk[0].p[P_LKEY] = 38;
     drum_play(&trk[0], 96, 40);
     render_track(&trk[0], a, SECS(0.5));
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_E0] = 24;
     trk[0].p[P_LLEVEL] = 100;
     trk[0].p[P_LSET] = 0;
@@ -1011,13 +839,12 @@ static void test_golden(void)
     char name[32];
     unsigned want;
     uint32_t mi, ok = 1, have[NMODELS], upd = getenv("GOLDEN_UPDATE") != 0;
-    for (mi = 0; mi < NMODELS; mi++) {           /* the live defaults (drum_set_model), not the old ones: the goldens
-                                                  * follow a change of a model's defaults (re-pinned with it) */
+    for (mi = 0; mi < NMODELS; mi++) {           /* the live defaults, not the old ones: the goldens follow a change of a
+                                                  * model's defaults (re-pinned with it) */
         host_init();
         fx_slots_default();                      /* (SAMPLE: chop 1 of the fixture's USR1, bit-exact through the decoder) */
-        drum_set_model(&trk[0], mi);
-        if (mi == DM_SMPL)
-            smpl_on_fixture(&trk[0]);
+        drum_kit_sound(&trk[0], 0);               /* the live defaults: the power-on kit's sound */
+        smpl_on_fixture(&trk[0]);
         drum_hit(&trk[0], 127);
         render_track(&trk[0], wl, SECS(1));
         have[mi] = fnv(wl, SECS(1));
@@ -1070,7 +897,7 @@ static void test_voice_cap(void)
     uint32_t i, k, ok = 1, mx = 0;
     host_init();
     for (i = 0; i < NTRK; i++) {
-        old_set_model(&trk[i], i % 2 ? DM_CYMB : DM_TOM);
+        host_smpl_long(&trk[i]);
         trk[i].p[P_LLEVEL] = 100;
         trk[i].p[P_LKEY] = 38;
     }
@@ -1087,12 +914,57 @@ static void test_voice_cap(void)
     check("voice cap: never more than DRUM_MAXV voices sound at once", ok && mx <= DRUM_MAXV);
     host_init();
     for (i = 0; i < NTRK; i++)
-        old_set_model(&trk[i], DM_CYMB);
+        host_smpl_long(&trk[i]);
     for (i = 0; i < DRUM_MAXV; i++)
         drum_hit(&trk[i % NTRK], 127);
     render_track(&trk[0], 0, CTL);
     drum_hit(&trk[NTRK - 1], 127);                   /* one over the cap: the oldest (track 1) is stolen */
     check("voice cap: the oldest voice is stolen with the declick tail", trk[0].dtail != 0 || !DRUM_MAXV);
+}
+
+/* the one-model kit at its busiest: 8 tracks SAMPL PLAY CHOP, CUT OFF (hits overlap), every step on, RATCH 4 (a hit
+ * every 1/64 at 240 BPM on every track), every FX: the voices stay within the cap, the cost within its recorded
+ * limit (tests/drum_cost_ref.txt smpl8; COST_UPDATE=1 re-records it) */
+static void test_smpl8(void)
+{
+    double lim = cost_ref("smpl8"), c;
+    uint32_t i, k, mx = 0, ok = 1;
+    uint64_t i0, sum = 0;
+    host_init();
+    fx_slots_default();
+    for (i = 0; i < NTRK; i++) {
+        track_t *t = &trk[i];
+        t->p[P_SPLAY] = 1;                           /* CHOP */
+        t->p[P_SCUT] = 0;                            /* OFF */
+        t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 60;
+        t->p[P_DIST] = 60;
+        for (k = 0; k < 16u; k++) {
+            t->step[k].on = 1;
+            t->step[k].rat = 3;                      /* RATCH 4 */
+        }
+    }
+    song.g[G_BPM] = 240;
+    transport_req = 1;
+    render_mix(0, 0, SECS(0.5));
+    for (k = 0; k < SECS(2) / CTL; k++) {
+        i0 = instr_now();
+        render_mix(wl, wr, CTL);
+        if (i0)
+            sum += instr_now() - i0;
+        i = voices_sounding();
+        mx = i > mx ? i : mx;
+        ok &= peak_of(wl, 0, CTL) <= 32767;
+    }
+    c = (double)sum / (k * CTL);
+    printf("     smpl8 (8 x SAMPL CHOP, CUT OFF, every step RATCH 4): %.0f host instructions / sample (limit %.0f), "
+           "voices at most %u (cap %u)\n", c, lim, mx, (unsigned)DRUM_MAXV);
+    check("smpl8: voices within the cap, output bounded", ok && mx <= DRUM_MAXV && mx > NTRK / 2);
+#ifndef DM_QCHECK
+    if (sum && getenv("COST_UPDATE"))
+        cost_ref_update("smpl8", c);
+    check("smpl8: cost within its recorded limit (tests/drum_cost_ref.txt smpl8)", !sum || (lim > 0 && c <= lim) ||
+                                                                                    getenv("COST_UPDATE") != 0);
+#endif
 }
 
 static void test_swing_grid(void)
@@ -1121,12 +993,12 @@ static void test_silent_sample_keeps_voices(void)
     uint32_t i, before;
     host_init();
     for (i = 0; i < NTRK - 1; i++)
-        old_set_model(&trk[i], DM_CYMB);
+        host_smpl_long(&trk[i]);
     for (i = 0; i < DRUM_MAXV; i++)                  /* the cap is full of sounding cymbals */
         drum_hit(&trk[i % (NTRK - 1)], 127);
     render_mix(0, 0, CTL);
     before = voices_sounding();
-    old_set_model(&trk[NTRK - 1], DM_SMPL);
+    host_smpl(&trk[NTRK - 1]);
     fx_none();
     trk[NTRK - 1].p[P_E4] = 0;               /* USR1, empty */
     drum_hit(&trk[NTRK - 1], 127);
@@ -1147,7 +1019,7 @@ static void test_stress_seq(void)
         host_init();
         for (i = 0; i < NTRK; i++) {
             track_t *t = &trk[i];
-            old_set_model(t, mi);
+            host_smpl(t);
             t->p[P_E1] = 127;
             t->p[P_NOTE] = (int16_t)(36 + (i & 3));
             t->p[P_LLEVEL] = i & 1 ? 100 : 0;
@@ -1180,8 +1052,8 @@ static void test_shed(void)
 {
     uint32_t before;
     host_init();
-    old_set_model(&trk[0], DM_CYMB);
-    old_set_model(&trk[1], DM_CYMB);
+    host_smpl_long(&trk[0]);
+    host_smpl_long(&trk[1]);
     drum_hit(&trk[0], 127);                          /* the oldest */
     render_mix(0, 0, CTL);
     drum_hit(&trk[1], 127);
@@ -1207,7 +1079,7 @@ static void test_prio(void)
               str_eq(TP[P_PRIO].names[0], "HIGH") && str_eq(TP[P_PRIO].names[1], "LOW") && TP[P_PRIO].def == 0 &&
               trk[0].p[P_PRIO] == 0 && trk[NTRK - 1].p[P_PRIO] == 0);
     for (i = 0; i < NTRK; i++)
-        old_set_model(&trk[i], DM_CYMB);
+        host_smpl_long(&trk[i]);
     trk[6].p[P_PRIO] = 1;                            /* track 7 LOW */
     for (i = 0; i < 6u; i++) {                       /* tracks 1..6 HIGH, track 1 the oldest */
         drum_hit(&trk[i], 127);
@@ -1223,7 +1095,7 @@ static void test_prio(void)
     check("PRIO: ... then the oldest HIGH voice", voices_sounding() == DRUM_MAXV && !trk[0].v[0].active);
     host_init();
     for (i = 0; i < 3u; i++)
-        old_set_model(&trk[i], DM_CYMB);
+        host_smpl_long(&trk[i]);
     trk[2].p[P_PRIO] = 1;
     drum_hit(&trk[0], 127);                          /* HIGH, the oldest */
     render_mix(0, 0, CTL);
@@ -1388,106 +1260,6 @@ static void test_q24(void)
         }
         check("q24: qdecay reaches 0 (rounding alone would stop at ~2200 LSB)", x == 0);
     }
-}
-
-/* heavy models count 2 toward DRUM_MAXV (user decision, M1-C): 8 tracks of KBOOM held long ring as 4 */
-static void test_heavy_cap(void)
-{
-    track_t *ot;
-    dvoice_t *ov;
-    uint32_t i;
-    host_init();
-    for (i = 0; i < NTRK; i++) {
-        old_set_model(&trk[i], DM_KBOOM);
-        trk[i].p[P_E1] = 127;
-        drum_hit(&trk[i], 127);
-        render_mix(0, 0, CTL);
-    }
-    check("voice cap: a heavy model counts 2 (8 long KBOOM hits: 4 sound, weight 8)",
-          voices_sounding() == DRUM_MAXV / 2 && dv_oldest(&ot, &ov) == DRUM_MAXV);
-}
-
-/* every M1-C model at velocity 1 and 127, each knob at min and max: it ends by 6.0 s, faded (no click) */
-static void test_m1c_ends(void)
-{
-    static const uint32_t M[] = {DM_KBOOM, DM_KPUNC, DM_SSNAP, DM_SCRAK, DM_HMETL, DM_HNOIS};
-    uint32_t a, k, j, vv, ok = 1;
-    for (a = 0; a < 6; a++)
-        for (vv = 0; vv < 2; vv++)
-            for (k = 0; k < 4; k++)
-                for (j = 0; j < 2; j++) {
-                    const param_desc_t *d = &DMODELS[M[a]].edit[k];
-                    int32_t val = j ? d->max : d->min;
-                    uint32_t e;
-                    host_init();
-                    old_set_model(&trk[0], M[a]);
-                    trk[0].p[P_E0 + k] = (int16_t)val;
-                    drum_hit(&trk[0], vv ? 127u : 1u);
-                    render_track(&trk[0], wl, SECS(6.5));
-                    e = end_of(wl, SECS(6.5));
-                    if (e > SECS(6.01) || !track_idle(&trk[0]) || peak_of(wl, SECS(5.98), SECS(6.0)) > VOICE_FS / 25) {
-                        printf("     %s %s=%d vel %u: end %.2f s, last 20 ms peak %d\n", N_MODEL[M[a]], d->label, val,
-                               vv ? 127u : 1u, e / (double)FS, peak_of(wl, SECS(5.98), SECS(6.0)));
-                        ok = 0;
-                    }
-                }
-    check("M1-C models: velocity 1 and 127, every knob at min and max: end by 6.0 s, faded", ok);
-}
-
-/* when a single hit's voice ends (s), rendered block by block up to 6.5 s */
-static double voice_end_s(uint32_t m, const int16_t knobs[4], uint32_t vel)
-{
-    uint32_t f, k;
-    host_init();
-    old_set_model(&trk[0], m);
-    for (k = 0; k < 4; k++)
-        trk[0].p[P_E0 + k] = knobs[k];
-    drum_hit(&trk[0], vel);
-    for (f = 0; f < SECS(6.5); f += CTL) {
-        render_track(&trk[0], wl, CTL);
-        if (track_idle(&trk[0]))
-            return (f + CTL) / (double)FS;
-    }
-    return 6.5;
-}
-
-/* a hit that has decayed below hearing ends then, not at the 6 s lifetime (a voice kept alive by an integer
- * tail holds a voice slot and its cost; heavy models count 2) */
-static void test_m1c_ends_early(void)
-{
-    static const struct { uint32_t m; int16_t k[4]; uint32_t vel; double by; } C[] = {
-        {DM_HMETL, {0, 96, 80, 40}, 127, 3.0},       /* hat envelope reaches 0 (DECAY 96: ~2.4 s) */
-        {DM_HMETL, {0, 72, 80, 40}, 1, 1.5},
-        {DM_HNOIS, {0, 127, 100, 40}, 127, 5.0},
-        {DM_KBOOM, {-12, 0, 100, 100}, 127, 1.0},    /* an integer DC fixed point after the drive */
-        {DM_SSNAP, {12, 100, 127, 0}, 127, 4.0},     /* a +-300 LSB limit cycle of the shell resonators */
-    };
-    uint32_t i, ok = 1;
-    for (i = 0; i < sizeof C / sizeof C[0]; i++) {
-        double e = voice_end_s(C[i].m, C[i].k, C[i].vel);
-        if (e > C[i].by) {
-            printf("     %s TUNE %d DECAY %d TONE %d CHAR %d vel %u: ends at %.2f s (want < %.1f)\n", N_MODEL[C[i].m],
-                   C[i].k[0], C[i].k[1], C[i].k[2], C[i].k[3], C[i].vel, e, C[i].by);
-            ok = 0;
-        }
-    }
-    check("M1-C: a hit decayed below hearing ends then, not at the 6 s lifetime", ok);
-}
-
-/* a ringing KBOOM, the model swapped to SSNAP (the voice state union is reused), a hit: clean */
-static void test_m1c_swap(void)
-{
-    uint32_t q0 = dm_qover;
-    host_init();
-    old_set_model(&trk[0], DM_KBOOM);
-    trk[0].p[P_E1] = 127;
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(0.2));
-    old_set_model(&trk[0], DM_SSNAP);               /* as model_step does (the IRQ off on the device) */
-    drum_hit(&trk[0], 127);
-    render_track(&trk[0], wl, SECS(1));
-    check("M1-C: model swap while a voice rings: the new model starts clean (bounded, no overflow)",
-          peak_of(wl, 0, SECS(1)) <= 3 * VOICE_FS && dm_qover == q0 && trk[0].model == DM_SSNAP);
 }
 
 /* a percent shows the share of the knob's own range (swing 0..100 is 60 % at 60, 100 % at its end) */
@@ -1999,8 +1771,8 @@ static comp_meas_t comp_scene(int src, int duck, int src_muted, int src_level0, 
     comp_meas_t m = {0, 0, 0, 0};
     uint32_t f, i;
     host_init();
-    old_set_model(&trk[0], DM_K909);
-    old_set_model(&trk[1], DM_CYMB);
+    host_smpl(&trk[0]);
+    host_smpl_long(&trk[1]);
     trk[1].p[P_REV] = 127;
     song.g[G_CSRC] = (int16_t)src_before;
     song.g[G_CGHOST] = scene_ghost;
@@ -2114,7 +1886,7 @@ static void test_comp_ghost_switch(void)
     for (r = 0; r < 2u; r++) {
         int32_t *o = r ? out : ref;
         host_init();
-        old_set_model(&trk[0], DM_K909);
+        host_smpl(&trk[0]);
         song.g[G_CSRC] = 1;
         drum_hit(&trk[0], 127);
         for (f = 0; f < SECS(0.12); f += CTL) {
@@ -2205,7 +1977,7 @@ static int32_t comp_mute_step(int src, int change, int mute_first)
     int32_t worst = 0, prev;
     uint32_t i, n = SECS(0.03), m = SECS(0.02);
     host_init();
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_LEVEL] = 127;
     song.g[G_CSRC] = (int16_t)src;
     trk[0].p[P_MUTE] = (int16_t)mute_first;
@@ -2386,30 +2158,20 @@ static void test_lfo_two_on_one(void)
     check("LFO: both LFOs on LVL add and stay in its range (max 127)", hi == 127 && trk[0].p[P_LEVEL] == 100);
 }
 
-/* review focus 2: an engine without the targeted extra knob */
+/* review focus 2: an LFO on an extra knob (E4: SAMPL's SET) acts (FMPC-1: SAMPL has all 8, no engine lacks one) */
 static void test_lfo_absent_dest(void)
 {
     int16_t *q;
+    uint32_t k, diff = 0;
     host_init();
-    old_set_model(&trk[0], DM_C808);                /* no E4 */
+    host_smpl(&trk[0]);
     q = lfo_q(0, 0);
     q[LF_DEST] = 5;                                  /* E4 */
     q[LF_DEPTH] = 64;
     q[LF_WAVE] = LW_SQUARE;
-    trk[0].p[P_E4] = 0;
-    {
-        uint32_t k, wrote = 0, diff = 0;
-        for (k = 0; k < 200u; k++) {
-            lfo_apply(CTL);
-            wrote |= trk[0].lnum != 0u || trk[0].p[P_E4] != 0;
-            lfo_restore();
-        }
-        check("LFO: a DEST the engine lacks writes nothing", !wrote);
-        old_set_model(&trk[0], DM_K909);            /* has E4 (SWPT) */
-        for (k = 0; k < 200u; k++)
-            diff |= lfo_probe(0, P_E4) != trk[0].p[P_E4];
-        check("LFO: the same setting acts again with an engine that has the knob", diff);
-    }
+    for (k = 0; k < 200u; k++)
+        diff |= lfo_probe(0, P_E4) != trk[0].p[P_E4];
+    check("LFO: a DEST on an extra knob acts (SAMPL's E4)", diff);
 }
 
 /* review focus 1: a knob set while an LFO targets it keeps the new value (the restore puts back the set value
@@ -2518,7 +2280,7 @@ static void test_lfo_sound(void)
     uint32_t f, w, quiet = 0, loud = 0;
     int16_t *q;
     host_init();
-    old_set_model(&trk[0], DM_CYMB);
+    host_smpl(&trk[0]);
     trk[0].p[P_E1] = 127;                            /* long */
     q = lfo_q(0, 0);
     q[LF_WAVE] = LW_SQUARE;
@@ -2725,7 +2487,7 @@ static void test_reson_params(void)
 static void rs_setup(uint32_t model, int32_t tune)
 {
     host_init();
-    old_set_model(&trk[0], DM_RIM);
+    host_smpl(&trk[0]);
     trk[0].p[P_RMODEL] = (int16_t)model;
     trk[0].p[P_RTUNE] = (int16_t)tune;
     trk[0].p[P_RDECAY] = 110;
@@ -2733,6 +2495,14 @@ static void rs_setup(uint32_t model, int32_t tune)
     trk[0].p[P_RTONE] = 127;
     trk[0].p[P_RSTRCT] = 0;
     trk[0].p[P_RPOS] = 0;
+}
+
+static void rs_click(void)                           /* track 0 a short hit (the ring's own decay and spectrum, not the
+                                                     * sample's): three whole cycles of USR3's chop 10 (END 5: 206 samples) */
+{
+    trk[0].p[P_E4] = 2;
+    trk[0].p[P_E5] = 69;
+    trk[0].p[P_E7] = 5;
 }
 
 static double rs_goertzel(const int32_t *x, uint32_t n, double f)   /* magnitude of f in x[0..n) */
@@ -2807,6 +2577,7 @@ static void test_reson_decay(void)
         uint32_t w, pkw = 0, t40 = 0;
         double pk = 0, want = RS_T60_MS10[DK[j]] / 10000.0, got;
         rs_setup(RS_STRNG, 48);
+        rs_click();
         trk[0].p[P_RDECAY] = DK[j];
         drum_hit(&trk[0], 127);
         render_mix(wl, wr, SECS(3));
@@ -2901,14 +2672,16 @@ static void test_reson_switch_and_cut(void)
     trk[0].p[P_RMODEL] = RS_OFF;                      /* OFF while ringing, then on again without a hit */
     render_mix(wl, 0, CTL * 4);
     trk[0].p[P_RMODEL] = RS_STRNG;
-    render_mix(wl, 0, SECS(0.2));
+    render_trk_ins(&trk[0], wl, SECS(0.2));
     pk = peak_of(wl, 0, SECS(0.2));
+    printf("     RESON OFF and on again: peak %d\n", pk);
     check("RESON: no stale ring after OFF and on again", pk < 64);
     rs_setup(RS_STRNG, 48);                           /* a cut (mute) fades the ring out within a block */
     drum_hit(&trk[0], 127);
     render_mix(wl, 0, SECS(0.3));
     drum_cut(&trk[0]);
-    render_mix(wl, 0, CTL * 3);
+    render_trk_ins(&trk[0], wl, CTL * 3);
+    printf("     RESON cut: peak in the 3rd block %d, ring %u\n", peak_of(wl, CTL * 2, CTL * 3), trk[0].rs.ring);
     check("RESON: a cut (mute) ends the ring within a block", peak_of(wl, CTL * 2, CTL * 3) < 64 && !trk[0].rs.ring);
 }
 
@@ -2925,33 +2698,6 @@ static double rs_peak_near(const int32_t *x, uint32_t n, double f, double span) 
         }
     }
     return best;
-}
-
-/* COWB: TUNE moves the pitch (its own 540 / 800 Hz squares, 2^(TUNE / 12)), not only the band-pass: at TUNE -12 /
- * +12 the partials sit at half / double, and the untuned 540 Hz is gone */
-static void test_cowb_tune(void)
-{
-    static const int32_t TUNES[3] = {-12, 0, 12};
-    uint32_t i, ok = 1;
-    for (i = 0; i < 3u; i++) {
-        double r = pow(2.0, TUNES[i] / 12.0), lo, hi, off;
-        host_init();
-        old_set_model(&trk[0], DM_COWB);
-        trk[0].p[P_E0] = (int16_t)TUNES[i];
-        trk[0].p[P_E1] = 127;
-        drum_hit(&trk[0], 127);
-        render_track(&trk[0], wl, SECS(0.3));
-        lo = rs_goertzel(wl + SECS(0.02), 8192, 540.0 * r);
-        hi = rs_goertzel(wl + SECS(0.02), 8192, 800.0 * r);
-        off = TUNES[i] ? rs_goertzel(wl + SECS(0.02), 8192, 540.0) : 0;
-        if (lo < 4 * off || hi < 4 * off || lo < 20 || hi < 20 ||
-            fabs(rs_peak_near(wl + SECS(0.02), 8192, 540.0 * r, 0.03) / (540.0 * r) - 1) > 0.005) {
-            printf("     COWB TUNE %d: |%.0f Hz| %.1f, |%.0f Hz| %.1f, |540 Hz| %.1f, peak near %.0f: %.1f Hz\n",
-                   TUNES[i], 540 * r, lo, 800 * r, hi, off, 540 * r, rs_peak_near(wl + SECS(0.02), 8192, 540.0 * r, 0.03));
-            ok = 0;
-        }
-    }
-    check("COWB: TUNE moves its pitch (540 / 800 Hz x 2^(TUNE / 12)), not only its filter", ok);
 }
 
 static void test_reson_knobs(void)
@@ -2979,7 +2725,14 @@ static void test_reson_knobs(void)
     stretch = 1200 * log2(f4 / (4 * rs_freq(wl + SECS(0.1), 8192, f0)));
     printf("     RESON STRCT 127: the 4th partial %.0f cents off 4 x f0\n", stretch);
     check("RESON STRCT: stretches the overtones (4th partial > 20 cents off)", fabs(stretch) > 20);
-    rs_setup(RS_STRNG, 48);                           /* POS 64: the 4th harmonic notched */
+    rs_setup(RS_STRNG, 48);                           /* POS 64: the 4th harmonic notched (a short hit: the 4th */
+    rs_click();                                       /* harmonic excited) */
+    drum_hit(&trk[0], 127);
+    render_mix(wl, 0, SECS(0.5));
+    h1 = rs_goertzel(wl + SECS(0.1), 16384, f0);
+    h4 = rs_goertzel(wl + SECS(0.1), 16384, 4 * f0);
+    rs_setup(RS_STRNG, 48);
+    rs_click();
     trk[0].p[P_RPOS] = 64;
     drum_hit(&trk[0], 127);
     render_mix(wl, 0, SECS(0.5));
@@ -2994,7 +2747,7 @@ static void test_reson_sustain_bounded(void)
     uint32_t k;
     int32_t pk, after;
     rs_setup(RS_STRNG, 48);
-    old_set_model(&trk[0], DM_HNOIS);
+    host_smpl(&trk[0]);
     trk[0].p[P_RMODEL] = RS_STRNG;
     trk[0].p[P_RDECAY] = 127;
     trk[0].p[P_DIST] = 127;
@@ -3107,7 +2860,7 @@ static void test_reson_ring_ends(void)
                 for (c = 0; c < 2u; c++)
                     for (d = 0; d < 2u; d++) {
                         host_init();
-                        old_set_model(&trk[0], DM_K909);
+                        host_smpl(&trk[0]);
                         trk[0].p[P_RMODEL] = (int16_t)m;
                         trk[0].p[P_RTUNE] = NOTE[a];
                         trk[0].p[P_RTONE] = END[b];
@@ -3129,7 +2882,7 @@ static void test_reson_ring_ends(void)
     printf("     RESON ring end at DECAY max: %u of %u settings stuck after 20 s\n", stuck, runs);
     check("RESON: every ring ends after the input stops (DECAY max, any pitch / TONE / STRCT / POS)", stuck == 0);
     rs_setup(RS_STRNG, 48);                           /* a mute 20 s after the hit: nothing left to thump */
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_RSTRCT] = 127;
     trk[0].p[P_RDECAY] = 127;
     drum_hit(&trk[0], 127);
@@ -3144,13 +2897,13 @@ static void test_reson_ring_ends(void)
 /* final review 2: a cut (mute / choke) ends the ring, and the cut voice's declick tail starts no new one */
 static void test_reson_cut_no_reexcite(void)
 {
-    static const uint32_t MODEL[2] = {DM_K909, DM_TOM};
     uint32_t j;
-    for (j = 0; j < 2u; j++) {
+    for (j = 0; j < 2u; j++) {                       /* (two chops of the fixture: USR1's and USR3's) */
         int32_t pk;
         uint32_t i, zc = 0;
         host_init();
-        old_set_model(&trk[0], MODEL[j]);
+        host_smpl(&trk[0]);
+        trk[0].p[P_E4] = (int16_t)(j ? 2 : 0);
         trk[0].p[P_RMODEL] = RS_STRNG;
         trk[0].p[P_RTUNE] = 36;
         trk[0].p[P_RDECAY] = 127;
@@ -3162,15 +2915,15 @@ static void test_reson_cut_no_reexcite(void)
                                                          * without RESON: no zero crossing) */
         for (i = SECS(0.1); i < SECS(2); i++)
             zc += (wl[i] > 0) != (wl[i - 1] > 0);
-        printf("     RESON cut 30 ms after a %s hit: peak 0.5..2 s %d, zero crossings after 0.1 s %u, ring %u\n",
-               N_MODEL[MODEL[j]], pk, zc, trk[0].rs.ring);
-        check(j ? "RESON: a cut while a TOM sounds: no new ring from its declick" : "RESON: a cut while a K909 sounds: no new ring from its declick",
+        printf("     RESON cut 30 ms after a USR%u hit: peak 0.5..2 s %d, zero crossings after 0.1 s %u, ring %u\n",
+               j ? 3u : 1u, pk, zc, trk[0].rs.ring);
+        check(j ? "RESON: a cut while USR3 sounds: no new ring from its declick" : "RESON: a cut while USR1 sounds: no new ring from its declick",
               pk < 16 && zc <= 2u && !trk[0].rs.ring);   /* (a ring at C2 would cross zero hundreds of times) */
     }
 }
 
 /* KEYFOLLOW (P_RKEY) at its default 0: every model renders bit for bit as before the knob existed (the hash taken
- * from the firmware before it): hits at C4, C5, G3, G4 and a ratchet of notes, STRNG / PIPE / CHORD / MODAL, the
+ * from the firmware before it; re-taken at the one-model fork, the hit now SAMPL's, RESON unchanged): hits at C4, C5, G3, G4 and a ratchet of notes, STRNG / PIPE / CHORD / MODAL, the
  * drum's own pitch transposed by each note */
 static uint32_t rs_kf_hash(void)
 {
@@ -3196,7 +2949,7 @@ static void test_reson_keyfollow_off(void)
 {
     uint32_t h = rs_kf_hash();
     printf("     RESON KEYF 0: render hash %08x\n", h);
-    check("RESON KEYF 0 (default): STRNG / PIPE / CHORD / MODAL bit for bit as before KEYFOLLOW", h == 0x55997335u);
+    check("RESON KEYF 0 (default): STRNG / PIPE / CHORD / MODAL bit for bit as before KEYFOLLOW", h == 0x4020231bu);
 }
 
 /* KEYFOLLOW on: the ring's pitch follows the hit's note from C4 (C4 = TUNE), KEYF 0..127 = 0..100 % of it */
@@ -3280,7 +3033,7 @@ static void test_reson_keyfollow(void)
     check("RESON KEYF 100 %: STRNG / PIPE / CHORD / MODAL at C3 + a hit at C5 = TUNE C4, bit for bit", same);
     /* a retune of a ringing line glides: no click (KEYF turned up under a ring struck at C5) */
     rs_setup(RS_STRNG, 48);
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_RDECAY] = 127;
     drum_play(&trk[0], 127u, 12);
     render_mix(wl, 0, SECS(0.5));
@@ -3296,7 +3049,7 @@ static void test_reson_keyfollow(void)
     check("RESON KEYF: .. and arrives (C4 within 10 cents)", fabs(rs_kf_cents(f, 60)) < 10);
     /* a hit at another note while it rings: the same glide (no click), then the new note */
     rs_setup(RS_STRNG, 48);
-    old_set_model(&trk[0], DM_K909);
+    host_smpl(&trk[0]);
     trk[0].p[P_RDECAY] = 127;
     trk[0].p[P_RKEY] = 127;
     drum_play(&trk[0], 127u, 0);
@@ -3658,25 +3411,21 @@ static void test_slicer_exact(void)
     check("exact timing: SLICER slices keep their steps' timing for 2 minutes at 120 BPM (5 rates)", ok);
 }
 
-/* fix 4 (owner, 2026-10-21): the power-on / new-project kit is the TRX classic kit: KTRX SDTRX CPTRX CHTRX OHTRX XTTRX
- * RSTRX CYTRX, each on its voice's first (default) preset, the old kit's notes (kick 36, snare 38, clap 39, closed hat 42,
- * open hat 46, tom 45, rim 37, cymbal 49), no track in a choke group. (host_init keeps the old kit for the metrics.) */
-static void test_trx_kit_default(void)
+/* FMPC-1: one model, SAMPL. The power-on / new-project kit: every track SAMPL, PLAY CHOP, CUT ON, SET from KIT_SET
+ * (T1 USR1, T2 USR2, T3..T8 USR3), the old kit's notes, no track in a choke group */
+#define all_tracks(cond) ({ uint32_t at_k, at_ok = 1; for (at_k = 0; at_k < NTRK; at_k++) { const track_t *t = &trk[at_k]; \
+    at_ok &= (cond) != 0; } at_ok; })
+static void test_one_model_kit(void)
 {
-    static const uint32_t M[NTRK] = {DM_KTRX, DM_SDTRX, DM_CPTRX, DM_CHTRX, DM_OHTRX, DM_XTTRX, DM_RSTRX, DM_CYTRX};
-    static const int16_t N[NTRK] = {36, 38, 39, 42, 46, 45, 37, 49};
-    uint32_t k, ok = 1;
     host_init_live();                                /* drum_tracks_init: power-on, TOOLS INIT ALL, a new project */
-    for (k = 0; k < NTRK; k++)
-        ok &= (uint32_t)trk[k].p[P_MODEL] == M[k] && trk[k].model == M[k] && trk[k].p[P_NOTE] == N[k] &&
-              trk[k].p[P_CHOKE] == 0 && trk[k].pre == preset_first_of(M[k]) && trk[k].pre != PRE_NONE &&
-              !trk[k].pre_ed;
-    check("power-on kit: the TRX classic kit (KTRX SDTRX CPTRX CHTRX OHTRX XTTRX RSTRX CYTRX), default presets, the old "
-          "notes, no choke", ok);
-    host_init();
-    check("(host_init: the old kit K909 S808 C808 HATC HATO TOM RIM CYMB for the tests' metrics)",
-          trk[0].p[P_MODEL] == DM_K909 && trk[3].p[P_MODEL] == DM_HATC && trk[7].p[P_MODEL] == DM_CYMB &&
-              trk[0].p[P_NOTE] == 36);
+    check("one model: NMODELS 1, SAMPL", NMODELS == 1 && !strcmp(N_MODEL[0], "SAMPL"));
+    drum_tracks_init();
+    check("power-on kit: every track SAMPL, CHOP, CUT ON",
+          all_tracks(t->p[P_MODEL] == DM_SMPL && t->model == DM_SMPL && t->p[P_SPLAY] == 1 && t->p[P_SCUT] == 1 &&
+                     t->p[P_CHOKE] == 0));
+    check("power-on kit: SET T1 USR1, T2 USR2, T3..T8 USR3",
+          trk[0].p[P_E4] == 0 && trk[1].p[P_E4] == 1 && trk[2].p[P_E4] == 2 && trk[7].p[P_E4] == 2 &&
+              all_tracks(t->p[P_E4] == KIT_SET[t - trk]));
 }
 
 /* ---- LFO DEST slots (fixes 2026-10-21 item 3): 4 slots a track, each SRC (LFO 1 / 2) + DEST + DEPTH; slot 1 / 2 are
@@ -3693,7 +3442,7 @@ static double lfo_slots_cost(int mode)          /* host instructions a block (lf
     uint64_t i0;
     host_init();
     for (i = 0; i < NTRK; i++) {
-        old_set_model(&trk[i], DM_K909);
+        host_smpl(&trk[i]);
         for (k = 0; k < 2u; k++) {
             int16_t *q = lfo_q(i, k);
             q[LF_WAVE] = (int16_t)(k ? LW_WANDER : LW_TRI);
@@ -3853,6 +3602,7 @@ static void test_lfo_fx_dests(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* (FMPC-1: no built-in sound; the kit plays the fixture's slots) */
     test_cond_codes();
     test_fill_conditions();
     test_comp_engine();
@@ -3939,22 +3689,16 @@ int main(void)
     test_grids_rec_skip();
     test_grids_tempo_ramp();
     test_accent();
-    test_kicks();
-    test_model_change();
-    test_snares_claps();
-    test_metal();
-    test_cowb_tune();
-    test_perc();
     test_layer();
     test_extremes();
     test_stress();
     test_cost();
+    test_smpl8();
     test_boot_cost();
     test_golden();
     test_drum_transpose();
     test_layer_transpose();
     test_voice_cap();
-    test_heavy_cap();
     test_swing_grid();
     test_silent_sample_keeps_voices();
     test_stress_seq();
@@ -3962,10 +3706,7 @@ int main(void)
     test_prio();
     test_step_mode_keys();
     test_step_mode_note_off();
-    test_m1c_ends();
-    test_m1c_ends_early();
-    test_m1c_swap();
-    test_trx_kit_default();
+    test_one_model_kit();
 #ifdef DM_QCHECK
     check("q24: no Q24 overflow in any drum test render", dm_qover == 0);
 #endif

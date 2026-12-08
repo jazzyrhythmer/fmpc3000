@@ -27,14 +27,14 @@ static uint32_t fnv(const int32_t *x, uint32_t n)
     return h;
 }
 
-/* a simple beat: 909 kick on the quarters, snare on 2 and 4, closed hats on the 8ths (reverb on the snare) */
+/* a simple beat: a kick on the quarters, a snare on 2 and 4, hats on the 8ths (DRUMS chops 1..3) (reverb on the snare) */
 static void beat(void)
 {
     uint32_t k;
     host_init();
-    old_set_model(&trk[0], DM_K909);
-    old_set_model(&trk[1], DM_S909);
-    old_set_model(&trk[2], DM_HATC);
+    host_smpl_drum(&trk[0], 0);
+    host_smpl_drum(&trk[1], 1);
+    host_smpl_drum(&trk[2], 2);
     for (k = 0; k < 16u; k++) {
         trk[0].step[k].on = (k & 3u) == 0u;
         trk[1].step[k].on = (k & 7u) == 4u;
@@ -88,9 +88,10 @@ static double freq(const int32_t *x)                 /* zero crossings over the 
 static double dbfs(int32_t p) { return 20.0 * log10(p / 32767.0); }
 
 /* 0.16.0's render of beat() at 120 BPM, 4 s, through the whole mix (L then R): METRO OFF keeps it (re-pinned when ROOM's
- * loops came to round towards zero: the kit's reverb tail; 0.16.0's was 0x70ce896a) */
-#define OFF_HASH_L 0xf85a95e6u
-#define OFF_HASH_R 0xf85a95e6u
+ * loops came to round towards zero: the kit's reverb tail; 0.16.0's was 0x70ce896a; re-pinned again at FMPC-1's
+ * one-model table, the kit SAMPL on the fixture's DRUMS: was 0xf85a95e6) */
+#define OFF_HASH_L 0xaa63165eu
+#define OFF_HASH_R 0xaa63165eu
 
 static void test_off_identical(void)
 {
@@ -308,6 +309,7 @@ static void write_demo(const char *path)
 
 int main(int argc, char **argv)
 {
+    fx_slots_default();
     test_off_identical();
     test_spacing_pitch();
     test_levels();

@@ -644,6 +644,7 @@ static void test_routing(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     test_routing();
     test_transport();
     test_clock_jitter();

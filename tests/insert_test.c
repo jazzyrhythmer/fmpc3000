@@ -25,9 +25,11 @@ static int check(const char *what, int ok)
 }
 
 /* ------------------------------------------------------------------ 1 --- */
-#define PHRASE_0260 0x6067d1fa2ff9c57full         /* drum 0.26.0's hash of the phrase (before SRR and the INSERT);
+#define PHRASE_0260 0x2735dcf918038057ull         /* drum 0.26.0's hash of the phrase (before SRR and the INSERT);
                                                     * re-pinned when ROOM's loops came to round towards zero (track
-                                                    * 1's reverb tail; 0.26.0's was 0x3c7f2bcfa8133b84) */
+                                                    * 1's reverb tail; 0.26.0's was 0x3c7f2bcfa8133b84), and at FMPC-1's
+                                                    * one-model table (the power-on kit SAMPL on the fixture's slots;
+                                                    * was 0x6067d1fa2ff9c57f) */
 static int32_t ph_srr = -1, ph_ty = -1, ph_a, ph_b, ph_c, ph_mix, ph_trk = 4;   /* ph_trk: the tracks set (4: 0..3) */
 static void set_ins(track_t *t, int32_t ty, int32_t a, int32_t b, int32_t c, int32_t mix)
 {
@@ -368,7 +370,7 @@ static void test_glide(void)
     {   /* TYPE OFF while the track is silent (its tail run out) leaves no INSERT state for the next hit */
         int stale;
         host_init();
-        old_set_model(t, DM_K909);
+        host_smpl_drum(t, 0);
         set_ins(t, IT_FLANGER, 64, 64, 64, 127);
         drum_hit(t, 127);
         render_mix(0, 0, FS / 4u / CTL * CTL);
@@ -382,7 +384,7 @@ static void test_glide(void)
         uint32_t blk, after = 0, rang = 0;
         int32_t l[CTL];
         host_init();
-        old_set_model(t, DM_RIM);
+        host_smpl_drum(t, 3);
         set_ins(t, IT_FLANGER, 64, 64, 127, 127);
         drum_hit(t, 127);
         for (blk = 0; blk < FS / CTL; blk++) {
@@ -498,6 +500,7 @@ static void test_cost(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* (the hits: the fixture's DRUMS) */
     test_identity();
     test_srr();
     test_types();

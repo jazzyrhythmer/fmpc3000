@@ -106,7 +106,6 @@ static void test_extremes(void)
     check("extremes: every TYPE x CUT x RESO bounded, the states below half their clamp", ok);
 }
 
-/* a track with a sustained noise source: HATO's noise at DECAY 127, hit once */
 static double hf_energy(const int32_t *x, uint32_t a, uint32_t b)
 {
     double e = 0;
@@ -115,14 +114,38 @@ static double hf_energy(const int32_t *x, uint32_t a, uint32_t b)
     return e;
 }
 
+/* a long bright sound (where the tests had HNOIS's noise): DRUMS' highest chop, looping (DECAY 127, LOOP FWD),
+ * TUNE +24, DRIVE 127 */
+static void bright_on(track_t *t)
+{
+    host_smpl_long(t);
+    t->p[P_E4] = 2;
+    t->p[P_E5] = 75;
+    t->p[P_E0] = 24;                                 /* two octaves up, driven: harmonics up to the top */
+    t->p[P_E3] = 127;
+}
+/* a short hit (where the tests had RIM): a DRUMS chop, END 5 (206 samples) */
+static void click_on(track_t *t)
+{
+    host_smpl_drum(t, 3);
+    t->p[P_E7] = 5;
+}
+
+/* a hit's filter envelope on a steady noise (where the tests had HATO's: the filter fed directly, as the track's
+ * sound would feed it, at a constant level): track 0's filter output into wl */
 static void hit_render(int env, int dec, uint32_t vel, uint32_t frames)
 {
+    uint32_t f, i, rng = 1;
     host_init();
-    old_set_model(&trk[0], DM_HNOIS);
-    trk[0].p[P_E1] = 127;
     flt_set(&trk[0], FT_LP, 50, 20, env, dec);
-    drum_hit(&trk[0], vel);
-    render_mix(wl, wr, frames);
+    trk_filter_hit(&trk[0], vel);
+    for (f = 0; f < frames; f += CTL) {
+        for (i = 0; i < CTL; i++) {
+            rng = rng * 1664525u + 1013904223u;
+            wl[f + i] = (int32_t)(rng >> 18) - 8192;
+        }
+        trk_filter(&trk[0], wl + f, CTL);
+    }
 }
 
 /* blocks until the envelope is below 1 %, the filter fed a steady signal (the envelope runs while it does) */
@@ -157,7 +180,7 @@ static void test_envelope(void)
     hit_render(40, 60, 127, SECS(0.02));
     a = hf_energy(wl, 0, SECS(0.01));
     hit_render(40, 60, 96, SECS(0.02));
-    p = hf_energy(wl, 0, SECS(0.01)) * (127.0 * 127) / (96.0 * 96);   /* the plain hit's level taken out */
+    p = hf_energy(wl, 0, SECS(0.01));                /* (the filter fed directly: the same level at both velocities) */
     check("ENV: an accent sweeps further than a plain hit", a > 1.3 * p);
     n0 = env_blocks(0);                              /* the filter driven directly: a voice may end first */
     n1 = env_blocks(127);
@@ -169,7 +192,7 @@ static void test_tail(void)
 {
     uint32_t rang = 0, blk;
     host_init();
-    old_set_model(&trk[0], DM_RIM);
+    click_on(&trk[0]);
     flt_set(&trk[0], FT_LP, 40, 127, 0, 40);
     drum_hit(&trk[0], 127);
     for (blk = 0; blk < SECS(3) / CTL; blk++) {
@@ -185,7 +208,7 @@ static void test_type_switch(void)
 {
     uint32_t blk, ok = 1, b2;
     host_init();
-    old_set_model(&trk[0], DM_RIM);
+    click_on(&trk[0]);
     flt_set(&trk[0], FT_LP, 40, 127, 0, 40);
     drum_hit(&trk[0], 127);
     render_mix(wl, wr, SECS(0.05));
@@ -199,7 +222,8 @@ static void test_type_switch(void)
     ok &= trk[0].fs[0] == 0 && trk[0].fs[1] == 0 && !trk[0].fring;
     trk[0].p[P_FTYPE] = FT_LP;
     for (blk = 0; blk < SECS(0.5) / CTL && !trk[0].v[0].active; blk++) {
-        render_mix(wl, wr, CTL);                     /* no new hit: LP again starts from silence */
+        render_trk_ins(&trk[0], wl, CTL);            /* no new hit: LP again starts from silence (the track's own
+                                                      * output: the master DC blocker's tail is not the filter's) */
         for (b2 = 0; b2 < CTL; b2++)
             ok &= wl[b2] == 0 || trk[0].v[0].active || trk[0].dtail;
     }
@@ -210,8 +234,8 @@ static void test_type_switch(void)
 static void test_choke_ring_ends(void)
 {
     host_init();
-    old_set_model(&trk[0], DM_RIM);
-    old_set_model(&trk[1], DM_RIM);
+    click_on(&trk[0]);
+    click_on(&trk[1]);
     trk[0].p[P_CHOKE] = trk[1].p[P_CHOKE] = 2;
     flt_set(&trk[0], FT_BP, 50, 127, 0, 40);
     drum_hit(&trk[0], 127);
@@ -227,7 +251,7 @@ static void test_eight_resonant(void)
     uint32_t i, ok = 1;
     host_init();
     for (i = 0; i < NTRK; i++) {
-        old_set_model(&trk[i], DM_K909);
+        host_smpl_drum(&trk[i], i);
         trk[i].p[P_LEVEL] = 127;
         flt_set(&trk[i], FT_HP, 30, 127, 63, 60);
         drum_hit(&trk[i], 127);
@@ -252,7 +276,7 @@ static void test_lfo_fcut(void)
 {
     double a, b;
     host_init();
-    old_set_model(&trk[0], DM_HNOIS);
+    bright_on(&trk[0]);
     trk[0].p[P_E1] = 127;
     flt_set(&trk[0], FT_LP, 60, 20, 0, 40);
     trk[0].p[P_LFO1 + LF_WAVE] = LW_SQUARE;
@@ -288,7 +312,7 @@ static void test_lfo_extremes(void)
     uint32_t k, ok = 1, i;
     for (k = 0; k < 2u; k++) {
         host_init();
-        old_set_model(&trk[0], DM_HNOIS);
+        bright_on(&trk[0]);
         flt_set(&trk[0], FT_BP, S[k] > 0 ? 127 : 0, 127, S[k] > 0 ? 63 : -64, 127);
         trk[0].p[P_LFO1 + LF_WAVE] = LW_SQUARE;
         trk[0].p[P_LFO1 + LF_DEPTH] = (int16_t)(64 * S[k]);
@@ -336,22 +360,30 @@ static void test_ring_ends_sweep(void)
           !stuck && !early);
 }
 
-/* Review fix 1: a held kick (K808 DECAY 127) through HP: no clicks (the filter never cleared mid-sound) */
+/* Review fix 1: a held sound (DECAY 127, looping) through HP / BP: no clicks (the filter never cleared mid-sound): no
+ * sample step after the attack larger than the dry sound's own (+ 64) */
 static void test_hp_kick_no_clicks(void)
 {
     uint32_t i, ty;
-    int32_t worst = 0;
-    for (ty = FT_BP; ty <= FT_HP; ty++) {
+    int32_t worst = 0, dry = 0;
+    for (ty = FT_OFF; ty <= FT_HP; ty += ty == FT_OFF ? FT_BP - FT_OFF : 1u) {
         host_init();
-        old_set_model(&trk[0], DM_K808);
-        trk[0].p[P_E1] = 127;
+        host_smpl_long(&trk[0]);
+        trk[0].p[P_E0] = -24;                        /* (two octaves down: a low tone, as the kick was) */
         flt_set(&trk[0], (int)ty, ty == FT_HP ? 90 : 110, 0, 0, 40);
         drum_hit(&trk[0], 127);
         render_mix(wl, wr, SECS(2));
-        for (i = SECS(0.2); i + 1 < SECS(2); i++)
-            worst = abs(wl[i + 1] - wl[i]) > worst ? abs(wl[i + 1] - wl[i]) : worst;
+        for (i = SECS(0.2); i + 1 < SECS(2); i++) {
+            int32_t d = abs(wl[i + 1] - wl[i]);
+            if (ty == FT_OFF)
+                dry = d > dry ? d : dry;
+            else
+                worst = d > worst ? d : worst;
+        }
     }
-    check("K808 held through HP / BP: no clicks (sample steps < 64 after the attack)", worst < 64);
+    printf("     held sound: largest step dry %d, through HP / BP %d\n", dry, worst);
+    check("a held sound through HP / BP: no clicks (sample steps after the attack within the dry sound's + 64)",
+          worst <= dry + 64);
 }
 
 /* the knobs motion records: CUT RESO ENV DECAY (not TYPE, as RESON's MODEL); INIT SOUND: ui_test */
@@ -363,6 +395,7 @@ static void test_motion_params(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* (the hits: the fixture's DRUMS) */
     test_response();
     test_extremes();
     test_envelope();

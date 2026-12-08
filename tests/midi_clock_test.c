@@ -279,6 +279,7 @@ static int micro_on_clock(double bpm, uint32_t src)
 int main(void)
 {
     uint32_t k, n0;
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     check("MICRO on a clock (USB, 120 BPM): -50 three pulses early, +50 three pulses late, every loop",
           micro_on_clock(120.0, 1));
     check("MICRO on a clock (TRS, 97 BPM): the same", micro_on_clock(97.0, 2));

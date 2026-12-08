@@ -1265,7 +1265,7 @@ static int fdra_flash_converts(void)
     persist_boot();
     project_load(2);
     return sizeof v == 3672u && trk[3].p[P_FCUT] == 33 && trk[3].step[7].on && trk[3].step[7].acc &&
-           trk[3].step[7].cond == 5u && trk[3].step[7].rat == 2u && trk[3].step[7].nt == 0 && !trk[3].step[7].slide &&
+           trk[3].step[7].cond == 5u && trk[3].step[7].rat == 2u && trk[3].step[7].nt == 0 &&
            !trk[3].step[7].tie && !trk[3].step[8].on && trk[3].step[8].acc && str_eq(chain.name, "FDRA ONE");
 }
 /* an FDRA image left in a RAM slot by 0.15.0 (.noinit, 3672 B a slot): FDRC's slots are larger, so the image is not
@@ -1302,14 +1302,13 @@ static int fdra_ram_refetched(void)
            trk[7].step[NSTEP - 1u].cond == 4u && trk[7].step[NSTEP - 1u].rat == 1u && !trk[7].step[NSTEP - 1u].tie &&
            !trk[6].step[4].on && str_eq(chain.name, "RAM FDRA") && trk[6].p[P_PRIO] == 0;
 }
-/* FDRB: SLIDE, TIE and the note through a save and a load (flash) */
+/* FDRB: TIE and the note through a save and a load (flash) */
 static int fdrb_round_trip(void)
 {
     memset(hflash, 0xFF, sizeof hflash);
     host_init();
     persist_boot();
     trk[2].step[4].on = 1;
-    trk[2].step[4].slide = 1;
     trk[2].step[4].nt = -12;
     trk[2].step[5].tie = 1;
     project_save(0);
@@ -1317,7 +1316,7 @@ static int fdrb_round_trip(void)
     memset(proj_slot, 0, sizeof proj_slot);
     persist_boot();
     project_load(0);
-    return trk[2].step[4].on && trk[2].step[4].slide && trk[2].step[4].nt == -12 && trk[2].step[5].tie &&
+    return trk[2].step[4].on && trk[2].step[4].nt == -12 && trk[2].step[5].tie &&
            !trk[2].step[5].on;
 }
 /* Review Focus 5: a stored step's reserved bits and an out-of-range note and MICRO (its byte, FDRG): cleared and
@@ -1329,14 +1328,15 @@ static int fdrb_clamps(void)
     host_init();
     persist_boot();
     project_save(0);
-    ((uint8_t *)&p->t[4].step[2])[0] = 0xFFu;        /* every flag, the reserved bits too */
+    ((uint8_t *)&p->t[4].step[2])[0] = 0xFFu;        /* every flag, the reserved bits too (bit 2: SLIDE's, now
+                                                      * reserved: cleared) */
     ((uint8_t *)&p->t[4].step[2])[3] = 0x5Au;        /* MICRO +90: +50 */
     p->t[4].step[3].nt = 100;                        /* past NT_MAX (C4 + 67 = G9) */
     p->t[4].step[5].nt = -100;
     p->sum = proj_sum(p);
     (void)proj_load(0, 1);                          /* (the edited slot: as DISCARD EDITS? YES) */
-    return trk[4].step[2].on && trk[4].step[2].acc && trk[4].step[2].slide && trk[4].step[2].tie &&
-           trk[4].step[2].rat == 3u && ((const uint8_t *)&trk[4].step[2])[0] == 0x3Fu &&
+    return trk[4].step[2].on && trk[4].step[2].acc && trk[4].step[2].tie &&
+           trk[4].step[2].rat == 3u && ((const uint8_t *)&trk[4].step[2])[0] == 0x3Bu &&
            trk[4].step[2].micro == MICRO_MAX && trk[4].step[3].nt == NT_MAX && trk[4].step[5].nt == NT_MIN;
 }
 /* an FDR8 record (3544 B): its motion, an empty song, no name */
@@ -1485,7 +1485,7 @@ static int all_prio_is(int16_t p)
     return (int)ok;
 }
 
-/* an FDRB record (0.16.0) loads: its steps (note, SLIDE, TIE), parameters, motion, song and name; PRIO HIGH */
+/* an FDRB record (0.16.0) loads: its steps (note, TIE; a SLIDE dropped), parameters, motion, song and name; PRIO HIGH */
 static int fdrb_converts(void)
 {
     static project_vb_t v;
@@ -1494,7 +1494,6 @@ static int fdrb_converts(void)
     memset(&mo, 0, sizeof mo);
     memset(&chain, 0, sizeof chain);
     trk[2].step[4].on = 1;
-    trk[2].step[4].slide = 1;
     trk[2].step[4].nt = -12;
     trk[2].step[5].tie = 1;
     trk[5].p[P_FCUT] = 21;
@@ -1514,7 +1513,7 @@ static int fdrb_converts(void)
     persist_boot();
     all_prio(1);                                     /* LOW before: the load sets HIGH */
     project_load(2);
-    return sizeof v == 3672u && trk[2].step[4].on && trk[2].step[4].slide && trk[2].step[4].nt == -12 &&
+    return sizeof v == 3672u && trk[2].step[4].on && trk[2].step[4].nt == -12 &&
            trk[2].step[5].tie && trk[5].p[P_FCUT] == 21 && trk[5].p[P_FDEC] == 99 && song.g[G_BPM] == 91 &&
            song.sel == 5 && mo.b.count == 1u && mo.b.val[0] == 50 && chain.cfg.count == 1u &&
            str_eq(chain.name, "FDRB ONE") && all_prio_is(0) && str_eq(ui.msg, "LOADED");
@@ -2079,18 +2078,20 @@ static int last_project_bits(void)
         }
     return (int)ok;
 }
-/* MEMB at every knob extreme (TUNE, DECAY, TONE, HEAD, POS, BEND, STICK) and both velocities: bounded, in memory */
-static int memb_extremes(void)
+/* SAMPL at every knob extreme (TUNE, DECAY, TONE, DRIVE, SET, SLOT, START, END) and both velocities, on the fixture's
+ * slots: bounded, in memory */
+static int smpl_extremes(void)
 {
-    static const int16_t LO[8] = {-24, 0, 0, 0, 0, 0, 0, 0}, HI[8] = {24, 127, 127, 127, 127, 127, 127, 0};
+    static const int16_t LO[8] = {-24, 0, 0, 0, 0, -16, 0, 1}, HI[8] = {24, 127, 127, 127, 2, -1, 127, 127};
     uint32_t c, k, i;
     int ok = 1;
-    for (c = 0; c < 256u; c++) {
+    fx_slots_default();
+    for (c = 0; c < 512u; c++) {
         host_init();
-        drum_set_model(&trk[0], DM_MEMB);
-        for (k = 0; k < 7u; k++)
+        drum_kit_sound(&trk[0], 0);
+        for (k = 0; k < 8u; k++)
             trk[0].p[P_E0 + k] = ((c >> k) & 1u) ? HI[k] : LO[k];
-        drum_hit(&trk[0], (c & 128u) ? 127u : 96u);
+        drum_hit(&trk[0], (c & 256u) ? 127u : 96u);
         for (i = 0; i < 40u; i++) {
             render_mix(L, R, CTL);
             ok &= L[0] <= 32767 && L[0] >= -32768;
@@ -2422,6 +2423,11 @@ static int fdre_migrates(void)
     motion_add(6, 63, P_RKEY, 120);
     mo.b.on = 0x05;
     name_set(chain.name, "OLD FDRE");
+    for (k = 0; k < NTRK; k++) {                     /* (FDRE has no PLAY / CUT: an old record loads them KEY / OFF,
+                                                      * as it played; the power-on kit's CHOP / ON is not in it) */
+        trk[k].p[P_SPLAY] = TP[P_SPLAY].def;
+        trk[k].p[P_SCUT] = TP[P_SCUT].def;
+    }
     fdre_of_live(&v);
     memcpy(want, trk, sizeof trk);
     st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
@@ -2797,14 +2803,14 @@ int main(void)
     check("project: FDRB's step layout (flags, cond, note offset) in 4 bytes", fdrb_step_layout());
     check("project: an FDRA record in flash converts (NOTE C4, no SLIDE / TIE)", fdra_flash_converts());
     check("project: an FDRA image in a RAM slot (0.15.0's layout) is not read; the flash copy loads", fdra_ram_refetched());
-    check("project: FDRB keeps SLIDE, TIE and the note through a save and a load", fdrb_round_trip());
+    check("project: FDRB keeps TIE and the note through a save and a load", fdrb_round_trip());
     check("project: a stored step's reserved bits are cleared, its note and MICRO clamped", fdrb_clamps());
     check("project: an FDR8 record (3544 B) loads with its motion, no song, no name", fdr8_converts());
     check("project: a broken song or name is dropped, the project loads", fdr9_bad_song_name_dropped());
     check("song: an empty slot refused; a slot's garbage made safe (ASan)", song_garbage_slot());
     check("song: LOAD while a song plays: STOP TO LOAD", song_blocks_load());
     check("project: a rename writes the name only, the current project's too", rename_slot());
-    check("MEMB at every extreme: bounded (ASan)", memb_extremes());
+    check("SAMPL at every extreme: bounded (ASan)", smpl_extremes());
     check("RESON at every extreme: inside its lines (ASan), bounded", reson_extremes());
     check("settings: MUTE NEXT BAR, ZOOM and KNOB ACCEL survive a power cycle (Felucca's settings format)", mutebar_persists());
     check("settings: USB LEVEL FIXED survives a power cycle; a save without it reads MASTER", usb_level_persists());

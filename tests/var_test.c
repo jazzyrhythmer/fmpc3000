@@ -44,13 +44,13 @@ static void rnd_steps(uint32_t per_mille)          /* random fields on per_mille
                 continue;
             s->on = (rnd() >> 9) & 1u;
             s->acc = (rnd() >> 9) & 1u;
-            s->slide = (rnd() >> 9) & 1u;
+            (void)rnd();                           /* (SLIDE's draw, gone with it: the same sequence) */
             s->tie = (rnd() >> 9) & 1u;
             s->rat = (rnd() >> 9) & 3u;
             s->cond = (uint8_t)((rnd() >> 8) % (COND_MAX + 1u));
             s->nt = (int8_t)(NT_MIN + (int32_t)((rnd() >> 8) % (uint32_t)(NT_MAX - NT_MIN + 1)));
             s->micro = rnd_micro ? (int8_t)((int32_t)((rnd() >> 8) % 101u) - 50) : 0;
-            if (!s->on && !s->acc && !s->slide && !s->tie && !s->rat && !s->cond && !s->nt && !s->micro)
+            if (!s->on && !s->acc && !s->tie && !s->rat && !s->cond && !s->nt && !s->micro)
                 s->on = 1;                         /* (a set step: some field not 0) */
         }
 }
@@ -89,7 +89,7 @@ static int steps_equal(void)                       /* every field (MICRO too) */
     for (k = 0; k < NTRK; k++)
         for (i = 0; i < NSTEP; i++) {
             const step_t *a = &S[k][i], *b = &R[k][i];
-            if (a->on != b->on || a->acc != b->acc || a->slide != b->slide || a->tie != b->tie || a->rat != b->rat ||
+            if (a->on != b->on || a->acc != b->acc || a->tie != b->tie || a->rat != b->rat ||
                 a->cond != b->cond || a->nt != b->nt || a->micro != b->micro)
                 return 0;
         }

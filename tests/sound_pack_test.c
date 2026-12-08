@@ -268,11 +268,13 @@ static void test_switch_round_trip_silent(void)
     check("TYPE ROOM -> SPRING -> ROOM, send silent: the wet is exactly 0 (nothing stale plays)", ok);
 }
 
-#define HASH_FLAT 0x4810355eu      /* (re-pinned: ROOM's loops round towards zero, its tail ends in silence) */
-#define HASH_LOWCUT 0x425c7a3cu
+#define HASH_FLAT 0xf26f6bc0u      /* (re-pinned: ROOM's loops round towards zero, its tail ends in silence; again for
+                                    * FMPC-1's one-model kit: SAMPL on the fixture slots) */
+#define HASH_LOWCUT 0xac78089eu
 
 int main(void)
 {
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     if (getenv("SOUND_PACK_RECORD")) {
         printf("HASH_FLAT 0x%08xu\nHASH_LOWCUT 0x%08xu\n", kit_hash(0), kit_hash(1));
         return 0;

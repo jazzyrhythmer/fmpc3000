@@ -181,7 +181,7 @@ static void test_song_model_skip_per_row(void)
     fresh();
     trk[0].p[P_E1] = 40;
     trk[0].p[P_LEVEL] = 100;
-    other = (uint32_t)((trk[0].p[P_MODEL] + 1) % NMODELS);
+    other = (uint32_t)trk[0].p[P_MODEL] + 1u;        /* (a model id no track has: SAMPL is the only one) */
     slot_set(0, 0, 16, 2, "x...............");
     slot_set(1, 0, 16, 2, "x...............");
     for (i = 0; i < 2u; i++) {                       /* both slots: E1 99 and LEVEL 50 at step 0 */
@@ -195,14 +195,11 @@ static void test_song_model_skip_per_row(void)
     run_to(BAR / 2u);
     check("song: another model in the slot: its E events skipped, LEVEL plays",
           trk[0].p[P_E1] == 40 && trk[0].p[P_LEVEL] == 50);
-    drum_set_model(&trk[0], other);                  /* the track takes A's model mid-row */
-    trk[0].p[P_E1] = 40;
     run_to(BAR + BAR / 2u);
-    check("song: the model compared as it is now: A's second pass plays its E events", chain.row == 0u &&
-          trk[0].p[P_E1] == 99);
+    check("song: A's second pass: its E events still skipped", chain.row == 0u && trk[0].p[P_E1] == 40);
     run_to(2u * BAR + BAR / 2u);
-    check("song: row B (saved with the first model): its E events skipped now", chain.row == 1u &&
-          trk[0].p[P_E1] != 99 && trk[0].p[P_LEVEL] == 50);
+    check("song: row B (saved with the track's model): its E events play", chain.row == 1u &&
+          trk[0].p[P_E1] == 99 && trk[0].p[P_LEVEL] == 50);
     transport_req = 2;
     render_mix(0, 0, CTL);
 }
@@ -354,6 +351,7 @@ static void test_song_micro(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* (the tracks' hits: the fixture's sounds) */
     test_song_micro();
     test_song_rows();
     test_song_loop();

@@ -274,8 +274,8 @@ static void names(void)
             OK(o + 1u == RL);
             got++;
         }
-        OK(id == PRE_BANK_START[b + 1u] && got >= (b ? 1u : 2u));   /* (MACHINEDRUM: more than one reply, cut where
-                                                                      * it is full) */
+        OK(id == PRE_BANK_START[b + 1u] && got >= (tot ? 1u : 0u));   /* (FMPC-1: SAMPL's presets only, a bank may be
+                                                                        * empty; a full one cut where it is full) */
     }
     OK(RQ(ED_NAMES, 0, 60) == ED_OK && R[8 + str_len(N_PBANK[0]) + 1 + 2] == 0u);   /* past the end: an empty list */
     OK(refused(RQ(ED_NAMES, 3, 0), ED_E_BAD, ED_D_RANGE));     /* the user bank: backup object 0 */
@@ -287,7 +287,7 @@ static void names(void)
 /* ---- PRESET_LOAD */
 static void preset_load_cmd(void)
 {
-    uint32_t ok = 1, id = PRE_BANK_START[PB_MODERN] + 3u, i, acid = PRE_NONE;
+    uint32_t ok = 1, id = PRE_NFACT - 1u, i;            /* (the last factory preset: SAMPL's banks only) */
     const preset_t *p = &PRE_FACTORY[id];
     three_slots();
     OK(RQ(ED_PRESET_LOAD, 2, LO(id), HI(id)) == ED_OK && R[7] == 2u && u14at(8) == id && R[10] == p->model);
@@ -298,31 +298,25 @@ static void preset_load_cmd(void)
     OK(RQ(ED_PRESET_LOAD, ED_NONE, 0, 0) == ED_OK && R[7] == 5u && trk[5].pre == 0u);   /* 7F: the selected track */
     upr.s[0].used = 0;
     OK(refused(RQ(ED_PRESET_LOAD, 1, LO(PRE_NFACT), HI(PRE_NFACT)), ED_E_REFUSED, ED_D_PRESET_EMPTY));
-    upr_set(1, DM_K909, trk[3].p);
+    upr_set(1, DM_SMPL, trk[3].p);
     trk[3].p[P_FCUT] = 33;                            /* the FX the user preset holds (presets.c UPR_FX) */
     trk[3].p[P_DLY] = 77;
     trk[3].p[P_ITYPE] = 2;
-    upr_set(1, DM_K909, trk[3].p);
+    upr_set(1, DM_SMPL, trk[3].p);
     trk[1].p[P_FCUT] = 100;
     trk[1].p[P_DLY] = 0;
     trk[1].p[P_ITYPE] = 0;
     trk[1].p[P_LEVEL] = 55;
     OK(RQ(ED_PRESET_LOAD, 1, LO(PRE_NFACT + 1u), HI(PRE_NFACT + 1u)) == ED_OK && trk[1].pre == PRE_NFACT + 1u &&
-       trk[1].p[P_MODEL] == DM_K909 && trk[1].p[P_FCUT] == 33 && trk[1].p[P_DLY] == 77 && trk[1].p[P_ITYPE] == 2 &&
+       trk[1].p[P_MODEL] == DM_SMPL && trk[1].p[P_FCUT] == 33 && trk[1].p[P_DLY] == 77 && trk[1].p[P_ITYPE] == 2 &&
        trk[1].p[P_LEVEL] == 55 && !trk[1].pre_ed);
     upr.s[1].used = UPR_USED | UPR_VOICE;            /* a voice-only (migrated) user preset: the track's FX stay */
     trk[1].p[P_FCUT] = 100;
     OK(RQ(ED_PRESET_LOAD, 1, LO(PRE_NFACT + 1u), HI(PRE_NFACT + 1u)) == ED_OK && trk[1].p[P_FCUT] == 100);
-    for (i = 0; i < PRE_NFACT && acid == PRE_NONE; i++)
-        if (PRE_FACTORY[i].model == DM_ACID)
-            acid = i;
-    OK(acid != PRE_NONE);
-    OK(RQ(ED_PRESET_LOAD, 6, LO(acid), HI(acid)) == ED_OK && RQ(ED_PRESET_LOAD, 7, LO(acid), HI(acid)) == ED_OK);
-    OK(refused(RQ(ED_PRESET_LOAD, 0, LO(acid), HI(acid)), ED_E_REFUSED, ED_D_ACID_CAP) && trk[0].p[P_MODEL] != DM_ACID);
     OK(refused(RQ(ED_PRESET_LOAD, 0, LO(PRE_NID), HI(PRE_NID)), ED_E_BAD, ED_D_RANGE));
     OK(refused(RQ(ED_PRESET_LOAD, 8, 0, 0), ED_E_BAD, ED_D_RANGE));
     check("PRESET_LOAD: a factory / user preset onto a track as the PRESETS list loads it (7F: the selected one; a user "
-          "preset's FX too, a voice-only one leaves them); an empty user slot, a third ACID, bad ids refused", (int)ok);
+          "preset's FX too, a voice-only one leaves them); an empty user slot, bad ids refused", (int)ok);
 }
 
 /* ---- STEPS_GET */
@@ -331,7 +325,7 @@ static int steps_are(const step_t *st, const uint8_t *w)   /* 64 wire steps = st
 {
     uint32_t i;
     for (i = 0; i < NSTEP; i++, w += 3) {
-        uint32_t f = (uint32_t)st[i].on | (uint32_t)st[i].acc << 1 | (uint32_t)st[i].slide << 2 | (uint32_t)st[i].tie << 3 |
+        uint32_t f = (uint32_t)st[i].on | (uint32_t)st[i].acc << 1 | (uint32_t)st[i].tie << 3 |   /* (bit 2: SLIDE's, 0) */
                      (uint32_t)st[i].rat << 4;
         if (w[0] != f || w[1] != st[i].cond || w[2] != (uint32_t)(st[i].nt + 60) ||
             w[3u * (NSTEP - i) + i] != (uint32_t)(st[i].micro + 64))
@@ -374,7 +368,6 @@ static void steps_get(void)
                 trk[k].step[i].on = 1;
                 trk[k].step[i].acc = (i >> 1) & 1u;
                 trk[k].step[i].rat = i & 3u;
-                trk[k].step[i].slide = (i >> 2) & 1u;
                 trk[k].step[i].cond = (uint8_t)(i % 59u);
                 trk[k].step[i].nt = (int8_t)((int32_t)i - 30);
                 trk[k].step[i].micro = (int8_t)(i % 3u ? (int32_t)((i * 7u + k) % 101u) - 50 : 0);   /* (varpack.c: bit 6
@@ -420,7 +413,7 @@ static void steps_set_live(void)
     OK(!slot_dirty(0));
     OK(steps_set(ED_NONE, 0, 2, 10, 2, two) == ED_OK && R[7] == ED_NONE && R[8] == 0u && R[9] == 2u && R[10] == 10u &&
        R[11] == 2u);
-    OK(trk[2].step[10].on && trk[2].step[10].acc && trk[2].step[10].slide && trk[2].step[10].tie && trk[2].step[10].rat == 3u &&
+    OK(trk[2].step[10].on && trk[2].step[10].acc && trk[2].step[10].tie && trk[2].step[10].rat == 3u &&
        trk[2].step[10].cond == COND_MAX && trk[2].step[10].nt == NT_MAX);
     OK(trk[2].step[11].on && !trk[2].step[11].acc && trk[2].step[11].cond == 5u && trk[2].step[11].nt == -12);
     OK(slot_dirty(0) && host_nflog == 0u);             /* (live: the slot's unsaved mark until SAVE) */

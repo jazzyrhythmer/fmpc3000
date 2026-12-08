@@ -733,6 +733,7 @@ static void t_other_slot_plays(void)
     robj_t a, c;
     uint32_t ok, k, age, f;
     fresh();
+    fx_slots_default();                               /* the user slots the kit plays (fresh erased the flash) */
     make_project(0, 5);
     a = backup_project(0, B);
     pa = proj_slot[0];
@@ -826,7 +827,7 @@ static void t_presets(void)
     memset(&u, 0, sizeof u);
     u.magic = UPR_MAGIC;
     u.s[0].used = UPR_USED | UPR_VOICE;              /* a voice-only slot (moved from UPR1) */
-    u.s[0].model = 1;
+    u.s[0].model = DM_SMPL;                          /* (FMPC-1: the one model) */
     u.s[0].k[2] = 17;
     for (i = 0; i < UPR_NFX; i++)
         u.s[0].f[i] = (int8_t)TP[UPR_FX[i]].def;
@@ -842,7 +843,7 @@ static void t_presets(void)
     ok = sizeof u == ED_SZ_PRESETS && ED_SZ_PRESETS == 3204u;
     ok &= restore(ED_RK_PRESETS, 0, &o, 999, 1) == ED_OK && r_b() == ED_RS_COMMIT && r_b() == ED_RK_PRESETS &&
           st_current(OBJ_UPRESET0 + 1u, &h) >= 0 && h.len == sizeof u && !memcmp(st_buf, &u, sizeof u) &&
-          preset_get(PRE_NFACT + 0u, &p) && p.model == 1u && preset_get(PRE_NFACT + 95u, &p) &&
+          preset_get(PRE_NFACT + 0u, &p) && p.model == DM_SMPL && preset_get(PRE_NFACT + 95u, &p) &&
           !preset_get(PRE_NFACT + 1u, &p) && backup(0, (uint8_t *)&b) == (int)sizeof b && !memcmp(&b, &u, sizeof u);
     f = upr_fx(PRE_NFACT + 95u);
     ok &= f && !memcmp(f, u.s[95].f, UPR_NFX) && !upr_fx(PRE_NFACT + 0u) && upr.mv[3] == 1u &&

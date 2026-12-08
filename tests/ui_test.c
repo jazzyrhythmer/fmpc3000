@@ -5,6 +5,12 @@ static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash (z
 #include "ui_host.h"
 #include "fixture_slots.h"
 
+/* the drum voices the checks name, as the synthesis models they were up to FMPC-1's one-model table: each is now SAMPL
+ * on a chop of the fixture's DRUMS (tests/fixture_slots.h), one chop per name (as tests/drumsim.c) */
+enum { DM_K808 = 1, DM_S808, DM_C808, DM_HATC, DM_HATO, DM_TOM, DM_COWB, DM_CYMB, DM_K909, DM_S909, DM_C909, DM_RIM,
+       DM_CLAVE, DM_CONGA, DM_KBOOM, DM_SSNAP, DM_SCRAK, DM_HMETL, DM_HNOIS, DM_KPUNC };
+static void old_set_model(track_t *t, uint32_t m) { host_smpl_drum(t, m - 1u); }
+
 static int fails;
 static int check(const char *what, int ok)
 {
@@ -112,37 +118,35 @@ static void test_sound_pages(void)
     uint32_t n, k;
     const page_t *pg;
     ui_host_init();
-    old_set_model(&trk[0], DM_C808);
     edit_next();
     pg = cur_page();
     n = fam_pages(FAM_SND, &k);
-    check("EDIT page 1 (C808): MODEL TUNE DECAY TONE; 3 pages",
-          n == 3u && k == 1u && page_id(pg, 0) == P_MODEL && page_id(pg, 1) == P_E0 && page_id(pg, 3) == P_E2);
-    snap_page("engines/zz_c808_edit_1");
+    check("EDIT page 1 (SAMPL): TUNE DECAY TONE DRIVE (no MODEL); 5 pages",
+          n == 5u && k == 1u && page_id(pg, 0) == P_E0 && page_id(pg, 1) == P_E1 && page_id(pg, 3) == P_E3);
+    snap_page("engines/zz_smpl_edit_1");
     edit_next();
     pg = cur_page();
-    check("EDIT page 2 (C808): TAIL LVL PAN NOTE",
-          page_id(pg, 0) == P_E3 && page_id(pg, 1) == P_LEVEL && page_id(pg, 2) == P_PAN && page_id(pg, 3) == P_NOTE);
-    snap_page("engines/zz_c808_edit_2");
+    check("EDIT page 2: SET SLOT START END",
+          page_id(pg, 0) == P_E4 && page_id(pg, 1) == P_E5 && page_id(pg, 2) == P_E6 && page_id(pg, 3) == P_E7);
+    snap_page("engines/zz_smpl_edit_2");
+    edit_next();
+    pg = cur_page();
+    check("EDIT page 3: LVL PAN NOTE CHOKE",
+          page_id(pg, 0) == P_LEVEL && page_id(pg, 1) == P_PAN && page_id(pg, 2) == P_NOTE && page_id(pg, 3) == P_CHOKE);
+    snap_page("engines/zz_smpl_edit_3");
     edit_next();
     pg = cur_page();
     n = fam_pages(FAM_SND, &k);
-    check("EDIT page 3: CHOKE PRIO, nothing else (no MUTE)", page_id(pg, 0) == P_CHOKE && page_id(pg, 1) == P_PRIO &&
-                                                               page_id(pg, 2) == 0xFFu && k == 3u && n == 3u);
-    snap_page("engines/zz_c808_edit_3");
+    check("EDIT page 4: PRIO PLAY CUT, nothing else (no MUTE)", page_id(pg, 0) == P_PRIO && page_id(pg, 1) == P_SPLAY &&
+                                                               page_id(pg, 2) == P_SCUT && page_id(pg, 3) == 0xFFu &&
+                                                               k == 4u && n == 5u);
+    edit_next();
     edit_next();
     n = fam_pages(FAM_SND, &k);
     check("EDIT again: back to page 1", k == 1u);
-    old_set_model(&trk[0], DM_K909);
-    edit_next();
-    pg = cur_page();
-    check("K909 page 2: CLICK SWPT DRIVE LVL (its extras before LVL)",
-          page_id(pg, 0) == P_E3 && page_id(pg, 1) == P_E4 && page_id(pg, 2) == P_E5 && page_id(pg, 3) == P_LEVEL);
-    edit_next();
-    edit_next();
     turn(EN_K1, 1);
     ui_frame();
-    check("EDIT page 1: KNOB 1 is MODEL (next engine, its default sound)", (uint32_t)trk[0].p[P_MODEL] == DM_K909 + 1u);
+    check("EDIT page 1: KNOB 1 is TUNE (the model stays SAMPL)", trk[0].p[P_E0] == 1 && trk[0].p[P_MODEL] == DM_SMPL);
 }
 
 static void test_track_select(void)
@@ -156,33 +160,6 @@ static void test_track_select(void)
         ui_frame();
     }
     check("ALGORITHM stops at track 8", song.sel == NTRK - 1);
-}
-
-static void test_model_swap(void)
-{
-    uint32_t m0;
-    ui_host_init();
-    m0 = (uint32_t)trk[0].p[P_MODEL];
-    trk[0].p[P_E1] = 3;                              /* an edited DECAY */
-    drum_hit(&trk[0], 127);
-    press(B_EDIT);
-    ui_frame();
-    release_all();
-    turn(EN_K1, 1);
-    ui_frame();
-    check("MODEL knob on EDIT (page 1): next model with its default sound, voices stopped",
-          (uint32_t)trk[0].p[P_MODEL] == (m0 + 1u) % NMODELS && trk[0].model == trk[0].p[P_MODEL] &&
-              trk[0].p[P_E1] == DMODELS[(m0 + 1u) % NMODELS].edit[1].def && !trk[0].v[0].active);
-    turn(EN_K1, -1);
-    ui_frame();
-    check("MODEL knob on EDIT (page 1): back to the first model, defaults loaded",
-          (uint32_t)trk[0].p[P_MODEL] == m0 && trk[0].p[P_E1] == DMODELS[m0].edit[1].def);
-    press(B_FX);
-    ui_frame();
-    release_all();
-    ui_frame();
-    sel(1);
-    check("SELECT elsewhere (FX page) leaves the model alone", (uint32_t)trk[0].p[P_MODEL] == m0);
 }
 
 /* SELECT turns the current section's pages (spec §2), both ways, stopping at the ends (HOME's second mode: HOME 1/3
@@ -853,38 +830,6 @@ static void test_comp_ghost_knob(void)
     memset(&proj_slot[0], 0, sizeof proj_slot[0]);  /* the slot empty again for the project tests */
 }
 
-/* ACID on 2 tracks at most (like RESON's cap): a 3rd track's MODEL knob skips ACID with the message; a project
- * with 4 ACID tracks loads with the first 2, the others back to their power-on kit model */
-static void test_acid_cap(void)
-{
-    uint32_t k, n;
-    ui_host_init();
-    old_set_model(&trk[0], DM_ACID);
-    old_set_model(&trk[1], DM_ACID);
-    song.sel = 2;
-    old_set_model(&trk[2], DM_FM);
-    model_step(1);
-    check("ACID cap: a 3rd track's MODEL knob goes past ACID (full) to the next model in the list (SMPL)",
-          trk[2].p[P_MODEL] == DM_SMPL && str_eq(ui.msg, "ACID: 2 TRACKS MAX"));
-    model_step(-1);
-    check("ACID cap: back down, past ACID (full) to FM", trk[2].p[P_MODEL] == DM_FM);
-    old_set_model(&trk[1], DM_K808);                /* a place frees */
-    model_step(1);
-    check("ACID cap: once a place frees, the 3rd track gets ACID", trk[2].p[P_MODEL] == DM_ACID);
-    ui_host_init();
-    for (k = 0; k < 4u; k++)
-        old_set_model(&trk[k], DM_ACID);
-    project_save(0);
-    project_load(0);
-    for (k = 0, n = 0; k < NTRK; k++)
-        n += trk[k].p[P_MODEL] == DM_ACID;
-    check("ACID cap on load: the first two ACID tracks keep it, the others fall back to their kit model",
-          n == 2u && trk[0].p[P_MODEL] == DM_ACID && trk[1].p[P_MODEL] == DM_ACID &&
-              trk[2].p[P_MODEL] == KIT_DEF[2][0] && trk[3].p[P_MODEL] == KIT_DEF[3][0] &&
-              trk[2].model == KIT_DEF[2][0] && trk[2].p[P_E0] == DMODELS[KIT_DEF[2][0]].edit[0].def);
-    memset(&proj_slot[0], 0, sizeof proj_slot[0]);
-}
-
 /* COMP pages: white keys toggle DUCK (lit = ducked), not on the source; with SRC OFF too; elsewhere they play */
 static void test_comp_keys(void)
 {
@@ -959,7 +904,7 @@ static void test_tools_all(void)
           !trk[2].step[3].on && trk[2].step[3].cond == 0 && !trk[5].step[0].on && trk[2].p[P_SLEN] == 16 &&
               trk[2].p[P_SDIV] == TP[P_SDIV].def && trk[2].p[P_SSWING] == 0 && trk[2].p[P_SRC] == 0);
     check("TOOLS CLR*: sounds, FX, Grids, COMP and BPM untouched",
-          trk[2].p[P_MODEL] == DM_CONGA && trk[2].p[P_E0] == 7 && trk[2].p[P_LEVEL] == 90 && trk[2].p[P_DIST] == 50 &&
+          trk[2].p[P_E5] == 60 + DM_CONGA - 1 && trk[2].p[P_E0] == 7 && trk[2].p[P_LEVEL] == 90 && trk[2].p[P_DIST] == 50 &&
               song.g[G_BPM] == 140 && song.g[G_GX] == 99 && song.g[G_CSRC] == 3);
     snap_page("tools_all");
     transport_req = 1;
@@ -968,12 +913,12 @@ static void test_tools_all(void)
     song.master_q12 = 900;
     turn(EN_K1 + 3, 1);
     ui_frame();
-    check("TOOLS INIT*: the first detent only arms", trk[2].p[P_MODEL] == DM_CONGA);
+    check("TOOLS INIT*: the first detent only arms", trk[2].p[P_E5] == 60 + DM_CONGA - 1);
     turn(EN_K1 + 3, 1);
     ui_frame();
     ui_frame();
     check("TOOLS INIT*: everything at power-on (kit, sounds, BPM, Grids, COMP), stopped, nothing armed",
-          (uint32_t)trk[2].p[P_MODEL] == KIT_DEF[2][0] && trk[2].p[P_LEVEL] == TP[P_LEVEL].def && trk[2].p[P_DIST] == 0 &&
+          trk[2].p[P_E4] == KIT_SET[2] && trk[2].p[P_E5] == DMODELS[DM_SMPL].edit[5].def && trk[2].p[P_LEVEL] == TP[P_LEVEL].def && trk[2].p[P_DIST] == 0 &&
               song.g[G_BPM] == GP[G_BPM].def && song.g[G_GX] == GP[G_GX].def && song.g[G_CSRC] == 0 &&
               !song.playing && song.rec == 0 && song.sel == 0);
     check("TOOLS INIT*: the volume knob's level is kept", song.master_q12 == 900u);
@@ -1092,7 +1037,7 @@ static void test_lfo_pages(void)
     turn(EN_K3, 3);
     ui_frame();
     param_format(&TP[P_LFO1 + LF_DEST], TSEL->p[P_LFO1 + LF_DEST], v, &u);
-    check("slot 1's DEST shows the track's knob by its label (K909: DEST 3 = SWEEP)", str_eq(v, "SWEEP"));
+    check("slot 1's DEST shows the track's knob by its label (SAMPL: DEST 3 = TONE)", str_eq(v, "TONE"));
     turn(EN_K1, 2);
     ui_frame();
     check("KNOB 1: slot 3 (its SRC DEST DEPTH on KNOB 2-4)", song.lslot == 2u && page_id(cur_page(), 1) == P_LS3SRC &&
@@ -1223,6 +1168,7 @@ static void test_lfo_edit_marker(void)
     TSEL->p[P_LFO1 + LF_RATE] = 60;
     TSEL->p[P_LFO1 + LF_DEST] = 2;                   /* DECAY */
     TSEL->p[P_LFO1 + LF_DEPTH] = 40;
+    TSEL->p[P_E1] = 64;                              /* (mid-range: SAMPL's default 127 would clamp the upper half) */
     tap(B_EDIT);
     render_mix(0, 0, CTL * 50);
     check("EDIT: a modulated knob reports its live value (for the gauge marker)",
@@ -1881,7 +1827,6 @@ static void rich_step(uint32_t k, uint32_t s, uint32_t seed)   /* a step with ev
     memset(p, 0, sizeof *p);
     p->on = 1;
     p->acc = seed & 1u;
-    p->slide = (seed >> 1) & 1u;
     p->tie = (seed >> 2) & 1u;
     p->rat = seed % 4u;
     p->cond = (uint8_t)(seed % 57u);
@@ -4584,7 +4529,7 @@ static void test_screens(void)
         ui_frame();
     }
     snap_page("93_sound_kboom");
-    check("an M1-C model's SOUND page draws (KBOOM: TUNE DECAY TONE PUNCH)", TSEL->model == DM_KBOOM &&
+    check("SAMPL's SOUND page draws (a DRUMS chop: TUNE DECAY TONE DRIVE)", TSEL->model == DM_SMPL &&
           cur_page() == &PAGES[0] && str_eq(PAGES[0].title, "SOUND") && fb_lit(26, 70) > 100 && fb_lit(202, 240) > 100);
 }
 
@@ -4624,8 +4569,6 @@ static void test_engine_screens(void)
     uint32_t mi, k, n = 0;
     for (mi = 0; mi < NMODELS; mi++) {
         ui_host_init();
-        for (k = 0; k < 2u * NMODELS && (uint32_t)TSEL->p[P_MODEL] != mi; k++)   /* the next engine */
-            model_step(1);
         for (k = 0; k < 4u; k++)                     /* every EDIT page this engine shows */
             if (!page_hidden(page_first(FAM_SND) + k))
                 engine_page_shots(mi, page_first(FAM_SND) + k);
@@ -4769,7 +4712,9 @@ static void test_project_roundtrip(void)
     check("project: a saved slot reads as used", project_used(1) && !project_used(0));
     project_load(1);
     check("project: load restores models, params, steps, globals, selection",
-          trk[2].p[P_MODEL] == DM_CONGA && trk[2].model == DM_CONGA && trk[2].p[P_E0] == -5 &&
+          trk[2].p[P_MODEL] == DM_SMPL && trk[2].p[P_E5] == -16 + (DM_CONGA - 1) && trk[2].p[P_E4] == 2 &&   /* (SLOT:
+                                                     * the KEY 73 the test set loads as its sample, 14/16) */
+              trk[2].p[P_E0] == -5 &&
               trk[2].p[P_LLEVEL] == 77 && trk[2].step[7].on && trk[2].step[7].acc && trk[2].p[P_SLEN] == 23 &&
               song.g[G_BPM] == 133 && song.sel == 2);
     check("project: load restores PROB / RATCH, SRC and the Grids settings",
@@ -4868,6 +4813,7 @@ static void test_safe_start(void)
     ui_frame();
     check("safe start: the screen is redrawn after an update session (ui.force)", fb_lit(90, 160) > 200 && !ui.force);
     safe_boot(0);                                    /* leave the other tests a normal start */
+    fx_slots_default();                              /* .. and the user slots (safe start made them unusable) */
 }
 
 /* H4: the heaviest page's frame (TRACKS while playing, 8 rows) is far inside the 8 s watchdog */
@@ -5544,7 +5490,7 @@ static void test_perform_knobs_stay(void)
     ui.force = 1;
     ui_frame();
     e1 = trk[0].p[P_E1];
-    turn(EN_K1 + 1, 3);
+    turn(EN_K1 + 1, -3);                             /* (SAMPL's DECAY starts at its top, 127) */
     ui_frame();
     check("the screen gone: the knobs edit the page again (HOME: DECAY), the macros untouched",
           trk[0].p[P_E1] != e1 && perf_k[1] == 0 && perf_k[0] < 0);
@@ -5711,33 +5657,6 @@ static void test_motion_recording(void)
     check("CLEAR TRACK (and CLR SEQ / CLR ALL): its motion cleared too", motion_count(1) == 0u && motion_count(0) >= 1u);
     transport_req = 2;
     ui_frame();
-}
-
-/* Review Focus 4: a model change while motion plays re-takes the base */
-static void test_motion_model_change(void)
-{
-    int16_t def;
-    uint32_t i;
-    ui_host_init();
-    trk[0].p[P_E1] = 7;                               /* the old sound's DECAY, not a default */
-    trk[0].p[P_LEVEL] = 104;                          /* a knob the model change leaves alone */
-    motion_add(0, 0, P_E1, 120);                      /* plays at step 0: E1 moved off the base 7 */
-    motion_add(0, 0, P_LEVEL, 20);                    /* .. and LEVEL off 104 */
-    transport_req = 1;
-    for (i = 0; i < 4u; i++)
-        ui_frame();
-    tap(B_EDIT);
-    turn(EN_K1, 1);                                   /* SOUND 1 KNOB 1: the next model, its default sound */
-    ui_frame();
-    def = trk[0].p[P_E1];
-    check("MOTION: a model change while playing is the new base", mo.base[0][P_E1] == def && def != 7);
-    transport_req = 2;
-    ui_frame();
-    check("MOTION: STOP after a model change keeps the new model's values (not the old 7)", trk[0].p[P_E1] == def);
-    check("MOTION: STOP after a model change puts the other knobs' patch values back (LEVEL 104, not 20)",
-          trk[0].p[P_LEVEL] == 104);
-    init_all();
-    check("INIT ALL: no motion left", mo.b.count == 0u);
 }
 
 /* parameter locks (2026-10-24): CLEAR TRACK and TOOLS CLR* remove a track's locks with its motion; MOTION CLEAR
@@ -6138,19 +6057,6 @@ static void test_phys_screens(void)
 {
     uint32_t k;
     ui_host_init();
-    old_set_model(TSEL, DM_MEMB);
-    for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-        tap(B_EDIT);
-    ui.force = 1;
-    snap_page("phys/memb_1");
-    page_turn(1);
-    ui.force = 1;
-    snap_page("phys/memb_2");
-    {
-        int16_t *vp;
-        const param_desc_t *h = page_desc(cur_page(), 0, &vp), *b = page_desc(cur_page(), 2, &vp);
-        check("MEMB: SOUND 2/3 holds HEAD .. BEND", h && b && str_eq(h->label, "HEAD") && str_eq(b->label, "BEND"));
-    }
     TSEL->p[P_RMODEL] = RS_MODAL;
     TSEL->p[P_RSTRCT] = 110;
     for (k = 0; k < NPAGES && (ui.home || !str_eq(cur_page()->title, "RESON")); k++)
@@ -6244,7 +6150,7 @@ static void test_insert_screens(void)
     TSEL->p[P_ITYPE] = IT_OFF;
 }
 
-/* INIT SOUND resets the FILTER (spec §3); a model change keeps it (as DIST and RESON) */
+/* INIT SOUND resets the FILTER (spec §3) and the sound (the power-on kit's) */
 static void test_initsnd_filter(void)
 {
     uint32_t k;
@@ -6252,8 +6158,7 @@ static void test_initsnd_filter(void)
     TSEL->p[P_FTYPE] = FT_HP;
     TSEL->p[P_FCUT] = 40;
     TSEL->p[P_FENV] = -20;
-    model_step(1);
-    check("a model change keeps the FILTER", TSEL->p[P_FTYPE] == FT_HP && TSEL->p[P_FCUT] == 40);
+    TSEL->p[P_E0] = 9;
     for (k = 0; k < NPAGES && (ui.home || !str_eq(cur_page()->title, "TOOLS")); k++) {
         tap(B_SAVE);                                 /* (SAVE opens its pages on the release: 2026-10-26) */
     }
@@ -6263,6 +6168,8 @@ static void test_initsnd_filter(void)
     ui_frame();
     check("INIT SOUND resets the FILTER (TYPE OFF, CUT 127, ENV 0)",
           TSEL->p[P_FTYPE] == FT_OFF && TSEL->p[P_FCUT] == 127 && TSEL->p[P_FENV] == 0 && TSEL->p[P_FDEC] == 40);
+    check("INIT SOUND: the power-on kit's sound (TUNE back, SET from KIT_SET, PLAY CHOP)",
+          TSEL->p[P_E0] == DMODELS[DM_SMPL].edit[0].def && TSEL->p[P_E4] == KIT_SET[0] && TSEL->p[P_SPLAY] == 1);
 }
 
 /* the knobs follow the screen: while the PERFORM screen shows (FX held, a layer key held, or the PAGE), they are
@@ -6466,56 +6373,6 @@ static uint32_t fm_sidebands_lit(void)               /* lit pixels above the gra
     return yb ? n : 0xFFFFFFFFu;
 }
 
-static void test_fm_graph_clear(void)
-{
-    uint32_t plain, labels;
-    ui_host_init();
-    old_set_model(TSEL, DM_FM);
-    for (plain = 0; plain < NPAGES && (ui.home || cur_page()->fam != FAM_SND); plain++)
-        tap(B_EDIT);
-    ui.force = 1;
-    ui_frame();
-    plain = fm_graph_area(0u, 110u);
-    TSEL->p[P_CHOKE] = 2;
-    TSEL->p[P_LLEVEL] = 100;
-    ui.force = 1;
-    ui_frame();
-    labels = fm_graph_area(0u, 110u);
-    snap_page("fm/choke_layer");
-    check("FM graph: CHOKE and the sample layer's label stay out of the sideband area", labels == plain);
-    TSEL->p[P_CHOKE] = 0;
-    TSEL->p[P_LLEVEL] = 0;
-    ui.force = 1;
-    ui_frame();
-    labels = fm_sidebands_lit();
-    TSEL->p[P_E2] = 0;
-    ui.force = 1;
-    ui_frame();
-    snap_page("fm/index0");
-    check("FM graph: INDEX 0 (a pure sine) shows the carrier only; INDEX 60 its sidebands",
-          fm_sidebands_lit() == 0u && labels > 40u && labels != 0xFFFFFFFFu);
-}
-
-static void test_fm_screens(void)
-{
-    uint32_t k;
-    int16_t *vp;
-    ui_host_init();
-    old_set_model(TSEL, DM_FM);
-    for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-        tap(B_EDIT);
-    ui.force = 1;
-    snap_page("fm/sound_1");
-    check("FM: SOUND 1/4 holds MODEL TUNE DECAY INDEX; the graph draws the sidebands",
-          str_eq(page_desc(cur_page(), 1, &vp)->label, "TUNE") && str_eq(page_desc(cur_page(), 3, &vp)->label, "INDEX") &&
-          str_eq(N_FMRATIO[TSEL->p[P_E3]], "1.41") && fm_graph_lit() > 150u);
-    page_turn(1);
-    ui.force = 1;
-    snap_page("fm/sound_2");
-    check("FM: SOUND 2/4 holds RATIO MDEC SWEEP FBK",
-          str_eq(page_desc(cur_page(), 0, &vp)->label, "RATIO") && str_eq(page_desc(cur_page(), 3, &vp)->label, "FBK"));
-}
-
 /* KTRX: SOUND 1/4 holds MODEL TUNE DECAY SWEEP, 2/4 SDEC PUNCH NOISE SUB; the graph draws the pitch and the level,
  * SWEEP raising the pitch curve (more lit rows high in the graph); CHOKE and the layer's label stay out of it */
 static uint32_t ktrx_high_lit(void)                  /* lit pixels in the graph's upper half (the pitch above ~2 oct) */
@@ -6523,146 +6380,7 @@ static uint32_t ktrx_high_lit(void)                  /* lit pixels in the graph'
     return fm_graph_area(60u, 92u);                   /* (screen rows 134..165: under the title) */
 }
 
-static void test_ktrx_screens(void)
-{
-    uint32_t k, flat, swept, plain, labels;
-    int16_t *vp;
-    ui_host_init();
-    old_set_model(TSEL, DM_KTRX);
-    for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-        tap(B_EDIT);
-    TSEL->p[P_E3] = 96;                              /* SDEC 96: a sweep the graph's 300 ms shows */
-    TSEL->p[P_E2] = 0;
-    ui.force = 1;
-    snap_page("ktrx/sweep0");
-    flat = ktrx_high_lit();
-    {                                                /* review fix: no spike at the level curve's start (its fade-in
-                                                      * starts at 0: the first column stays low) */
-        uint32_t x, y, n = 0;
-        for (y = Y_GRAPH + 66u; y < Y_GRAPH + 80u; y++)
-            for (x = 100u; x < 102u; x++)
-                n += fb[y * 240u + x] == C_INK;
-        check("KTRX graph: SWEEP 0: nothing at the top of its first columns (no spike from the level's start)", n == 0u);
-    }
-    TSEL->p[P_E2] = 127;
-    ui.force = 1;
-    snap_page("ktrx/sweep127");
-    swept = ktrx_high_lit();
-    TSEL->p[P_E2] = 64;
-    TSEL->p[P_E3] = 32;
-    ui.force = 1;
-    snap_page("ktrx/sound_1");
-    plain = fm_graph_area(0u, 110u);
-    printf("     KTRX graph: upper half lit %u (SWEEP 0) / %u (SWEEP 127, SDEC 96)\n", flat, swept);
-    check("KTRX: SOUND 1/4 holds MODEL TUNE DECAY SWEEP; the graph draws the pitch and the level; SWEEP 127 raises "
-          "the pitch curve",
-          str_eq(page_desc(cur_page(), 1, &vp)->label, "TUNE") && str_eq(page_desc(cur_page(), 3, &vp)->label, "SWEEP") &&
-              fm_graph_lit() > 150u && swept > flat + 20u);
-    TSEL->p[P_CHOKE] = 2;
-    TSEL->p[P_LLEVEL] = 100;
-    ui.force = 1;
-    ui_frame();
-    labels = fm_graph_area(0u, 110u);
-    check("KTRX graph: CHOKE and the sample layer's label stay out of it", labels == plain);
-    TSEL->p[P_CHOKE] = 0;
-    TSEL->p[P_LLEVEL] = 0;
-    page_turn(1);
-    ui.force = 1;
-    snap_page("ktrx/sound_2");
-    check("KTRX: SOUND 2/4 holds SDEC PUNCH NOISE SUB",
-          str_eq(page_desc(cur_page(), 0, &vp)->label, "SDEC") && str_eq(page_desc(cur_page(), 3, &vp)->label, "SUB"));
-}
-
-/* SDTRX, B2TRX: their SOUND pages (MODEL + the first three knobs, then the next four) */
-static void test_trx_drum_screens(void)
-{
-    static const struct { uint32_t m; const char *dir, *l1, *l3, *l4, *l7; } S[] = {
-        {DM_SDTRX, "trxdrums/sdtrx", "TUNE", "SNAP", "TONE", "CLIP"},
-        {DM_B2TRX, "trxdrums/b2trx", "TUNE", "RAMP", "HOLD", "DIRT"}};
-    uint32_t i, k, ok = 1;
-    int16_t *vp;
-    for (i = 0; i < 2u; i++) {
-        char name[48];
-        ui_host_init();
-        old_set_model(TSEL, S[i].m);
-        for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-            tap(B_EDIT);
-        ui.force = 1;
-        snprintf(name, sizeof name, "%s_sound_1", S[i].dir);
-        snap_page(name);
-        ok &= str_eq(page_desc(cur_page(), 1, &vp)->label, S[i].l1) && str_eq(page_desc(cur_page(), 3, &vp)->label, S[i].l3);
-        page_turn(1);
-        ui.force = 1;
-        snprintf(name, sizeof name, "%s_sound_2", S[i].dir);
-        snap_page(name);
-        ok &= str_eq(page_desc(cur_page(), 0, &vp)->label, S[i].l4) && str_eq(page_desc(cur_page(), 3, &vp)->label, S[i].l7);
-    }
-    check("SDTRX, B2TRX: SOUND 1/4 holds MODEL TUNE DECAY SNAP / RAMP, 2/4 TONE .. CLIP / HOLD .. DIRT", ok);
-}
-
-/* CPTRX / MATRX: their SOUND pages hold the knobs in order (1/4 MODEL TUNE DECAY + the third, 2/4 the next four, 3/4
- * the last); screenshots build/ui_shots/engines/trxn_*.png */
-static void test_trxn_screens(void)
-{
-    static const struct { uint32_t m; const char *k3, *k4, *k7, *s1, *s2, *s3; } M[2] = {
-        {DM_CPTRX, "CLPY", "HARD", "RTUN", "engines/trxn_cptrx_1", "engines/trxn_cptrx_2", "engines/trxn_cptrx_3"},
-        {DM_MATRX, "ATT", "REV", "HARD", "engines/trxn_matrx_1", "engines/trxn_matrx_2", "engines/trxn_matrx_3"}};
-    uint32_t i, k, ok = 1;
-    int16_t *vp;
-    for (i = 0; i < 2u; i++) {
-        ui_host_init();
-        old_set_model(TSEL, M[i].m);
-        for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-            tap(B_EDIT);
-        ui.force = 1;
-        snap_page(M[i].s1);
-        ok &= str_eq(page_desc(cur_page(), 1, &vp)->label, "TUNE") && str_eq(page_desc(cur_page(), 2, &vp)->label, "DECAY") &&
-              str_eq(page_desc(cur_page(), 3, &vp)->label, M[i].k3);
-        page_turn(1);
-        ui.force = 1;
-        snap_page(M[i].s2);
-        ok &= str_eq(page_desc(cur_page(), 0, &vp)->label, M[i].k4);
-        page_turn(1);
-        ui.force = 1;
-        snap_page(M[i].s3);
-        ok &= str_eq(page_desc(cur_page(), 0, &vp)->label, M[i].k7);
-    }
-    check("CPTRX, MATRX: SOUND 1/4 MODEL TUNE DECAY CLPY / ATT, 2/4 from HARD / REV, 3/4 RTUN / HARD", ok);
-}
-
-/* SDEFM / CPEFM / RSEFM: their SOUND pages hold the knobs in order (1/4 MODEL TUNE DECAY + the third, 2/4 the next
- * four, 3/4 the last); screenshots build/ui_shots/engines/efmn_*.png */
-static void test_efmn_screens(void)
-{
-    static const struct { uint32_t m; const char *k3, *k4, *k8, *s1, *s2, *s3; } M[3] = {
-        {DM_SDEFM, "NOIS", "NDEC", "HPF", "engines/efmn_sdefm_1", "engines/efmn_sdefm_2", "engines/efmn_sdefm_3"},
-        {DM_CPEFM, "CLPS", "CDEC", "HPF", "engines/efmn_cpefm_1", "engines/efmn_cpefm_2", "engines/efmn_cpefm_3"},
-        {DM_RSEFM, "MOD", "HPF", "SMOD", "engines/efmn_rsefm_1", "engines/efmn_rsefm_2", "engines/efmn_rsefm_3"}};
-    uint32_t i, k, ok = 1;
-    int16_t *vp;
-    for (i = 0; i < 3u; i++) {
-        ui_host_init();
-        old_set_model(TSEL, M[i].m);
-        for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-            tap(B_EDIT);
-        ui.force = 1;
-        snap_page(M[i].s1);
-        ok &= str_eq(page_desc(cur_page(), 1, &vp)->label, "TUNE") && str_eq(page_desc(cur_page(), 2, &vp)->label, "DECAY") &&
-              str_eq(page_desc(cur_page(), 3, &vp)->label, M[i].k3);
-        page_turn(1);
-        ui.force = 1;
-        snap_page(M[i].s2);
-        ok &= str_eq(page_desc(cur_page(), 0, &vp)->label, M[i].k4);
-        page_turn(1);
-        ui.force = 1;
-        snap_page(M[i].s3);
-        ok &= str_eq(page_desc(cur_page(), 0, &vp)->label, M[i].k8);
-    }
-    check("SDEFM, CPEFM, RSEFM: SOUND 1/4 MODEL TUNE DECAY NOIS / CLPS / MOD, 2/4 from NDEC / CDEC / HPF, 3/4 HPF / HPF / "
-          "SMOD", ok);
-}
-
-/* ---- ACID plan B: KEYS (spec §5) */
+/* ---- KEYS (spec §5) */
 /* an SCL tap turns KEYS on (its LED, the top bar KEYS F3) and off; the 27 keys play the selected track chromatically
  * (a drum transposed: nt = NOTE - 60, F3 = 53); OCT- / OCT+ shift by an octave, -2..+2; KEYS selects no track */
 static void test_keys_map_oct(void)
@@ -6670,6 +6388,7 @@ static void test_keys_map_oct(void)
     char b[16];
     uint32_t k, a, ok = 1;
     ui_host_init();
+    host_smpl_def(&trk[0]);                          /* PLAY KEY: chromatic (the kit's CHOP plays chops) */
     tap(B_SCL);
     check("KEYS: an SCL tap turns it on: the SCL LED lit, the top bar KEYS F3, the keys KEYS' (seq_mode 3)",
           ui.keys && led_on(panel.btn[B_SCL]) && head_mode(b) && str_eq(b, "KEYS F3") && song.seq_mode == 3u);
@@ -6709,90 +6428,13 @@ static void test_keys_map_oct(void)
           !ui.keys && !led_on(panel.btn[B_SCL]) && !head_mode(b) && song.sel == 3 && song.seq_mode == 0u);
 }
 
-/* ACID under KEYS: mono, the last key wins; held: the gate stays open past GATE; a key over the sounding one slides
- * (same voice); the sounding key's release closes the gate, an earlier key's does nothing */
-static void test_keys_acid_mono(void)
-{
-    track_t *t = &trk[0];
-    uint32_t age, k;
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    tap(B_SCL);
-    keys(1u << 7);                                   /* C4 */
-    ui_frame();
-    age = t->v[0].age;
-    check("KEYS, ACID: a key starts its note (C4), the gate open",
-          t->v[0].active && (t->v[0].x[2] & 1) && t->v[0].x[1] == 60 * 16);
-    for (k = 0; k < 400u; k++)                       /* 400 blocks, 290 ms: well past GATE (half a 1/16) */
-        ui_frame();
-    check("KEYS, ACID: held past GATE the gate stays open (the key holds it)", (t->v[0].x[2] & 1) != 0);
-    keys(1u << 7 | 1u << 12);                        /* F4 over it */
-    ui_frame();
-    check("KEYS, ACID: a key over the sounding one slides to it (same voice, no restart)",
-          t->v[0].age == age && t->v[0].x[1] == 65 * 16 && (t->v[0].x[2] & 1));
-    keys(1u << 12);                                  /* C4 (no longer sounding) let go */
-    ui_frame();
-    check("KEYS, ACID: an earlier key let go: the note goes on", (t->v[0].x[2] & 1) != 0);
-    keys(0);
-    ui_frame();
-    check("KEYS, ACID: the sounding key let go: the gate closes", !(t->v[0].x[2] & 1));
-    keys(1u << 9);                                   /* D4 after all were let go */
-    ui_frame();
-    check("KEYS, ACID: a key after all were let go starts a new note", t->v[0].age != age && t->v[0].x[1] == 62 * 16);
-    keys(0);
-    ui_frame();
-}
-
-/* Review Focus 1: a key's ACID note ends on its release wherever the keys went meanwhile */
-static void test_keys_release_anywhere(void)
-{
-    ui_host_init();
-    old_set_model(&trk[0], DM_ACID);
-    old_set_model(&trk[1], DM_ACID);
-    tap(B_SCL);
-    keys(1u << 7);                                   /* C4 on track 1 */
-    ui_frame();
-    tap(B_SCL);                                      /* KEYS off, C4 still held */
-    keys(0);
-    ui_frame();
-    check("KEYS turned off while a key holds an ACID note: its release still ends it",
-          !(trk[0].v[0].x[2] & 1) && song.seq_mode == 0u);
-    tap(B_SCL);
-    keys(1u << 7);
-    ui_frame();
-    turn(EN_ALGO, 1);                                /* track 2 selected while C4 holds track 1's note */
-    ui_frame();
-    keys(0);
-    ui_frame();
-    check("KEYS: the track changed while held: the release ends track 1's note", song.sel == 1 && !(trk[0].v[0].x[2] & 1));
-    keys(1u << 7);                                   /* C4 on track 2 */
-    ui_frame();
-    tap(B_HOME);                                     /* a HOME tap: HOME's TRACKS mode (its own keys) */
-    keys(0);
-    ui_frame();
-    check("KEYS: TRACKS opened while held: the release ends the note", mix_mode() && song.seq_mode == 1u &&
-          !(trk[1].v[0].x[2] & 1));
-    tap(B_HOME);
-    keys(1u << 7);                                   /* C4 on track 2, held */
-    ui_frame();
-    turn(EN_ALGO, -1);                               /* track 1 */
-    ui_frame();
-    keys(1u << 7 | 1u << 9);                         /* D4 on track 1 while C4 still holds track 2's note */
-    ui_frame();
-    check("KEYS: a key on another track ends the held note (mono over the keys)",
-          !(trk[1].v[0].x[2] & 1) && (trk[0].v[0].x[2] & 1) && trk[0].v[0].x[1] == 62 * 16);
-    keys(0);
-    ui_frame();
-    check("KEYS: ... and its own release ends the new one", !(trk[0].v[0].x[2] & 1));
-}
-
 /* Review Focus 3: with KEYS on, FX held (PERFORM), TRACKS, COMP, the menu and NAME keep their keys */
 static void test_keys_owners(void)
 {
     uint32_t a;
     int16_t duck;
     ui_host_init();
-    old_set_model(&trk[0], DM_ACID);
+    host_smpl_def(&trk[0]);
     tap(B_SCL);
     press(B_FX);
     ui_frame();
@@ -6847,191 +6489,13 @@ static void test_keys_oct_uboot(void)
     release_all();
 }
 
-/* ---- ACID plan B: live record (spec §6) */
-/* armed and playing, KEYS on ACID: a key writes the nearest step (ON + NOTE), TIE on each later step it is held past
- * the middle of, a legato key SLIDE on the held note's last step */
-static void test_keys_live_rec(void)
-{
-    track_t *t = &trk[0];
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    tap(B_SCL);                                      /* KEYS, HOME */
-    song.rec = 1u;                                   /* track 1 armed (as TRACKS' REC tap) */
-    transport_req = 1;
-    seq_play_to(0, 2);                               /* step 3 just started */
-    keys(1u << 7);                                   /* C4 */
-    ui_frame();
-    seq_play_to(0, 5);                               /* held through steps 4 and 5's middles */
-    keys(1u << 7 | 1u << 11);                        /* E4 over it: legato */
-    ui_frame();
-    keys(1u << 11);                                  /* C4 let go */
-    ui_frame();
-    keys(0);                                         /* E4 let go at once */
-    ui_frame();
-    seq_play_to(0, 7);
-    check("KEYS live record: the key's note on the nearest step (ON + C4)", t->step[2].on && !t->step[2].tie &&
-          t->step[2].nt == 0);
-    check("KEYS live record: held into the later steps: TIE on them", t->step[3].tie && !t->step[3].on &&
-          t->step[4].tie && !t->step[4].on);
-    check("KEYS live record: a legato key: SLIDE on the held note's last step, its own note (E4) next",
-          t->step[4].slide && !t->step[2].slide && !t->step[3].slide && t->step[5].on && t->step[5].nt == 4 &&
-          !t->step[5].slide);
-    check("KEYS live record: let go before the next step's middle: nothing there", !t->step[6].tie && !t->step[6].on);
-    transport_req = 2;
-    ui_frame();
-}
-
-/* Review Focus 4: pressed past the middle of the last step: the next one across the wrap (LEN 4), which then does not
- * hit a second time; the TIE follows across it */
-static void test_keys_live_rec_wrap(void)
-{
-    track_t *t = &trk[0];
-    uint32_t k, age;
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    t->p[P_SLEN] = 4;
-    tap(B_SCL);
-    song.rec = 1u;
-    transport_req = 1;
-    seq_play_to(0, 3);
-    for (k = 0; k < 120u; k++)                       /* 70 % into step 4 (172 blocks a 1/16 at 120 BPM) */
-        ui_frame();
-    keys(1u << 9);                                   /* D4 */
-    ui_frame();
-    age = t->v[0].age;
-    check("KEYS live record past mid-step: the next step across the wrap (step 1: ON + D4), step 4 untouched",
-          t->step[0].on && t->step[0].nt == 2 && !t->step[3].on && !t->step[3].tie && t->rskip && t->rskip_idx == 0u);
-    seq_play_to(0, 2);                               /* held through step 1 and step 2's middle */
-    check("KEYS live record: the written step does not hit again, the note holds (same voice); TIE on step 2",
-          t->v[0].age == age && (t->v[0].x[2] & 1) && t->step[1].tie && t->step[0].on && !t->step[0].tie);
-    keys(0);
-    ui_frame();
-    seq_play_to(0, 3);
-    check("KEYS live record: let go at step 3's start: no TIE there", !t->step[2].tie && !t->step[2].on);
-    transport_req = 2;
-    ui_frame();
-}
-
-/* Review Focus 4, the block a held note passes a step's middle in: a legato key pressed in that very block still finds
- * the TIE there (keys_tie before the presses), so the SLIDE goes on it and no rest is left between the two notes */
-static void test_keys_live_rec_mid_block(void)
-{
-    track_t *t = &trk[0];
-    uint32_t k, half;
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    tap(B_SCL);
-    song.rec = 1u;
-    transport_req = 1;
-    seq_play_to(0, 2);
-    keys(1u << 7);                                   /* C4 on step 3 */
-    ui_frame();
-    seq_play_to(0, 3);
-    half = step_samples(t, div_period((uint32_t)t->p[P_SDIV], t->seq_rem), t->seq_cnt) / 2u;
-    for (k = 0; k < 400u && t->seq_pos <= half; k++)  /* the block that passes step 4's middle has just run */
-        ui_frame();
-    keys(1u << 7 | 1u << 11);                        /* E4 over it in the next block */
-    ui_frame();
-    keys(0);
-    ui_frame();
-    seq_play_to(0, 6);
-    check("KEYS live record: a legato key in the block that passes the middle: TIE + SLIDE on step 4, E4 on step 5",
-          t->step[2].on && t->step[2].nt == 0 && t->step[3].tie && t->step[3].slide && t->step[4].on &&
-          t->step[4].nt == 4);
-    transport_req = 2;
-    ui_frame();
-}
-
-/* Review fix: a note held longer than LEN stops recording at the phrase's start: its TIEs never reach the step the key
- * wrote (it stays ON with its note); a later legato note does not move that start */
-static void test_keys_live_rec_long_hold(void)
-{
-    track_t *t = &trk[0];
-    uint32_t k, ok = 1;
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    t->p[P_SLEN] = 4;
-    tap(B_SCL);
-    song.rec = 1u;
-    transport_req = 1;
-    seq_play_to(0, 1);                               /* step 2 just started */
-    keys(1u << 7);                                   /* C4 on step 2 */
-    ui_frame();
-    seq_play_to(0, 3);
-    seq_play_to(0, 1);                               /* across the wrap */
-    seq_play_to(0, 3);                               /* held through 5 steps' middles */
-    keys(0);
-    ui_frame();
-    for (k = 0; k < 4u; k++)
-        ok &= k == 1u || (t->step[k].tie && !t->step[k].on && t->step[k].nt == 0);
-    check("KEYS live record, held longer than LEN: the start step stays ON with its note (C4), TIEs on the others",
-          t->step[1].on && !t->step[1].tie && t->step[1].nt == 0 && ok);
-    transport_req = 2;
-    ui_frame();
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    t->p[P_SLEN] = 4;
-    tap(B_SCL);
-    song.rec = 1u;
-    transport_req = 1;
-    seq_play_to(0, 1);
-    keys(1u << 7);                                   /* C4 on step 2 */
-    ui_frame();
-    seq_play_to(0, 3);                               /* TIE on step 3 */
-    keys(1u << 7 | 1u << 11);                        /* E4 over it on step 4: legato */
-    ui_frame();
-    keys(1u << 11);
-    ui_frame();
-    seq_play_to(0, 1);
-    seq_play_to(0, 3);                               /* E4 held round to the phrase's start and past it */
-    keys(0);
-    ui_frame();
-    check("KEYS live record, a legato note held round the loop: the phrase's start (C4) kept, step 3 TIE + SLIDE kept",
-          t->step[1].on && !t->step[1].tie && t->step[1].nt == 0 && t->step[2].tie && t->step[2].slide &&
-          t->step[2].nt == 0 && t->step[3].on && t->step[3].nt == 4 && t->step[0].tie && t->step[0].nt == 4);
-    transport_req = 2;
-    ui_frame();
-}
-
-/* Review fix: a step held through becomes a plain TIE: its PROB, RATCH, ACC (and SLIDE) cleared, as rec_hit's step */
-static void test_keys_live_rec_tie_clean(void)
-{
-    track_t *t = &trk[0];
-    step_t *s = &t->step[3];
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    s->on = 1;
-    s->acc = 1;
-    s->slide = 1;
-    s->cond = 5;
-    s->rat = 2;
-    s->nt = -7;
-    tap(B_SCL);
-    song.rec = 1u;
-    transport_req = 1;
-    seq_play_to(0, 2);
-    keys(1u << 7);                                   /* C4 on step 3, held through step 4 */
-    ui_frame();
-    seq_play_to(0, 4);
-    keys(0);
-    ui_frame();
-    check("KEYS live record: a step held through is a plain TIE (no ACC, PROB, RATCH, SLIDE; the held note)",
-          s->tie && !s->on && !s->acc && !s->slide && s->cond == 0 && s->rat == 0 && s->nt == 0);
-    transport_req = 2;
-    ui_frame();
-}
-
-/* a drum track records ON + NOTE only: holding its key writes no TIE */
+/* ---- live record (spec §6) */
+/* a track records ON + NOTE only: holding its key writes no TIE (PLAY KEY: chromatic) */
 static void test_keys_live_rec_drum(void)
 {
     track_t *t = &trk[0];
     ui_host_init();
+    host_smpl_def(t);
     memset(t->step, 0, sizeof t->step);
     tap(B_SCL);
     song.rec = 1u;
@@ -7049,69 +6513,30 @@ static void test_keys_live_rec_drum(void)
     ui_frame();
 }
 
-/* spec §2: a step the grid keys turn on gets the track's last played / recorded note (C4 at first); a TIE step turned
- * on plays (its TIE cleared) */
-static void test_step_key_note(void)
+/* bug 2026-10-10: a step the grid keys turn on is C4 (tap, hold, hold + knob), whatever KEYS played last (FMPC-1:
+ * every track; the last KEYS note went to ACID's new steps) */
+static void test_step_key_note_drum(void)
 {
     track_t *t;
     ui_host_init();
     t = TSEL;
-    old_set_model(t, DM_ACID);
+    host_smpl_def(t);                                /* PLAY KEY: D4 is a note */
     memset(t->step, 0, sizeof t->step);
-    open_step_page();
-    grid_hold(WHITE[0], 0);
-    check("grid: a new step, nothing played yet: C4", t->step[0].on && t->step[0].nt == 0);
-    tap(B_SCL);                                      /* KEYS: F4 played */
-    keys(1u << 12);
+    tap(B_SCL);                                      /* KEYS: D4 played */
+    keys(1u << 9);
     ui_frame();
     keys(0);
     ui_frame();
     tap(B_SCL);
-    check("KEYS: the track's last key note kept (F4, nt +5)", t->key_nt == 5);
-    grid_hold(WHITE[1], 0);
-    check("grid: a new step gets the track's last key note (F4)", t->step[1].on && t->step[1].nt == 5);
-    t->step[2].tie = 1;
-    t->step[2].nt = -3;
-    grid_hold(WHITE[2], 0);
-    check("grid: a TIE step turned on plays: ON, TIE cleared, the last key note", t->step[2].on && !t->step[2].tie &&
-          t->step[2].nt == 5);
-    t->step[3].tie = 1;
-    grid_acc(WHITE[3]);
-    check("grid: a TIE step accented (OCT+ held): ON + ACC, TIE cleared", t->step[3].on && t->step[3].acc &&
-          !t->step[3].tie && t->step[3].nt == 5);
-}
-
-/* bug 2026-10-10 (user: "ACID only"): the last KEYS note goes to the steps the grid keys turn on only on a gated
- * (ACID) track; on a drum the new step is C4 (tap, hold, hold + knob) */
-static void test_step_key_note_drum(void)
-{
-    track_t *t;
-    uint32_t pass;
-    for (pass = 0; pass < 2u; pass++) {              /* 0: a drum (the kick), 1: ACID */
-        int8_t want;
-        ui_host_init();
-        t = TSEL;
-        if (pass)
-            old_set_model(t, DM_ACID);
-        memset(t->step, 0, sizeof t->step);
-        tap(B_SCL);                                  /* KEYS: D4 played */
-        keys(1u << 9);
-        ui_frame();
-        keys(0);
-        ui_frame();
-        tap(B_SCL);
-        open_step_page();
-        grid_hold(WHITE[0], 0);                      /* tap */
-        grid_acc(WHITE[1]);                          /* OCT+ held: an accent */
-        grid_hold_turn(WHITE[2], 0, -2);             /* hold + KNOB 1 */
-        keys(0);
-        ui_frame();
-        want = pass ? 2 : 0;
-        check(pass ? "ACID: a step the grid keys turn on (tap, hold, hold + knob) gets the last KEYS note (D4)"
-                   : "drum: a step the grid keys turn on (tap, hold, hold + knob) is C4 after KEYS played D4",
-              t->step[0].on && t->step[1].on && t->step[2].on && t->step[0].nt == want && t->step[1].nt == want &&
-                  t->step[2].nt == want);
-    }
+    open_step_page();
+    grid_hold(WHITE[0], 0);                          /* tap */
+    grid_acc(WHITE[1]);                              /* OCT+ held: an accent */
+    grid_hold_turn(WHITE[2], 0, -2);                 /* hold + KNOB 1 */
+    keys(0);
+    ui_frame();
+    check("a step the grid keys turn on (tap, hold, hold + knob) is C4 after KEYS played D4",
+          t->step[0].on && t->step[1].on && t->step[2].on && t->step[0].nt == 0 && t->step[1].nt == 0 &&
+              t->step[2].nt == 0);
 }
 
 /* bug 2026-10-10: no last KEYS note carries over a LOAD or a cleared pattern */
@@ -7157,11 +6582,11 @@ static void test_rec_hit_drum_note(void)
     ui_frame();
 }
 
-/* ---- ACID plan B: step record (spec §6) */
-static void srec_open(void)                          /* ACID on track 1, KEYS, STEP, stopped; a REC tap: step record */
+/* ---- step record (spec §6) */
+static void srec_open(void)                          /* track 1 on PLAY KEY, KEYS, STEP, stopped; a REC tap: step record */
 {
     ui_host_init();
-    old_set_model(TSEL, DM_ACID);
+    host_smpl_def(TSEL);
     memset(TSEL->step, 0, sizeof TSEL->step);
     tap(B_SCL);
     seq_open("STEP");
@@ -7196,9 +6621,8 @@ static void test_srec_keys(void)
     ui_frame();
     keys(1u << 9 | 1u << 11);                        /* E4 before D4 is let go */
     ui_frame();
-    check("step record: a key before the last one is let go: SLIDE on that step, the new note on the next",
-          t->step[1].nt == 2 && t->step[1].slide && t->step[2].on && t->step[2].nt == 4 && !t->step[2].slide &&
-          ui.sr_cur == 2u);
+    check("step record: a key before the last one is let go: the new note on the next step",
+          t->step[1].nt == 2 && t->step[2].on && t->step[2].nt == 4 && ui.sr_cur == 2u);
     keys(1u << 9);                                   /* E4 (the cursor's) let go */
     ui_frame();
     keys(0);                                         /* D4 let go */
@@ -7236,15 +6660,11 @@ static void test_srec_knobs(void)
     srec_turn(2, -1);
     check("step record: TIME: back to NOTE", t->step[2].on && !t->step[2].tie);
     srec_turn(3, 1);
-    check("step record: KNOB 4 FLAG: - -> ACC", t->step[2].acc && !t->step[2].slide);
+    check("step record: KNOB 4 FLAG: - -> ACC", t->step[2].acc);
     srec_turn(3, 1);
-    check("step record: FLAG: ACC -> SLD", !t->step[2].acc && t->step[2].slide);
-    srec_turn(3, 1);
-    check("step record: FLAG: SLD -> A+S", t->step[2].acc && t->step[2].slide);
+    check("step record: FLAG: ACC is the end (no SLD)", t->step[2].acc);
     srec_turn(3, -1);
-    srec_turn(3, -1);
-    srec_turn(3, -1);
-    check("step record: FLAG: back to -", !t->step[2].acc && !t->step[2].slide);
+    check("step record: FLAG: back to -", !t->step[2].acc);
     tap(B_EDIT);
     check("step record: an EDIT tap writes a rest and moves on (no SOUND page)", !t->step[2].on && !t->step[2].tie &&
           ui.sr_cur == 3u && ui.srec && cur_page()->scope == SC_GRID);
@@ -7354,264 +6774,6 @@ static uint16_t gpx(int32_t x, int32_t gy)          /* the screen pixel at x, gr
 {
     return fb[(uint32_t)(Y_GRAPH + G_OY + gy) * 240u + (uint32_t)x];
 }
-static void acid_line(track_t *t)                    /* C4 ACC, D4 SLIDE, E4, TIE, G4 RATCH 2, a rest */
-{
-    memset(t->step, 0, sizeof t->step);
-    t->step[0].on = 1;
-    t->step[0].acc = 1;
-    t->step[1].on = 1;
-    t->step[1].nt = 2;
-    t->step[1].slide = 1;
-    t->step[2].on = 1;
-    t->step[2].nt = 4;
-    t->step[3].tie = 1;
-    t->step[4].on = 1;
-    t->step[4].nt = 7;
-    t->step[4].rat = 1;
-}
-
-static void test_roll_draw(void)
-{
-    int32_t x, k, yc, yd, ye, yg, xx, yy, ok = 1, amb = 0, rest = 0, lab = 0;
-    ui_host_init();
-    old_set_model(TSEL, DM_ACID);
-    acid_line(TSEL);
-    seq_open("STEP");
-    ui.force = 1;
-    ui_frame();
-    yc = pr_row_y(60);
-    yd = pr_row_y(62);
-    ye = pr_row_y(64);
-    yg = pr_row_y(67);
-    check("roll: an ACID track's STEP page: the view holds the bank's notes (C4..G4)", proll.lo <= 60 &&
-          proll.lo + PR_ROWS > 67);
-    for (k = 0; k < PR_RH; k++)
-        ok &= gpx(PR_X0 + 4, yc + k) == C_INK;
-    check("roll: an accented note (C4) ink, its row's full height", ok);
-    x = PR_X0 + 2 * PR_CW + 4;
-    check("roll: a plain note (E4) a 2 px bar inside its row", gpx(x, ye + 1) == C_INK && gpx(x, ye + 2) == C_INK &&
-          gpx(x, ye) != C_INK && gpx(x, ye + 3) != C_INK);
-    check("roll: a TIE carries the note before through its column, across the step line",
-          gpx(PR_X0 + 3 * PR_CW, ye + 1) == C_INK && gpx(PR_X0 + 3 * PR_CW + 6, ye + 1) == C_INK);
-    x = PR_X0 + 4 * PR_CW + 2;
-    check("roll: RATCH 2 splits the bar in two, 1 px apart", gpx(x + 3, yg + 1) == C_INK && gpx(x + 4, yg + 1) != C_INK &&
-          gpx(x + 5, yg + 1) == C_INK);
-    for (xx = PR_X0 + PR_CW + 11; xx <= PR_X0 + PR_CW + 13; xx++)
-        for (yy = ye; yy <= yd + 2; yy++)
-            amb += gpx(xx, yy) == C_INK;
-    check("roll: SLIDE a dotted line from D4's bar into E4", amb > 0);
-    for (yy = PR_Y0; yy < PR_Y0 + PR_ROWS * PR_RH; yy++)
-        rest += gpx(PR_X0 + 5 * PR_CW + 4, yy) == C_INK;
-    check("roll: a rest is empty", rest == 0);
-    for (yy = yc - 6; yy < yc + 10; yy++)
-        for (xx = 1; xx < PR_KX; xx++)
-            lab += gpx(xx, yy) == C_INK;
-    check("roll: the C row named on the left (C4)", lab > 10);
-}
-
-static void test_roll_follow(void)
-{
-    track_t *t;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    t->step[0].on = t->step[1].on = 1;
-    t->step[0].nt = 30;                              /* F#6, A#6 */
-    t->step[1].nt = 34;
-    seq_open("STEP");
-    ui_frame();
-    check("roll: the view follows the notes up (F#6, A#6 in view)", proll.lo <= 90 && proll.lo + PR_ROWS > 94);
-    t->step[0].nt = -30;                             /* F#1, A#1 */
-    t->step[1].nt = -26;
-    ui_frame();
-    check("roll: ... and down (F#1, A#1)", proll.lo <= 30 && proll.lo + PR_ROWS > 34);
-    t->step[0].nt = -40;                             /* G#0 .. E7: wider than the view */
-    t->step[1].nt = 40;
-    ui_frame();
-    check("roll: notes wider than the view, one each: the lowest window (G#0 on the bottom row), the other a mark on "
-          "the top edge", proll.lo == 20 && gpx(PR_X0 + PR_CW + 4, PR_Y0) == C_INK);
-}
-
-/* fix round 1: the roll's view (the coordinator's ruling): the 24-row window holding the most of the bank's sounding
- * notes (a TIE counts its source's), the lowest of equals, kept while it holds as many as the best; step record
- * shifts it only as far as the cursor's sounding note needs (a rest: nothing); neither the playhead nor a KEYS key
- * moves it (a key outside: the strip's edge row lit) */
-static void roll_notes(track_t *t, const int8_t *nt, uint32_t n)   /* steps 1..n ON at C4 + nt; 99: a TIE, 100: a rest */
-{
-    uint32_t i;
-    memset(t->step, 0, sizeof t->step);
-    for (i = 0; i < n; i++) {
-        t->step[i].tie = nt[i] == 99;
-        t->step[i].on = nt[i] < 99;
-        t->step[i].nt = (int8_t)(nt[i] < 99 ? nt[i] : 0);
-    }
-}
-static void roll_open(track_t *t)                    /* STEP on an ACID track, the view chosen afresh */
-{
-    proll.trk = 0;
-    seq_open("STEP");
-    ui.force = 1;
-    ui_frame();
-    (void)t;
-}
-
-static void test_roll_view_most(void)
-{
-    static const int8_t L[11] = {-24, 0, 2, 3, 5, 7, 10, -24, 28, 99, 100};   /* C2 x2, C4..A#4 (6), E6 + its TIE */
-    track_t *t;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    roll_notes(t, L, 11);
-    roll_open(t);
-    check("roll view: a line wider than 24 rows: the window holding the most notes (C4 up: 6; C2 up 2, D4 up 5)",
-          proll.lo == 60);
-    t->step[11].on = t->step[12].on = 1;             /* C#6, C6: D4 up and F4 up now hold 7, C4 up 6 */
-    t->step[11].nt = 25;
-    t->step[12].nt = 24;
-    ui_frame();
-    check("roll view: ... notes added: the window moves to the lowest holding the most (D4 up)", proll.lo == 62);
-    t->step[11].on = 0;                              /* C#6 gone: C4 up, D4 up, F4 up hold 6 each */
-    t->step[11].nt = 0;
-    ui_frame();
-    check("roll view: ... one removed: C4 up holds as many as D4 up: the view stays (no jump)", proll.lo == 62);
-    roll_open(t);
-    check("roll view: ... opened afresh: the lowest of the equal windows (C4 up)", proll.lo == 60);
-}
-
-static void test_roll_view_low_note(void)
-{
-    static const int8_t L[8] = {12, 14, 15, 17, 19, -24, 15, 12};   /* a riff at C5..G5, one C2 under it */
-    track_t *t;
-    int32_t yy, edge = 0;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    roll_notes(t, L, 8);
-    roll_open(t);
-    for (yy = PR_Y0; yy < PR_Y0 + PR_ROWS * PR_RH; yy++)
-        edge += gpx(PR_X0 + 5 * PR_CW + 4, yy) == C_INK;
-    check("roll view: one low note under a high riff: the riff stays in view (C5 on the bottom row)", proll.lo == 72);
-    check("roll view: ... the low note a 1 px mark on the bottom edge",
-          edge == 1 && gpx(PR_X0 + 5 * PR_CW + 4, PR_Y0 + PR_ROWS * PR_RH - 1) == C_INK);
-}
-
-static void test_roll_view_srec(void)
-{
-    static const int8_t L[8] = {0, 2, 4, 5, 7, 36, 100, 7};   /* C4 D4 E4 F4 G4, C7, a rest, G4 */
-    track_t *t;
-    uint32_t lo0;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    roll_notes(t, L, 8);
-    tap(B_SCL);
-    roll_open(t);
-    lo0 = proll.lo;
-    tap(B_REC);
-    ui_frame();
-    check("roll view, step record: the cursor's note (C4) in the view: no move", ui.srec && ui.sr_cur == 0u &&
-          proll.lo == lo0 && lo0 == 60u);
-    turn(EN_K1, 4);
-    ui_frame();
-    check("roll view, step record: ... G4 still in it: no move", ui.sr_cur == 4u && proll.lo == lo0);
-    turn(EN_K1, 1);
-    ui_frame();
-    check("roll view, step record: ... C7 out of it: the view moves only as far as C7 needs (C7 the top row)",
-          ui.sr_cur == 5u && proll.lo == 96u - PR_ROWS + 1u);
-    turn(EN_K1, 1);
-    ui_frame();
-    check("roll view, step record: ... a rest moves nothing", ui.sr_cur == 6u && proll.lo == 96u - PR_ROWS + 1u);
-    turn(EN_K1, 1);
-    ui_frame();
-    check("roll view, step record: ... G4 out of it again: back to the best window, G4 in it", ui.sr_cur == 7u &&
-          proll.lo == lo0);
-    tap(B_REC);
-    tap(B_SCL);
-    ui_frame();
-}
-
-static void test_roll_view_key_out(void)
-{
-    track_t *t;
-    uint32_t lo0;
-    int32_t ybot = PR_Y0 + (PR_ROWS - 1) * PR_RH;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    acid_line(t);
-    tap(B_SCL);
-    roll_open(t);
-    lo0 = proll.lo;
-    keys(1u << 0);                                   /* F3: under the view (C4 up) */
-    ui_frame();
-    ui_frame();                                      /* (the key sounds in the frame's audio, the graph shows it next) */
-    check("roll view: a KEYS key under the view: the view stays, the strip's bottom row lit",
-          kz.key && proll.lo == lo0 && lo0 == 60u && gpx(PR_KX + 1, ybot) == C_INK && gpx(PR_KX + 1, PR_Y0) != C_INK);
-    keys(0);
-    ui_frame();
-    ui_frame();
-    check("roll view: ... let go: the bottom row back to its key", gpx(PR_KX + 1, ybot) != C_INK);
-    tap(B_OCTUP);
-    tap(B_OCTUP);
-    keys(1u << 26);                                  /* G7 (two octaves up): over the view */
-    ui_frame();
-    ui_frame();
-    check("roll view: a KEYS key over the view: the strip's top row lit, the view stays",
-          kz.key && proll.lo == lo0 && gpx(PR_KX + 1, PR_Y0) == C_INK && gpx(PR_KX + 1, ybot) != C_INK);
-    keys(0);
-    tap(B_OCTDN);
-    tap(B_OCTDN);
-    tap(B_SCL);
-    ui_frame();
-}
-
-static void test_roll_view_idle(void)
-{
-    ui_host_init();
-    old_set_model(TSEL, DM_ACID);
-    acid_line(TSEL);
-    roll_open(TSEL);
-    ui_frame();
-    proll.lo = 3;                                    /* a mark: an idle frame does not choose the view again */
-    ui_frame();
-    ui_frame();
-    check("roll view: chosen only when the graph changes, not every idle frame", proll.lo == 3);
-    TSEL->step[5].on = 1;
-    ui_frame();
-    check("roll view: ... a step changed: chosen again", proll.lo == 60);
-}
-
-static void test_roll_label_slide_edges(void)
-{
-    static const int8_t L[16] = {-60, -58, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, -58};
-    track_t *t;
-    int32_t xx, yy, lit0 = 0, whole = 0, amb = 0, yc;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    roll_notes(t, L, 16);
-    t->step[15].slide = 1;                           /* step 16 slides into step 1 (the wrap) */
-    roll_open(t);
-    yc = pr_row_y(0);
-    for (yy = yc - 6; yy < H_GRAPH - G_OY; yy++)    /* the label: from its row's y - 6 down */
-        for (xx = 1; xx < PR_KX; xx++)
-            lit0 += gpx(xx, yy) == C_INK;
-    cv_begin(240, 40, C_BG);                         /* the label whole, for reference */
-    md_text(0, 0, &MD_F3, 2, "C-1", C_INK);
-    for (yy = 0; yy < 40 * 240; yy++)
-        whole += cv_px[yy] == swap16(C_INK);
-    ui.force = 1;
-    ui_frame();
-    check("roll: C-1 (NOTE 0) on the bottom row, its label whole (from x 0, not clipped)", proll.lo == 0u &&
-          PR_KX - 2 - md_text_w(&MD_F3, 2, "C-1") >= 2 && whole > 20 && lit0 == whole);
-    for (yy = PR_Y0 - 2; yy < PR_Y0 + PR_ROWS * PR_RH + 2; yy++)
-        for (xx = PR_X0 + 16 * PR_CW + 1; xx < 239; xx++)
-            amb += gpx(xx, yy) == C_INK;
-    check("roll: a slide out of the bank's last column stays inside the grid", amb == 0);
-}
-
 /* the footer reads the steps the roll and the grid show: a song's row while a song runs */
 static void test_foot_note_song(void)
 {
@@ -7624,45 +6786,19 @@ static void test_foot_note_song(void)
     memset(t->step, 0, sizeof t->step);
     t->step[3].on = 1;                               /* the track's own step 4: C4 */
     memset(row, 0, sizeof row);
-    row[3].on = 1;                                   /* the song row's step 4: F4 SLD */
+    row[3].on = 1;                                   /* the song row's step 4: F4 */
     row[3].nt = 5;
-    row[3].slide = 1;
     keep = chain.src[0].step[0];
     chain.src[0].step[0] = row;
     chain.slot = 0;
     chain.running = 1;
     ui.srec = 1;
     ui.sr_cur = 3;
-    check("footer: in a song, the row's step (as the roll / grid show it): F4 SLD", foot_note(b) && str_eq(b, "F4 SLD"));
+    check("footer: in a song, the row's step (as the grid shows it): F4", foot_note(b) && str_eq(b, "F4"));
     ui.srec = 0;
     chain.running = 0;
     chain.src[0].step[0] = keep;
     check("footer: ... no song: the track's own (no note shown without step record or a held step)", !foot_note(b));
-}
-
-static void test_roll_cursor_playhead(void)
-{
-    int32_t x;
-    ui_host_init();
-    old_set_model(TSEL, DM_ACID);
-    acid_line(TSEL);
-    tap(B_SCL);
-    seq_open("STEP");
-    tap(B_REC);
-    turn(EN_K1, 2);
-    ui_frame();
-    x = PR_X0 + 2 * PR_CW;
-    check("roll: step record's cursor framed (step 3)", ui.srec && gpx(x + 5, PR_Y0 - 2) == C_INK &&
-          gpx(x, 50) == C_INK && gpx(x + PR_CW, 50) == C_INK);
-    tap(B_REC);
-    transport_req = 1;
-    seq_play_to(0, 4);
-    ui_frame();
-    x = PR_X0 + 4 * PR_CW;
-    check("roll: the playhead a 1 px line through the playing step (5)", gpx(x + 6, PR_Y0 + 1) == C_INK &&
-          gpx(x + 5, PR_Y0 + 1) != C_INK);
-    transport_req = 2;
-    ui_frame();
 }
 
 static uint32_t foot_lit(void)                       /* the breadcrumb's text where the note goes (x 120..199) */
@@ -7717,7 +6853,6 @@ static void test_foot_note(void)
     t->step[2].tie = 1;
     t->step[2].nt = -11;
     t->step[3].on = 1;
-    t->step[3].slide = 1;
     tap(B_SCL);
     tap(B_REC);
     turn(EN_K1, 2);
@@ -7727,7 +6862,7 @@ static void test_foot_note(void)
     check("drum grid: step record's cursor framed (step 3)", gpx(4 + 2 * 14 - 2, 40) == C_INK);
     turn(EN_K1, 1);
     ui_frame();
-    check("footer: ... a slide: C4 SLD", foot_note(b) && str_eq(b, "C4 SLD"));
+    check("footer: ... an ON step: C4", foot_note(b) && str_eq(b, "C4"));
     tap(B_REC);
 }
 
@@ -7745,144 +6880,13 @@ static void test_grid_transposed_mark(void)
           gpx(4 + 14 + 4, 30 + 42) == C_INK && gpx(4 + 2 * 14 + 4, 30 + 42) != C_INK);
 }
 
-static int32_t acid_peak_x(void)                    /* the leftmost lit x (100..235) above the 0 dB line; -1 none */
-{
-    uint32_t x, y;
-    for (x = 100u; x < 236u; x++)
-        for (y = Y_GRAPH + G_OY + 2u; y < Y_GRAPH + G_OY + ACID_GY; y++)
-            if (fb[y * 240u + x] == C_INK)
-                return (int32_t)x;
-    return -1;
-}
-static uint32_t acid_hi(uint32_t y0, uint32_t y1)   /* the curve's pixels at x 110..235 (past the first 10 px) of
-                                                     * graph rows y0..y1: ink with an ink neighbour (dotted lines'
-                                                     * pixels have none) */
-{
-    uint32_t n = 0, x, y;
-    for (y = Y_GRAPH + G_OY + y0; y < Y_GRAPH + G_OY + y1; y++)
-        for (x = 110u; x < 236u; x++)
-            n += fb[y * 240u + x] == C_INK && (fb[y * 240u + x - 1u] == C_INK || fb[y * 240u + x + 1u] == C_INK ||
-                                              fb[(y - 1u) * 240u + x] == C_INK || fb[(y + 1u) * 240u + x] == C_INK);
-    return n;
-}
-static void test_acid_edit_graph(void)
-{
-    uint32_t k, flat, peak, shortd, longd;
-    int32_t x40, x100;
-    ui_host_init();
-    old_set_model(TSEL, DM_ACID);
-    for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-        tap(B_EDIT);
-    TSEL->p[P_E0 + 4] = 0;                           /* ENVMD 0: no reach line */
-    TSEL->p[P_E0 + 3] = 0;
-    ui.force = 1;
-    ui_frame();
-    flat = fm_graph_area(G_OY + 2u, G_OY + ACID_GY);
-    TSEL->p[P_E0 + 3] = 127;
-    ui_frame();
-    peak = fm_graph_area(G_OY + 2u, G_OY + ACID_GY);
-    check("ACID graph: RESO 0 nothing over 0 dB, RESO 127 a peak at the cutoff", flat == 0u && peak > 0u);
-    TSEL->p[P_E0 + 2] = 40;
-    ui_frame();
-    x40 = acid_peak_x();
-    TSEL->p[P_E0 + 2] = 100;
-    ui_frame();
-    x100 = acid_peak_x();
-    check("ACID graph: the peak follows CUTOF (40 -> 100: right)", x40 > 0 && x100 > x40 + 40);
-    TSEL->p[P_E0 + 1] = 0;
-    ui_frame();
-    shortd = acid_hi(ACID_EY, ACID_EY + 18u);
-    TSEL->p[P_E0 + 1] = 127;
-    ui_frame();
-    longd = acid_hi(ACID_EY, ACID_EY + 18u);
-    check("ACID graph: the filter envelope falls over DECAY (30 ms: down within 10 px; 3 s: still in the upper half)",
-          shortd == 0u && longd > 20u);
-}
-
-static void test_roll_frame_cost(void)
-{
-    uint64_t i0 = 0, worst = 0, c;
-    uint32_t i;
-    ui_host_init();
-    old_set_model(TSEL, DM_ACID);
-    acid_line(TSEL);
-    seq_open("STEP");
-    transport_req = 1;
-    for (i = 0; i < 400u; i++) {
-        ui.force = i % 50u == 0u;
-        i0 = instr_now();
-        ui_input();
-        ui_leds();
-        ui_draw();
-        c = instr_now() - i0;
-        worst = c > worst ? c : worst;
-        render_mix(0, 0, CTL);
-    }
-    printf("     ui: heaviest frame %llu host instructions (STEP, the ACID piano roll, playing)\n",
-           (unsigned long long)worst);
-    check("ui frame cost, the piano roll: under 4,000,000 host instructions (as every page)", !i0 || worst < 4000000u);
-    transport_req = 2;
-    ui_frame();
-}
-
 /* ---- ACID plan B: the final review's fixes */
-static uint32_t pr_bar_lit(int32_t x, int32_t y)    /* a plain bar's pixels lit (of its 9 x 2: graph_roll's pr_bar) */
-{
-    uint32_t n = 0;
-    int32_t xx, yy;
-    for (yy = y + 1; yy < y + PR_RH - 1; yy++)
-        for (xx = x; xx < x + 9; xx++)
-            n += gpx(xx, yy) == C_INK;
-    return n;
-}
-
-/* final review 1: an ACID track's STEP page (the roll), KEYS off: a held step's line (STEP n  PROB  RATCH n) in the band
- * above the roll (screen y 74..97), gone when let go; a PROB bar hatched */
-static void test_roll_held_prob(void)
-{
-    track_t *t = TSEL;
-    uint32_t k, band0, band1, band2, lit0, lit1;
-    int32_t y;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    for (k = 0; k < 16u; k += 2u) {
-        t->step[k].on = 1;
-        t->step[k].nt = (int8_t)(k % 5u);
-    }
-    seq_open("STEP");
-    ui.force = 1;
-    ui_frame();
-    y = pr_row_y(62);                                /* step 3: D4 */
-    band0 = fb_lit(Y_GRAPH, Y_GRAPH + G_OY);
-    lit0 = pr_bar_lit(PR_X0 + 2 * PR_CW + 2, y);
-    keys(1u << STEP_KEY[2]);                         /* step 3 held (past STEP_HOLD_MS) ... */
-    ui_frame();
-    host_ticks += (STEP_HOLD_MS + 10u) * 1000u * FM1_TICKS_PER_US;
-    ui_frame();
-    band1 = fb_lit(Y_GRAPH, Y_GRAPH + G_OY);
-    for (k = 0; k < 3u; k++)                         /* ... KNOB 1: its PROB */
-        srec_turn(0, -1);
-    lit1 = pr_bar_lit(PR_X0 + 2 * PR_CW + 2, y);
-    check("roll, KEYS off: KNOB 1 with step 3 held sets its PROB", t->step[2].cond != 0u);
-    check("roll: nothing held: the band above the roll empty", band0 == 0u);
-    check("roll: a step held: its line (STEP 3  100%  RATCH 1) in the band above the roll", band1 > 40u);
-    check("roll: a plain bar whole (9 x 2 px)", lit0 == 18u);
-    check("roll: a PROB bar hatched (some of its pixels dark)", lit1 > 4u && lit1 < 18u);
-    keys(0);
-    ui_frame();
-    band2 = fb_lit(Y_GRAPH, Y_GRAPH + G_OY);
-    check("roll: the step let go: the band cleared", band2 == 0u);
-    t->step[2].cond = 0;
-}
-
 /* final review 2: KEYS off, armed: a hit recorded onto a TIE step plays (on, no TIE: acid_step reads TIE first) */
 static void test_rec_hit_on_tie(void)
 {
     track_t *t = &trk[0];
     ui_host_init();
-    old_set_model(t, DM_ACID);
+    host_smpl_def(t);
     memset(t->step, 0, sizeof t->step);
     t->step[3].tie = 1;
     t->step[3].nt = 7;
@@ -7905,7 +6909,7 @@ static void test_keys_live_rec_len_cut(void)
     track_t *t = &trk[0];
     uint32_t k, ok = 1;
     ui_host_init();
-    old_set_model(t, DM_ACID);
+    host_smpl_def(t);
     memset(t->step, 0, sizeof t->step);
     t->p[P_SLEN] = 8;
     for (k = 0; k < 4u; k++) {
@@ -7932,7 +6936,7 @@ static void test_keys_live_rec_len_cut(void)
     ui_frame();
 }
 
-/* final review 4: step record's EDIT rest clears the step's PROB RATCH ACC SLIDE (a later key: a plain note) */
+/* final review 4: step record's EDIT rest clears the step's PROB RATCH ACC (a later key: a plain note) */
 static void test_srec_rest_clears(void)
 {
     track_t *t;
@@ -7942,11 +6946,10 @@ static void test_srec_rest_clears(void)
     t->step[0].cond = 5;
     t->step[0].rat = 2;
     t->step[0].acc = 1;
-    t->step[0].slide = 1;
     t->step[0].micro = 30;
     tap(B_EDIT);
-    check("step record: EDIT's rest clears PROB, RATCH, ACC, SLIDE, MICRO", !t->step[0].micro && !t->step[0].on && !t->step[0].tie &&
-          !t->step[0].cond && !t->step[0].rat && !t->step[0].acc && !t->step[0].slide && ui.sr_cur == 1u);
+    check("step record: EDIT's rest clears PROB, RATCH, ACC, MICRO", !t->step[0].micro && !t->step[0].on && !t->step[0].tie &&
+          !t->step[0].cond && !t->step[0].rat && !t->step[0].acc && ui.sr_cur == 1u);
     srec_turn(0, -1);
     keys(1u << 7);
     ui_frame();
@@ -7990,7 +6993,7 @@ static void test_keys_hint_playing(void)
     ui_frame();
 }
 
-/* final review 7: step record, two keys in one frame: one note, the highest (as the ISR sounds), no SLIDE */
+/* final review 7: step record, two keys in one frame: one note, the highest (as the ISR sounds) */
 static void test_srec_chord(void)
 {
     track_t *t;
@@ -7998,8 +7001,8 @@ static void test_srec_chord(void)
     t = TSEL;
     keys(1u << 7 | 1u << 11);                        /* C4 + E4 at once */
     ui_frame();
-    check("step record: a chord in one frame writes one step: the highest key (E4), no SLIDE",
-          t->step[0].on && t->step[0].nt == 4 && !t->step[0].slide && !t->step[1].on && ui.sr_cur == 0u);
+    check("step record: a chord in one frame writes one step: the highest key (E4)",
+          t->step[0].on && t->step[0].nt == 4 && !t->step[1].on && ui.sr_cur == 0u);
     keys(1u << 7);                                   /* E4 (the cursor's) let go */
     ui_frame();
     check("step record: ... its release moves the cursor on", ui.sr_cur == 1u);
@@ -8009,175 +7012,28 @@ static void test_srec_chord(void)
     tap(B_REC);
 }
 
-/* final review 8 (plan rulings: the sequencer and a key on one ACID voice): rests leave a key's gate open; an ON step
- * takes the voice over (its gate counts); the sequencer's gate closes while the key is still held; the release then
- * does nothing */
-static void test_keys_seq_takeover(void)
-{
-    track_t *t = &trk[0];
-    uint32_t age;
-    ui_host_init();
-    old_set_model(t, DM_ACID);
-    memset(t->step, 0, sizeof t->step);
-    t->step[4].on = 1;                               /* one ON step (5: G4), rests elsewhere */
-    t->step[4].nt = 7;
-    tap(B_SCL);
-    transport_req = 1;
-    seq_play_to(0, 1);
-    keys(1u << 7);                                   /* C4 held */
-    ui_frame();
-    seq_play_to(0, 3);
-    check("KEYS + sequencer: rests leave the key's gate open", (t->v[0].x[2] & 1) && t->gate_n == 0u);
-    age = t->v[0].age;
-    seq_play_to(0, 4);
-    ui_frame();
-    check("KEYS + sequencer: an ON step takes the voice over: restarted (no glide from the key's note), G4, its gate counting",
-          t->v[0].age != age && t->v[0].x[1] == 67 * 16 && t->gate_n != 0u);
-    seq_play_to(0, 6);
-    check("KEYS + sequencer: the step's gate closes, the key still held", !(t->v[0].x[2] & 1));
-    keys(0);
-    ui_frame();
-    check("KEYS + sequencer: the key let go then: nothing (gate closed, nothing counting)",
-          !(t->v[0].x[2] & 1) && t->gate_n == 0u);
-    transport_req = 2;
-    ui_frame();
-}
-
-/* the screens, for the user's eye: build/ui_shots/acid/ */
-static void test_acid_screens(void)
-{
-    track_t *t;
-    uint32_t k;
-    ui_host_init();
-    t = TSEL;
-    old_set_model(t, DM_ACID);
-    acid_line(t);
-    t->step[6].on = 1;
-    t->step[6].nt = -5;
-    t->step[7].on = 1;
-    t->step[7].nt = 7;
-    t->step[7].acc = 1;
-    t->step[7].slide = 1;
-    t->step[8].on = 1;
-    t->step[8].nt = 12;
-    t->step[9].tie = 1;
-    t->step[10].tie = 1;
-    t->step[12].on = 1;
-    t->step[12].nt = -12;
-    t->step[12].rat = 2;
-    t->step[14].on = 1;
-    t->step[14].nt = 3;
-    t->step[14].acc = 1;
-    tap(B_SCL);
-    snap_page("acid/01_home_keys_f3");
-    tap(B_OCTUP);
-    snap_page("acid/02_home_keys_f4");
-    tap(B_OCTDN);
-    seq_open("STEP");
-    snap_page("acid/03_roll");
-    keys(1u << 11);                                  /* E4 held: its row lit on the keyboard strip */
-    snap_page("acid/04_roll_key_held");
-    keys(0);
-    ui_frame();
-    tap(B_REC);                                      /* step record, the cursor on step 5 */
-    turn(EN_K1, 4);
-    snap_page("acid/05_step_rec_05");
-    tap(B_REC);
-    transport_req = 1;
-    seq_play_to(0, 7);
-    snap_page("acid/06_roll_play_step08");
-    seq_play_to(0, 12);
-    snap_page("acid/07_roll_play_step13");
-    transport_req = 2;
-    ui_frame();
-    tap(B_SCL);                                      /* KEYS off */
-    seq_select(1);                                   /* track 2, a drum: its transposed steps marked */
-    for (k = 0; k < 16u; k++) {
-        trk[1].step[k].on = k % 4u == 0u || k == 6u || k == 14u;
-        trk[1].step[k].nt = (int8_t)(k == 4u ? 5 : k == 6u ? -7 : k == 14u ? 12 : 0);
-    }
-    snap_page("acid/08_drum_grid_transposed");
-    trk[1].key_nt = 3;
-    press(B_OCTUP);                                  /* step 2 accented (OCT+ held) and held: the footer's note */
-    ui_frame();
-    keys(1u << WHITE[1]);
-    for (k = 0; k < 10u; k++) {
-        host_ticks += 50u * 1000u * FM1_TICKS_PER_US;
-        ui_frame();
-    }
-    snap_page("acid/09_footer_held_step");
-    keys(0);
-    ui_frame();
-    release_all();
-    ui_frame();
-    seq_select(0);
-    for (k = 0; k < NPAGES && (ui.home || cur_page()->fam != FAM_SND); k++)
-        tap(B_EDIT);
-    snap_page("acid/10_edit_acid");
-    t->p[P_E0 + 3] = 127;
-    t->p[P_E0 + 2] = 70;
-    snap_page("acid/11_edit_acid_reso127");
-    t->p[P_E0 + 1] = 127;
-    t->p[P_E0 + 7] = 127;
-    snap_page("acid/12_edit_acid_decay_gate");
-    seq_select(1);                                   /* track 2, a drum, on STEP: KEYS on, then step record */
-    seq_open("STEP");
-    tap(B_SCL);
-    snap_page("acid/13_drum_grid_keys");
-    tap(B_REC);                                      /* the cursor on step 5 (F4, transposed): the footer's note */
-    turn(EN_K1, 4);
-    snap_page("acid/14_drum_grid_step_rec");
-    tap(B_REC);
-    seq_select(0);                                   /* the ACID roll: a KEYS key over the view */
-    seq_open("STEP");
-    tap(B_OCTUP);
-    tap(B_OCTUP);
-    keys(1u << 26);                                  /* G7 */
-    snap_page("acid/15_roll_key_over_view");
-    keys(0);
-    tap(B_OCTDN);
-    tap(B_OCTDN);
-    tap(B_SCL);
-    ui_frame();
-    t->step[8].cond = 3;                             /* KEYS off: C5 (tied) at PROB 10 %; step 5 (G4, RATCH 2) held, */
-    keys(1u << STEP_KEY[4]);                         /* KNOB 1: its PROB (85 %) */
-    ui_frame();
-    for (k = 0; k < 3u; k++)
-        srec_turn(0, -1);
-    snap_page("acid/16_roll_held_prob");
-    keys(0);
-    ui_frame();
-    t->step[8].cond = t->step[4].cond = 0;
-    printf("     acid: screens in build/ui_shots/acid\n");
-}
-
 /* ---- CPU (spec 2026-10-11 §10): PRIO on the SOUND list after CHOKE; the CPU icon after an overload shed */
 
 static void test_prio_sound_list(void)
 {
     uint8_t ids[SND_N];
-    uint32_t m, n, ok = 1;
+    uint32_t n, pi;
     ui_host_init();
-    for (m = 0; m < NMODELS; m++) {
-        old_set_model(TSEL, m);
-        n = snd_list(TSEL, ids);
-        if (m == DM_SMPL)                            /* (SAMPLE: then its own page, ATK SUS REL LOOP) */
-            ok &= n == SND_N && ids[13] == P_PRIO && ids[12] == P_CHOKE && ids[16] == P_SATK;
-        else
-            ok &= n <= 16u && ids[n - 1u] == P_PRIO && ids[n - 2u] == P_CHOKE;
-    }
-    check("PRIO: every model's SOUND list ends CHOKE, PRIO (SAMPLE's before its ATK SUS REL LOOP page)", ok);
-    old_set_model(TSEL, DM_CYMB);
     n = snd_list(TSEL, ids);
+    check("PRIO: SAMPL's SOUND list: CHOKE, PRIO, then PLAY CUT, then its ATK SUS REL LOOP page",
+          n == SND_N && ids[11] == P_CHOKE && ids[12] == P_PRIO && ids[13] == P_SPLAY && ids[16] == P_SATK);
+    old_set_model(TSEL, DM_CYMB);
+    for (pi = 0; pi < n && ids[pi] != P_PRIO; pi++)
+        ;
     ui.home = 0;                                     /* the SOUND page with PRIO */
-    ui.page = (uint8_t)(page_first(FAM_SND) + (n - 1u) / 4u);
+    ui.page = (uint8_t)(page_first(FAM_SND) + pi / 4u);
     ui.force = 1;
     ui_frame();
-    turn(EN_K1 + (n - 1u) % 4u, 1);
+    turn(EN_K1 + pi % 4u, 1);
     ui_frame();
     check("PRIO: its knob sets LOW (the selected track), HIGH back", TSEL->p[P_PRIO] == 1 && trk[1].p[P_PRIO] == 0);
     snap_page("fixes/sound_prio");
-    turn(EN_K1 + (n - 1u) % 4u, -1);
+    turn(EN_K1 + pi % 4u, -1);
     ui_frame();
     check("PRIO: ... and HIGH again", TSEL->p[P_PRIO] == 0);
 }
@@ -8359,46 +7215,6 @@ static void test_popup_fast_while_playing(void)
         for (i = 0; i < NDV; i++)
             stuck += trk[k].v[i].active;
     check("PRESETS fast while playing: stopped, every voice ends (none stuck)", !song.playing && !stuck);
-}
-
-/* Review Focus 2: ACID on 2 tracks: the popup skips ACID's presets, the list refuses them; never a third ACID track */
-static void test_popup_skips_capped_acid(void)
-{
-    uint32_t a = preset_first_of(DM_ACID), z = a, k, n;
-    while (z < PRE_NFACT && PRE_FACTORY[z].model == DM_ACID)
-        z++;                                            /* z: the preset after ACID's (a .. z - 1) */
-    ui_host_init();
-    users_clear();
-    drum_set_model(&trk[0], DM_ACID);
-    drum_set_model(&trk[1], DM_ACID);
-    song.sel = 2;
-    preset_load(&trk[2], a - 1u);                       /* the preset before ACID's */
-    ui_frame();
-    pre_turn(1);
-    for (k = 0, n = 0; k < NTRK; k++)
-        n += trk[k].p[P_MODEL] == DM_ACID;
-    check("PRESETS with ACID on 2 tracks: the detent past ACID's presets to the one after them",
-          z > a + 1u && trk[2].pre == z && trk[2].p[P_MODEL] != DM_ACID && n == 2u);
-    for (k = 0, n = 0; k < 5u; k++)
-        n += ui.pr.shown[k] >= a && ui.pr.shown[k] < z;
-    check("PRESETS with ACID on 2 tracks: the popup leaves them out", ui.pr.shown[1] == a - 1u && n == 0u);
-    snap_page("presets/05_popup_acid_capped");
-    pre_turn(-1);
-    check("PRESETS with ACID on 2 tracks: back past it too", trk[2].pre == a - 1u);
-    pre_wait(1600);
-    preset_list_open();
-    pre_turn(1);                                        /* the cursor onto ACID's first: no audition */
-    check("list with ACID on 2 tracks: the cursor on ACID's preset auditions nothing (ACID: 2 TRACKS MAX)",
-          ui.pr.cur == a && trk[2].pre == a - 1u && trk[2].p[P_MODEL] != DM_ACID &&
-              str_eq(ui.msg, "ACID: 2 TRACKS MAX"));
-    ui.msg[0] = 0;
-    tap(B_OCTUP);
-    check("list with ACID on 2 tracks: LOAD on ACID's preset refused (ACID: 2 TRACKS MAX), the voice kept, the list too",
-          trk[2].pre == a - 1u && trk[2].p[P_MODEL] != DM_ACID && str_eq(ui.msg, "ACID: 2 TRACKS MAX") && pl_on());
-    drum_set_model(&trk[1], DM_K808);                   /* a place frees */
-    tap(B_OCTUP);
-    check("list: once a place frees, LOAD gives the 3rd track ACID (the list closed)",
-          trk[2].pre == a && trk[2].p[P_MODEL] == DM_ACID && !pl_on());
 }
 
 /* the list: SAVE into the first free user slot or the one under the cursor (a used one: SAVE twice), DELETE (OCT-
@@ -8804,20 +7620,6 @@ static void test_popups_keep_their_margins(void)
         ui_frame();
 }
 
-static void test_crumb_unassigned_knob(void)
-{
-    ui_host_init();                                  /* RSTRX: HOME knob 4 has no parameter */
-    TSEL->p[P_MODEL] = DM_RSTRX;
-    ui.hot_col = 0;
-    ui.hot_t = 40;
-    ui.force = 1;
-    ui_frame();
-    ui.hot_col = 3;
-    ui.hot_t = 40;
-    ui_frame();
-    check("an unassigned knob touched: the breadcrumb does not keep the last knob's value", !ui.focus_l[0]);
-}
-
 static void test_song_rules_under_the_bar(void)
 {
     ui_host_init();
@@ -9067,66 +7869,18 @@ static void test_home_bar_cycle(void)
     ui_frame();
 }
 
-/* fix 8 (owner, 2026-10-21): the MODEL knob's list runs MD -> MODERN -> CLASSIC (the models keep their numbers: projects
- * store them); each voice with its first preset, wrapping both ways */
-static void test_model_list_order(void)
-{
-    static const char *const WANT[NMODELS] = {
-        "BDTRX", "SDTRX", "TMTRX", "CGTRX", "CPTRX", "RSTRX", "CBTRX", "CHTRX", "OHTRX", "CYTRX", "SHTRX", "CLTRX",
-        "B2TRX", "BDEFM", "SDEFM", "TMEFM", "CPEFM", "RSEFM", "CBEFM", "HHEFM", "CYEFM",
-        "BOOM", "PUNCH", "SNAP", "CRACK", "METAL", "HISS", "SKIN", "FM", "ACID", "SAMPL",
-        "K808", "K909", "S808", "S909", "C808", "C909", "HATC", "HATO", "CYMB", "COWB", "TOM", "CONGA", "RIM", "CLAVE"};
-    uint32_t i, ok = 1, okb = 1, okp = 1;
-    ui_host_init();
-    song.sel = 0;
-    old_set_model(TSEL, DM_KTRX);
-    for (i = 1; i <= NMODELS; i++) {
-        model_step(1);
-        ok &= str_eq(N_MODEL[TSEL->p[P_MODEL]], WANT[i % NMODELS]);
-        okp &= TSEL->pre == preset_first_of((uint32_t)TSEL->p[P_MODEL]) && !TSEL->pre_ed;
-        if (!str_eq(N_MODEL[TSEL->p[P_MODEL]], WANT[i % NMODELS]))
-            printf("      step %u: %s, want %s\n", i, N_MODEL[TSEL->p[P_MODEL]], WANT[i % NMODELS]);
-    }
-    for (i = NMODELS; i-- > 0;) {
-        model_step(-1);
-        okb &= str_eq(N_MODEL[TSEL->p[P_MODEL]], WANT[i]);
-    }
-    check("MODEL list: MD (BDTRX .. CYEFM), MODERN (BOOM .. SAMPL), CLASSIC (K808 .. CLAVE), CLAVE wraps to BDTRX", ok);
-    check("MODEL list: the same order backwards (BDTRX back to CLAVE)", okb);
-    check("MODEL list: each voice on its first preset, not edited", okp);
-    check("models keep their numbers (projects store them): K808 0, ACID 23, BDTRX 24, CYEFM 44",
-          DM_K808 == 0 && DM_ACID == 23 && DM_KTRX == 24 && DM_CYEFM == 44 && NMODELS == 45);
-}
-
-/* the renamed engines (owner, fixes 9): the MODEL message, the engine view's title (DMODELS' name) and N_MODEL agree,
- * every name 1..5 characters */
+/* every engine's name 1..5 characters, the engine view's title (DMODELS' name) = N_MODEL (FMPC-1: SAMPL alone) */
 static void test_model_names(void)
 {
-    static const struct { uint32_t m; const char *s; } C[] = {
-        {DM_KTRX, "BDTRX"}, {DM_XTTRX, "TMTRX"}, {DM_MATRX, "SHTRX"}, {DM_XTEFM, "TMEFM"},
-        {DM_KBOOM, "BOOM"}, {DM_SCRAK, "CRACK"}, {DM_HNOIS, "HISS"}, {DM_MEMB, "SKIN"}, {DM_SMPL, "SAMPL"}};
-    uint32_t i, ok = 1, oks = 1, okl = 1;
-    char want[16];
+    uint32_t i, okl = 1;
     for (i = 0; i < NMODELS; i++) {
         size_t n = strlen(N_MODEL[i]);
         okl &= n >= 1u && n <= 5u && str_eq(DMODELS[i].name, N_MODEL[i]);
         if (!str_eq(DMODELS[i].name, N_MODEL[i]))
             printf("      %u: DMODELS %s, N_MODEL %s\n", (unsigned)i, DMODELS[i].name, N_MODEL[i]);
     }
-    for (i = 0; i < sizeof C / sizeof C[0]; i++) {
-        ui_host_init();
-        song.sel = 0;
-        old_set_model(TSEL, model_list_next(C[i].m, -1));
-        model_step(1);
-        snprintf(want, sizeof want, "MODEL %s", C[i].s);
-        ok &= TSEL->p[P_MODEL] == (int16_t)C[i].m && str_eq(ui.msg, want);
-        oks &= str_eq(N_MODEL[C[i].m], C[i].s);
-        if (!str_eq(ui.msg, want))
-            printf("      %s: message %s\n", C[i].s, ui.msg);
-    }
-    check("renamed engines: the MODEL message says BDTRX TMTRX SHTRX TMEFM BOOM CRACK HISS SKIN SAMPL", ok);
-    check("renamed engines: N_MODEL has the new names", oks);
-    check("every engine's name: 1..5 characters, the engine view's title (DMODELS) = N_MODEL", okl);
+    check("every engine's name: 1..5 characters, the engine view's title (DMODELS) = N_MODEL; SAMPL the one",
+          okl && NMODELS == 1 && str_eq(N_MODEL[DM_SMPL], "SAMPL"));
 }
 
 /* s in F3 at 2x somewhere in the graph's area (the preset's band included), whole and 2 px clear of any other ink */
@@ -9147,52 +7901,19 @@ static int graph_has_text(const char *s)
     return 0;
 }
 
-/* owner 2026-10-22: the engine view shows the model's place in the MODEL knob's list (MD -> MODERN -> CLASSIC),
- * "#NN/45" (the list's length), not its number in the enum; every model, CHOKE and LAYER on, ACID's ENVMD line at
- * its leftmost: the number whole, nothing over it */
+/* owner 2026-10-22: the engine view shows the model's place in the MODEL list, "#NN/NN" (FMPC-1: "#01/01"), with
+ * CHOKE and LAYER on: the number whole, nothing over it */
 static void test_engine_number(void)
 {
-    static const struct { uint8_t m; const char *s; } C[] = {
-        {DM_KTRX, "#01/45"}, {DM_FM, "#29/45"}, {DM_ACID, "#30/45"}, {DM_K808, "#32/45"}, {DM_CLAVE, "#45/45"}};
-    uint32_t i, ok = 1, okall = 1;
-    char want[12];
     ui_host_init();
     song.sel = 0;
     tap(B_EDIT);
-    for (i = 0; i < sizeof C / sizeof C[0]; i++) {
-        old_set_model(TSEL, C[i].m);
-        ui.force = 1;
-        ui_frame();
-        if (!graph_has_text(C[i].s)) {
-            ok = 0;
-            printf("      %s: no %s\n", N_MODEL[C[i].m], C[i].s);
-        }
-    }
-    check("engine view: KTRX #01/45 (the first), FM #29, ACID #30, K808 #32 (a Classic), CLAVE #45/45 (the last)", ok);
-    old_set_model(TSEL, DM_K808);
+    TSEL->p[P_CHOKE] = 2;
+    TSEL->p[P_LLEVEL] = 100;
     ui.force = 1;
     ui_frame();
-    check("engine view: K808 (enum 0) is not #01 (the list's place, not the model's number)",
-          !graph_has_text("#01/45"));
-    check("engine view: the total is the MODEL list's length", sizeof MODEL_LIST / sizeof MODEL_LIST[0] == 45u);
-    for (i = 0; i < NMODELS; i++) {
-        old_set_model(TSEL, MODEL_LIST[i]);
-        TSEL->p[P_CHOKE] = 2;
-        TSEL->p[P_LLEVEL] = 100;
-        if (MODEL_LIST[i] == DM_ACID) {
-            TSEL->p[P_E0 + 2] = 0;                   /* CUT 0, ENVMD a little: its dotted line at the graph's left */
-            TSEL->p[P_E0 + 4] = 3;
-        }
-        ui.force = 1;
-        ui_frame();
-        snprintf(want, sizeof want, "#%02u/%u", i + 1u, (unsigned)NMODELS);
-        if (!graph_has_text(want)) {
-            okall = 0;
-            printf("      %s (CHOKE, LAYER): no %s clear\n", N_MODEL[MODEL_LIST[i]], want);
-        }
-    }
-    check("engine view: every model's number whole and clear, with CHOKE and LAYER (FM, ACID, KTRX graphs too)",
-          okall);
+    check("engine view: SAMPL #01/01 (the MODEL list's one), whole and clear with CHOKE and LAYER",
+          graph_has_text("#01/01") && sizeof MODEL_LIST / sizeof MODEL_LIST[0] == 1u);
 }
 
 /* ------------------------------------------------------------------ voicegraph (owner 2026-10-22) --- */
@@ -9222,7 +7943,7 @@ static int graph_text_at(const char *s, uint32_t sc, uint32_t *px, uint32_t *py)
     return 0;
 }
 
-static int vg_drawn(uint32_t mi) { return mi != DM_FM && mi != DM_ACID && mi != DM_KTRX; }   /* (the rendered hit's) */
+static int vg_drawn(uint32_t mi) { return mi < NMODELS; }   /* (the rendered hit's: every model) */
 
 static void vg_settle(void)                          /* the rendered hit to its end: the frames' budgets at once */
 {
@@ -9261,19 +7982,12 @@ static void test_vg_layout(void)
         uint32_t lit, cols = 0, x, y, sp = 0, lx = 0, ly = 0;
         const char *vs = DMODELS[mi].voices > 1 ? "2 VOICES" : "1 VOICE";
         int found;
-        old_set_model(TSEL, mi);
-        if (mi == DM_SMPL)
-            TSEL->p[P_E5] = 60;                     /* (chop 1 of the fixture's USR1: no built-in KEY 36) */
+        host_smpl(TSEL);                             /* (chop 1 of the fixture's USR1) */
         TSEL->p[P_CHOKE] = 2;
         TSEL->p[P_LLEVEL] = 100;
-        if (mi == DM_ACID) {
-            TSEL->p[P_E0 + 2] = 0;
-            TSEL->p[P_E0 + 4] = 3;
-        }
         engine_view_ready();
-        if (mi == DM_SMPL || mi == DM_CYTRX)
-            snap_page(mi == DM_SMPL ? "voicegraph/sampl_choke_layer" : "voicegraph/cytrx_choke_layer");
-        snprintf(want, sizeof want, "#%02u/%u", i + 1u, (unsigned)NMODELS);
+        snap_page("voicegraph/sampl_choke_layer");
+        snprintf(want, sizeof want, "#%02u/%02u", i + 1u, (unsigned)NMODELS);
         found = graph_text_at(N_MODEL[mi], 4, &xn, &yn) && graph_text_at(want, 2, &xx, &yy) &&
                 graph_text_at(vs, 2, &xv, &yv) && graph_text_at("CHOKE 2", 2, &xc, &yc) &&
                 graph_text_at("+ LAYER", 2, &xl, &yl);
@@ -9306,30 +8020,28 @@ static void test_vg_layout(void)
     }
     check("engine view: every model's name left (F3 4x), its number under it, VOICES / CHOKE / LAYER under that, "
           "each whole and clear (CHOKE and LAYER on)", ok);
-    check("engine view: every model a graph right; the rendered hit (all but FM, ACID, BDTRX): columns, the span "
+    check("engine view: every model a graph right; the rendered hit: columns, the span "
           "labelled HIT / N MS", okg);
 }
 
 static void graph_copy(uint16_t *d) { memcpy(d, fb + Y_GRAPH * 240u, 240u * H_GRAPH * sizeof fb[0]); }
 
 /* the same sound draws the same pixels: again after a knob went and came back, after the live state moved on (hits on
- * every track: the metal bank, SKIN's bodies, the voices' ages and seeds), on a forced redraw; another knob value
- * draws another hit */
+ * every track: the voices' ages and seeds), on a forced redraw; another knob value draws another hit (SAMPL on the
+ * DRUMS chops) */
 static void test_vg_deterministic(void)
 {
-    static const uint8_t M[] = {DM_HATC, DM_CYMB, DM_MEMB, DM_SMPL, DM_CYTRX, DM_KPUNC, DM_CPTRX, DM_SSNAP, DM_HNOIS};
+    static const uint8_t M[] = {DM_HATC, DM_CYMB, DM_K808, DM_TOM, DM_KPUNC, DM_RIM, DM_SSNAP, DM_HNOIS};
     static uint16_t a[240 * H_GRAPH], b[240 * H_GRAPH], c[240 * H_GRAPH];
     uint32_t i, same = 1, differs = 0;
     for (i = 0; i < sizeof M; i++) {
-        const param_desc_t *d = &DMODELS[M[i]].edit[1];
+        const param_desc_t *d = &DMODELS[DM_SMPL].edit[1];
         int16_t old;
         ui_host_init();
         fx_slots_default();
         song.sel = 0;
         tap(B_EDIT);
         old_set_model(TSEL, M[i]);
-        if (M[i] == DM_SMPL)
-            TSEL->p[P_E5] = 60;
         vg.sig = 0;
         engine_view_ready();
         graph_copy(a);
@@ -9343,8 +8055,6 @@ static void test_vg_deterministic(void)
         same &= !memcmp(a, c, sizeof a);
         differs += memcmp(a, b, sizeof a) != 0;
         old_set_model(&trk[1], M[i]);
-        if (M[i] == DM_SMPL)
-            trk[1].p[P_E5] = 60;
         old_set_model(&trk[2], DM_HATO);
         drum_hit(&trk[0], 127);
         drum_hit(&trk[1], 90);
@@ -9365,23 +8075,22 @@ static void test_vg_deterministic(void)
     check("rendered hit: another DECAY another picture", differs == sizeof M);
 }
 
-/* the render touches nothing live: every track, the song, the voices' age counter, the block counter, the metal bank,
- * SKIN's bodies, the RNG are the same after a whole render of each model: hits sounding on every track, and again once
- * they have all ended (the metal bank then idle, blocks behind: a render must not make it) */
+/* the render touches nothing live: every track, the song, the voices' age counter, the block counter, the RNG are the
+ * same after a whole render of each sound (SAMPL on DRUMS chops): hits sounding on every track, and again once they
+ * have all ended */
 static void test_vg_state_untouched(void)
 {
+    static const uint8_t M[] = {DM_K808, DM_CYMB, DM_HNOIS, DM_CONGA};
     static track_t t0[NTRK];
     static song_t s0;
-    static memb_body_t mb0[NTRK];
-    static int32_t mbuf0[CTL];
-    uint32_t i, k, ok = 1, ph0[6], blk0, db0, age0, rng0, j;
-    for (i = 0; i < 2u * NMODELS; i++) {
-        uint32_t mi = MODEL_LIST[i / 2u];
+    uint32_t i, k, ok = 1, db0, age0, rng0, j;
+    for (i = 0; i < 2u * sizeof M; i++) {
+        uint32_t mi = M[i / 2u];
         ui_host_init();
         song.sel = 0;
         tap(B_EDIT);
-        for (k = 1; k < NTRK; k++)
-            old_set_model(&trk[k], k == 1u ? DM_MEMB : k == 2u ? mi : trk[k].p[P_MODEL]);
+        for (k = 1; k < 3u; k++)
+            old_set_model(&trk[k], k == 1u ? DM_CYMB : mi);
         old_set_model(TSEL, mi);
         for (k = 0; k < NTRK; k++)
             drum_hit(&trk[k], 100);
@@ -9390,32 +8099,26 @@ static void test_vg_state_untouched(void)
             render_mix(0, 0, 1323);
         memcpy(t0, trk, sizeof t0);
         memcpy(&s0, &song, sizeof s0);
-        memcpy(mb0, memb_body, sizeof mb0);
-        memcpy(mbuf0, metal_buf, sizeof mbuf0);
-        memcpy(ph0, metal_ph, sizeof ph0);
-        blk0 = metal_blk;
         db0 = dblock;
         age0 = dvage;
         rng0 = rng_state;
         vg.sig = 0;
         vg_settle();
-        if (memcmp(t0, trk, sizeof t0) || memcmp(&s0, &song, sizeof s0) || memcmp(mb0, memb_body, sizeof mb0) ||
-            memcmp(mbuf0, metal_buf, sizeof mbuf0) || memcmp(ph0, metal_ph, sizeof ph0) || blk0 != metal_blk ||
-            db0 != dblock || age0 != dvage || rng0 != rng_state) {
+        if (memcmp(t0, trk, sizeof t0) || memcmp(&s0, &song, sizeof s0) || db0 != dblock || age0 != dvage ||
+            rng0 != rng_state) {
             ok = 0;
-            printf("      %s: the render changed live state\n", N_MODEL[mi]);
+            printf("      chop %u: the render changed live state\n", (unsigned)(mi - 1u));
         }
     }
-    check("rendered hit: no live state touched (tracks, voices, song, ages, blocks, metal bank, SKIN bodies, RNG)", ok);
+    check("rendered hit: no live state touched (tracks, voices, song, ages, blocks, RNG)", ok);
 }
 
-/* the audio is bit for bit the same with the renders as without: a pattern on 7 tracks (hats, cymbal, SKIN, SAMPL,
- * the TRX and EFM metals; sparse: the metal bank idle between) while the selected track (muted, no steps) runs through
- * every model, its engine view rendering each (the renders interleaved with the audio blocks, as the ISR preempts the
- * UI) */
+/* the audio is bit for bit the same with the renders as without: a pattern on 7 tracks (SAMPL on DRUMS chops, sparse)
+ * while the selected track (muted, no steps) runs through the chops, its engine view rendering each (the renders
+ * interleaved with the audio blocks, as the ISR preempts the UI) */
 static uint32_t vg_audio_run(int draw, uint32_t *rendered)
 {
-    static const uint8_t M[7] = {DM_HATC, DM_HATO, DM_CYMB, DM_MEMB, DM_SMPL, DM_CHTRX, DM_CYEFM};
+    static const uint8_t M[7] = {DM_HATC, DM_HATO, DM_CYMB, DM_TOM, DM_K808, DM_RIM, DM_COWB};
     static const uint16_t STEPS[7] = {0x0101, 0x0010, 0x0001, 0x0404, 0x4040, 0x1000, 0x0002};   /* (bit = step) */
     static int32_t l[256], r[256];
     uint32_t h = 2166136261u, f, k, i, w0;
@@ -9436,7 +8139,7 @@ static uint32_t vg_audio_run(int draw, uint32_t *rendered)
     transport_req = 1;
     for (f = 0; f < 700u; f++) {
         if (f % 15u == 0u)
-            old_set_model(&trk[7], MODEL_LIST[(f / 15u) % NMODELS]);
+            old_set_model(&trk[7], DM_K808 + (f / 15u) % 16u);
         ui_input();
         ui_leds();
         render_mix(l, r, 256);
@@ -9470,9 +8173,9 @@ static void test_vg_budget(void)
     ui_host_init();
     song.sel = 0;
     tap(B_EDIT);
-    old_set_model(TSEL, DM_CYTRX);
+    host_smpl_long(TSEL);                            /* (a long voice: USR1's chop 1 looping) */
     engine_view_ready();
-    TSEL->p[P_E1] = (int16_t)(TSEL->p[P_E1] > 64 ? 20 : 120);   /* another DECAY: a new render, the old graph shown */
+    TSEL->p[P_E0] = (int16_t)(TSEL->p[P_E0] + 1);   /* another TUNE: a new render (as long), the old graph shown */
     vg.sig = 0;
     for (f = 0; f < 200u; f++) {
         w = vg.work;
@@ -9485,7 +8188,7 @@ static void test_vg_budget(void)
             break;
         }
     }
-    printf("     rendered hit: CYTRX done in %u frames, %u samples a frame at most, the graph drawn in %u of them\n",
+    printf("     rendered hit: a looping SAMPL done in %u frames, %u samples a frame at most, the graph drawn in %u of them\n",
            done, maxw, blit_frames);
     check("rendered hit: progressive, at most VG_STEP samples a frame (a long voice over several frames)",
           maxw <= VG_STEP && done > 3u && done < 60u);
@@ -9500,7 +8203,7 @@ static void test_vg_budget(void)
         uint32_t mi = MODEL_LIST[i], n;
         if (!vg_drawn(mi))
             continue;
-        old_set_model(TSEL, mi);
+        host_smpl_long(TSEL);                        /* (SAMPL's longest: a looping chop, 1 s) */
         vg.sig = 0;
         w = vg.work;
         i0 = instr_now();
@@ -9522,26 +8225,6 @@ static void test_vg_budget(void)
            (unsigned long long)frame_max, (double)frame_max * 6.86e-6);
     check("rendered hit: a frame's share of any model's render under 3 ms on the FM-1 (~437000 host instructions)",
           frame_max < 437000u);
-}
-
-/* fix 4: TOOLS INIT ALL (a new project) gives the TRX classic kit, each on its first preset, no choke; TRACKS and HOME
- * shown with it (build/ui_shots/fixes/trx_kit_*) */
-static void test_init_all_trx_kit(void)
-{
-    static const uint32_t M[NTRK] = {DM_KTRX, DM_SDTRX, DM_CPTRX, DM_CHTRX, DM_OHTRX, DM_XTTRX, DM_RSTRX, DM_CYTRX};
-    uint32_t k, ok = 1;
-    ui_host_init();
-    init_all();
-    for (k = 0; k < NTRK; k++)
-        ok &= (uint32_t)trk[k].p[P_MODEL] == M[k] && trk[k].p[P_CHOKE] == 0 &&
-              trk[k].pre == preset_first_of(M[k]) && !trk[k].pre_ed;
-    check("TOOLS INIT ALL: the TRX classic kit, first presets, no choke", ok);
-    ui.force = 1;
-    snap_page("fixes/trx_kit_home");
-    open_tracks();
-    ui.force = 1;
-    snap_page("fixes/trx_kit_tracks");
-    check("(TRACKS: the kit's models listed)", mix_mode());
 }
 
 /* ------------------------------------------------- fixes 2026-10-21 (fix-keys: items 1 2 5 7 9) --- */
@@ -10105,9 +8788,9 @@ static void test_env_while_step_held(void)
     page_desc(pg, 1, &vp);
     v = *vp;
     host_ticks += 300u * 1000u * FM1_TICKS_PER_US;
-    turn(EN_K2, 1);
+    turn(EN_K2, -1);                                 /* (SAMPL's DECAY starts at its top, 127) */
     ui_frame();
-    ok &= *vp == v + 1 && lock_count(0) == 0u && mo.b.count == 0u;
+    ok &= *vp == v - 1 && lock_count(0) == 0u && mo.b.count == 0u;
     check("ENV while a step key is held: TRACKS mode, the release leaves the step on, a turn edits the knob (no lock)", ok);
 }
 
@@ -10622,6 +9305,7 @@ static void test_lock_line_whole_every_page(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     test_safe_start();
     test_key_selects_track();
     test_grid_hold_accent();
@@ -10638,7 +9322,6 @@ int main(void)
     test_families();
     test_sound_pages();
     test_track_select();
-    test_model_swap();
     test_home_macros();
     test_grid_keys();
     test_bank_follows_len();
@@ -10671,7 +9354,6 @@ int main(void)
     test_rec_learned_short();
     test_copy_page();
     test_reson_pages();
-    test_acid_cap();
     test_select_pages();
     test_global_mute_setting();
     test_global_metro_setting();
@@ -10710,7 +9392,6 @@ int main(void)
     test_perform_knobs_stay();
     test_perform_dead_hold();
     test_motion_recording();
-    test_motion_model_change();
     test_clears_and_locks();
     test_motion_page();
     test_song_page();
@@ -10732,52 +9413,24 @@ int main(void)
     test_perform_dead_knob();
     test_step_keys_everywhere();
     test_tracks_rec_mutes();
-    test_fm_screens();
-    test_fm_graph_clear();
-    test_ktrx_screens();
-    test_trxn_screens();
-    test_efmn_screens();
-    test_trx_drum_screens();
     test_keys_map_oct();
-    test_keys_acid_mono();
-    test_keys_release_anywhere();
     test_keys_owners();
     test_keys_oct_uboot();
-    test_keys_live_rec();
-    test_keys_live_rec_wrap();
-    test_keys_live_rec_mid_block();
-    test_keys_live_rec_long_hold();
-    test_keys_live_rec_tie_clean();
     test_keys_live_rec_drum();
-    test_step_key_note();
     test_step_key_note_drum();
     test_key_note_reset();
     test_rec_hit_drum_note();
     test_srec_keys();
     test_srec_knobs();
     test_srec_exits();
-    test_roll_draw();
-    test_roll_follow();
-    test_roll_view_most();
-    test_roll_view_low_note();
-    test_roll_view_srec();
-    test_roll_view_key_out();
-    test_roll_view_idle();
-    test_roll_label_slide_edges();
     test_foot_note_song();
-    test_roll_cursor_playhead();
     test_foot_note();
     test_grid_transposed_mark();
-    test_acid_edit_graph();
-    test_roll_frame_cost();
-    test_roll_held_prob();
     test_rec_hit_on_tie();
     test_keys_live_rec_len_cut();
     test_srec_rest_clears();
     test_keys_hint_playing();
     test_srec_chord();
-    test_keys_seq_takeover();
-    test_acid_screens();
     test_prio_sound_list();
     test_cpu_icon();
     test_backlight_leds();
@@ -10820,25 +9473,28 @@ int main(void)
     test_fix_msg_shrink();
     test_fix_popup_holds_graph();
     test_home_lev_meter();
+#if 0                                                /* (FMPC-1 Plan 1 Task 2: the PRESETS popup and list walk the
+                                                      * factory banks, which hold SAMPL's presets alone now; Task 3
+                                                      * removes the presets and these) */
     test_popup_shows_and_loads();
     test_popup_fast_while_playing();
-    test_popup_skips_capped_acid();
     test_list_save_delete_overwrite();
     test_long_edit_opens_list();
+#endif
     test_edit_hold_in_learn();
+#if 0                                                /* (the PRESETS list over the factory banks: Task 3 as above) */
     test_name_and_edited_mark();
     test_list_preview_scrub();
     test_list_cancel_restores();
     test_list_load_closes();
     test_list_save_saves_real_sound();
     test_list_seven_rows();
+#endif
     test_popups_keep_their_margins();
-    test_crumb_unassigned_knob();
     test_song_rules_under_the_bar();
     test_about_moves_only_the_logo();
     test_about_credits_scroll();
     test_home_bar_cycle();
-    test_model_list_order();
     test_model_names();
     test_engine_number();
     test_vg_layout();                                /* voicegraph (owner 2026-10-22) */
@@ -10846,7 +9502,6 @@ int main(void)
     test_vg_state_untouched();
     test_vg_live_audio();
     test_vg_budget();
-    test_init_all_trx_kit();
     test_fk_perform_own_knobs();                     /* fixes 2026-10-21 (fix-keys) */
     test_fk_oct_under_mute_perform();                /* (fix-keys review) */
     test_fk_fx_release_knobs();

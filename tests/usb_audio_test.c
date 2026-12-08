@@ -32,7 +32,7 @@ static void stream(uint32_t open)                    /* the host's recorder: alt
     uac.flowing = (uint8_t)open;
 }
 
-/* one block of an 808 kick (deterministic) through audio_block, the stream open and primed; fills out, returns the
+/* one block of a hit (deterministic) through audio_block, the stream open and primed; fills out, returns the
  * ring index the block was written at */
 static int32_t out[2u * CTL];
 static uint32_t kick_block(uint32_t fixed, uint32_t master)
@@ -43,7 +43,7 @@ static uint32_t kick_block(uint32_t fixed, uint32_t master)
     stream(1);
     fx_usb_fixed = (uint8_t)fixed;
     song.master_q12 = master;
-    old_set_model(&trk[0], DM_K808);
+    host_smpl_drum(&trk[0], 0);
     drum_hit(&trk[0], 127);
     uac_render_start();                              /* (re)start: silence ahead */
     w0 = ua_w;
@@ -59,6 +59,7 @@ int main(void)
     static int32_t full[2u * CTL];
     uint32_t i, w0, ok;
     int32_t peak = 0;
+    fx_slots_default();                              /* (the hit plays the fixture's DRUMS) */
 
     host_init();
     ua_w = ua_r = 0;
@@ -73,7 +74,7 @@ int main(void)
         full[2u * i] = ring_l(w0 + i);
         full[2u * i + 1u] = ring_r(w0 + i);
         ok &= out[2u * i] == full[2u * i] * (1 << OUT_SHIFT) && out[2u * i + 1u] == full[2u * i + 1u] * (1 << OUT_SHIFT);
-        peak = full[2u * i] > peak ? full[2u * i] : peak;
+        peak = abs(full[2u * i]) > peak ? abs(full[2u * i]) : peak;   /* (the chop starts low: its first block is negative) */
     }
     check("USB LEVEL MASTER: the recording is the DAC's block, sample for sample", ok && peak > 1000);
 

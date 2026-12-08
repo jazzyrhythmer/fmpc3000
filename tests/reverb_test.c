@@ -404,6 +404,7 @@ static void test_room_silence(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     test_room_silence();
     test_types();
     test_hall_decay();

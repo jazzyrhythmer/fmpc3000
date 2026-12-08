@@ -13,6 +13,11 @@
 #define memcpy felucca_memcpy
 #define memcmp felucca_memcmp
 #define DRUM_HOST 1                                  /* (firmware: test hooks) */
+#ifndef SMP_USER_XIP                                 /* the user slots' flash: a RAM image (a test of its own flash
+                                                      * layout defines it first); tests/fixture_slots.h fills it */
+static uint8_t host_usr_img[3u * 0x14000u];
+#define SMP_USER_XIP(k) ((const uint8_t *)host_usr_img + (k) * 0x14000u)
+#endif
 #include "felucca_tables.h"
 #include "../firmware/src/libc.c"
 #undef memset
@@ -54,7 +59,8 @@ static void fm1_delay_ms(uint32_t ms) { (void)ms; }
 #ifndef HOST_PROJECT                                  /* (without project.c: the cue never switches) */
 static int proj_cue_apply(void) { return CUE_E_NOSLOT; }
 #endif
-#include "old_defs.h"                                 /* the knob defaults up to drum 0.20.0 (the tests' "default") */
+
+#include "fixture_slots.h"                          /* fx_slots_default: the sounds every track plays (SAMPL only) */
 
 static void host_reset_fx(void)                     /* FX buses, master, slicer, metal: as at power-on */
 {
@@ -77,8 +83,6 @@ static void host_reset_fx(void)                     /* FX buses, master, slicer,
     memset(&kz, 0, sizeof kz);                      /* KEYS: no key sounding */
     fm1_in.notes = 0;
     transport_req = panic_req = 0;
-    memset(metal_ph, 0, sizeof metal_ph);
-    metal_blk = 0xFFFFFFFFu;
     dblock = 0;
     memset(&grids, 0, sizeof grids);
     memset(&gclk, 0, sizeof gclk);
@@ -114,10 +118,54 @@ static void host_init_live(void)                    /* power-on as the firmware'
     drum_tracks_init();
 }
 
-static void host_init(void)                         /* power-on, the kit's knobs at the old defaults (old_defs.h) */
+static void host_init(void) { host_init_live(); }   /* power-on: the kit (every track SAMPL, its KIT_SET slot; the
+                                                     * tests load the slots: tests/fixture_slots.h) */
+
+/* SAMPL at its own defaults (what drum_set_model(t, DM_SMPL) gave before the one-model table): the knobs' defaults,
+ * PLAY KEY, CUT OFF (the parameters' defaults; the power-on kit's are CHOP, ON) */
+static void host_smpl_def(track_t *t)
 {
-    host_init_live();
-    old_kit();
+    drum_kit_sound(t, 0);
+    t->p[P_SPLAY] = TP[P_SPLAY].def;
+    t->p[P_SCUT] = TP[P_SCUT].def;
+}
+/* .. at its knobs' defaults up to drum 0.20.0 (what tests/old_defs.h old_set_model(t, DM_SMPL) gave): E5 36 an old
+ * KEY value */
+static void host_smpl_old(track_t *t)
+{
+    static const int16_t OLD[8] = {0, 127, 127, 0, 0, 36, 0, 0};
+    uint32_t i;
+    host_smpl_def(t);
+    for (i = 0; i < 8u; i++)
+        t->p[P_E0 + i] = OLD[i];
+}
+
+/* a track playing chop 1 of USR1 (key 60) the way SAMPL's old defaults did (the tests that need "a sound"): the
+ * power-on kit's sound, PLAY KEY, CUT OFF (hits overlap), SET USR1, SLOT key 60 */
+static void host_smpl(track_t *t)
+{
+    drum_kit_sound(t, 0);
+    t->p[P_SPLAY] = 0;
+    t->p[P_SCUT] = 0;
+    t->p[P_E4] = 0;
+    t->p[P_E5] = 60;
+}
+
+/* .. chop `chop` of USR3 (DRUMS: 16 chops, a tone each) instead: a kit of distinct sounds (where the tests had a
+ * kick, a snare, a hat ...) */
+static void host_smpl_drum(track_t *t, uint32_t chop)
+{
+    host_smpl(t);
+    t->p[P_E4] = 2;
+    t->p[P_E5] = (int16_t)(60u + chop % 16u);
+}
+
+/* .. a long sound (where the tests had a ringing cymbal): host_smpl looping FWD at DECAY 127 */
+static void host_smpl_long(track_t *t)
+{
+    host_smpl(t);
+    t->p[P_E1] = 127;
+    t->p[P_SLOOP] = 1;
 }
 
 static int32_t blk[CTL];
@@ -130,6 +178,19 @@ static void render_track(track_t *t, int32_t *dst, uint32_t frames)   /* one tra
         for (i = 0; i < CTL && f + i < frames; i++)
             if (dst)
                 dst[f + i] = blk[i];
+    }
+}
+
+/* one track through its inserts (RESON, FILTER, SRR), before the mix: no master DC blocker (its slow tail of an offset
+ * the sound left is not the track's sound) */
+static void render_trk_ins(track_t *t, int32_t *dst, uint32_t frames)
+{
+    uint32_t f, i;
+    for (f = 0; f < frames; f += CTL) {
+        drum_block_begin();
+        trk_inserts(t, blk, CTL, track_render(t, blk, CTL));
+        for (i = 0; i < CTL && f + i < frames; i++)
+            dst[f + i] = blk[i];
     }
 }
 

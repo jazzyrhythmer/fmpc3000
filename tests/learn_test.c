@@ -118,6 +118,7 @@ static uint32_t cc_of(uint32_t k, uint32_t id) { return ml_cc_of(k, id); }   /* 
 static void fresh(void)                              /* HOME (the HOME screen), track 1, nothing learned, a blank flash */
 {
     memset(hflash, 0xFF, sizeof hflash);
+    fx_slots_default();                              /* (the user slots: the fixture's sounds, the kit's SAMPL plays) */
     host_jedec = 0x856014u;
     ui_host_init();
     persist_boot();
@@ -154,6 +155,7 @@ static void test_flow(void)
     ml_line(ln);
     check("the line: LEARN: TURN OR PRESS", same(ln, "LEARN: TURN OR PRESS"));
     snap("line_turn_a_knob");
+    trk[0].p[P_E1] = 64;                             /* (DECAY: off its top, a turn up shows) */
     v = (uint32_t)trk[0].p[P_E1];
     knob(1, 1);
     check("a knob turned on HOME edits as usual", (uint32_t)trk[0].p[P_E1] == v + 1u);
@@ -342,10 +344,8 @@ static void test_ends(void)
     check("NAME opens: LEARN off", name_on() && !ui.ml.on);
     name_close();
     fresh();
-    tap(B_EDIT);                                     /* SOUND 1: MODEL */
+    tap(B_EDIT);                                     /* SOUND 1 */
     learn_toggle();
-    knob(0, 1);
-    check("MODEL: NOT LEARNABLE, no pick", same(ui.msg, "NOT LEARNABLE") && !ui.ml.pick);
     knob(1, 1);
     check("the next SOUND knob picks", ui.ml.pick && ui.ml.id == page_id(cur_page(), 1));
     fresh();
@@ -356,27 +356,6 @@ static void test_ends(void)
     glo_hold_frames(1);
     check("the MUTE screen's knobs pick nothing", !ui.ml.pick);
     glo_up();
-}
-
-/* a MODEL turn to a model without the picked knob: the pick goes (no "T1 -: SEND A CC") */
-static void test_model_drop(void)
-{
-    char ln[32];
-    uint32_t i;
-    fresh();
-    tap(B_EDIT);                                     /* SOUND 1: MODEL */
-    learn_toggle();
-    for (i = 0; i < 64u && label(0, P_E5)[0] == '-'; i++)
-        model_step(1);
-    ml_knob(0, P_E5);
-    check("(a model with E5: picked)", ui.ml.pick && ui.ml.id == P_E5);
-    for (i = 0; i < 64u && label(0, P_E5)[0] != '-'; i++)
-        knob(0, 1);                                  /* MODEL */
-    ml_line(ln);
-    check("MODEL to one without the picked knob: the pick dropped, the footer TURN OR PRESS",
-          label(0, P_E5)[0] == '-' && !ui.ml.pick && !ml_arm && same(ln, "LEARN: TURN OR PRESS"));
-    send_cc(74, 64);
-    check("(a CC then learns nothing)", !count() && ui.ml.on);
 }
 
 /* the pages: each picks the parameter it edits on the selected track */
@@ -1322,7 +1301,6 @@ int main(void)
     test_full();
     test_clear();
     test_ends();
-    test_model_drop();
     test_pages();
     test_ranges();
     test_bound_track();

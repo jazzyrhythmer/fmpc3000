@@ -205,6 +205,7 @@ static void test_solo_toggle(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     test_midi_mode_notes();
     test_midi_filter();
     test_clock();

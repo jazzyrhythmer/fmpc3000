@@ -220,7 +220,7 @@ static void test_clamp(void)
         for (j = 0; j < 8u && !found; j++)
             if (DMODELS[m].edit[j].max < 127 && DMODELS[m].edit[j].max > DMODELS[m].edit[j].min) {
                 fresh();
-                drum_set_model(&trk[0], m);
+                drum_kit_sound(&trk[0], 0);          /* (m: SAMPL, the one model) */
                 motion_add(0, 1, P_E0 + j, 127);
                 mo.b.on = 1u;
                 play();

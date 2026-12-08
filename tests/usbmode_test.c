@@ -303,6 +303,7 @@ static void test_power_on(void)
 
 int main(void)
 {
+    fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
     printf("-- MENU > USB AUDIO\n");
     test_row();
     test_reconnect();

@@ -205,8 +205,12 @@ static int32_t phs_a(void) { return -31130 + mulq15((osc_sine(pf.hph) + 32768) >
 
 static void perf_buf_start(uint32_t e)
 {
-    if (!sl_lent) {
+    if (e != PF_PHS && !sl_lent) {                  /* (PHASER needs no buffer: the SLICER keeps it, and a lend of
+                                                     * the effect it follows ends: perf_buf_done) */
         sl_lent = 1;
+        perf_drop_slicer();
+    } else if (e == PF_PHS && sl_lent) {
+        sl_lent = 0;
         perf_drop_slicer();
     }
     pf.src = (uint8_t)e;

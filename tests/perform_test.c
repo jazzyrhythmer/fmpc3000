@@ -877,6 +877,76 @@ static void test_slicer_lend(void)
     check("slicer: STUT records again", sl[0].rec > 0u || sl[0].rec_on);
 }
 
+/* PHASER needs no buffer: STUT keeps recording while it plays; a lent effect faded into PHASER gives the buffer back */
+static void test_phaser_no_lend(void)
+{
+    uint32_t b;
+    pf_fresh(120);
+    kit();
+    trk[0].p[P_SLCR] = SL_STUT;
+    transport_req = 1;
+    render_mix(0, 0, 22050u / CTL * CTL);
+    hold(PF_PHS);
+    for (b = 0; b < 22050u / CTL; b++)
+        render_mix(0, 0, CTL);
+    check("PHASER held: the buffer not lent, STUT still recording", pf.src == PF_PHS && !sl_lent &&
+          (sl[0].rec > 0u || sl[0].rec_on));
+    hold(PF_VIN);                                     /* a buffer effect over it: lent */
+    render_mix(0, 0, 1024u);
+    check("VINYL pressed over it: the buffer lent", pf.src == PF_VIN && sl_lent);
+    let_go(PF_VIN);                                   /* faded back into PHASER: given back */
+    render_mix(0, 0, 1024u);
+    check("VINYL let go, back to PHASER: the buffer given back", pf.src == PF_PHS && !sl_lent);
+    render_mix(0, 0, 22050u / CTL * CTL);
+    check(".. and STUT records again", sl[0].rec > 0u || sl[0].rec_on);
+    let_go(PF_PHS);
+}
+
+/* Review Focus 4: a rapid press train A B A C (VINYL, FLANGER, VINYL, PHASER) inside one fade window (a press every
+ * 32 samples, the fade 128): no click past the switch-test threshold, nothing read from the old effect's buffer */
+static void test_press_train(void)
+{
+    int32_t dref, d;
+    uint32_t i, s0 = 22016u, ok = 1;
+    pf_fresh(120);
+    sig_sine(220.0, 8000.0);
+    hold(PF_VIN);
+    fx_run(0, s0);
+    dref = max_step(Y, 2048u, s0);
+    hold(PF_FLG);                                     /* B */
+    fx_run(s0, s0 + CTL);
+    let_go(PF_VIN);                                   /* A again: its key let go and pressed (pressed last) */
+    hold(PF_VIN);
+    fx_run(s0 + CTL, s0 + 2u * CTL);
+    hold(PF_PHS);                                     /* C */
+    fx_run(s0 + 2u * CTL, s0 + 3u * CTL);
+    fx_run(s0 + 3u * CTL, s0 + 22016u);
+    d = max_step(Y, s0, s0 + 512u);
+    printf("      press train VINYL FLANGER VINYL PHASER: steady step %d, after the train %d\n", (int)dref, (int)d);
+    check("press train in one fade: PHASER (pressed last) plays, no click (at most 2 x steady + 64)",
+          pf.src == PF_PHS && d <= 2 * dref + 64);
+    let_go(PF_FLG);
+    let_go(PF_VIN);
+    let_go(PF_PHS);
+    pf_fresh(120);                                    /* the same train on silence: no stale crackle or loop read */
+    memset(X, 0, sizeof X);
+    hold(PF_R16);                                     /* a loop recorded first (noise, then silence) */
+    sig_noise();
+    for (i = 11025u; i < NS; i++)
+        X[i] = 0;
+    fx_run(0, 11008u);
+    hold(PF_VIN);
+    fx_run(11008u, 11008u + CTL);
+    hold(PF_FLG);
+    fx_run(11008u + CTL, 11008u + 2u * CTL);
+    hold(PF_VIN);
+    hold(PF_PHS);
+    fx_run(11008u + 2u * CTL, 22016u);
+    for (i = 11008u + 2048u; i < 22016u; i++)
+        ok &= Y[i] == 0;
+    check("press train after REPEAT on silence: PHASER plays silence (no stale buffer read)", ok && pf.src == PF_PHS);
+}
+
 static void test_kill(void)
 {
     pf_fresh(120);
@@ -1102,6 +1172,8 @@ int main(void)
     test_depth();
     test_stacking();
     test_slicer_lend();
+    test_phaser_no_lend();
+    test_press_train();
     test_kill();
     test_kill_keeps_knobs();
     test_sixteenth();

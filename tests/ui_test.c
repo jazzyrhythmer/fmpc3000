@@ -7952,12 +7952,11 @@ static void test_slot_edit_hold(void)
     release_all();
     ui_frame();
     check("EDIT let go: the list gone, the page as it was (no tap)", !ui.slots && ui.page == k);
-    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;   /* (past CHOP EDIT's window: a plain tap) */
     tap(B_EDIT);
     check("EDIT tap again: the next SOUND page", ui.page == k + 1u && !ui.slots);
 }
 
-/* Plan 2 Task 6: CHOP EDIT. The SLOTS list, a white key, EDIT let go and pressed again: the slot's chops; black keys /
+/* Plan 2 Task 6: CHOP EDIT. The SLOTS list, the white key of the slot the track is on (again): the slot's chops; black keys /
  * SELECT pick (and audition), K1 K2 move the chop's cuts, K3 EQUAL N, K4 the audition LOOP; SAVE writes (stopped
  * only), EDIT held reverts, an EDIT tap backs out (the edits kept in RAM) */
 static int graph_has_text_inv(const char *s);
@@ -7972,7 +7971,7 @@ static int ced_fake_hdr(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n) 
     memcpy(ced_hdr, p, n < 32u ? n : 32u);
     return 0;
 }
-static void ced_enter(uint32_t white)                  /* the list, white key n, let go, EDIT again */
+static void ced_enter(uint32_t white)                  /* the list, white key n (the track's slot), EDIT let go */
 {
     edit_hold_ms(600);
     keys(1u << STEP_KEY[white]);
@@ -7981,7 +7980,6 @@ static void ced_enter(uint32_t white)                  /* the list, white key n,
     edit_hold_frames(2);
     release_all();
     ui_frame();
-    tap(B_EDIT);
 }
 static void test_chop_edit(void)
 {
@@ -7989,13 +7987,28 @@ static void test_chop_edit(void)
     int32_t pg;
     slot_preset_ready(2);                             /* SAMPLE3 DRUMS (16 chops), T1 on it */
     pg = ui.page;
+    edit_hold_ms(600);
+    keys(1u << STEP_KEY[1]);                          /* another sample's key: selects it, as before */
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    ok = TSEL->p[P_E4] == 1 && ui.slots == 1u && !ui.ced && graph_has_text("ITS KEY AGAIN: CHOP EDIT") &&
+         md_text_w(&MD_F3, 2, "ITS KEY AGAIN: CHOP EDIT") <= 228 && md_text_w(&MD_F3, 2, "KEYS 1-4 SAMPLE, BLACK: CHOP") <= 228;
+    keys(1u << STEP_KEY[2]);
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    release_all();
+    ui_frame();
+    check("SLOTS: another sample's key selects it (no CHOP EDIT); the hint ITS KEY AGAIN: CHOP EDIT fits",
+          ok && TSEL->p[P_E4] == 2 && !ui.ced && !ui.slots && ui.page == (uint32_t)pg);
     ced_enter(2);
-    check("CHOP EDIT: the list, white key 3, EDIT again: SAMPLE3's chops (the tab, the knobs START END EQUAL LOOP)",
+    check("CHOP EDIT: the list, the selected sample's key again: SAMPLE3's chops at once (the tab, START END EQUAL LOOP)",
           ui.ced == 3u && ui.slots == 2u && graph_has_text_inv("CHOP EDIT") && graph_has_text("CHOP") &&
               str_eq(ui.col[0], "") == 0 && !strncmp(ui.col[0], "START|", 6) && !strncmp(ui.col[1], "END|", 4) &&
               !strncmp(ui.col[2], "EQUAL|", 6) && !strncmp(ui.col[3], "LOOP|", 5));
     ui_frame();
-    check(".. its press let go: still there (no tap)", ui.ced == 3u);
+    check(".. EDIT let go: still there (its press opened nothing else)", ui.ced == 3u);
     turn(EN_K1 + 2u, -8);                             /* EQUAL: 16 -> 8 */
     ui_frame();
     ui_frame();
@@ -8125,7 +8138,6 @@ static void test_chop_edit(void)
     keys(0);
     ui_frame();
     check(".. the keys no longer the screen's", ok);
-    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;
     TSEL->p[P_E4] = 3;                                /* SAMPLE4: empty */
     ced_enter(3);
     check("CHOP EDIT on an empty slot: not opened (EMPTY)", !ui.ced && strstr(ui.msg, "EMPTY"));
@@ -8138,7 +8150,6 @@ static void test_chop_edit(void)
         smp_user_gen++;
         smp_slots_sync();
     }
-    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;
     ced_enter(2);
     ui.ce_sel = 1;
     turn(EN_K1, 1);
@@ -8147,7 +8158,6 @@ static void test_chop_edit(void)
           ui.ced == 3u && str_eq(ui.msg, "NOT IN ORDER: USE EQUAL") && !usr_cuts[2].n);
     tap(B_EDIT);
     fx_slots_default();
-    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;
     ui_frame();
     slot_cuts_hdr = 0;
     ced_writes = 0;

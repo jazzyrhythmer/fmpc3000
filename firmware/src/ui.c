@@ -119,9 +119,8 @@ static struct {
     uint8_t slots;               /* the SLOTS list shows in the graph band (EDIT held; 2: CHOP EDIT) */
     uint8_t ced;                 /* CHOP EDIT (Plan 2 R8, ui_input.c ced_input): its slot + 1, 0 off */
     uint8_t ce_sel, ce_loop;     /* .. the chop picked, AUDITION LOOP on */
-    uint8_t ce_pick, ce_home;    /* the SLOTS list: a slot picked this hold (EDIT again: CHOP EDIT); HOME on entry */
-    uint32_t ce_arm, ce_t0;      /* the list let go: its time | 1 (EDIT again within CE_ARM_MS); CHOP EDIT: EDIT's press
-                                  * time | 1 (| 2 held: REVERT done) */
+    uint8_t ce_home;             /* .. HOME on entry */
+    uint32_t ce_t0;              /* .. EDIT's press time | 1 (| 2: no tap: the press that opened it, a REVERT) */
     uint8_t msg_slot;            /* the message is PRESETS' slot k + 1 (draw_msg: its row), 0 a plain message */
     uint8_t song_row;            /* SONG: the row selected (count = the + row) */
     uint8_t keys;                /* KEYS (spec §5): an SCL tap; off at power-on, never stored */

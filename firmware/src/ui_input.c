@@ -943,13 +943,20 @@ static int slots_owns_keys(void)                       /* EDIT held (GLO not): t
     return ((fm1_in.buttons >> panel.btn[B_EDIT]) & 1u) && !((fm1_in.buttons >> panel.btn[B_GLO]) & 1u) &&
            !(ui.edit_t0 & (TL_DEAD | TL_PLAIN)) && !slots_dead() && !slots_plain();
 }
-static void slots_keys(uint32_t hits)                  /* white key n: slot n (1..4); the j-th black key: chop j */
+static void ced_open(uint32_t now);
+static void slots_keys(uint32_t hits, uint32_t now)    /* white key n: slot n (1..4), the track's own again: CHOP
+                                                         * EDIT; the j-th black key: chop j */
 {
     uint32_t key, n, j = 0;
     for (n = 0; n < SMP_USER_SLOTS; n++)
         if ((hits >> STEP_KEY[n]) & 1u) {
-            slot_set(n);
-            ui.ce_pick = 1;                             /* (EDIT again after the list: CHOP EDIT) */
+            if ((uint32_t)TSEL->p[P_E4] == n) {
+                ced_open(now);                          /* (an empty one: EMPTY, as before) */
+                if (ui.ced)
+                    return;
+            } else {
+                slot_set(n);
+            }
         }
     for (key = 0; key < 27u; key++) {
         for (n = 0; n < 16u && STEP_KEY[n] != key; n++)
@@ -961,16 +968,14 @@ static void slots_keys(uint32_t hits)                  /* white key n: slot n (1
         j++;
     }
 }
-/* ---- CHOP EDIT (Plan 2 R8): the SLOTS list let go after a white key picked a slot, EDIT pressed again within
- * CE_ARM_MS: that slot's chops on the whole graph band (ui_draw.c graph_ced), the panel the screen's until EDIT is
- * tapped (out: the edits stay in RAM) or held CE_HOLD_MS (REVERT: the cuts as written). Every key is the screen's
+/* ---- CHOP EDIT (Plan 2 R8): in the SLOTS list (EDIT held), the white key of the slot the track is on (again): that
+ * slot's chops on the whole graph band (ui_draw.c graph_ced) at once, the panel the screen's until EDIT is tapped (out: the edits stay in RAM) or held CE_HOLD_MS (REVERT: the cuts as written). Every key is the screen's
  * (seq.c MUTE_LATCH): a black key picks chop 1..11, SELECT any, each auditioned on the selected track (seq.c prev_req
  * 2: PLAY CHOP's chop, its knobs as they are). K1 START moves the chop's start (the cut before it), K2 END its end
  * (the cut after it), a click 1/1024 of the timeline; K3 EQUAL N 1..16 (below 1: OFF, the uploaded samples' chops
  * again); K4 the audition LOOP (again each time it ends). SAVE writes the cuts into the slot's header (stopped only:
  * STOP FIRST), PLAY plays / stops; the rest does nothing here */
 static void play_press(void);
-#define CE_ARM_MS 1000u
 #define CE_HOLD_MS 600u
 static int ced_hears(uint32_t k)                       /* the selected track can audition slot k */
 {
@@ -991,7 +996,6 @@ static void ced_open(uint32_t now)
 {
     uint32_t k = (uint32_t)TSEL->p[P_E4], n = k < SMP_USER_SLOTS ? slot_nchops(k) : 0u;
     int32_t hl;
-    ui.ce_arm = 0;
     if (!n || !slot_tl_len(k)) {
         slot_say(k & 3u);                               /* (EMPTY) */
         return;
@@ -1123,14 +1127,6 @@ static void slots_input(uint32_t now, uint32_t notes)
     }
     if (fm1_in.buttons & bit) {
         if (!*t0) {
-            if (ui.ce_arm && now - (ui.ce_arm & ~15u) < CE_ARM_MS * 1000u * FM1_TICKS_PER_US && !slots_dead() &&
-                !slots_plain()) {
-                ced_open(now);                          /* EDIT again: CHOP EDIT */
-                if (ui.ced)
-                    return;
-            }
-            ui.ce_arm = 0;
-            ui.ce_pick = 0;
             *t0 = (now & ~15u) | TL_DOWN;
             if (slots_dead())
                 *t0 |= TL_DEAD;
@@ -1144,13 +1140,10 @@ static void slots_input(uint32_t now, uint32_t notes)
             grid_drop_holds();                      /* a grid key held edits nothing under it */
         }
         if (hits && (*t0 & TL_OPEN))
-            slots_keys(hits);
+            slots_keys(hits, now);
     } else if (*t0) {
         if (!(*t0 & (TL_OPEN | TL_DEAD | TL_PLAIN)) && !slots_dead())
             open_family(cur_fam() == FAM_LAY ? FAM_LAY : FAM_SND);   /* a tap: SOUND (in the layer: its pages) */
-        ui.ce_arm = (*t0 & TL_OPEN) && ui.ce_pick ? (now & ~15u) | 1u : 0u;   /* (a slot picked: EDIT again opens
-                                                         * CHOP EDIT, ced_open) */
-        ui.ce_pick = 0;
         *t0 = 0;
         if (ui.slots)
             ui.force = 1;                           /* the page back whole (HOME's scope, TRACKS' rows ..) */

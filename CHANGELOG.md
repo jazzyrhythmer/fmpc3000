@@ -8,8 +8,8 @@ released yet are listed under Unreleased.
 
 ## 0.1.0 - 2026-12-09
 
-First FMPC3000 release, a beta: built in CI and not yet tested on hardware by its author. The update loader is
-unchanged, so the installer can always put Hortator or an earlier build back.
+First FMPC3000 release. The update loader is unchanged, so the installer can always put Hortator or an earlier
+build back.
 
 FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries below this section are Hortator's history.
 

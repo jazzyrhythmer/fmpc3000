@@ -82,7 +82,7 @@ the command needs.
 | 18 | BACKUP_GET | BACKUP | obj u7, offset u14, seq u35 | obj u7, offset u14, len u14, data pack |
 | 19 | RESTORE | RESTORE | op u7, … (§2.6) | op u7, … (§2.6) |
 | 20 | TEXT | LIVE | scope u7, track u7, id u14, value v14 | as SET; nothing changes |
-| 21 | SMP_INFO | SAMPLES | slot u7 (0..2) | slot u7, valid u7, name str, len u35, crc u35, max u35, nz u7, n u35, rate u35 (§2.7) |
+| 21 | SMP_INFO | SAMPLES | slot u7 (0..3) | slot u7, valid u7, name str, len u35, crc u35, max u35, nz u7, n u35, rate u35 (§2.7) |
 | 22 | SMP_BEGIN | SAMPLES | slot u7, len u35, crc u35 | slot u7, max u35 |
 | 23 | SMP_DATA | SAMPLES | slot u7, offset u35, data pack | slot u7, offset u35, len u14 |
 | 24 | SMP_END | SAMPLES | slot u7, header pack (480 B) | slot u7, valid u7 |
@@ -300,14 +300,15 @@ One restore at a time: **BEGIN → DATA … → COMMIT** (or ABORT). The transpo
 
 ### 2.7 Samples: SMP_INFO, SMP_BEGIN, SMP_DATA, SMP_END, SMP_READ, SMP_CLEAR, SMP_RENAME
 
-The three user sample slots USR1..USR3 (the SAMPLE model's and the LAYER's sets after the built-in ones), in flash,
+The four user sample slots USR1..USR4 (the SAMPLE model's and the LAYER's sets after the built-in ones), in flash,
 in upstream Felucca's slot format (Appendix): a 480-byte header at the slot's start, IMA ADPCM data at +512.
 
 | slot | Name | Flash | Size | Data at most (`max`) |
 | --- | --- | --- | --- | --- |
-| 0 | USR1 | 0xA0000..0xB3FFF | 80 KiB | 81,408 B |
-| 1 | USR2 | 0xB4000..0xBFFFF | 48 KiB | 48,640 B (the variations follow at 0xC0000) |
-| 2 | USR3 | 0xC8000..0xD3FFF | 48 KiB | 48,640 B (the lock banks follow at 0xD4000) |
+| 0 | USR1 | 0xA0000..0xAAFFF | 44 KiB | 44,544 B |
+| 1 | USR2 | 0xC8000..0xD3FFF | 48 KiB | 48,640 B (the lock banks follow at 0xD4000) |
+| 2 | USR3 | 0xAB000..0xAEFFF | 16 KiB | 15,872 B |
+| 3 | USR4 | 0xAF000..0xBFFFF | 68 KiB | 69,120 B (the variations follow at 0xC0000) |
 
 **The slot limits are law**: the device never erases or writes a byte outside the slot a command names, whatever
 the request says (lengths, offsets, header fields), and never touches the Bluetooth store, the settings, the

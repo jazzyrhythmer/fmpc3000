@@ -28,21 +28,22 @@ static uint32_t pow2_q16(int32_t d16)
 }
 
 /* ---- user sample slots (loaded from the web editor into flash, see web/EDITOR_PROTOCOL.md)
- * 3 slots of 80 KiB at flash 0xA0000.. (Felucca data region), read through the plain XIP
- * window; USR3 holds 48 KiB (0xC8000..0xD3FFF): its last 32 KiB are the lock banks (storage.c OBJ_LOCKS0..3,
- * spec 2026-10-24 parameter locks); USR2 holds 48 KiB (0xB4000..0xBFFFF): its last 32 KiB are the variations
- * (storage.c OBJ_VAR0..3, spec 2026-10-26 cue / variations); project.c smp_usr_clamp shortens a longer one once.
+ * 4 slots in the Felucca data region, read through the plain XIP window (SMP_SLOT; slot order is not address order):
+ * USR1 44 KiB 0xA0000, USR3 16 KiB 0xAB000, USR4 68 KiB 0xAF000..0xBFFFF (the variations after it, storage.c OBJ_VAR0..3
+ * at 0xC0000, spec 2026-10-26 cue / variations), USR2 48 KiB 0xC8000..0xD3FFF (the lock banks after it, storage.c
+ * OBJ_LOCKS0..3 at 0xD4000, spec 2026-10-24 parameter locks); project.c smp_usr_clamp shortens a longer upload in
+ * USR4 / USR2 once (SMP_VAR_SLOT, SMP_LK_SLOT: the guards follow these two regions).
  * Slot = header (magic, count, name, data length, CRC32) + up to 16 zones in the
  * smp_zone_t layout (off relative to the slot's data at +512) + IMA ADPCM data. */
 #include "../hal/fm1_xip.h"   /* relative: hostsim includes this file too */
-#define SMP_USER_SLOTS 3
-#define SMP_USER_BASE 0xA0000u
-#define SMP_USER_SIZE 0x14000u
+#define SMP_USER_SLOTS 4
 #define SMP_USER_DATA 512u
-#define SMP_USR2_SIZE 0xC000u                       /* USR2: 48 KiB, the variations after it */
-#define SMP_USR3_SIZE 0xC000u                       /* USR3: 48 KiB, the lock banks after it */
+#define SMP_VAR_SLOT 3u                             /* USR4: ends where the variations start (0xC0000) */
+#define SMP_LK_SLOT 1u                              /* USR2: ends where the lock banks start (0xD4000) */
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL SMP_USER_SLOTS
+static const struct { uint32_t base, size; } SMP_SLOT[SMP_USER_SLOTS] = {
+    {0xA0000u, 0xB000u}, {0xC8000u, 0xC000u}, {0xAB000u, 0x4000u}, {0xAF000u, 0x11000u}};
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -53,18 +54,16 @@ typedef struct {
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy; off stays relative to the slot's data */
 static uint8_t usr_nz[SMP_USER_SLOTS];
-static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3"};
+static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3", "USR4"};
 
+static uint32_t smp_user_base(uint32_t k) { return SMP_SLOT[k].base; }   /* slot k's flash address */
+static uint32_t smp_user_size(uint32_t k) { return SMP_SLOT[k].size; }   /* slot k's room */
 #ifndef SMP_USER_XIP                                /* host tests: a RAM image of the slots */
-#define SMP_USER_XIP(k) fm1_xip_ptr(SMP_USER_BASE + (k) * SMP_USER_SIZE)
+#define SMP_USER_XIP(k) fm1_xip_ptr(smp_user_base(k))
 #endif
 static const uint8_t *smp_user_xip(uint32_t k) { return SMP_USER_XIP(k); }
 /* slot k's ADPCM data (after the 512-byte header); the one place that maps a slot to its base */
 static const uint8_t *smp_slot_base(uint32_t k) { return smp_user_xip(k) + SMP_USER_DATA; }
-static uint32_t smp_user_size(uint32_t k)          /* slot k's room */
-{
-    return k == 2u ? SMP_USR3_SIZE : k == 1u ? SMP_USR2_SIZE : SMP_USER_SIZE;
-}
 #if FELUCCA_SLICE
 static void slc_user_scan(uint32_t k, int valid);   /* eng_slice.c: SLICE's slice table of the slot */
 #else

@@ -7,7 +7,7 @@
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #include "ui_host.h"
 #include "editor_proto.h"
@@ -644,7 +644,7 @@ static void save_cmd(void)
     OK(refused(RQ(ED_SAVE, ED_NONE), ED_E_FLASH, ED_D_NONE) && str_eq(msg(), "SAVE ERROR"));
     host_fail_at = -1;
     lk_blocked = 1;
-    OK(refused(RQ(ED_SAVE, ED_NONE), ED_E_REFUSED, ED_D_BLOCKED) && str_eq(msg(), "USR3 CLAMP FAILED"));
+    OK(refused(RQ(ED_SAVE, ED_NONE), ED_E_REFUSED, ED_D_BLOCKED) && str_eq(msg(), "USR2 CLAMP FAILED"));
     lk_blocked = 0;
     flash_ok = 0;
     OK(refused(RQ(ED_SAVE, ED_NONE), ED_E_REFUSED, ED_D_NO_FLASH));
@@ -656,7 +656,7 @@ static void save_cmd(void)
     fresh();
     OK(refused(RQ(ED_SAVE, ED_NONE), ED_E_REFUSED, ED_D_NO_SLOT));
     check("SAVE: the device's SAVE of the loaded slot (flash = RAM after, unsaved mark gone); playing (STOP TO SAVE), "
-          "another slot, a flash error, the USR3 guard, no flash, RESTORING, nothing loaded refused", (int)ok);
+          "another slot, a flash error, the USR2 guard, no flash, RESTORING, nothing loaded refused", (int)ok);
 }
 
 /* ---- pushes */

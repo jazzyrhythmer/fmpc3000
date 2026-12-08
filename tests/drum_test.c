@@ -1,6 +1,6 @@
 /* Drum fork host checks. Each test prints one line; any failure exits 1. */
 #include <stdint.h>
-static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash (zero: empty); fixture_slots.h fills it */
+static uint8_t usr_img[4u * 0x14000u];               /* the user slots' flash (zero: empty); fixture_slots.h fills it */
 #define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "drum_host.h"
 #include "fixture_slots.h"
@@ -507,7 +507,7 @@ static void test_layer(void)
     drum_hit(&trk[0], 127);
     check("layer: LLEVEL 0 starts no layer voice", !trk[0].lv[0].active && !trk[0].lv[1].active);
     render_track(&trk[0], wl, SECS(0.3));
-    a = hf_of(wl, 0, SECS(0.3));
+    a = hf_of(wl, 0, SECS(0.08));                    /* (the DRUMS chop's length: 1960 samples at 22050 Hz) */
     host_init();
     host_smpl(&trk[0]);
     trk[0].p[P_LLEVEL] = 100;
@@ -517,7 +517,7 @@ static void test_layer(void)
     drum_hit(&trk[0], 127);
     check("layer: a hit starts the model and the layer", trk[0].v[0].active && trk[0].lv[0].active);
     render_track(&trk[0], wl, SECS(6));
-    b = hf_of(wl, 0, SECS(0.3));
+    b = hf_of(wl, 0, SECS(0.08));
     check("layer: adds the sample (more high-frequency energy)", b > 1.5 * a);
     check("layer: ends with the hit, no voice left", track_idle(&trk[0]));
     host_init();
@@ -3600,6 +3600,59 @@ static void test_lfo_fx_dests(void)
     check("LFO DEST MIX: restored, the INSERT off again", trk[0].p[P_IMIX] == 0 && !ins_on(&trk[0]));
 }
 
+/* Plan 2 Task 1: four slots, USR1 44K 0xA0000, USR2 48K 0xC8000, USR3 16K 0xAB000, USR4 68K 0xAF000 (eng_sample.c
+ * SMP_SLOT): each inside one region, 4K-aligned, none overlapping; the 68K and the 16K one play a chop */
+static void test_four_slots(void)
+{
+    static const uint32_t B[4] = {0xA0000u, 0xC8000u, 0xAB000u, 0xAF000u}, S[4] = {0xB000u, 0xC000u, 0x4000u, 0x11000u};
+    uint32_t k, j, ok = SMP_USER_SLOTS == 4 && SMP_NALL == 4 && !strcmp(SMP_ALL_NAMES[3], "USR4");
+    int32_t p3, p2, p3last;
+    for (k = 0; k < 4u; k++) {
+        uint32_t b = smp_user_base(k), e = b + smp_user_size(k);
+        ok &= b == B[k] && smp_user_size(k) == S[k] && SMP_SLOT[k].base == B[k] && SMP_SLOT[k].size == S[k];
+        ok &= (b & 0xFFFu) == 0 && (e & 0xFFFu) == 0;
+        ok &= (b >= 0xA0000u && e <= 0xC0000u) || (b >= 0xC8000u && e <= 0xD4000u);
+        for (j = 0; j < 4u; j++)
+            ok &= j == k || e <= smp_user_base(j) || smp_user_base(j) + smp_user_size(j) <= b;
+    }
+    ok &= smp_user_base(SMP_VAR_SLOT) + smp_user_size(SMP_VAR_SLOT) == 0xC0000u &&   /* the guards' slots: in front of */
+          smp_user_base(SMP_LK_SLOT) + smp_user_size(SMP_LK_SLOT) == 0xD4000u;      /* the variations, the lock banks */
+    check("four slots: USR1..USR4 at 0xA0000 / 0xC8000 / 0xAB000 / 0xAF000, 44 / 48 / 16 / 68 KiB, 4K-aligned, "
+          "inside 0xA0000..0xBFFFF or 0xC8000..0xD3FFF, no overlap; USR4 ends at the variations, USR2 at the lock banks",
+          (int)ok);
+    fx_slot_load(3, "BIG68", 16, 8192, FX_RATE_HZ);    /* 64 KiB of data: past what any 48K slot holds */
+    fx_slot_load(2, "SMALL16", 3, 8192, FX_RATE_HZ);   /* 12 KiB */
+    ok = usr_nz[3] == 16u && usr_nz[2] == 3u && usr_zone[3][15].off == 15u * 4096u;
+    host_init();
+    drum_kit_sound(&trk[0], 0);
+    trk[0].p[P_E4] = 3;
+    trk[0].p[P_E5] = 60;
+    drum_hit(&trk[0], 127);
+    render_track(&trk[0], wl, SECS(0.1));
+    p3 = peak_of(wl, 0, SECS(0.1));
+    host_init();
+    drum_kit_sound(&trk[0], 0);
+    trk[0].p[P_E4] = 3;
+    trk[0].p[P_E5] = 75;                                /* chop 16: the slot's last 4 KiB */
+    drum_hit(&trk[0], 127);
+    render_track(&trk[0], wl, SECS(0.1));
+    p3last = peak_of(wl, 0, SECS(0.1));
+    host_init();
+    drum_kit_sound(&trk[0], 0);
+    trk[0].p[P_E4] = 2;
+    trk[0].p[P_E5] = 61;
+    drum_hit(&trk[0], 127);
+    render_track(&trk[0], wl, SECS(0.1));
+    p2 = peak_of(wl, 0, SECS(0.1));
+    ok &= p3 > 1000 && p3last > 1000 && p2 > 1000;
+    if (!ok)
+        printf("     nz %u %u peaks %d %d %d\n", usr_nz[3], usr_nz[2], p3, p3last, p2);
+    check("four slots: a 64 KiB set in USR4 (its first and last chop) and a set in the 16K USR3 play", (int)ok);
+    memset((uint8_t *)SMP_USER_XIP(3), 0xFF, smp_user_size(3));   /* USR4 empty again, the default fixture back */
+    smp_user_scan(3);
+    fx_slots_default();
+}
+
 int main(void)
 {
     fx_slots_default();                              /* (FMPC-1: no built-in sound; the kit plays the fixture's slots) */
@@ -3707,6 +3760,7 @@ int main(void)
     test_step_mode_keys();
     test_step_mode_note_off();
     test_one_model_kit();
+    test_four_slots();
 #ifdef DM_QCHECK
     check("q24: no Q24 overflow in any drum test render", dm_qover == 0);
 #endif

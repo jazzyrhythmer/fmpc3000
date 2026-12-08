@@ -9,7 +9,7 @@
 #define FELUCCA_OTA 1                                 /* (usb_app8.c's SysEx frame and out ring; ui_host.h sets 0 after) */
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #include "ui_host.h"
 #undef FELUCCA_OTA

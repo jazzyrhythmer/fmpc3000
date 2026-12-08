@@ -225,7 +225,7 @@ export const SCHEMA = {
       [RS.COMMIT]: [["kind", "u7"], ["slot", "u7"], ["state", "state"]], [RS.ABORT]: [] } },
   },
   [CMD.TEXT]: { req: [...KNOB, ["value", "v14"]], rep: [...KNOB, ...VALUE] },
-  /* the user sample slots (minor 3, §2.7): slot 0..2 = USR1..USR3; offsets and lengths in bytes */
+  /* the user sample slots (minor 3, §2.7): slot 0..3 = USR1..USR4; offsets and lengths in bytes */
   [CMD.SMP_INFO]: { req: [["slot", "u7"]], rep: [["slot", "u7"], ["valid", "u7"], ["name", "str"], ["len", "u35"], ["crc", "u35"],
     ["max", "u35"], ["nz", "u7"], ["n", "u35"], ["rate", "u35"]] },
   [CMD.SMP_BEGIN]: { req: [["slot", "u7"], ["len", "u35"], ["crc", "u35"]], rep: [["slot", "u7"], ["max", "u35"]] },

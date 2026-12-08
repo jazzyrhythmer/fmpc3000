@@ -8,7 +8,7 @@
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #include "ui_host.h"
 #include "fixture_slots.h"
@@ -78,9 +78,9 @@ static void smpl_raw(const int16_t *k)
 typedef struct { uint32_t n, lo, hi, root; } uz_t;
 static void user_slot(uint32_t k, const uz_t *z, uint32_t nz)
 {
-    uint8_t *s = hflash + 0xA0000u + k * 0x14000u;
+    uint8_t *s = hflash + smp_user_base(k);
     uint32_t i, j, off = 0;
-    memset(s, 0xFF, 0x4000u * 3u);
+    memset(s, 0xFF, smp_user_size(k));
     memset(s, 0, 512);
     memcpy(s, "FSMP", 4);
     s[4] = 1;
@@ -151,7 +151,7 @@ static int32_t peak_all_tracks_playing(uint32_t n)
 static void t_empty(void)
 {
     uint32_t k, ok = 1;
-    check("SET lists only user slots", SMP_NALL == 3 && !strcmp(SMP_ALL_NAMES[0], "USR1"));
+    check("SET lists only user slots", SMP_NALL == 4 && !strcmp(SMP_ALL_NAMES[0], "USR1") && !strcmp(SMP_ALL_NAMES[3], "USR4"));
     check("empty slot: smp_find finds nothing", smp_find(0, 60) == 0xFFFFu);
     for (k = 0; k < SMP_NALL; k++)
         ok &= smp_slot_count(k) == 0u && smp_find(k, 36) == 0xFFFFu;

@@ -1,14 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
  * Drum machine fork: 2026 DEADACTIVE */
-/* Hortator editor protocol 1.3: the user sample slots USR1..USR3 (web/EDITOR_PROTOCOL.md 2.7 and its Appendix).
+/* Hortator editor protocol 1.3: the user sample slots USR1..USR4 (web/EDITOR_PROTOCOL.md 2.7 and its Appendix).
  * After upstream Felucca's sample upload (hugelton/Felucca, firmware/src/editor.c SMP_BEGIN .. SMP_INFO: the header
  * sector erased first so the slot reads empty, the data written sector by sector, each sector erased when the data
  * reaches it, the header last after the data's CRC-32 is checked), in this protocol's framing (editor_proto.h).
  * Included by felucca.c after editor_backup.c, before editor.c, which calls the hooks. Main loop only.
  * - The slot limits are law: every erase and program goes through eds_erase / eds_prog, which refuse anything
- *   outside the slot the command names (eng_sample.c smp_user_size: USR1 80 KiB, USR2 / USR3 48 KiB; the variations
- *   at 0xC0000 and the lock banks at 0xD4000 follow them).
+ *   outside the slot the command names (eng_sample.c SMP_SLOT: USR1 44 KiB, USR2 48 KiB, USR3 16 KiB, USR4 68 KiB;
+ *   the variations at 0xC0000 follow USR4, the lock banks at 0xD4000 follow USR2).
  * - A power cut anywhere in an upload leaves the slot empty: BEGIN erases the header sector first, END writes the
  *   header's bytes 4..479 and then its magic.
  * - The update loader's sweep (firmware/loader/ldr_core.c, frozen) erases a sector in 0x93000..0xFBFFF whose bytes
@@ -17,7 +17,7 @@
  *   even asked: a superset of the loader's test) is refused and never written (eds_record).
  * - Flash writes only while stopped (they stall the audio: st_erase silences it), never during an update (usb.ota_req,
  *   the editor's update silence drops an upload) or a restore. Scratch RAM: project.c's usr_head (a piece) and
- *   storage.c's st_buf (END's header, RENAME's sector), as project.c's USR2 / USR3 clamp uses them; a queued cue,
+ *   storage.c's st_buf (END's header, RENAME's sector), as project.c's USR4 / USR2 clamp uses them; a queued cue,
  *   staged in st_buf, is cancelled first. */
 #include "editor_proto.h"
 #define ED_HAS_SAMPLES 1
@@ -46,7 +46,7 @@ static struct {
     uint32_t t;                                     /* the last editor request (ED_RESTORE_IDLE_MS) */
 } eds;
 
-static uint32_t eds_base(uint32_t k) { return SMP_USER_BASE + k * SMP_USER_SIZE; }
+static uint32_t eds_base(uint32_t k) { return smp_user_base(k); }
 static uint32_t eds_max(uint32_t k) { return smp_user_size(k) - SMP_USER_DATA; }
 /* [off, off + n) inside slot k: the only flash this file erases or programs */
 static int eds_in_slot(uint32_t k, uint32_t off, uint32_t n)
@@ -135,7 +135,7 @@ static void ed_sample_poll(void)
 }
 
 /* flash may be written now for slot k (BEGIN, END, CLEAR, RENAME): 1, else refused (replied) */
-static int eds_can_write(uint32_t cmd, uint32_t k, const char *stop)   /* k 3: no slot's clamp asked */
+static int eds_can_write(uint32_t cmd, uint32_t k, const char *stop)   /* k SMP_USER_SLOTS: no slot's clamp asked */
 {
     if (transport_busy() || chain_busy())
         ed_fail(cmd, ED_E_STOP, ED_D_STOP, stop);
@@ -143,8 +143,8 @@ static int eds_can_write(uint32_t cmd, uint32_t k, const char *stop)   /* k 3: n
         ed_fail(cmd, ED_E_BUSY, ED_D_RESTORING, "RESTORING");
     else if (EDS_OTA_REQ())
         ed_fail(cmd, ED_E_BUSY, ED_D_NONE, "UPDATE");
-    else if ((k == 1u && var_blocked) || (k == 2u && lk_blocked))
-        ed_fail(cmd, ED_E_REFUSED, ED_D_BLOCKED, k == 1u ? "USR2 ERROR: NO SAVE" : "USR3 CLAMP FAILED");
+    else if ((k == SMP_VAR_SLOT && var_blocked) || (k == SMP_LK_SLOT && lk_blocked))
+        ed_fail(cmd, ED_E_REFUSED, ED_D_BLOCKED, k == SMP_VAR_SLOT ? "USR4 ERROR: NO SAVE" : "USR2 CLAMP FAILED");
     else
         return 1;
     return 0;

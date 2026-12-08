@@ -41,12 +41,12 @@ export async function runSamplesTests(log = console.log) {
   const sent = (from) => m.received.slice(from).map((f) => { try { return P.decodeRequest(f).cmd; } catch { return null; } });
 
   await sm.refresh();
-  ok(sm.available && sm.slots.length === 3 && sm.slots.every((x, k) => x && !x.valid && x.max === S.SLOT_MAX[k]), "the three slots, empty, each with its room");
+  ok(sm.available && sm.slots.length === 4 && sm.slots.every((x, k) => x && !x.valid && x.max === S.SLOT_MAX[k]), "the four slots, empty, each with its room");
 
   /* a 3 s stereo file at 48 kHz: mono, offered for USR2 at the highest rate that fits */
   sm.setSource({ name: "deep kick.wav", rate: 48000, channels: [sine(144000, 60, 48000), sine(144000, 60, 48000)] });
-  ok(sm.edit.name === "DEEP KIC" && sm.edit.start === 0 && sm.edit.end === 144000 && sm.edit.slot === 0 && sm.edit.hz === 44100
-    && sm.plan().fits, "a file loaded: its name, all of it, the first empty slot, 44.1 kHz fits USR1");
+  ok(sm.edit.name === "DEEP KIC" && sm.edit.start === 0 && sm.edit.end === 144000 && sm.edit.slot === 0 && sm.edit.hz === S.pickRate(sm.choices()).hz
+    && sm.edit.hz < 44100 && sm.plan().fits, `a file loaded: its name, all of it, the first empty slot, the highest rate that fits USR1 (${sm.edit.hz} Hz)`);
   sm.setEdit({ slot: 1 });
   const c = sm.choices();
   ok(!c[0].fits && sm.edit.hz === S.pickRate(c).hz && sm.edit.hz < 44100 && sm.plan().fits && sm.plan().bytes <= S.SLOT_MAX[1],
@@ -74,13 +74,13 @@ export async function runSamplesTests(log = console.log) {
   ok(eqb(sp.pcm, S.adpcmDecode(enc.data, enc.n)) && Math.abs(sp.hz - 44100) < 1, "the slot's sample previewed (after READ)");
   const bk = await sm.backup(1);
   ok(eqb(bk.bytes, S.backupBytes(enc.header, enc.data)) && /^hortator-sample-USR2-DEEP-KIC-/.test(bk.name), "backup: the raw slot to a .fsmp file");
-  await sm.restore(2, bk.bytes);
-  ok(eqb(m.smp.flash[2].subarray(0, 512 + enc.data.length), bk.bytes.map((b, i) => (i >= 480 && i < 512 ? 255 : b))) && sm.slots[2].valid
-    && sm.slots[2].name === "DEEP KIC", "restore: the file into USR3");
+  await sm.restore(3, bk.bytes);
+  ok(eqb(m.smp.flash[3].subarray(0, 512 + enc.data.length), bk.bytes.map((b, i) => (i >= 480 && i < 512 ? 255 : b))) && sm.slots[3].valid
+    && sm.slots[3].name === "DEEP KIC", "restore: the file into USR4");
   sm.setSource({ name: "long", rate: 44100, channels: [sine(150000, 100, 44100)] });
-  sm.setEdit({ slot: 0 });
+  sm.setEdit({ slot: 3, hz: 32000 });                 // (USR4, 68 KiB: 53 KiB, more than USR2 holds)
   await sm.upload();
-  const big = await sm.backup(0);
+  const big = await sm.backup(3);
   from = m.received.length;
   let e = await fail(sm.restore(1, big.bytes));
   ok(e && /Too big for USR2/.test(e.message) && sent(from).length === 0 && sm.error, "restore: a file too big for USR2 refused, nothing sent");
@@ -124,10 +124,10 @@ export async function runSamplesTests(log = console.log) {
     "Cancel: CLEAR sent, the upload dropped, USR2 empty, the lock released");
 
   /* rename, clear */
-  await sm.rename(2, "new snare");
-  ok(sm.slots[2].name === "NEW SNAR" && m.request(CMD.SMP_INFO, { slot: 2 }).name === "NEW SNAR", "rename: upper case, 8 characters");
-  await sm.clear(2);
-  ok(!sm.slots[2].valid && /USR3/.test(sm.message), "clear: USR3 empty");
+  await sm.rename(3, "new snare");
+  ok(sm.slots[3].name === "NEW SNAR" && m.request(CMD.SMP_INFO, { slot: 3 }).name === "NEW SNAR", "rename: upper case, 8 characters");
+  await sm.clear(3);
+  ok(!sm.slots[3].valid && /USR4/.test(sm.message), "clear: USR4 empty");
   sm.destroy();
   s.close();
 
@@ -242,9 +242,9 @@ export async function runSamplesTests(log = console.log) {
     {
       const rate = 22050, beat = 0.5, x = new Float32Array(rate * 4);
       for (let b = 0; b < 8; b++) for (let i = 0; i < 2000; i++) x[b * beat * rate + i] = Math.exp(-i / 300) * Math.sin(i / 3);
-      await sm2.clear(0);
+      await sm2.clear(3);
       sm2.setSource({ name: "break.wav", rate, channels: [x] });
-      sm2.setEdit({ slot: 0 });
+      sm2.setEdit({ slot: 3 });
       sm2.chopStart();
       ok(sm2.chop && sm2.chop.mode === "auto" && sm2.chop.cuts.length === 7, `chop: transients found (${sm2.chop.cuts.length + 1} slices)`);
       sm2.chopSet({ mode: "beats", bpm: 120, div: 8 });
@@ -258,15 +258,15 @@ export async function runSamplesTests(log = console.log) {
       sm2.chopCut("remove", 1);
       ok(sm2.chop.cuts.join() === "11100,33000,33075,44100,55125,66150,77175" && sm2.chop.edited, `chop: cuts added, moved, removed (${sm2.chop.cuts})`);
       const pl = sm2.chopPlan();
-      ok(pl.slices.length === 8 && pl.fit === 8 && pl.lost === 0 && pl.slices[2].n === 75, "chop plan: every slice fits USR1");
+      ok(pl.slices.length === 8 && pl.fit === 8 && pl.lost === 0 && pl.slices[2].n === 75, "chop plan: every slice fits USR4");
       const sp = sm2.chopPreview(0);
       ok(sp.pcm.length === pl.slices[0].n && sp.hz === sm2.edit.hz, "a slice previewed (decoded as the FM-1 plays it)");
       await sm2.chopAdd();
-      const q = T.parseSet(hdr(0), dat(0));
+      const q = T.parseSet(hdr(3), dat(3));
       ok(q.slots.length === 8 && q.slots.map((x) => x.name).join() === "BREAK 1,BREAK 2,BREAK 3,BREAK 4,BREAK 5,BREAK 6,BREAK 7,BREAK 8"
         && /8 slices/.test(sm2.message) && !sm2.chop && q.slots.every((x, i) => x.n === pl.slices[i].n), "chop: the slices added as slots, named after the file");
       // too many for the room: USR3 (2 slots of 3000 B) gets what fits
-      sm2.setSource({ name: "big", rate: 44100, channels: [sine(44100 * 4, 300, 44100)] });
+      sm2.setSource({ name: "big", rate: 44100, channels: [sine(44100 * 2, 300, 44100)] });   // (USR3: 16 KiB)
       sm2.setEdit({ slot: 2 });
       sm2.chopStart();
       sm2.chopSet({ mode: "equal", count: 8 });

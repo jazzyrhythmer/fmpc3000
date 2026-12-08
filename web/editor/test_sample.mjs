@@ -61,8 +61,8 @@ export async function runSampleTests(log = console.log) {
   const ok = (cond, what) => { if (cond) passed++; else { failed++; log(`FAIL samples: ${what}`); } };
 
   /* ---- constants: the slots of §2.7 */
-  ok(S.SLOT_MAX.join() === "81408,48640,48640" && S.SLOT_SIZE.join() === `${0x14000},${0xc000},${0xc000}` && S.DATA_OFF === 512
-    && S.HDR_SIZE === 480 && S.SLOT_NAMES.join() === "USR1,USR2,USR3", "slots: USR1 80 KiB, USR2 / USR3 48 KiB, data at +512");
+  ok(S.SLOT_MAX.join() === "44544,48640,15872,69120" && S.SLOT_SIZE.join() === `${0xb000},${0xc000},${0x4000},${0x11000}` && S.DATA_OFF === 512
+    && S.HDR_SIZE === 480 && S.SLOT_NAMES.join() === "USR1,USR2,USR3,USR4", "slots: USR1 44 KiB, USR2 48, USR3 16, USR4 68, data at +512");
   ok(S.crc16(new TextEncoder().encode("123456789")) === 0x31c3 && S.crc16(new Uint8Array(78).fill(255)) === 0xb613,
     "CRC-16 (poly 0x1021, init 0): the check value; 78 erased bytes give 0xB613 (an erased window never matches)");
   ok(S.rateQ16(44100) === 65536 && S.rateQ16(22050) === 32768 && S.rateQ16(11025) === 16384 && Math.abs(S.hzOfQ16(S.rateQ16(32000)) - 32000) < 1,
@@ -188,7 +188,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     const planted = plantRecord(Uint8Array.from(file.subarray(512)));
     const hdr2 = S.buildHeader({ name: "P", n: planted.length * 2, data: planted, hz: 22050 });
     ok(/CRC/i.test(err(flip)) && /not a sample/i.test(err(mag)) && /size/i.test(err(file.subarray(0, file.length - 1)))
-      && /Too big for USR2/.test(err(bigFile, 1)) && err(bigFile, 0) === "" && /cannot be written safely/.test(err(S.backupBytes(hdr2, planted)))
+      && /Too big for USR2/.test(err(bigFile, 1)) && /Too big for USR1/.test(err(bigFile, 0)) && err(bigFile, 3) === "" && /cannot be written safely/.test(err(S.backupBytes(hdr2, planted)))
       && /not a sample/i.test(err(new Uint8Array(100))), "backup file: refused when damaged, not a sample, the wrong size, too big for the slot, or holding a loader window");
     ok(/^hortator-sample-USR2-KICK-01-\d{4}-\d\d-\d\d\.fsmp$/.test(S.backupName(1, "KICK 01")), "backup file name");
   }
@@ -236,10 +236,10 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
   {
     const i = q(CMD.INFO);
     ok(i.minor === 3 && i.caps === 0xbd && P.has(i, CMD.SMP_BEGIN), "mock INFO: minor 3, caps 0xBD (SAMPLES, no PRESETS / UPR2)");
-    const e = [0, 1, 2].map(info);
+    const e = [0, 1, 2, 3].map(info);
     ok(e.every((x, k) => x.rc === 0 && x.slot === k && x.valid === 0 && x.name === "" && x.len === 0 && x.crc === 0 && x.max === S.SLOT_MAX[k]
-      && x.nz === 0 && x.n === 0 && x.rate === 0), "SMP_INFO: three empty slots, each with its room");
-    ok(refusal(info(3), RC.BAD, DETAIL.RANGE) && refusal(q(CMD.SMP_INFO, { slot: 127 }), RC.BAD, DETAIL.RANGE), "SMP_INFO: slot > 2 refused");
+      && x.nz === 0 && x.n === 0 && x.rate === 0), "SMP_INFO: four empty slots, each with its room");
+    ok(refusal(info(4), RC.BAD, DETAIL.RANGE) && refusal(q(CMD.SMP_INFO, { slot: 127 }), RC.BAD, DETAIL.RANGE), "SMP_INFO: slot > 3 refused");
     ok(P.timeoutOf(CMD.SMP_DATA) === P.TIMING.longTimeout && P.timeoutOf(CMD.SMP_BEGIN) === P.TIMING.longTimeout && P.timeoutOf(CMD.SMP_END) === P.TIMING.longTimeout
       && P.timeoutOf(CMD.SMP_CLEAR) === P.TIMING.longTimeout && P.timeoutOf(CMD.SMP_RENAME) === P.TIMING.longTimeout
       && P.timeoutOf(CMD.SMP_INFO) === P.TIMING.timeout && P.timeoutOf(CMD.SMP_READ) === P.TIMING.timeout, "timeouts: the sample writes 2 s, INFO / READ 300 ms");
@@ -277,8 +277,8 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     ok(refusal(q(CMD.SMP_BEGIN, { slot: 1, len: S.SLOT_MAX[1] + 1, crc: 0 }), RC.REFUSED, DETAIL.TOO_BIG)
       && refusal(q(CMD.SMP_BEGIN, { slot: 1, len: 0xffffffff, crc: 0 }), RC.REFUSED, DETAIL.TOO_BIG)
       && refusal(q(CMD.SMP_BEGIN, { slot: 1, len: 0, crc: 0 }), RC.BAD, DETAIL.RANGE)
-      && refusal(q(CMD.SMP_BEGIN, { slot: 3, len: 10, crc: 0 }), RC.BAD, DETAIL.RANGE) && info(1).valid === 1
-      && eqb(m.smp.flash[1], before) && m.smp.writes.length === nw, "BEGIN: too big (also 2^32 - 1), 0 bytes, slot 3: refused, the sample kept");
+      && refusal(q(CMD.SMP_BEGIN, { slot: 4, len: 10, crc: 0 }), RC.BAD, DETAIL.RANGE) && info(1).valid === 1
+      && eqb(m.smp.flash[1], before) && m.smp.writes.length === nw, "BEGIN: too big (also 2^32 - 1), 0 bytes, slot 4: refused, the sample kept");
     ok(refusal(q(CMD.SMP_DATA, { slot: 1, offset: 0, data: new Uint8Array(256) }), RC.BAD, DETAIL.NOT_RESTORING)
       && refusal(q(CMD.SMP_END, { slot: 1, header: enc.header }), RC.BAD, DETAIL.NOT_RESTORING), "DATA / END with no upload running: rc 1 detail 41");
     const short = m.feed(Uint8Array.from([0xf0, 0x7d, 0x48, 0x54, CMD.SMP_BEGIN, 5, 1, 0, 0, 0xf7])).map(P.decodeFrame)[0];
@@ -291,9 +291,12 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     m.faults.noFlash = true;
     ok(refusal(q(CMD.SMP_BEGIN, { slot: 0, len: 100, crc: 0 }), RC.REFUSED, DETAIL.NO_FLASH) && info(1).valid === 1, "no flash this boot: refused");
     m.faults.noFlash = false;
+    m.faults.blocked = [3];
+    const bl = q(CMD.SMP_BEGIN, { slot: 3, len: 100, crc: 0 });
+    ok(refusal(bl, RC.REFUSED, DETAIL.BLOCKED) && bl.msg === "USR4 ERROR: NO SAVE" && q(CMD.SMP_BEGIN, { slot: 0, len: 100, crc: 0 }).rc === 0, "USR4's clamp (the variations') failed this boot: USR4 refused, USR1 not");
     m.faults.blocked = [1];
-    const bl = q(CMD.SMP_BEGIN, { slot: 1, len: 100, crc: 0 });
-    ok(refusal(bl, RC.REFUSED, DETAIL.BLOCKED) && /USR2/.test(bl.msg) && q(CMD.SMP_BEGIN, { slot: 0, len: 100, crc: 0 }).rc === 0, "USR2's clamp failed this boot: USR2 refused, USR1 not");
+    const bl2 = q(CMD.SMP_BEGIN, { slot: 1, len: 100, crc: 0 });
+    ok(refusal(bl2, RC.REFUSED, DETAIL.BLOCKED) && bl2.msg === "USR2 CLAMP FAILED" && q(CMD.SMP_BEGIN, { slot: 2, len: 100, crc: 0 }).rc === 0, "USR2's clamp (the lock banks') failed this boot: USR2 refused, USR3 not");
     m.faults.blocked = [];
     m.restore = { kind: 1, slot: 0, parts: [], at: m.t };
     ok(refusal(q(CMD.SMP_BEGIN, { slot: 0, len: 100, crc: 0 }), RC.BUSY, DETAIL.RESTORING), "a restore running: BEGIN refused (rc 6 detail 40)");
@@ -373,7 +376,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     q(CMD.SMP_BEGIN, { slot: 0, len: 1000, crc: 0 });
     ok(q(CMD.SMP_CLEAR, { slot: 1 }).rc === 0 && info(1).valid === 0 && m.smp.up && m.smp.up.slot === 0, "CLEAR: the slot empty (another slot's upload goes on)");
     ok(q(CMD.SMP_CLEAR, { slot: 0 }).rc === 0 && !m.smp.up, "CLEAR drops an upload running into that slot");
-    ok(refusal(q(CMD.SMP_CLEAR, { slot: 3 }), RC.BAD, DETAIL.RANGE), "CLEAR: slot 3 refused");
+    ok(refusal(q(CMD.SMP_CLEAR, { slot: 4 }), RC.BAD, DETAIL.RANGE), "CLEAR: slot 4 refused");
     const o = createMockDevice(data, { caps: 0x3d, minor: 2 });
     ok(refusal(o.request(CMD.SMP_INFO, { slot: 0 }), RC.BAD, DETAIL.NO_CAP), "a firmware without SAMPLES: rc 1 detail 46");
     const seeded = createMockDevice(data);

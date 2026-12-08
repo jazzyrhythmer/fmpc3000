@@ -10,7 +10,7 @@
  * firmware's decoder reaches there (smp_seek_fill).
  *   sample_set_xcheck SLOT_FILE > decoded.bin */
 #include <stdint.h>
-static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash */
+static uint8_t usr_img[4u * 0x14000u];               /* the user slots' flash */
 #define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "drum_host.h"
 

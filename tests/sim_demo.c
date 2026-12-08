@@ -42,7 +42,7 @@ static void sim_demo_slots(void)                         /* the three loops, kep
     uint32_t k;
     fx_slots_default();
     for (k = 0; k < SMP_USER_SLOTS; k++)
-        sim_mark(SMP_USER_BASE + k * SMP_USER_SIZE, smp_user_size(k));
+        sim_mark(smp_user_base(k), smp_user_size(k));
 }
 
 static void sim_demo_install(void)

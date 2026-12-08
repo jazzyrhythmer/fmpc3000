@@ -3,7 +3,7 @@
  * The cases are the firmware's (drum_kit_sound, today's defaults), so the power-on here
  * is the firmware's too: host_init_live. */
 #include <stdint.h>
-static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash: the SAMPLE cases play the fixture's slots */
+static uint8_t usr_img[4u * 0x14000u];               /* the user slots' flash: the SAMPLE cases play the fixture's slots */
 #define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "drum_host.h"                             /* (with firmware/src/bench.c) */
 #include "fixture_slots.h"

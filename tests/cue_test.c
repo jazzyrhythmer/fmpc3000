@@ -7,7 +7,7 @@
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #include "ui_host.h"
 
@@ -245,7 +245,7 @@ static void var_old_record_empty(void)
          var_who[var_play] == 3u;
     check("variations: a 0.24.0 record (no variation link) loads, variations 2..8 empty, nothing lost", (int)ok);
 }
-static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style user sample slot longer than 48 KiB */
+static void usr_image(uint32_t at, uint32_t data_len) /* a user sample upload longer than USR4 (68 KiB) */
 {
     smp_user_hdr_t h;
     uint32_t i;
@@ -257,18 +257,18 @@ static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style user 
     h.data_len = data_len;
     for (i = 0; i < 3u; i++) {
         smp_zone_t *z = &h.zone[i];
-        z->off = i == 0 ? 0x100u : i == 1 ? 0xB000u : 0xC000u;
+        z->off = i == 0 ? 0x100u : i == 1 ? 0x10000u : 0x11000u;   /* A, B across the cut (0x10E00), C past it */
         z->n = i == 0 ? 0x2000u : i == 1 ? 0x4000u : 0x1000u;
         z->le = z->n - 1u;
         z->rate = 1u << 16;
         z->hi = 127;
     }
-    rfill(hflash + at + 512u, 0x14000u - 512u);
+    rfill(hflash + at + 512u, 0xC8000u - at - 512u);   /* its data and every variation sector after it */
     memcpy(hflash + at, &h, sizeof h);
 }
 static void var_upload_over_vars(void)
 {
-    uint32_t s, f, ok = 1, n2 = 0, nlost = 0, order = 1;
+    uint32_t s, f, ok = 1, n4 = 0, nlost = 0, order = 1;
     char last[32] = "";
     fresh();
     for (s = 0; s < 4u; s++) {
@@ -280,31 +280,31 @@ static void var_upload_over_vars(void)
         project_save(s);
     }
     rs = 81;
-    usr_image(0xB4000u, 0x13E00u);                    /* over 0xB4000..0xC7FFF: the variations too */
+    usr_image(0xAF000u, 0x13E00u);                    /* over 0xAF000..0xC7FFF: the variations too */
     host_nflog = 0;
     power_on();                                       /* (the last project, D, loads) */
-    ok &= usr_nz[1] == 2 && (persist_note & PN_VARS) && var_lost == 0x0Fu && var_mask(live_bank()) == 0u &&
+    ok &= usr_nz[3] == 2 && (persist_note & PN_VARS) && var_lost == 0x0Fu && var_mask(live_bank()) == 0u &&
           mo.b.count == 1u && all_writes_in_map();
     for (f = 0; f < 200u; f++) {
         ui_frame();
         if (ui.msg_t && !str_eq(ui.msg, last)) {
             snprintf(last, sizeof last, "%s", ui.msg);
-            if (str_eq(ui.msg, "USR2 SHORTENED TO 48K"))
-                n2++;
+            if (str_eq(ui.msg, "USR4 SHORTENED TO 68K"))
+                n4++;
             if (str_eq(ui.msg, "VARIATIONS LOST")) {
                 nlost++;
-                order &= n2 == 1u;
+                order &= n4 == 1u;
             }
         }
     }
-    ok &= n2 == 1u && nlost == 1u && order;
+    ok &= n4 == 1u && nlost == 1u && order;
     project_load(1);
     ok &= str_eq(ui.msg, "LOADED") && mo.b.count == 1u && var_mask(live_bank()) == 0u;
     if (!ok)
-        printf("     usr2 over variations: nz %u note %u lost %x mask %x count %u n2 %u nlost %u msg %s\n", usr_nz[1],
-               persist_note, var_lost, var_mask(live_bank()), mo.b.count, n2, nlost, ui.msg);
-    check("variations: an 80 KiB USR2 over them: shortened, the projects and their locks load, variations empty, "
-          "VARIATIONS LOST once after the USR2 note", (int)ok);
+        printf("     usr4 over variations: nz %u note %u lost %x mask %x count %u n4 %u nlost %u msg %s\n", usr_nz[3],
+               persist_note, var_lost, var_mask(live_bank()), mo.b.count, n4, nlost, ui.msg);
+    check("variations: an 80 KiB USR4 over them: shortened, the projects and their locks load, variations empty, "
+          "VARIATIONS LOST once after the USR4 note", (int)ok);
 }
 static void flash_is_truth_after_reset(void)
 {
@@ -338,7 +338,7 @@ static void var_writes_in_map(void)
     project_rename(2, "MAPPED");
     ok &= all_writes_in_map() && host_fl_stray == 0 && host_nflog > 40u;
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
-        if (host_flog[i].off >= 0xB5000u && host_flog[i].off < 0xD4000u)
+        if (host_flog[i].off >= 0xB0000u && host_flog[i].off < 0xD4000u)
             ok &= host_flog[i].off >= 0xC0000u && host_flog[i].off + host_flog[i].n <= 0xC8000u;
     for (s = 0; s < 4u; s++)
         for (c = 0; c < 2u; c++)
@@ -352,8 +352,8 @@ static void var_blocked_refuses(void)
     uint32_t ok, i, f;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 82;
-    usr_image(0xB4000u, 0x13E00u);
-    host_fail_at = 0;                                 /* the USR2 clamp's erase fails */
+    usr_image(0xAF000u, 0x13E00u);
+    host_fail_at = 0;                                 /* the USR4 clamp's erase fails */
     power_on();
     host_fail_at = -1;
     ok = var_blocked == 1u;
@@ -361,11 +361,11 @@ static void var_blocked_refuses(void)
         ui_frame();
     host_nflog = 0;
     project_save(0);
-    ok &= str_eq(ui.msg, "USR2 ERROR: NO SAVE") && host_nflog == 0u;
+    ok &= str_eq(ui.msg, "USR4 ERROR: NO SAVE") && host_nflog == 0u;
     project_rename(0, "NOPE");
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
         ok &= !(host_flog[i].off >= 0xC0000u && host_flog[i].off < 0xC8000u);
-    check("variations: a failed USR2 clamp: SAVE says USR2 ERROR: NO SAVE and writes nothing that boot", (int)ok);
+    check("variations: a failed USR4 clamp: SAVE says USR4 ERROR: NO SAVE and writes nothing that boot", (int)ok);
 }
 
 /* ---- Task 4: the RAM model (write-back, unsaved marks, park, LOAD / SAVE-as / RENAME) */

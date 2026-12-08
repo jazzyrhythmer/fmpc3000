@@ -15,7 +15,7 @@ typedef struct {
     uint32_t ph[3];
     int32_t s[8];
 } voice_t;                                           /* (core.h's: the fields sample_next uses) */
-static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash */
+static uint8_t usr_img[4u * 0x14000u];               /* the user slots' flash */
 #define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "../firmware/src/eng_sample.c"
 

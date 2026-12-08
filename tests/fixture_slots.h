@@ -11,6 +11,7 @@
 #define FIXTURE_SLOTS_H
 #define FX_RATE_HZ 22050u
 #define FX_CHOP_LEN 4410u
+#define FX_DRUM_LEN 1960u                         /* USR3 is 16 KiB: 16 chops of 980 bytes fill 15,680 of its 15,872 */
 
 static uint32_t fx_crc32(const uint8_t *d, uint32_t n)
 {
@@ -98,15 +99,15 @@ static void fx_slot_load(uint32_t k, const char *name, uint32_t nchops, uint32_t
     smp_slots_sync();
 }
 
-/* USR1 "CHORDS" 8 chops, USR2 "BASS" 8, USR3 "DRUMS" 16: 22050 Hz, 4410 samples per chop */
+/* USR1 "CHORDS" 8 chops, USR2 "BASS" 8 (4410 samples a chop), USR3 "DRUMS" 16 (1960 a chop): 22050 Hz; USR4 empty */
 static void fx_slots_default(void)
 {
     fx_slot_load(0, "CHORDS", 8, FX_CHOP_LEN, FX_RATE_HZ);
     fx_slot_load(1, "BASS", 8, FX_CHOP_LEN, FX_RATE_HZ);
-    fx_slot_load(2, "DRUMS", 16, FX_CHOP_LEN, FX_RATE_HZ);
+    fx_slot_load(2, "DRUMS", 16, FX_DRUM_LEN, FX_RATE_HZ);
 }
 
-/* all three slots empty again (a test that needs "nothing uploaded") */
+/* every slot empty again (a test that needs "nothing uploaded") */
 static void fx_none(void)
 {
     uint32_t k;

@@ -1,6 +1,6 @@
 /* Drum firmware UI checks on the host. */
 #include <stdint.h>
-static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash (zero: empty); the SAMPLE hit's picture needs one */
+static uint8_t usr_img[4u * 0x14000u];               /* the user slots' flash (zero: empty); the SAMPLE hit's picture needs one */
 #define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "ui_host.h"
 #include "fixture_slots.h"

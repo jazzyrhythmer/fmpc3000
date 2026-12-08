@@ -82,10 +82,10 @@ static lk_bank_t lk_slot[4];
 static uint8_t lk_dirty;                            /* bit per slot: its RAM bank is not in flash (its SAVE failed): a
                                                      * record written alone (RENAME) writes it first, so the record never
                                                      * links a bank flash lacks */
-static uint8_t lk_blocked;                          /* this boot's USR3 clamp failed (USR3 still longer than 48 KiB in
-                                                     * flash): no lock-bank write (an older Hortator would play them) */
-static uint8_t var_blocked;                         /* this boot's USR2 clamp failed (USR2 still longer than 48 KiB in
-                                                     * flash): no variation write (spec 2026-10-26 cue / variations) */
+static uint8_t lk_blocked;                          /* this boot's USR2 clamp failed (USR2 still longer than 48 KiB in
+                                                     * flash): no lock-bank write (eng_sample.c SMP_LK_SLOT) */
+static uint8_t var_blocked;                         /* this boot's USR4 clamp failed (USR4 still longer than 68 KiB in
+                                                     * flash): no variation write (eng_sample.c SMP_VAR_SLOT) */
 /* the variations (varpack.c, spec 2026-10-26 cue / variations): a slot's variations 2..8 are its own flash object
  * (storage.c OBJ_VAR0 + slot), saved before its lock bank and its record, which links it (var_link, var_len: a torn
  * save keeps a whole triple). RAM holds two banks (.bss): the loaded slot's (var_play) and one park buffer; var_who
@@ -490,12 +490,12 @@ static void project_save_go(uint32_t slot)
 #if FELUCCA_FLASH
     if (flash_ok) {                                     /* the variations, the bank, then the record (the commit) */
         lk_dirty |= (uint8_t)(1u << slot);              /* (until all are written) */
-        if (var_blocked) {                              /* USR2 not shortened: no variation write (RAM keeps it) */
-            ui_message("USR2 ERROR: NO SAVE");   /* (this boot: USR2's clamp failed, see the power-on note) */
+        if (var_blocked) {                              /* USR4 not shortened: no variation write (RAM keeps it) */
+            ui_message("USR4 ERROR: NO SAVE");   /* (this boot: USR4's clamp failed, see the power-on note) */
             return;
         }
-        if (lk_blocked) {                               /* USR3 not shortened: no bank write (RAM keeps the save) */
-            ui_message("USR3 CLAMP FAILED");
+        if (lk_blocked) {                               /* USR2 not shortened: no bank write (RAM keeps the save) */
+            ui_message("USR2 CLAMP FAILED");
             return;
         }
         if ((p->var_len && var_write(slot, vb)) ||
@@ -1481,17 +1481,15 @@ static void lc_unpack(uint32_t lc)
 }
 
 #if FELUCCA_FLASH
-/* USR3 and USR2 at 48 KiB (specs 2026-10-24 parameter locks, 2026-10-26 cue / variations): an upstream Felucca upload
- * longer than that (its slot was 80 KiB) is shortened in flash once, before anything writes the lock banks (USR3's
- * last 32 KiB) or the variations (USR2's) behind it, so no Hortator (this one or an older one) plays them as sound:
+/* USR2 (48 KiB) and USR4 (68 KiB), the slots in front of the lock banks and the variations (eng_sample.c SMP_LK_SLOT,
+ * SMP_VAR_SLOT; specs 2026-10-24 parameter locks, 2026-10-26 cue / variations): an older upload there longer than the
+ * slot (upstream Felucca's slot at 0xC8000 was 80 KiB) is shortened in flash once, before anything writes the lock
+ * banks or the variations behind it, so they are never played as sound:
  * zones starting at or past the cut are dropped (the later ones move down), one across it is cut there (its loop end
  * inside it, the loop off when its start was cut), the length and the CRC (over the kept data) new. Its header sector
  * is rewritten (NOR cannot raise bits): the payload part first, the header bytes 0..255 last (a power cut before them:
- * the slot empty, nothing else touched). k: 1 USR2, 2 USR3. 1 rewritten, 0 nothing to do, < 0 a flash error (the slot
- * then scans as unusable: its length is past 48 KiB) */
-#define SMP_USR_CUT 0xBE00u                                 /* data bytes kept: 48 KiB - the header's 512 */
-typedef char smp_usr_cut_ok[SMP_USR_CUT == SMP_USR2_SIZE - SMP_USER_DATA && SMP_USR_CUT == SMP_USR3_SIZE - SMP_USER_DATA
-                            ? 1 : -1];
+ * the slot empty, nothing else touched). The cut: the slot's size - the header's 512. 1 rewritten, 0 nothing to do,
+ * < 0 a flash error (the slot then scans as unusable: its length is past the slot) */
 static uint8_t usr_head[256] __attribute__((aligned(4)));
 static uint8_t *usr_at(uint32_t o) { return o < 256u ? &usr_head[o] : &st_buf[o - 256u]; }   /* sector byte o */
 static uint32_t usr_rd(uint32_t o)
@@ -1509,23 +1507,23 @@ static void usr_wr(uint32_t o, uint32_t v)
 }
 static int smp_usr_clamp(uint32_t k)
 {
-    uint32_t nz, i, j, o, at = SMP_USER_BASE + k * SMP_USER_SIZE;
+    uint32_t nz, i, j, o, at = smp_user_base(k), cut = smp_user_size(k) - SMP_USER_DATA;
     if (st_read(at, usr_head, sizeof usr_head) || st_read(at + 256u, st_buf, ST_PAYLOAD_MAX))
         return -1;
     nz = *usr_at(6);
     if (usr_rd(0) != SMP_USER_MAGIC || (usr_rd(4) & 0xFFFFu) != 1u || nz < 1u || nz > 16u ||
-        usr_rd(16) <= SMP_USR_CUT)
+        usr_rd(16) <= cut)
         return 0;
     for (i = 0, j = 0; i < nz; i++) {
         uint32_t zi = 32u + 28u * i, zo = 32u + 28u * j, off = usr_rd(zi), n = usr_rd(zi + 4u);
-        if (off >= SMP_USR_CUT)
+        if (off >= cut)
             continue;                                   /* past the cut: dropped */
         if (zi != zo)
             for (o = 0; o < 28u; o++)
                 *usr_at(zo + o) = *usr_at(zi + o);
-        if (n > 2u * (SMP_USR_CUT - off)) {             /* across the cut (its last byte past it): cut there */
+        if (n > 2u * (cut - off)) {                     /* across the cut (its last byte past it): cut there */
             uint32_t ls = usr_rd(zo + 8u), le = usr_rd(zo + 12u);
-            n = 2u * (SMP_USR_CUT - off);
+            n = 2u * (cut - off);
             usr_wr(zo + 4u, n);
             if (le > n - 1u)
                 le = n - 1u;
@@ -1539,8 +1537,8 @@ static int smp_usr_clamp(uint32_t k)
         j++;
     }
     *usr_at(6) = (uint8_t)j;
-    usr_wr(16, SMP_USR_CUT);
-    usr_wr(20, st_crc32(smp_user_xip(k) + SMP_USER_DATA, SMP_USR_CUT));   /* (the data, before the erase) */
+    usr_wr(16, cut);
+    usr_wr(20, st_crc32(smp_user_xip(k) + SMP_USER_DATA, cut));   /* (the data, before the erase) */
     if (st_erase(at))
         return -2;
     for (o = 0; o < ST_PAYLOAD_MAX; o += 256u)
@@ -1619,19 +1617,19 @@ static void persist_boot(void)                    /* before settings_init / pane
     lk_blocked = 0;
     var_blocked = 0;
     {
-        int c = smp_usr_clamp(1);                     /* USR2 at 48 KiB: before any variation write */
+        int c = smp_usr_clamp(SMP_VAR_SLOT);          /* USR4 at 68 KiB: before any variation write */
+        if (c > 0)
+            persist_note |= PN_USR4;
+        else if (c < 0) {                             /* failed: USR4 still past 68 KiB in flash, no variation write now */
+            var_blocked = 1;
+            persist_note |= PN_USR4F;
+        }
+        c = smp_usr_clamp(SMP_LK_SLOT);               /* USR2 at 48 KiB: before any lock-bank write */
         if (c > 0)
             persist_note |= PN_USR2;
-        else if (c < 0) {                             /* failed: USR2 still past 48 KiB in flash, no variation write now */
-            var_blocked = 1;
-            persist_note |= PN_USR2F;
-        }
-        c = smp_usr_clamp(2);                         /* USR3 at 48 KiB: before any lock-bank write */
-        if (c > 0)
-            persist_note |= PN_USR3;
-        else if (c < 0) {                             /* failed: USR3 still past 48 KiB in flash, no bank write now */
+        else if (c < 0) {                             /* failed: USR2 still past 48 KiB in flash, no bank write now */
             lk_blocked = 1;
-            persist_note |= PN_USR3F;
+            persist_note |= PN_USR2F;
         }
     }
     persist_init = (uint8_t)data_area_init();        /* (after the clamps: neither touches the other's sectors) */
@@ -1741,8 +1739,8 @@ static void project_rename(uint32_t slot, const char *name)   /* only the name; 
     }
 #if FELUCCA_FLASH
     if (flash_ok) {
-        if (lk_blocked) {                               /* (USR3 not shortened: the pair is not written) */
-            ui_message("USR3 CLAMP FAILED");
+        if (lk_blocked) {                               /* (USR2 not shortened: the pair is not written) */
+            ui_message("USR2 CLAMP FAILED");
             return;
         }
         /* (its variations: flash's, a slot with unsaved ones renamed in RAM above) */

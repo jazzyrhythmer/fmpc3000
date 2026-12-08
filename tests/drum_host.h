@@ -15,7 +15,7 @@
 #define DRUM_HOST 1                                  /* (firmware: test hooks) */
 #ifndef SMP_USER_XIP                                 /* the user slots' flash: a RAM image (a test of its own flash
                                                       * layout defines it first); tests/fixture_slots.h fills it */
-static uint8_t host_usr_img[3u * 0x14000u];
+static uint8_t host_usr_img[4u * 0x14000u];
 #define SMP_USER_XIP(k) ((const uint8_t *)host_usr_img + (k) * 0x14000u)
 #endif
 #include "felucca_tables.h"

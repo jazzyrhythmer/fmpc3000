@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 # Drum machine fork: 2026 DEADACTIVE
-"""Hortator's user sample slots (USR1..USR3) from the command line, over USB-MIDI. The web editor's Samples tab
+"""Hortator's user sample slots (USR1..USR4) from the command line, over USB-MIDI. The web editor's Samples tab
 does the same with a waveform, trim and preview; this is for scripts.
 
   fm1_sample_upload.py info
-  fm1_sample_upload.py load SLOT NAME file.wav[:ROOT[:LO-HI]] ...   (SLOT 1..3)
+  fm1_sample_upload.py load SLOT NAME file.wav[:ROOT[:LO-HI]] ...   (SLOT 1..4)
   fm1_sample_upload.py clear SLOT
   fm1_sample_upload.py rename SLOT NAME
   fm1_sample_upload.py backup SLOT out.fsmp
@@ -15,7 +15,7 @@ does the same with a waveform, trim and preview; this is for scripts.
 
 Each file becomes one zone: mono, 22050 Hz, IMA ADPCM (sampleio.py, the same encoder as the built-in sets and the
 web editor). ROOT is a MIDI note (default: from the file name, C4 = 60, else 60); without LO-HI the zones split the
-keyboard between their roots. USR1 holds 79.5 KiB of data (about 7.4 s at 22050 Hz), USR2 and USR3 47.5 KiB each.
+keyboard between their roots. USR1 holds 43.5 KiB of data (about 4.0 s at 22050 Hz), USR2 47.5, USR3 15.5, USR4 67.5 KiB.
 The FM-1 must be stopped. Protocol: web/EDITOR_PROTOCOL.md §2.7 (Hortator editor protocol 1.3, SMP_INFO ..
 SMP_RENAME). Needs mido (and a backend such as python-rtmidi) for the device commands.
 """
@@ -32,7 +32,7 @@ HDR = [0x7D, 0x48, 0x54]                            # F0 7D 48 54 cmd seq ... F7
 PORT = re.compile(r"hortator|felucca|fm-1", re.I)   # the name only says whom to ask: INFO's answer decides
 INFO, SMP_INFO, SMP_BEGIN, SMP_DATA, SMP_END, SMP_READ, SMP_CLEAR, SMP_RENAME = 1, 21, 22, 23, 24, 25, 26, 27
 CAP_SAMPLES = 0x80
-SLOT_MAX = [0x14000 - 512, 0xC000 - 512, 0xC000 - 512]
+SLOT_MAX = [0xB000 - 512, 0xC000 - 512, 0x4000 - 512, 0x11000 - 512]   # eng_sample.c SMP_SLOT
 DATA_OFF, HDR_LEN, PIECE = 512, 480, 256
 
 
@@ -194,8 +194,8 @@ def main():
         return
     k = None
     if cmd != "info":
-        if len(a) < 2 or a[1] not in ("1", "2", "3"):
-            sys.exit("SLOT is 1, 2 or 3")
+        if len(a) < 2 or a[1] not in ("1", "2", "3", "4"):
+            sys.exit("SLOT is 1, 2, 3 or 4")
         k = int(a[1]) - 1
     if cmd == "load":
         if len(a) < 4:
@@ -208,7 +208,7 @@ def main():
             sys.exit(f"too long for USR{k + 1}: {len(data)} B of ADPCM, it holds {SLOT_MAX[k]} B")
     link = Link()
     if cmd == "info":
-        for s in range(3):
+        for s in range(len(SLOT_MAX)):
             i = link.info(s)
             print(f"USR{s + 1}: " + (f"{i['name']}, {i['nz']} zone(s), {i['len']} of {i['max']} B, "
                                      f"{i['n'] / (i['rate'] * 44100 / 65536):.2f} s" if i["valid"] else f"empty ({i['max']} B)"))

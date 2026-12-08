@@ -9,7 +9,7 @@
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #include "ui_host.h"
 
@@ -58,11 +58,11 @@ static void midi_in(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 /* ---- a user slot holding pcm (one zone over all keys, 44.1 kHz), encoded as the page encodes (the decoder in step) */
 static void enc_slot(uint32_t k, const int16_t *pcm, uint32_t n)
 {
-    uint8_t *s = hflash + 0xA0000u + k * 0x14000u;
+    uint8_t *s = hflash + smp_user_base(k);
     uint32_t i, len = (n + 1u) / 2u, w[5] = {0, n, 0, n - 1u, 65536u};
     int32_t p = 0, x = 0;
     int16_t r16 = 60 * 16;
-    memset(s, 0xFF, 0x14000u);
+    memset(s, 0xFF, smp_user_size(k));
     memset(s, 0, 512);
     memset(s + 512, 0, len);
     memcpy(s, "FSMP", 4);
@@ -109,9 +109,9 @@ static void enc_slot(uint32_t k, const int16_t *pcm, uint32_t n)
  * its offset): each zone's decoder state (n * s) >> 7 nibbles in, s 1..127, 3 bytes (predictor, step index) */
 static void enc_set(uint32_t k, const int16_t *const *pcm, const uint32_t *len, uint32_t nz, int seek)
 {
-    uint8_t *s = hflash + 0xA0000u + k * 0x14000u;
+    uint8_t *s = hflash + smp_user_base(k);
     uint32_t z, i, off = 0;
-    memset(s, 0xFF, 0x14000u);
+    memset(s, 0xFF, smp_user_size(k));
     memset(s, 0, 512);
     memcpy(s, "FSMP", 4);
     s[4] = 1;

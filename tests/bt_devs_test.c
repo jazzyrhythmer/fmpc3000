@@ -13,7 +13,7 @@
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #include "ui_host.h"
 #if !FELUCCA_BLE
 #error "build with -DFELUCCA_BLE=1"
@@ -133,7 +133,8 @@ static void test_sectors(void)
         for (o = 0; o < OBJ_COUNT; o++)
             for (c = 0; c < 2u; c++)
                 clean &= !overlaps(s, 0x1000u, st_sector(o, c), 0x1000u);
-        clean &= !overlaps(s, 0x1000u, SMP_USER_BASE, SMP_USER_SLOTS * SMP_USER_SIZE);   /* the user samples */
+        for (c = 0; c < SMP_USER_SLOTS; c++)                                         /* the user samples */
+            clean &= !overlaps(s, 0x1000u, smp_user_base(c), smp_user_size(c));
         clean &= !overlaps(s, 0x1000u, 0xD4000u, 0x8000u);                             /* the lock banks (0.24.0) */
         clean &= !overlaps(s, 0x1000u, 0xE0000u, 0x5000u);                             /* the update staging */
         clean &= !overlaps(s, 0x1000u, 0xE5000u, 0xFC000u - 0xE5000u);                 /* the stock config store */

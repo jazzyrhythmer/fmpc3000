@@ -10,7 +10,7 @@
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #define ED_RESTORE_LOCK 1
 #include "ui_host.h"
@@ -123,16 +123,18 @@ static void check(const char *what, int ok)
 }
 
 /* ---- the law: the slots' flash ranges */
-static const uint32_t SLOT_LO[3] = {0xA0000u, 0xB4000u, 0xC8000u}, SLOT_HI[3] = {0xB4000u, 0xC0000u, 0xD4000u};
-static const uint32_t SLOT_MAX[3] = {81408u, 48640u, 48640u};
-/* every flash operation logged since host_nflog was cleared lies inside slot k (k 3: inside any slot) */
+/* USR1 44K, USR2 48K (the lock banks after it), USR3 16K, USR4 68K (the variations after it): slot order is not
+ * address order */
+static const uint32_t SLOT_LO[4] = {0xA0000u, 0xC8000u, 0xAB000u, 0xAF000u}, SLOT_HI[4] = {0xAB000u, 0xD4000u, 0xAF000u, 0xC0000u};
+static const uint32_t SLOT_MAX[4] = {44544u, 48640u, 15872u, 69120u};
+/* every flash operation logged since host_nflog was cleared lies inside slot k (k 4: inside any slot) */
 static int flog_in(uint32_t k)
 {
     uint32_t i, j, ok = host_nflog <= HOST_NFLOG;
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++) {
         uint32_t in = 0, lo = host_flog[i].off, n = host_flog[i].n;
-        for (j = 0; j < 3u; j++)
-            if ((k == 3u || k == j) && lo >= SLOT_LO[j] && lo < SLOT_HI[j] && n <= SLOT_HI[j] - lo)
+        for (j = 0; j < 4u; j++)
+            if ((k == 4u || k == j) && lo >= SLOT_LO[j] && lo < SLOT_HI[j] && n <= SLOT_HI[j] - lo)
                 in = 1;
         ok &= in;
     }
@@ -348,7 +350,7 @@ static void power_cycle(void)                         /* RAM gone; the boot read
 {
     uint32_t k;
     memset(&eds, 0, sizeof eds);
-    for (k = 0; k < 3u; k++)
+    for (k = 0; k < 4u; k++)
         smp_user_scan(k);
 }
 static void fresh(void)
@@ -371,11 +373,11 @@ static void t_info(void)
     info_t o;
     uint32_t k, ok = 1;
     fresh();
-    for (k = 0; k < 3u; k++)
+    for (k = 0; k < 4u; k++)
         ok &= info(k, &o) == 0 && !o.valid && !o.len && !o.crc && o.max == SLOT_MAX[k] && !o.nz && !o.name[0];
-    check("SMP_INFO: three empty slots, max 81,408 / 48,640 / 48,640 data bytes", (int)ok);
-    a_put(3);
-    check("SMP_INFO slot 3: rc 1 detail 45", req(ED_SMP_INFO) == ED_E_BAD && rc_detail == ED_D_RANGE);
+    check("SMP_INFO: four empty slots, max 44,544 / 48,640 / 15,872 / 69,120 data bytes", (int)ok);
+    a_put(4);
+    check("SMP_INFO slot 4: rc 1 detail 45", req(ED_SMP_INFO) == ED_E_BAD && rc_detail == ED_D_RANGE);
     a_put(0);
     a_put(0);
     check("SMP_INFO with 2 bytes: rc 1 detail 44", req(ED_SMP_INFO) == ED_E_BAD && rc_detail == ED_D_LENGTH);
@@ -390,14 +392,15 @@ static void t_law(void)                               /* eds_erase / eds_prog: n
     uint32_t k, ok = 1;
     uint8_t b[4] = {0, 0, 0, 0};
     fresh();
-    for (k = 0; k < 3u; k++) {
+    for (k = 0; k < 4u; k++) {
         ok &= eds_in_slot(k, SLOT_LO[k], SLOT_HI[k] - SLOT_LO[k]) && eds_in_slot(k, SLOT_HI[k] - 1u, 1);
         ok &= !eds_in_slot(k, SLOT_HI[k], 1) && !eds_in_slot(k, SLOT_HI[k] - 0x1000u, 0x1001u);
         ok &= !eds_in_slot(k, SLOT_LO[k] - 1u, 2) && !eds_in_slot(k, SLOT_LO[k], 0xFFFFFFFFu) && !eds_in_slot(k, SLOT_LO[k], 0);
         ok &= eds_erase(k, SLOT_HI[k]) == -9 && eds_erase(k, SLOT_LO[k] - 0x1000u) == -9 && eds_erase(k, SLOT_LO[k] + 1u) == -9;
-        ok &= eds_prog(k, SLOT_HI[k] - 2u, b, 4) == -9 && eds_prog(k, SLOT_LO[(k + 1u) % 3u], b, 4) == -9;
+        ok &= eds_prog(k, SLOT_HI[k] - 2u, b, 4) == -9 && eds_prog(k, SLOT_LO[(k + 1u) % 4u], b, 4) == -9;
     }
-    ok &= !eds_in_slot(3, 0xD4000u, 1) && eds_erase(3, 0xD4000u) == -9 && eds_prog(3, 0xD4000u, b, 4) == -9;
+    ok &= !eds_in_slot(4, 0xD4000u, 1) && eds_erase(4, 0xD4000u) == -9 && eds_prog(4, 0xD4000u, b, 4) == -9;
+    ok &= !eds_in_slot(3, 0xC0000u, 1) && !eds_in_slot(1, 0xD4000u, 1) && !eds_in_slot(1, 0xC7000u, 0x1000u);
     ok &= host_nflog == 0;
     check("the law: erase / program only inside the named slot (its last byte yes; the next slot, the variations at "
           "0xC0000, the lock banks at 0xD4000, a wrapping length: no flash operation)",
@@ -408,7 +411,7 @@ static void t_upload(void)
 {
     info_t o;
     uint32_t k, ok = 1, off;
-    for (k = 0; k < 3u; k++) {
+    for (k = 0; k < 4u; k++) {
         fresh();
         make_sample(SLOT_MAX[k], 7u + k, "KICK");
         ok &= upload(k, SLOT_MAX[k]) == 0;
@@ -432,7 +435,7 @@ static void t_limits(void)
 {
     uint32_t k, ok = 1, rc;
     uint8_t keep[0x40000];
-    for (k = 0; k < 3u; k++) {
+    for (k = 0; k < 4u; k++) {
         fresh();
         make_sample(SLOT_MAX[k] + 1u, 3, "BIG");
         memcpy(keep, hflash + 0xA0000u, sizeof keep);
@@ -444,11 +447,11 @@ static void t_limits(void)
     check("BEGIN longer than the slot (by 1, by 4 GiB) or empty: refused, nothing erased", (int)ok);
     ok = 1;
     fresh();
-    ok &= begin(3, 100, 0) == ED_E_BAD && rc_detail == ED_D_RANGE;
+    ok &= begin(4, 100, 0) == ED_E_BAD && rc_detail == ED_D_RANGE;
     ok &= begin(127, 100, 0) == ED_E_BAD && rc_detail == ED_D_RANGE;
     a_put(0);
     ok &= req(ED_SMP_BEGIN) == ED_E_BAD && rc_detail == ED_D_LENGTH && host_nflog == 0;
-    check("BEGIN: slot 3 / 127, a short request: rc 1, nothing erased", (int)ok);
+    check("BEGIN: slot 4 / 127, a short request: rc 1, nothing erased", (int)ok);
 
     ok = 1;
     fresh();
@@ -466,7 +469,7 @@ static void t_limits(void)
           "refused; only USR2 written",
           (int)ok);
     ok = 1;
-    for (k = 0; k < 3u; k++) {
+    for (k = 0; k < 4u; k++) {
         smp_user_hdr_t h;
         uint32_t z;
         static const char *what[] = {"magic", "version", "nz 0", "nz 17", "length", "crc", "off", "n", "idx",
@@ -516,7 +519,7 @@ static void t_fuzz(void)
     for (i = 0; i < 60000u; i++) {
         uint32_t cmd = ED_SMP_INFO + rnd() % 7u, n = rnd() % 600u, r = rnd() % 8u;
         if (r == 0) {                                  /* a valid BEGIN now and then, so DATA / END run */
-            a_put(rnd() % 3u);
+            a_put(rnd() % 4u);
             a_u35(1u + rnd() % 90000u);
             a_u35(rnd());
             cmd = ED_SMP_BEGIN;
@@ -533,7 +536,7 @@ static void t_fuzz(void)
             for (j = 0; j < n; j++)
                 a_put(r == 2 ? rnd() : rnd() & 127u);
             if (r == 3 && ra_n)
-                ra[0] = (uint8_t)(rnd() % 4u);
+                ra[0] = (uint8_t)(rnd() % 5u);
         }
         song.playing = rnd() % 16u == 0;
         host_ms += rnd() % 500u;
@@ -541,7 +544,7 @@ static void t_fuzz(void)
         j = req(cmd);
         ok &= j != 0x100u;
         wrote += !j && (cmd == ED_SMP_DATA || cmd == ED_SMP_BEGIN);
-        inside &= flog_in(3);
+        inside &= flog_in(4);
         cmds++;
     }
     song.playing = 0;
@@ -585,7 +588,7 @@ static void t_header_last(void)
 
 static void t_power_cut(void)
 {
-    uint32_t ok = 1, ops, at, k = 2;
+    uint32_t ok = 1, ops, at, k = 3;
     fresh();
     make_sample(30000, 31, "A");
     ok &= upload(k, 30000) == 0;
@@ -684,15 +687,22 @@ static void t_refusals(void)
     host_ota_req = 1;
     ok &= begin(0, 3000, st_crc32(D, 3000)) == ED_E_BUSY && rc_detail == 0u && host_nflog == 0;
     host_ota_req = 0;
-    var_blocked = 1;
-    ok &= begin(1, 3000, st_crc32(D, 3000)) == ED_E_REFUSED && rc_detail == ED_D_BLOCKED && host_nflog == 0;
+    var_blocked = 1;                                 /* the guards follow the regions: USR4 ends at the variations */
+    ok &= begin(3, 3000, st_crc32(D, 3000)) == ED_E_REFUSED && rc_detail == ED_D_BLOCKED && host_nflog == 0;
+    ok &= !strcmp((const char *)erp + 8, "USR4 ERROR: NO SAVE");
+    ok &= begin(1, 3000, st_crc32(D, 3000)) == 0;
     ok &= begin(2, 3000, st_crc32(D, 3000)) == 0;
     var_blocked = 0;
-    lk_blocked = 1;
-    ok &= begin(2, 3000, st_crc32(D, 3000)) == ED_E_REFUSED && rc_detail == ED_D_BLOCKED;
+    eds_drop();
+    lk_blocked = 1;                                  /* .. USR2 ends at the lock banks */
+    host_nflog = 0;
+    ok &= begin(1, 3000, st_crc32(D, 3000)) == ED_E_REFUSED && rc_detail == ED_D_BLOCKED && host_nflog == 0;
+    ok &= !strcmp((const char *)erp + 8, "USR2 CLAMP FAILED");
+    ok &= begin(3, 3000, st_crc32(D, 3000)) == 0;
+    ok &= begin(2, 3000, st_crc32(D, 3000)) == 0;
     lk_blocked = 0;
-    check("restoring rc 6 detail 40; the upgrade command pending rc 6 'UPDATE'; USR2 / USR3 while its clamp failed rc 2 "
-          "detail 29: nothing erased",
+    check("restoring rc 6 detail 40; the upgrade command pending rc 6 'UPDATE'; USR4 while the variations' clamp failed, "
+          "USR2 while the lock banks' clamp failed: rc 2 detail 29, nothing erased; the other slots upload",
           (int)ok);
 
     ok = 1;
@@ -825,7 +835,7 @@ static void t_loader_window(void)
 static void t_sets(void)
 {
     static const uint32_t L16[16] = {3000, 2999, 3001, 2500, 4100, 3333, 2048, 1, 3900, 2222, 3456, 4000, 1234, 2345, 3210, 0};
-    uint32_t lens[16], i, len, tot, ok = 1, rc, at, ops, k = 2, sec;
+    uint32_t lens[16], i, len, tot, ok = 1, rc, at, ops, k = 3, sec;
     uint8_t rec[80];
     info_t o;
     fresh();
@@ -932,7 +942,7 @@ static void t_read(void)
         ok &= len == (total - off < 256u ? total - off : 256u);
         ok &= ed_unpack7(erp + rp_i, rp_n - 1u - rp_i, back + off, 256) == len;
     }
-    ok &= !memcmp(back, hflash + 0xB4000u, total) && !memcmp(back, H, ED_SMP_HDR) && !memcmp(back + 512, D, 20000);
+    ok &= !memcmp(back, hflash + SLOT_LO[1], total) && !memcmp(back, H, ED_SMP_HDR) && !memcmp(back + 512, D, 20000);
     check("SMP_READ: the raw slot (header block + data), 256 bytes a piece, equals flash", (int)ok);
     ok = 1;
     a_put(1);
@@ -959,28 +969,28 @@ static void t_clear_rename(void)
     int32_t out[32];
     fresh();
     make_sample(20000, 91, "HAT");
-    ok &= upload(2, 20000) == 0;
-    memset(&v, 0, sizeof v);                          /* a voice in USR3's sample (its data is read through the
+    ok &= upload(3, 20000) == 0;
+    memset(&v, 0, sizeof v);                          /* a voice in USR4's sample (its data is read through the
                                                        * slot's XIP base) */
-    v.sv.s[4] = (int32_t)(0x8000u | 2u << 5);
+    v.sv.s[4] = (int32_t)(0x8000u | 3u << 5);
     v.sv.s[5] = 65536;
     v.sv.ph[0] = 1;
     v.sv.ph[2] = 40000;                               /* (its END: the whole sample) */
     v.env[0] = ENV1;
     v.k[0] = dk(127);
     memset(out, 0, sizeof out);
-    ok &= usr_zone[2][0].n == 40000u;
+    ok &= usr_zone[3][0].n == 40000u;
     song.playing = 1;
-    a_put(2);
-    ok &= req(ED_SMP_CLEAR) == ED_E_STOP && usr_nz[2] == 1u;
+    a_put(3);
+    ok &= req(ED_SMP_CLEAR) == ED_E_STOP && usr_nz[3] == 1u;
     song.playing = 0;
     host_nflog = 0;
-    a_put(2);
-    ok &= req(ED_SMP_CLEAR) == 0 && usr_nz[2] == 0u && info(2, &o) == 0 && !o.valid;
-    ok &= host_nflog == 1u && host_flog[0].erase && host_flog[0].off == 0xC8000u;
+    a_put(3);
+    ok &= req(ED_SMP_CLEAR) == 0 && usr_nz[3] == 0u && info(3, &o) == 0 && !o.valid;
+    ok &= host_nflog == 1u && host_flog[0].erase && host_flog[0].off == SLOT_LO[3];
     ok &= smp_render(&v, out, 32, 32767, 32767, 0, 0) == 0;   /* the voice playing it ended */
     power_cycle();
-    ok &= usr_nz[2] == 0u;
+    ok &= usr_nz[3] == 0u;
     check("SMP_CLEAR: stopped only; the header sector erased, the slot empty, its voice ended", (int)ok);
 
     ok = 1;

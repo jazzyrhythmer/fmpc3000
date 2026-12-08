@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Drum machine fork: 2026 DEADACTIVE
-// The Samples tab: the FM-1's three user sample slots USR1–USR3 (the SAMPLE model's and the LAYER's own sets;
+// The Samples tab: the FM-1's four user sample slots USR1–USR4 (the SAMPLE model's and the LAYER's own sets;
 // web/EDITOR_PROTOCOL.md §2.7, §5). Each slot holds a set of up to 16 samples (sampset.mjs): its name, the bytes used
 // of its room, its samples (each: name, length, size, Play decoded as the FM-1 decodes it, Edit, up / down, Delete,
 // Rename), Back up (.fsmp), Restore…, Rename…, Clear. A sound file (WAV, AIFF — whatever the browser decodes) becomes
@@ -22,6 +22,9 @@ const PIECE = LIMITS.piece;
 class Cancelled extends Error { constructor(m = "Cancelled.") { super(m); this.cancelled = true; } }
 const isSilence = (e) => !!(e && (e.timeout || e.message === BUSY_MSG));
 const kib = (n) => `${(n / 1024).toFixed(1)} KiB`;
+/** the slots' rooms from sample.mjs's table: "USR1 holds 44 KiB (about 4.0 s at 22 kHz), USR2 48 KiB (4.4 s), …" */
+const slotSizesText = () => S.SLOT_NAMES.map((n, k) => `${n}${k ? "" : " holds"} ${S.SLOT_SIZE[k] / 1024} KiB (${k ? "" : "about "}` +
+  `${(2 * S.SLOT_MAX[k] / 22050).toFixed(1)} s${k ? "" : " at 22 kHz"})`).join(", ");
 const hzText = (hz) => `${Math.round(hz).toLocaleString("en-US")} Hz`;
 const secText = (s) => `${s.toFixed(s < 10 ? 2 : 1)} s`;
 
@@ -29,14 +32,14 @@ export class SamplesModel {
   constructor(session) {
     this.s = session;
     this.handlers = new Map();
-    this.slots = [null, null, null]; // SMP_INFO's fields + seconds (null: not read yet)
+    this.slots = S.SLOT_NAMES.map(() => null); // SMP_INFO's fields + seconds (null: not read yet)
     this.source = null; // { name, rate, channels, mono, length }
     this.edit = null; // { start, end, normalize, hz, slot, name }
     this.enc = null; // the encoded sample for this.edit (encodeSample's), null: not made yet
     this.op = null; // { what, done, total, slot }
     this.cancelling = false;
     this.cache = new Map(); // slot -> { crc, header, data }: READ once per CRC
-    this.sets = [null, null, null]; // each slot's set as the page holds it: { name, slots, plain, nz, dirty, failed, crc }
+    this.sets = S.SLOT_NAMES.map(() => null); // each slot's set as the page holds it: { name, slots, plain, nz, dirty, failed, crc }
     this.chop = null; // { mode auto / beats / equal, sens, bpm, div, count, offset, cuts, edited }
     this.message = "";
     this.error = false;
@@ -63,7 +66,7 @@ export class SamplesModel {
     this.loading = (async () => {
       this.emit("loading", true);
       try {
-        for (let k = 0; k < 3; k++) {
+        for (let k = 0; k < S.SLOT_NAMES.length; k++) {
           const r = await this.s.request(CMD.SMP_INFO, { slot: k });
           this.slots[k] = { ...r, seconds: S.seconds(r.n, r.rate) };
           this.emit("render");
@@ -644,13 +647,13 @@ function cardHtml(m, k, lock) {
 export function mountSamples(el, ctx) {
   style();
   const m = new SamplesModel(ctx.session);
-  el.innerHTML = `<div class="snd-head"><h2>Samples</h2><span class="snd-sub">USR1–USR3: the SAMPLE model's and the LAYER's own sets</span>
+  el.innerHTML = `<div class="snd-head"><h2>Samples</h2><span class="snd-sub">USR1–USR4: the SAMPLE model's and the LAYER's own sets</span>
     <span class="snd-load" hidden>Reading the FM-1…</span></div>
     <div class="smp-acts"><button type="button" class="smp-btn main" data-a="open">Load a sound file…</button>
       <button type="button" class="smp-btn" data-a="reload">Read again</button></div>
     <p class="smp-note">Each set holds up to 16 samples: SLOT 1, 2, 3 … on the FM-1 play them in this order (TUNE sets the pitch;
-      a MIDI note plays the selected one transposed). USR1 holds 80 KiB, USR2 and USR3 48 KiB each: about 3.7 s and 2.2 s
-      at 44.1 kHz, twice that at 22 kHz. Adding a sample, replacing one or chopping writes the whole set; moving, renaming
+      a MIDI note plays the selected one transposed). ${slotSizesText()}, half that at 44.1 kHz.
+      Adding a sample, replacing one or chopping writes the whole set; moving, renaming
       and deleting wait for Write. Writing needs the FM-1 stopped; a cancelled or failed write leaves the set empty on the
       FM-1, and the page keeps it to write again or to save as a file. The samples' names are kept in the set (the FM-1
       shows the set's name).</p>
@@ -773,7 +776,7 @@ export function mountSamples(el, ctx) {
     $(".smp-run .cnt").textContent = `${Math.round(100 * op.done / op.total)} %`;
     $('[data-a="cancel"]').disabled = m.cancelling;
   };
-  const openSets = async () => { for (let k = 0; k < 3; k++) if (m.slots[k]?.valid && (!m.sets[k] || (!m.sets[k].dirty && m.sets[k].crc !== m.slots[k].crc))) await m.openSet(k).catch((e) => m.say(e.message, true)); };
+  const openSets = async () => { for (let k = 0; k < S.SLOT_NAMES.length; k++) if (m.slots[k]?.valid && (!m.sets[k] || (!m.sets[k].dirty && m.sets[k].crc !== m.slots[k].crc))) await m.openSet(k).catch((e) => m.say(e.message, true)); };
   /** a change to a set made elsewhere: asked first, then laid out again */
   const changing = async (k, fn) => {
     try { return await fn(); } catch (e) {

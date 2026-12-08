@@ -6,7 +6,7 @@
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))   /* (the variations: read through XIP) */
 #include "ui_host.h"
 
@@ -60,7 +60,7 @@ static void slot_header(uint32_t k, int plausible)
         z->lo = 0;
         z->hi = 127;
     }
-    memcpy(hflash + 0xA0000u + k * 0x14000u, &h, sizeof h);
+    memcpy(hflash + smp_user_base(k), &h, sizeof h);
 }
 
 enum { F_ERASED, F_ZERO, F_RANDOM, F_HEADERS, F_FELUCCA, F_KINDS };
@@ -1568,15 +1568,18 @@ static int reson_extremes(void)
                         }
     return ok;
 }
-/* ---- USR3 at 48 KiB (spec 2026-10-24 parameter locks: the lock banks take its last 32 KiB) */
-#define U3 0xC8000u
-static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style USR2 / USR3 at at: 3 zones A (inside 48 KiB),
-                                                       * B (across 0xBE00, its loop start past the cut), C (past it);
+/* ---- USR2 at 48 KiB (0xC8000, the lock banks after it: spec 2026-10-24 parameter locks) and USR4 at 68 KiB (0xAF000,
+ * the variations after it: spec 2026-10-26 cue / variations): an older, longer upload there is shortened once */
+#define U2 0xC8000u
+#define U4 0xAF000u
+static uint32_t usr_cut(uint32_t at) { return at == U4 ? 0x10E00u : 0xBE00u; }   /* the slot's size - 512 */
+static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style long upload at at: 3 zones A (inside the slot),
+                                                       * B (across the cut, its loop start past it), C (past it);
                                                        * random data */
 {
     smp_user_hdr_t h;
     smp_zone_t *z;
-    uint32_t i;
+    uint32_t i, cut = usr_cut(at);
     memset(&h, 0, sizeof h);
     h.magic = SMP_USER_MAGIC;
     h.version = 1;
@@ -1585,7 +1588,7 @@ static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style USR2 
     h.data_len = data_len;
     for (i = 0; i < 3u; i++) {
         z = &h.zone[i];
-        z->off = i == 0 ? 0x100u : i == 1 ? 0xB000u : 0xC000u;
+        z->off = i == 0 ? 0x100u : i == 1 ? cut - 0xE00u : cut + 0x200u;
         z->n = i == 0 ? 0x2000u : i == 1 ? 0x4000u : 0x1000u;
         z->ls = i == 1 ? 0x3000u : 0u;
         z->le = z->n - 1u;
@@ -1594,7 +1597,7 @@ static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style USR2 
         z->lo = (uint8_t)(i * 40u);
         z->hi = (uint8_t)(i * 40u + 39u);
     }
-    if (data_len <= 0xBE00u) {                        /* a 48 KiB one: B ends inside, no C */
+    if (data_len <= cut) {                            /* one that fits: B ends inside, no C */
         h.nz = 2;
         h.zone[1].n = 0x1000u;
         h.zone[1].ls = 0x800u;
@@ -1603,8 +1606,8 @@ static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style USR2 
     rfill(hflash + at + 512u, 0x14000u - 512u);
     memcpy(hflash + at, &h, sizeof h);
 }
-static void usr3_image(uint32_t data_len) { usr_image(U3, data_len); }
-static void usr3_boot(void)
+static void usr2_image(uint32_t data_len) { usr_image(U2, data_len); }
+static void usr2_boot(void)
 {
     host_init();
     memset(&ui, 0, sizeof ui);
@@ -1612,83 +1615,81 @@ static void usr3_boot(void)
     persist_note = 0;
     persist_boot();
 }
-static int flog_only_usr3_header(void)              /* every write so far: one erase of 0xC8000 and programs inside it */
+static int flog_only_usr2_header(void)              /* every write so far: one erase of 0xC8000 and programs inside it */
 {
     uint32_t i, erases = 0, ok = host_nflog <= HOST_NFLOG;
     for (i = 0; ok && i < host_nflog; i++) {
-        ok &= host_flog[i].off >= U3 && host_flog[i].off + host_flog[i].n <= U3 + 0x1000u;
+        ok &= host_flog[i].off >= U2 && host_flog[i].off + host_flog[i].n <= U2 + 0x1000u;
         erases += host_flog[i].erase;
-        ok &= !host_flog[i].erase || host_flog[i].off == U3;
+        ok &= !host_flog[i].erase || host_flog[i].off == U2;
     }
     return ok && erases == 1u;
 }
-static int usr3_clamped_once(void)
+static int usr2_clamped_once(void)
 {
     static uint8_t orig[0x1000];
     smp_user_hdr_t h;
     uint32_t ok;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 77;
-    usr3_image(0x13E00u);
-    memcpy(orig, hflash + U3, sizeof orig);
-    usr3_boot();
-    memcpy(&h, hflash + U3, sizeof h);
+    usr2_image(0x13E00u);
+    memcpy(orig, hflash + U2, sizeof orig);
+    usr2_boot();
+    memcpy(&h, hflash + U2, sizeof h);
     ok = h.magic == SMP_USER_MAGIC && h.version == 1 && h.data_len == 0xBE00u && h.nz == 2;
     ok &= h.zone[0].off == 0x100u && h.zone[0].n == 0x2000u && h.zone[0].looped == 1;   /* A as it was */
     ok &= h.zone[1].n == (0xBE00u - 0xB000u) * 2u && h.zone[1].le < h.zone[1].n && h.zone[1].ls <= h.zone[1].le &&
           h.zone[1].looped == 0;                                                        /* B cut, its loop off */
-    ok &= h.crc == st_crc32(hflash + U3 + 512u, 0xBE00u);
-    ok &= !memcmp(hflash + U3 + 512u, orig + 512u, 0x1000u - 512u);
+    ok &= h.crc == st_crc32(hflash + U2 + 512u, 0xBE00u);
+    ok &= !memcmp(hflash + U2 + 512u, orig + 512u, 0x1000u - 512u);
     ok &= !memcmp(h.name, "BIGLOOP", 7);
-    ok &= usr_nz[2] == 2 && (persist_note & PN_USR3) && flog_only_usr3_header();
-    usr3_boot();                                       /* the next boot: nothing to do */
-    ok &= host_nflog == 0 && persist_note == 0 && usr_nz[2] == 2 && rd32(U3 + 16u) == 0xBE00u;
+    ok &= usr_nz[1] == 2 && (persist_note & PN_USR2) && flog_only_usr2_header();
+    usr2_boot();                                       /* the next boot: nothing to do */
+    ok &= host_nflog == 0 && persist_note == 0 && usr_nz[1] == 2 && rd32(U2 + 16u) == 0xBE00u;
     return (int)ok;
 }
-static int usr3_short_untouched(void)
+static int usr2_short_untouched(void)
 {
     static uint8_t orig[0x14000];
     memset(hflash, 0xFF, sizeof hflash);
     rs = 78;
-    usr3_image(0xBE00u);
-    memcpy(orig, hflash + U3, sizeof orig);
-    usr3_boot();
-    return host_nflog == 0 && persist_note == 0 && usr_nz[2] == 2 && !memcmp(orig, hflash + U3, sizeof orig);
+    usr2_image(0xBE00u);
+    memcpy(orig, hflash + U2, sizeof orig);
+    usr2_boot();
+    return host_nflog == 0 && persist_note == 0 && usr_nz[1] == 2 && !memcmp(orig, hflash + U2, sizeof orig);
 }
-static int usr3_clamp_fails_safe(void)
+static int usr2_clamp_fails_safe(void)
 {
-    static uint8_t usr12[0x28000];
+    static uint8_t usr134[0x20000];                   /* USR1, USR3, USR4: 0xA0000..0xBFFFF */
     uint32_t ok, i;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 79;
     slot_header(0, 1);
-    slot_header(1, 1);
-    usr3_image(0x13E00u);
-    memcpy(usr12, hflash + 0xA0000u, sizeof usr12);
+    slot_header(3, 1);
+    usr2_image(0x13E00u);
+    memcpy(usr134, hflash + 0xA0000u, sizeof usr134);
     host_fail_at = 0;                                  /* the clamp's erase fails */
-    usr3_boot();
-    ok = usr_nz[2] == 0 && usr_nz[0] && usr_nz[1] && !memcmp(usr12, hflash + 0xA0000u, sizeof usr12);
-    ok &= rd32(U3 + 16u) == 0x13E00u && !(persist_note & PN_USR3);
+    usr2_boot();
+    ok = usr_nz[1] == 0 && usr_nz[0] && usr_nz[3] && !memcmp(usr134, hflash + 0xA0000u, sizeof usr134);
+    ok &= rd32(U2 + 16u) == 0x13E00u && !(persist_note & PN_USR2);
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
-        ok &= host_flog[i].off >= U3 && host_flog[i].off + host_flog[i].n <= U3 + 0x1000u;
+        ok &= host_flog[i].off >= U2 && host_flog[i].off + host_flog[i].n <= U2 + 0x1000u;
     host_fail_at = -1;
     return (int)ok;
 }
-static int usr3_note_shown(void)
+static int usr2_note_shown(void)
 {
     uint32_t i;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 80;
-    usr3_image(0x13E00u);
+    usr2_image(0x13E00u);
     persist_note = 0;
     power_on(0);
     for (i = 0; i < 3u; i++)
         ui_frame();
-    return !strcmp(ui.msg, "USR3 SHORTENED TO 48K") && ui.msg_t && persist_note == 0;
+    return !strcmp(ui.msg, "USR2 SHORTENED TO 48K") && ui.msg_t && persist_note == 0;
 }
 
-/* ---- USR2 at 48 KiB (spec 2026-10-26 cue / variations: the variations take its last 32 KiB, 0xC0000..0xC7FFF) */
-#define U2 0xB4000u
 static int flog_only_header(uint32_t at, uint32_t from, uint32_t erases_want)   /* writes from..: inside at's sector */
 {
     uint32_t i, erases = 0, ok = host_nflog <= HOST_NFLOG;
@@ -1699,89 +1700,89 @@ static int flog_only_header(uint32_t at, uint32_t from, uint32_t erases_want)   
     }
     return ok && erases == erases_want;
 }
-static int usr2_clamped_once(void)
+static int usr4_clamped_once(void)
 {
     static uint8_t orig[0x1000];
     smp_user_hdr_t h;
     uint32_t ok;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 177;
-    usr_image(U2, 0x13E00u);
-    memcpy(orig, hflash + U2, sizeof orig);
-    usr3_boot();
-    memcpy(&h, hflash + U2, sizeof h);
-    ok = h.magic == SMP_USER_MAGIC && h.version == 1 && h.data_len == 0xBE00u && h.nz == 2;
+    usr_image(U4, 0x13E00u);
+    memcpy(orig, hflash + U4, sizeof orig);
+    usr2_boot();
+    memcpy(&h, hflash + U4, sizeof h);
+    ok = h.magic == SMP_USER_MAGIC && h.version == 1 && h.data_len == 0x10E00u && h.nz == 2;
     ok &= h.zone[0].off == 0x100u && h.zone[0].n == 0x2000u && h.zone[0].looped == 1;   /* A as it was */
-    ok &= h.zone[1].n == (0xBE00u - 0xB000u) * 2u && h.zone[1].le < h.zone[1].n && h.zone[1].ls <= h.zone[1].le &&
+    ok &= h.zone[1].n == 0xE00u * 2u && h.zone[1].le < h.zone[1].n && h.zone[1].ls <= h.zone[1].le &&
           h.zone[1].looped == 0;                                                        /* B cut, its loop off */
-    ok &= h.crc == st_crc32(hflash + U2 + 512u, 0xBE00u);
-    ok &= !memcmp(hflash + U2 + 512u, orig + 512u, 0x1000u - 512u);
+    ok &= h.crc == st_crc32(hflash + U4 + 512u, 0x10E00u);
+    ok &= !memcmp(hflash + U4 + 512u, orig + 512u, 0x1000u - 512u);
     ok &= !memcmp(h.name, "BIGLOOP", 7);
-    ok &= usr_nz[1] == 2 && (persist_note & PN_USR2) && !(persist_note & PN_USR3) && flog_only_header(U2, 0, 1u) &&
+    ok &= usr_nz[3] == 2 && (persist_note & PN_USR4) && !(persist_note & PN_USR2) && flog_only_header(U4, 0, 1u) &&
           !var_blocked;
-    usr3_boot();                                       /* the next boot: nothing to do */
-    ok &= host_nflog == 0 && persist_note == 0 && usr_nz[1] == 2 && rd32(U2 + 16u) == 0xBE00u;
+    usr2_boot();                                       /* the next boot: nothing to do */
+    ok &= host_nflog == 0 && persist_note == 0 && usr_nz[3] == 2 && rd32(U4 + 16u) == 0x10E00u;
     return (int)ok;
 }
-static int usr2_short_untouched(void)
+static int usr4_short_untouched(void)
 {
     static uint8_t orig[0x14000];
     memset(hflash, 0xFF, sizeof hflash);
     rs = 178;
-    usr_image(U2, 0xBE00u);
-    memcpy(orig, hflash + U2, sizeof orig);
-    usr3_boot();
-    return host_nflog == 0 && persist_note == 0 && usr_nz[1] == 2 && !memcmp(orig, hflash + U2, sizeof orig);
+    usr_image(U4, 0x10E00u);
+    memcpy(orig, hflash + U4, sizeof orig);
+    usr2_boot();
+    return host_nflog == 0 && persist_note == 0 && usr_nz[3] == 2 && !memcmp(orig, hflash + U4, sizeof orig);
 }
-static int usr2_clamp_fails_safe(void)
+static int usr4_clamp_fails_safe(void)
 {
-    static uint8_t usr13[0x14000];
+    static uint8_t usr13[0xF000];                      /* USR1, USR3: 0xA0000..0xAEFFF */
     uint32_t ok, i;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 179;
     slot_header(0, 1);
-    usr_image(U2, 0x13E00u);
+    usr_image(U4, 0x13E00u);
     memcpy(usr13, hflash + 0xA0000u, sizeof usr13);
     host_fail_at = 0;                                  /* the clamp's erase fails */
-    usr3_boot();
-    ok = usr_nz[1] == 0 && usr_nz[0] && !memcmp(usr13, hflash + 0xA0000u, sizeof usr13);
-    ok &= rd32(U2 + 16u) == 0x13E00u && !(persist_note & PN_USR2) && (persist_note & PN_USR2F) && var_blocked;
+    usr2_boot();
+    ok = usr_nz[3] == 0 && usr_nz[0] && !memcmp(usr13, hflash + 0xA0000u, sizeof usr13);
+    ok &= rd32(U4 + 16u) == 0x13E00u && !(persist_note & PN_USR4) && (persist_note & PN_USR4F) && var_blocked;
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
-        ok &= host_flog[i].off >= U2 && host_flog[i].off + host_flog[i].n <= U2 + 0x1000u;
+        ok &= host_flog[i].off >= U4 && host_flog[i].off + host_flog[i].n <= U4 + 0x1000u;
     host_fail_at = -1;
     return (int)ok;
 }
-static int usr2_usr3_both(void)
+static int usr4_usr2_both(void)
 {
-    uint32_t ok, f, n2 = 0, n3 = 0, order = 1;
+    uint32_t ok, f, n4 = 0, n2 = 0, order = 1;
     char last[32] = "";
     memset(hflash, 0xFF, sizeof hflash);
     rs = 180;
+    usr_image(U4, 0x13E00u);
     usr_image(U2, 0x13E00u);
-    usr_image(U3, 0x13E00u);
     persist_note = 0;
     host_nflog = 0;
     power_on(0);
-    ok = rd32(U2 + 16u) == 0xBE00u && rd32(U3 + 16u) == 0xBE00u && usr_nz[1] == 2 && usr_nz[2] == 2;
-    ok &= host_nflog >= 2u && host_flog[0].erase && host_flog[0].off == U2;   /* USR2 first */
+    ok = rd32(U4 + 16u) == 0x10E00u && rd32(U2 + 16u) == 0xBE00u && usr_nz[3] == 2 && usr_nz[1] == 2;
+    ok &= host_nflog >= 2u && host_flog[0].erase && host_flog[0].off == U4;   /* USR4 first */
     for (f = 0; f < 200u; f++) {
         ui_frame();
         if (ui.msg_t && !str_eq(ui.msg, last)) {
             snprintf(last, sizeof last, "%s", ui.msg);
-            if (str_eq(ui.msg, "USR2 SHORTENED TO 48K"))
+            if (str_eq(ui.msg, "USR4 SHORTENED TO 68K"))
+                n4++;
+            if (str_eq(ui.msg, "USR2 SHORTENED TO 48K")) {
                 n2++;
-            if (str_eq(ui.msg, "USR3 SHORTENED TO 48K")) {
-                n3++;
-                order &= n2 == 1u;
+                order &= n4 == 1u;
             }
         }
     }
-    ok &= n2 == 1u && n3 == 1u && order && persist_note == 0;
-    usr3_boot();                                       /* a second boot writes nothing */
+    ok &= n4 == 1u && n2 == 1u && order && persist_note == 0;
+    usr2_boot();                                       /* a second boot writes nothing */
     ok &= host_nflog == 0 && persist_note == 0;
     if (!ok)
-        printf("     usr2+usr3: len %x %x nz %u %u notes %u %u order %u nflog %u\n", rd32(U2 + 16u), rd32(U3 + 16u),
-               usr_nz[1], usr_nz[2], n2, n3, order, host_nflog);
+        printf("     usr4+usr2: len %x %x nz %u %u notes %u %u order %u nflog %u\n", rd32(U4 + 16u), rd32(U2 + 16u),
+               usr_nz[3], usr_nz[1], n4, n2, order, host_nflog);
     return (int)ok;
 }
 
@@ -1924,11 +1925,11 @@ static int all_writes_in_map(void)
         ok &= host_fl_in_map(host_flog[i].off, host_flog[i].n);
     return (int)ok;
 }
-/* Review Focus 2: an 80 KiB USR3 uploaded (upstream Felucca) over the banks: USR3 shortened, every project loads with
- * an empty bank, LOCKS LOST said once after the USR3 note, later loads say LOADED */
-static int usr3_upload_over_banks(void)
+/* Review Focus 2: an 80 KiB upload at 0xC8000 (upstream Felucca's USR3) over the banks: USR2 shortened, every project
+ * loads with an empty bank, LOCKS LOST said once after the USR2 note, later loads say LOADED */
+static int usr2_upload_over_banks(void)
 {
-    uint32_t s, f, ok = 1, n_usr3 = 0, n_lost = 0, order = 1;
+    uint32_t s, f, ok = 1, n_usr2 = 0, n_lost = 0, order = 1;
     char last[32] = "";
     memset(hflash, 0xFF, sizeof hflash);
     host_init();
@@ -1941,33 +1942,33 @@ static int usr3_upload_over_banks(void)
         project_save(s);
     }
     rs = 81;
-    usr3_image(0x13E00u);                            /* over 0xC8000..0xDBFFF: the banks too */
+    usr2_image(0x13E00u);                            /* over 0xC8000..0xDBFFF: the banks too */
     host_nflog = 0;
     power_on(0);                                     /* (the last project, D, loads: LOADED) */
-    ok &= rd32(U3 + 16u) == 0xBE00u && usr_nz[2] == 2 && (persist_note & PN_LOCKS) && lk_lost == 0x0Fu &&
+    ok &= rd32(U2 + 16u) == 0xBE00u && usr_nz[1] == 2 && (persist_note & PN_LOCKS) && lk_lost == 0x0Fu &&
           mo.b.count == 0u && str_eq(ui.msg, "LOADED") && all_writes_in_map();
     if (!ok)
-        printf("     usr3 over banks at boot: len %x nz %u note %u lost %x count %u msg %s map %d\n", rd32(U3 + 16u),
-               usr_nz[2], persist_note, lk_lost, mo.b.count, ui.msg, all_writes_in_map());
+        printf("     usr2 over banks at boot: len %x nz %u note %u lost %x count %u msg %s map %d\n", rd32(U2 + 16u),
+               usr_nz[1], persist_note, lk_lost, mo.b.count, ui.msg, all_writes_in_map());
     for (f = 0; f < 200u; f++) {
         ui_frame();
         if (ui.msg_t && !str_eq(ui.msg, last)) {
             snprintf(last, sizeof last, "%s", ui.msg);
-            if (str_eq(ui.msg, "USR3 SHORTENED TO 48K"))
-                n_usr3++;
+            if (str_eq(ui.msg, "USR2 SHORTENED TO 48K"))
+                n_usr2++;
             if (str_eq(ui.msg, "LOCKS LOST")) {
                 n_lost++;
-                order &= n_usr3 == 1u;
+                order &= n_usr2 == 1u;
             }
         }
     }
-    ok &= n_usr3 == 1u && n_lost == 1u && order && persist_note == 0 && lk_lost == 0;
+    ok &= n_usr2 == 1u && n_lost == 1u && order && persist_note == 0 && lk_lost == 0;
     for (s = 0; s < 4u; s++) {
         project_load(s);
         ok &= mo.b.count == 0u && str_eq(ui.msg, "LOADED") && project_used(s);
     }
     if (!ok)
-        printf("     usr3 over banks: notes usr3 %u lost %u order %u\n", n_usr3, n_lost, order);
+        printf("     usr2 over banks: notes usr2 %u lost %u order %u\n", n_usr2, n_lost, order);
     return (int)ok && all_writes_in_map();
 }
 /* a bank with a valid storage record but wrong inside (both copies) loads empty: LOCKS LOST, never misread */
@@ -2055,33 +2056,33 @@ static int save_error_rename_writes_bank(void)
     i = lk_find(&mo.b, lk_key(0, 4, P_E1), 1);
     return i >= 0 && mo.b.val[i] == 100 && str_eq(ui.msg, "LOADED") && project_name(1, b) && str_eq(b, "");
 }
-/* review fix 2: the USR3 clamp failed (USR3 still longer than 48 KiB in flash): no lock-bank write that boot (an older
- * Hortator would play them as USR3's sound), said once; SAVE and RENAME refuse to write */
-static int usr3_clamp_fail_blocks_banks(void)
+/* review fix 2: the USR2 clamp failed (USR2 still longer than 48 KiB in flash): no lock-bank write that boot (they
+ * would play as USR2's sound), said once; SAVE and RENAME refuse to write */
+static int usr2_clamp_fail_blocks_banks(void)
 {
     uint32_t i, f, ok = 1, said = 0, bank_writes = 0;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 82;
-    usr3_image(0x13E00u);
+    usr2_image(0x13E00u);
     persist_note = 0;
     host_fail_at = 0;                                /* the clamp's erase fails */
     power_on(0);
     host_fail_at = -1;
     for (f = 0; f < 60u; f++) {
         ui_frame();
-        said |= str_eq(ui.msg, "USR3 CLAMP FAILED") && ui.msg_t;
+        said |= str_eq(ui.msg, "USR2 CLAMP FAILED") && ui.msg_t;
     }
-    ok &= said >= 1u && rd32(U3 + 16u) == 0x13E00u && usr_nz[2] == 0;
+    ok &= said >= 1u && rd32(U2 + 16u) == 0x13E00u && usr_nz[1] == 0;
     host_nflog = 0;
     lk_put(&mo.b, lk_key(0, 4, P_E1), 100, 1);
     project_save(0);
-    ok &= str_eq(ui.msg, "USR3 CLAMP FAILED");
+    ok &= str_eq(ui.msg, "USR2 CLAMP FAILED");
     project_rename(0, "NOPE");
     for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
         bank_writes += host_flog[i].off >= 0xC9000u && host_flog[i].off < 0xDC000u;
     ok &= bank_writes == 0u;
     if (!ok)
-        printf("     clamp failed: said %u len %x usr_nz %u bank writes %u msg %s\n", said, rd32(U3 + 16u), usr_nz[2],
+        printf("     clamp failed: said %u len %x usr_nz %u bank writes %u msg %s\n", said, rd32(U2 + 16u), usr_nz[1],
                bank_writes, ui.msg);
     return (int)ok;
 }
@@ -2162,24 +2163,26 @@ int main(void)
     check("FDRF: 1024 events: every bank sector's +0xF00..+0xF4F stays erased (the loader's scan)", bank_scan_offset_erased());
     check("FDRF: a save torn in the project record, the bank's commit or its payload: the old pair loads together",
           bank_torn_keeps_pair());
-    check("FDRF: an 80 KiB USR3 over the banks: shortened, banks empty, LOCKS LOST once after the USR3 note",
-          usr3_upload_over_banks());
+    check("FDRF: an 80 KiB USR2 over the banks: shortened, banks empty, LOCKS LOST once after the USR2 note",
+          usr2_upload_over_banks());
     check("FDRF: a bank wrong inside (magic, slot, order, count, not the linked one) loads empty, LOCKS LOST",
           bad_bank_never_misread());
     check("FDRF: boot, four saves of 1024 events and a rename write only inside the flash map", writes_stay_in_map());
     check("FDRF: a RENAME after a SAVE ERROR is RAM's only (unsaved edits); flash's pair loads whole after a reset",
           save_error_rename_writes_bank());
-    check("USR3: a failed clamp: no lock-bank write that boot (SAVE / RENAME refuse), USR3 CLAMP FAILED said",
-          usr3_clamp_fail_blocks_banks());
-    check("USR3: an 80 KiB sample is shortened to 48 KiB once (zones past cut, CRC new, the data kept)", usr3_clamped_once());
-    check("USR3: a 48 KiB sample is not touched", usr3_short_untouched());
-    check("USR3: a failed clamp leaves USR3 unusable (never read past 0xD3FFF), USR1 / USR2 as they were", usr3_clamp_fails_safe());
-    check("USR3: the boot says USR3 SHORTENED TO 48K once", usr3_note_shown());
+    check("USR2: a failed clamp: no lock-bank write that boot (SAVE / RENAME refuse), USR2 CLAMP FAILED said",
+          usr2_clamp_fail_blocks_banks());
     check("USR2: an 80 KiB sample is shortened to 48 KiB once (zones past cut, CRC new, the data kept)", usr2_clamped_once());
     check("USR2: a 48 KiB sample is not touched", usr2_short_untouched());
-    check("USR2: a failed clamp leaves USR2 unusable, no variation write that boot, USR1 as it was", usr2_clamp_fails_safe());
-    check("USR2 and USR3 both long: one boot shortens both (USR2 SHORTENED first, then USR3's), the next writes nothing",
-          usr2_usr3_both());
+    check("USR2: a failed clamp leaves USR2 unusable (never read past 0xD3FFF), USR1 / USR3 / USR4 as they were",
+          usr2_clamp_fails_safe());
+    check("USR2: the boot says USR2 SHORTENED TO 48K once", usr2_note_shown());
+    check("USR4: an 80 KiB sample is shortened to 68 KiB once (zones past cut, CRC new, the data kept)", usr4_clamped_once());
+    check("USR4: a 68 KiB sample is not touched", usr4_short_untouched());
+    check("USR4: a failed clamp leaves USR4 unusable, no variation write that boot, USR1 / USR3 as they were",
+          usr4_clamp_fails_safe());
+    check("USR4 and USR2 both long: one boot shortens both (USR4 SHORTENED first, then USR2's), the next writes nothing",
+          usr4_usr2_both());
     for (k = 0; k < F_KINDS; k++)
         for (s = 0; s < (k == F_RANDOM || k == F_HEADERS ? 8 : 1); s++)
             for (seq = 0; seq < 2; seq++) {

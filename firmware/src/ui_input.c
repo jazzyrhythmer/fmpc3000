@@ -49,13 +49,13 @@ static int cue_bk_page(void)
     return !ui.menu && !ui.confirm && !ui.mute && !ui.layer && !ui.fx_t0 && !name_on() && !keys_mode() &&
            (ui.home || cur_page()->fam == FAM_SEQ || cur_page()->fam == FAM_MIX);
 }
-/* things the boot found that the first frames say, once each (project.c persist_boot): USR2 / USR3 shortened to 48 KiB,
- * a lock bank lost (spec 2026-10-24 parameter locks), the variations' (spec 2026-10-26) */
-#define PN_USR3 1u
+/* things the boot found that the first frames say, once each (project.c persist_boot): USR4 / USR2 shortened to 68 / 48
+ * KiB, a lock bank lost (spec 2026-10-24 parameter locks), the variations' (spec 2026-10-26) */
+#define PN_USR2 1u                                  /* USR2 shortened to 48 KiB (the lock banks after it) */
 #define PN_LOCKS 2u
-#define PN_USR3F 4u                                 /* the USR3 clamp failed: no lock-bank writes this boot */
-#define PN_USR2 8u                                  /* USR2 shortened to 48 KiB (spec 2026-10-26 cue / variations) */
-#define PN_USR2F 16u                                /* the USR2 clamp failed: no variation writes this boot */
+#define PN_USR2F 4u                                 /* the USR2 clamp failed: no lock-bank writes this boot */
+#define PN_USR4 8u                                  /* USR4 shortened to 68 KiB (spec 2026-10-26 cue / variations) */
+#define PN_USR4F 16u                                /* the USR4 clamp failed: no variation writes this boot */
 static uint8_t persist_note;
 static uint8_t lk_lost;                             /* project.c: slots whose lock bank was lost (LOCKS LOST, once) */
 #define PN_VARS 32u                                 /* a slot's variations lost (spec 2026-10-26 cue / variations) */
@@ -64,15 +64,15 @@ static void persist_note_show(void)                 /* every frame: with no mess
 {
     if (!persist_note || ui.msg_t)
         return;
-    if (persist_note & PN_USR2) {                   /* (USR2 before USR3: the order the boot shortened them) */
+    if (persist_note & PN_USR4) {                   /* (USR4 before USR2: the order the boot shortened them) */
+        persist_note &= (uint8_t)~PN_USR4;
+        ui_message("USR4 SHORTENED TO 68K");
+    } else if (persist_note & PN_USR4F) {
+        persist_note &= (uint8_t)~PN_USR4F;
+        ui_message("USR4 CLAMP FAILED");
+    } else if (persist_note & PN_USR2) {
         persist_note &= (uint8_t)~PN_USR2;
         ui_message("USR2 SHORTENED TO 48K");
-    } else if (persist_note & PN_USR2F) {
-        persist_note &= (uint8_t)~PN_USR2F;
-        ui_message("USR2 CLAMP FAILED");
-    } else if (persist_note & PN_USR3) {
-        persist_note &= (uint8_t)~PN_USR3;
-        ui_message("USR3 SHORTENED TO 48K");
     } else if (persist_note & PN_LOCKS) {           /* (said once: not again at those slots' LOAD) */
         persist_note &= (uint8_t)~PN_LOCKS;
         if (lk_lost)
@@ -84,8 +84,8 @@ static void persist_note_show(void)                 /* every frame: with no mess
             ui_message("VARIATIONS LOST");
         var_lost = 0;
     } else {
-        persist_note &= (uint8_t)~PN_USR3F;
-        ui_message("USR3 CLAMP FAILED");
+        persist_note &= (uint8_t)~PN_USR2F;
+        ui_message("USR2 CLAMP FAILED");
     }
 }
 /* fixes 2026-10-21 item 2: the keys show the selected track (its white key lit, as the keys select it there) on the
@@ -1332,7 +1332,7 @@ static void ui_input(void)
     if (home == BT_TAP)
         home_tap();                                     /* HOME: TRACKS <-> HOME; elsewhere HOME as last shown */
     settings_poll();
-    persist_note_show();                                /* USR3 SHORTENED TO 48K, LOCKS LOST (persist_boot) */
+    persist_note_show();                                /* USR2 SHORTENED TO 48K, LOCKS LOST (persist_boot) */
     song.act[2] = (int16_t)settings.mutebar;
     song.act[3] = (int16_t)fx_metro;
     song.act[4] = (int16_t)midi_thru;

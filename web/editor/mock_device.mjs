@@ -20,8 +20,8 @@
 //                (once, after `after` more requests of cmd),
 //                m.faults.flashError, m.faults.cueFull, m.faults.cuePark = slot (the park holds that slot's unsaved
 //                variations), m.faults.noFlash (no flash this boot), m.faults.updateAtCommit (the upgrade command lands
-//                just before a COMMIT's writes; a sample BEGIN / END's), m.faults.blocked = [1] (USR2's 48 KiB clamp
-//                failed this boot; 2: USR3's), m.updateFrame(), m.otaReq()
+//                just before a COMMIT's writes; a sample BEGIN / END's), m.faults.blocked = [3] (USR4's clamp, the
+//                variations', failed this boot; 1: USR2's, the lock banks'), m.updateFrame(), m.otaReq()
 //   samples:     m.smp.flash[k] (the slot's flash bytes), m.smp.up (the upload running), m.smp.writes (every erase /
 //                program: { slot, off, n }), m.seedSample(k, header, data), m.powerCut({ inHeader: header })
 //   m.g[G.CLOCK] (following an external clock: BPM stays the clock's) and m.song (a song plays) as the firmware
@@ -826,7 +826,7 @@ export class MockDevice {
   }
   sampleOp(cmd, a) {
     const k = a.slot, STOP_UP = "STOP TO UPLOAD";
-    if (k > 2) refuse(RC.BAD, DETAIL.RANGE);
+    if (!(k < SLOT_SIZE.length)) refuse(RC.BAD, DETAIL.RANGE);
     const up = this.smp.up, f = this.smp.flash[k], max = SLOT_MAX[k];
     const drop = () => { this.smp.up = null; };
     const mine = () => { if (!up || up.slot !== k) refuse(RC.BAD, DETAIL.NOT_RESTORING, "NO UPLOAD"); };
@@ -849,7 +849,7 @@ export class MockDevice {
         if (this.playing) refuse(RC.STOP, DETAIL.STOP, STOP_UP);
         this.busy();
         update();
-        if (this.faults.blocked.includes(k)) refuse(RC.REFUSED, DETAIL.BLOCKED, k === 1 ? "USR2 ERROR: NO SAVE" : "USR3 CLAMP FAILED");
+        if (this.faults.blocked.includes(k)) refuse(RC.REFUSED, DETAIL.BLOCKED, k === 3 ? "USR4 ERROR: NO SAVE" : "USR2 CLAMP FAILED");
         drop();
         this.smpErase(k, 0); // the header sector: the slot reads empty from here
         this.smp.up = { slot: k, len: a.len, crc: a.crc, next: 0, last: -1, at: this.t };

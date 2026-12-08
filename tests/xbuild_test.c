@@ -3,7 +3,7 @@
 /* The variations across the two builds (both have them, one flash format: the Bluetooth build keeps its two RAM banks
  * outside .bss, app_ble.ld .ram_bss, zeroed by persist_boot), on one host flash image handed from one build's binary to
  * the other's through a file (tests/run_drum_tests.sh):
- *   std-make IMG  (standard) slots A and B saved with variations (A: 4, B: 3), a long USR2 shortened by the boot
+ *   std-make IMG  (standard) slots A and B saved with variations (A: 4, B: 3), a long USR4 shortened by the boot
  *   ble IMG       (Bluetooth) boots on it: nothing written, no VARIATIONS LOST; LOAD A has its variation 4, the
  *                 black keys on HOME play variations, an edit SAVEd onto A keeps them; B has its variation 3 and gets
  *                 a variation 6, saved; SAVE held, white key 2 then a black key queues CUE>B3 and the switch plays it
@@ -11,13 +11,13 @@
  *                 edit on variation 1 and its variation 4 as saved, B its variation 3 and the Bluetooth build's 6
  *   ble-alone     (Bluetooth) on its own: its RAM banks, the INSERTs' state and the step tools' buffers (.ram_bss
  *                 too) zeroed at power-on
- *                 (whatever the RAM held), an 80 KiB USR2
- *                 shortened to 48 KiB once, as the standard build does; a variation saved survives a power cycle
+ *                 (whatever the RAM held), an 80 KiB USR4
+ *                 shortened to 68 KiB once, as the standard build does; a variation saved survives a power cycle
  * Built with ASan + UBSan. */
 #define FELUCCA_FLASH 1
 #include <stdint.h>
 static uint8_t hflash[0x100000];
-#define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define SMP_USER_XIP(k) ((const uint8_t *)hflash + smp_user_base(k))
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #include "ui_host.h"
 #if FELUCCA_BLE                                       /* the Bluetooth build's core (its BLE unit: the stubs) */
@@ -41,7 +41,7 @@ static void check(const char *what, int ok)
 static uint32_t rs = 1;
 static uint32_t rnd(void) { return rs = rs * 1664525u + 1013904223u; }
 
-#define U2 0xB4000u
+#define U4 0xAF000u                                   /* USR4: the variations after it (eng_sample.c SMP_VAR_SLOT) */
 static uint32_t rd32(uint32_t off) { uint32_t v; memcpy(&v, hflash + off, 4); return v; }
 static int img_load(const char *path)
 {
@@ -86,7 +86,7 @@ static void boot(void)                                /* power-on on the flash i
     ui.home = 1;
     ui.hmode = 1;
 }
-static void usr_image(uint32_t at, uint32_t data_len)   /* an upstream-style USR2: 3 zones, the last past 48 KiB */
+static void usr_image(uint32_t at, uint32_t data_len)   /* a long USR4: 3 zones, the last past 68 KiB */
 {
     smp_user_hdr_t h;
     uint32_t i;
@@ -98,7 +98,7 @@ static void usr_image(uint32_t at, uint32_t data_len)   /* an upstream-style USR
     h.data_len = data_len;
     for (i = 0; i < 3u; i++) {
         smp_zone_t *z = &h.zone[i];
-        z->off = i == 0 ? 0x100u : i == 1 ? 0xB000u : 0xC000u;
+        z->off = i == 0 ? 0x100u : i == 1 ? 0x10000u : 0x11000u;
         z->n = i == 0 ? 0x2000u : i == 1 ? 0x4000u : 0x1000u;
         z->le = z->n - 1u;
         z->rate = 1u << 16;
@@ -186,9 +186,9 @@ static void std_make(const char *img)
     int ok;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 77;
-    usr_image(U2, 0x13E00u);                          /* upstream's 80 KiB USR2: this boot cuts it */
+    usr_image(U4, 0x13E00u);                          /* an 80 KiB upload in USR4: this boot cuts it */
     boot();
-    ok = (persist_note & PN_USR2) && rd32(U2 + 16u) == 0xBE00u && usr_nz[1] == 2;
+    ok = (persist_note & PN_USR4) && rd32(U4 + 16u) == 0x10E00u && usr_nz[3] == 2;
     slot_steps(0);
     project_save(0);                                  /* A */
     var_make(41);
@@ -200,7 +200,7 @@ static void std_make(const char *img)
     ok &= var_put_made(2) == 0;                       /* B's variation 3 */
     project_save(1);
     ok &= proj_slot[0].var_len && proj_slot[1].var_len && str_eq(ui.msg, "SAVED");
-    check("standard: A and B saved with variations (A: 4, B: 3), USR2 cut to 48 KiB", ok);
+    check("standard: A and B saved with variations (A: 4, B: 3), USR4 cut to 68 KiB", ok);
     check("standard: the image written", img_save(img));
 }
 static void std_check(const char *img)
@@ -220,8 +220,8 @@ static void std_check(const char *img)
     var_make(43);
     ok &= var_is_made(5);
     check("standard after Bluetooth: B has its variation 3 and the Bluetooth build's variation 6", ok);
-    check("standard after Bluetooth: USR2 still 48 KiB, two zones, nothing cut again", usr_nz[1] == 2 &&
-          rd32(U2 + 16u) == 0xBE00u && !(persist_note & PN_USR2));
+    check("standard after Bluetooth: USR4 still 68 KiB, two zones, nothing cut again", usr_nz[3] == 2 &&
+          rd32(U4 + 16u) == 0x10E00u && !(persist_note & PN_USR4));
 }
 #else
 /* ---- the Bluetooth build */
@@ -233,9 +233,9 @@ static void ble_round(const char *img)
     int ok = img_load(img);
     check("Bluetooth: the standard build's image read", ok);
     boot();
-    check("Bluetooth: power-on writes nothing (USR2 already 48 KiB), no VARIATIONS LOST note",
-          host_nflog == 0 && !(persist_note & (PN_USR2 | PN_USR2F | PN_VARS)) && !var_lost);
-    check("Bluetooth: USR2 as the standard build cut it (48 KiB, two zones)", usr_nz[1] == 2 && rd32(U2 + 16u) == 0xBE00u);
+    check("Bluetooth: power-on writes nothing (USR4 already 68 KiB), no VARIATIONS LOST note",
+          host_nflog == 0 && !(persist_note & (PN_USR4 | PN_USR4F | PN_VARS)) && !var_lost);
+    check("Bluetooth: USR4 as the standard build cut it (68 KiB, two zones)", usr_nz[3] == 2 && rd32(U4 + 16u) == 0x10E00u);
     project_load(0);
     var_make(41);
     ok = str_eq(ui.msg, "LOADED") && var_cur == 0 && trk[0].step[0].on && trk[0].step[15].on && var_is_made(3);
@@ -304,7 +304,7 @@ static void ble_alone(void)
     int ok;
     memset(hflash, 0xFF, sizeof hflash);
     rs = 99;
-    usr_image(U2, 0x13E00u);                          /* upstream's 80 KiB USR2 */
+    usr_image(U4, 0x13E00u);                          /* an 80 KiB upload in USR4 */
     host_init();
     memset(&ui, 0, sizeof ui);
     memset(&cue, 0, sizeof cue);
@@ -328,8 +328,8 @@ static void ble_alone(void)
         ok &= ((const uint8_t *)&tl)[i] == 0;
     check("Bluetooth alone: the step tools' buffers are empty after power-on (nothing copied), whatever the RAM held",
           ok && !tl.cn && !tl.st_ok && !tl.sel && !tl.arm);
-    ok = (persist_note & PN_USR2) && rd32(U2 + 16u) == 0xBE00u && usr_nz[1] == 2;
-    check("Bluetooth alone: an 80 KiB USR2 is shortened to 48 KiB once (USR2 SHORTENED TO 48K)", ok);
+    ok = (persist_note & PN_USR4) && rd32(U4 + 16u) == 0x10E00u && usr_nz[3] == 2;
+    check("Bluetooth alone: an 80 KiB USR4 is shortened to 68 KiB once (USR4 SHORTENED TO 68K)", ok);
     slot_steps(0);
     project_save(0);
     var_make(44);
@@ -337,7 +337,7 @@ static void ble_alone(void)
     project_save(0);
     ok &= str_eq(ui.msg, "SAVED") && proj_slot[0].var_len;
     boot();                                           /* a power cycle */
-    ok &= !(persist_note & (PN_VARS | PN_USR2)) && !var_lost;
+    ok &= !(persist_note & (PN_VARS | PN_USR4)) && !var_lost;
     project_load(0);
     ok &= str_eq(ui.msg, "LOADED") && var_is_made(1);
     check("Bluetooth alone: a variation saved is there after a power cycle", ok);

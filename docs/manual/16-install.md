@@ -5,7 +5,8 @@
 
 1. Open the [web installer](https://deadactive.github.io/hortator/webapp/installer/) in **Chrome or Edge** on a computer.
 2. Connect the FM-1 straight to the computer with a USB **data** cable. No probe or Transporter is needed.
-3. Press **Install** and keep the cable in until it says *Done*. The FM-1 restarts with Hortator.
+3. Press **Install** and keep the cable in until it says *Done*. The FM-1 restarts with the new firmware.
+4. **After installing FMPC-1:** the first start re-initialises the data area (`FMPC-1 INIT`), so Hortator's projects and settings are gone. Run HARDWARE CALIBRATION again (MENU, or hold OCT- and OCT+ at power-on) and redo MIDI LEARN; those two were saved under Hortator and are not read. Then load your samples from the web editor. The USB name stays **Hortator** for now, and ABOUT keeps its credits line `HORTATOR BY DEADACTIVE`.
 
 The site also carries the **web editor** (see Web editor): a firmware update always comes first, so while the installer runs the editor goes quiet and connects again afterwards.
 

@@ -3,7 +3,7 @@
 
 ## What it is
 
-The Hortator editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the user sample slots. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
+The Hortator editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the four samples. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
 
 Open it at <https://deadactive.github.io/hortator/webapp/editor/> (the site's "Editor" link). Nothing is installed.
 
@@ -29,12 +29,12 @@ The tabs are **Sound**, **Projects**, **Patterns** and **Samples**. The tab you 
 
 ## Sound
 
-The Sound tab shows **the selected track's pages** (SOUND for its model, LAYER, FILTER, FX, INSERT, SRR, RESON, SLICER, LFO 1 and 2, DEST) under "Track", and **the globals** (among them GLOBAL, SYSTEM, DLY, REVERB (ROOM, SPRNG, HALL) and CHORUS) under "Global". Every knob has the FM-1's own text beside it (`-12`, `1/8`, `64 %`) and a slider or a menu.
+The Sound tab shows **the selected track's pages** (SOUND, LAYER, FILTER, FX, INSERT, SRR, RESON, SLICER, LFO 1 and 2, DEST) under "Track", and **the globals** (among them GLOBAL, SYSTEM, DLY, REVERB (ROOM, SPRNG, HALL) and CHORUS) under "Global". Every knob has the FM-1's own text beside it (`-12`, `1/8`, `64 %`) and a slider or a menu.
 
 - It works **both ways**. Turn a knob on the FM-1 and it moves in the page (the value flashes). Move it in the page and the FM-1 plays it at once.
 - Choosing a track in the page selects it on the FM-1, and the other way round.
-- The heading shows the track, its model.
-- Changing MODEL, the resonator model or the INSERT type re-reads the track, because the knobs underneath change.
+- The heading shows the track.
+- Changing the resonator model or the INSERT type re-reads the track, because the knobs underneath change.
 - The pages are read from the FM-1, so a knob a newer firmware adds appears by itself.
 
 ## Projects
@@ -58,7 +58,7 @@ The Patterns tab edits the sequence of the **loaded slot**.
 - **CUE.** The keys A to D and VAR 1 to 8 queue a slot or variation exactly as the FM-1's cue keys do, with the same refusals (`VARIATIONS FULL`, `STOP SONG TO CUE` ...). The playing one is lit, a queued one blinks, `*` is unsaved.
 - **SHOW** picks which slot and variation the grid displays (not what plays). Only the loaded slot is editable; another slot is read-only ("cue it to edit"). **Follow the FM-1** puts the grid back on what plays.
 - **The grid** has 8 tracks by 64 steps. A cell shows the step: on, accent, a ratchet count, `%` for a PROB below 100 %, `F` / `!` for FILL / !FILL, and marks for NUDGE (left early, right late) and locks. Click a step to turn it on or off; shift-click selects it without changing it. Steps past the track's LEN are dimmed.
-- **The step panel** edits the selected step: ON, ACC, SLIDE and TIE (ACID tracks), NOTE (0 to 127, shown as a note name), PROB (0 % to 95 %, 100 %, 1-SHOT, the fractions 1/2 to 8/8, FILL, !FILL), RATCH (1 to 4) and NUDGE (a slider, -50 to +50 hundredths of a step, in the FM-1's own reading).
+- **The step panel** edits the selected step: ON, ACC, TIE, NOTE (0 to 127, shown as a note name), PROB (0 % to 95 %, 100 %, 1-SHOT, the fractions 1/2 to 8/8, FILL, !FILL), RATCH (1 to 4) and NUDGE (a slider, -50 to +50 hundredths of a step, in the FM-1's own reading).
 - **Locks** lists the selected track's locks (knob, step, value; MOTION events read-only). Edit a lock's slider, clear one with x, use **Add a lock...** on the selected step, **Clear step** or **Clear track**. Locks belong to the slot: they apply in every variation of it.
 - **Editing a variation that is not playing makes the FM-1 switch to it,** as pressing its key would. While playing, that switch is queued and the edit is made when it arrives.
 - **Save on FM-1** is the FM-1's SAVE for the loaded slot (stopped only).
@@ -66,7 +66,7 @@ The Patterns tab edits the sequence of the **loaded slot**.
 
 ## Samples
 
-The Samples tab loads your own sounds into **SAMPLE1, SAMPLE2 and SAMPLE3**. Each SAMPLE holds a **set of up to 16 samples**; the SAMPLE model's and the LAYER's SMPL knob picks SAMPLE1 to SAMPLE3, and CHOP picks one of the set's samples in the order the page lists them (`2/5`).
+The Samples tab loads your own sounds into **SAMPLE1 to SAMPLE4**. Each SAMPLE holds up to **16 chops**; the SAMPLE page's and the LAYER's SMPL knob picks SAMPLE1 to SAMPLE4, and CHOP picks one of its chops in the order the page lists them (`2/5`).
 
 Each SAMPLE's card shows the set's name, how full it is, the room left, and its samples (number, name, length, size) with the buttons **Play** (as the FM-1 plays it), **Edit** (open it again to trim, normalize or resample), the arrows (move), **Name** and **Del**.
 
@@ -74,7 +74,7 @@ Each SAMPLE's card shows the set's name, how full it is, the room left, and its 
 
 1. **Load a sound file...** and choose a WAV (or an AIFF your browser can open). It is mixed to mono.
 2. Drag **Start** and **End** to trim it on the waveform.
-3. Choose **Set** (SAMPLE1 to SAMPLE3) and **Into**: add as the set's next sample, put it **in place of** one, or **replace the whole set**. Give it a **Name** (8 characters).
+3. Choose **Set** (SAMPLE1 to SAMPLE4) and **Into**: add as the set's next sample, put it **in place of** one, or **replace the whole set**. Give it a **Name** (8 characters).
 4. Tick **Normalize** if you like, and choose the **Rate**: the file's own up to 44.1 kHz, or a lower one (32, 22.05, 16 or 11.025 kHz) when the sound is too long for the room. The page shows the length you get.
 5. **Preview** plays exactly what the FM-1 will play (the page encodes it as the FM-1 stores it). Click **Add**.
 
@@ -93,10 +93,11 @@ The cuts show on the waveform: click to add one, drag to move it, double-click t
 - Adding, replacing and chopping write at once. Moving, renaming or deleting samples waits for **Write SAMPLE1** (the card says it has changes; **Undo changes** reads the set back; **Save as file** keeps it). Every write sends **the whole set** with a progress bar and **Cancel**; the FM-1 shows `UPLOAD SAMPLE1` and must be **stopped**.
 - Until an upload is complete the SAMPLE reads as empty, so a cancelled upload, a pulled cable or a power cut leaves the SAMPLE empty, never half a sample. The page keeps the set so you can write it again or save it as a file.
 - **Back up** saves a SAMPLE to a `.fsmp` file; **Restore...** puts one into any SAMPLE. **Rename set...** names the set (8 characters, the name the FM-1 shows); **Clear** empties it.
-- A sample never spills past its slot: the projects' variations and lock banks next to SAMPLE2 and SAMPLE3 stay safe, and a firmware update leaves the samples alone.
-- Room: SAMPLE1 holds 80 KiB, SAMPLE2 and SAMPLE3 48 KiB (seconds per rate are in Sounds, Samples). A set of two or more samples uses a little room per sample for its names and start table.
+- A sample never spills past its slot: the projects' variations and lock banks next to SAMPLE2 and SAMPLE4 stay safe, and a firmware update leaves the samples alone.
+- Room: SAMPLE1 holds 44 KiB, SAMPLE2 48 KiB, SAMPLE3 16 KiB and SAMPLE4 68 KiB (seconds per rate are in Sounds, Samples). A set of two or more samples uses a little room per sample for its names and start table.
 - A set made elsewhere (for example a multi-zone set from upstream Felucca) is listed by its samples; changing it lays it out again as plain samples, after asking. Sets and single samples from before 1.0.0 load and play as they did.
-- START, END and LOOP work within whichever sample CHOP plays, over that sample's own length.
+- START, END and LOOP work within whichever chop CHOP plays, over that chop's own length.
+- **Cuts made on the FM-1** (CHOP EDIT, see Sounds) are kept in the SAMPLE's flash. The card shows how many chops there are (the count only, not the positions). **Back up** keeps them and **Restore...** brings them back; a new upload of that SAMPLE (writing it from the page) clears them, and the chops are the ones you uploaded. Restoring a backup that has cuts to older firmware fails (`BAD LENGTH`).
 
 ## Limits and messages
 

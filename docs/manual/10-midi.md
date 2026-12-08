@@ -32,7 +32,7 @@ Applies to notes from USB, the TRS jack and, in MIDI mode, Bluetooth.
 | **SEL** | On the drum channel, every note plays the selected track, pitched: C4 (note 60) is its tuning, a semitone per note. |
 | **TRACK** | MIDI channels 1 to 8 play tracks 1 to 8, pitched from C4 as SEL (CH plays no part; channels 9 to 16 do nothing). |
 
-Note-offs are ignored (a hit is a hit; an ACID note ends after its GATE). A note into an armed track while playing is recorded, with its pitch on SEL and TRACK. The white keys send their notes to USB: on the drum channel with the track's NOTE, and with ROUT TRACK on the track's own channel at C4 (so a recording in a DAW plays back the same tracks).
+Note-offs are ignored (a hit is a hit). A note into an armed track while playing is recorded, with its pitch on SEL and TRACK. The white keys send their notes to USB: on the drum channel with the track's NOTE, and with ROUT TRACK on the track's own channel at C4 (so a recording in a DAW plays back the same tracks).
 
 The power-on kit notes are: kick 36, snare 38, clap 39, closed hat 42, open hat 46, tom 45, rim 37, cymbal 49.
 

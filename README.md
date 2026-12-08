@@ -96,7 +96,7 @@ firmware ([below](#back-to-the-official-firmware)).
 | Button | Opens |
 | --- | --- |
 | **HOME** | two modes: **TRACKS** (levels, lengths, pans; the selected track's steps on the keys) and **HOME** (the scope, the selected track's first four knobs, the keys play the tracks; SELECT on to the compressor's pages). A HOME tap on HOME switches between them; from any other screen it opens the one last shown. Power-on: TRACKS. Hold HOME for the menu |
-| **EDIT** | the selected track's sound: its model and knobs (on HOME, EDIT, FX and LFO the selected track's key is lit; a white key F3..F4 selects its track) |
+| **EDIT** | the selected track's sound: SOUND 1 is the SAMPLE page (on HOME, EDIT, FX and LFO the selected track's key is lit; a white key F3..F4 selects its track). Hold EDIT: the SAMPLES list ([below](#samples-smpl-chop-start-end)) |
 | **SEQ** | the steps on the white keys (a short tap: on / off, on the release; hold a step 0.3 s: an off step turns on at once, an on step stays as it is; while held KNOB 1 / 2 / 3 / 4: PROB / RATCH / ACCENT (right on, left off) / NUDGE, on STEP, PATTERN, MOTION, SONG and TRACKS alike (the page's own knobs rest while a step is held); hold OCT+ and tap a step: its accent; OCT+ alone / OCT-: the bank), then PATTERN, MOTION and SONG (each tap on its release); held: the TOOLS screen ([step tools](#step-tools): copy and paste steps, pages, selections, DUPLICATE, CLEAR) |
 | **FX** | FILTER, FX (the sends), INSERT (and SRR), SLICER and RESON; hold it for PERFORM |
 | **ARP** | Grids |
@@ -187,7 +187,7 @@ A controller's knobs, faders, buttons and pads can each be learned: up to 32 of 
 ### PERFORM
 
 Hold FX for the PERFORM screen. The black keys are buffer effects while held (REPEAT 1/8 1/16 1/32, REVERSE, TAPE
-STOP, LPF and HPF sweeps, FREEZE, OCT UP / DN), the white keys F3..F4 are **REPEAT STEP** for tracks 1..8, and KNOB 1
+STOP, VINYL, GATE, DUB, FLANGER, PHASER, FREEZE), the white keys F3..F4 are **REPEAT STEP** for tracks 1..8, G4 and A4 the LPF and HPF sweeps, B4 and C5 the reverb and delay throws, and KNOB 1
 to 4 are FILTER (left LPF, right HPF), CRUSH, THROW and DEPTH: while the PERFORM screen is up the knobs are only these,
 and SELECT turns no page under it. **The knob effects stay on** after FX is let go (or the PERFORM
 page closes) and keep working on every page; the top bar shows an amber `FX` in place of the tempo icon while any
@@ -206,11 +206,14 @@ the master effects work on top of them.
 | PERFORM key | What it does |
 | --- | --- |
 | F#3 G#3 A#3 | REPEAT 1/8, 1/16, 1/32 (the whole mix) |
-| C#4 D#4 F#4 G#4 A#4 | REVERSE, TAPE STOP, LPF, HPF, FREEZE |
-| C#5 D#5 | OCT UP, OCT DN |
+| C#4 D#4 | REVERSE, TAPE STOP |
+| F#4 G#4 A#4 C#5 | VINYL, GATE, DUB, FLANGER (from Skiff, GPL) |
+| D#5 | PHASER (fixed settings, a two-bar sweep) |
+| F#5 | FREEZE |
 | F3 G3 A3 B3 C4 D4 E4 F4 | REPEAT STEP of tracks 1..8 while held |
+| G4 A4 | LPF, HPF sweeps |
+| B4 C5 | THROW REVERB, THROW DELAY (the dry mix into the reverb / delay while held) |
 | D5 E5 F5 G5 | REPEAT STEP's rate: 1/4, 1/8, 1/16, 1/32 |
-| G4 A4 B4 C5, F#5 | nothing |
 
 ### Projects
 
@@ -237,7 +240,7 @@ PASTE needs the transport stopped (`STOP TO PASTE`); onto the loaded slot the te
 ### Live cue and variations
 
 Each project slot has **8 variations**: variation 1 is the slot's own steps; variations 2–8 each hold their own steps
-and timing (LEN, DIV, SWG, SRC per track) and share the slot's sounds and its locks (a lock plays on its step in every
+and timing (LEN, DIV, SWG, SRC per track; SHIFT is a track setting and stays) and share the slot's sounds and its locks (a lock plays on its step in every
 variation where that step plays). While a slot plays, the next slot (A–D) or another variation can be **queued**: it
 comes in exactly where the pattern ends (the longest track's LEN × DIV, as a SONG row ends), every track then from its
 step 0 on the same grid as before (swing and odd lengths keep their place). The same key again while queued switches
@@ -280,30 +283,32 @@ Since NUDGE, projects saved now (format FDRG) show an empty slot on 0.26.0 and o
 safe, not supported); every older project loads, its steps at NUDGE 0.
 Since the parameter locks, a project's motion lives in its own lock bank beside it: projects saved now show
 an empty slot on 0.23.x and older (`LOAD FAILED` at power-on; downgrading is safe, not supported: nothing breaks, the projects stay for this
-build); every older project loads with its motion. If a project's lock bank can't be read (an upload to SAMPLE3 under
+build); every older project loads with its motion. If a project's lock bank can't be read (an upload to SAMPLE2 under
 upstream Felucca overwrote it), the project still loads, without its motion, and the FM-1 says `LOCKS LOST` once.
 A project's variations 2–8 are saved with SAVE too, in their own flash object beside it (the record links it, as its
 lock bank): a project saved now still loads on 0.24.0, without its variations. If they can't be read (an upload to
-SAMPLE2 under upstream Felucca overwrote them), the project loads without them and the FM-1 says `VARIATIONS LOST` once.
+SAMPLE4 under upstream Felucca overwrote them), the project loads without them and the FM-1 says `VARIATIONS LOST` once.
 
-**User sample slots 2 and 3 (SAMPLE2, SAMPLE3) hold up to 48 KiB each** (SAMPLE1: 80 KiB, as before): the rest of SAMPLE3's
-flash holds the projects' lock banks, the rest of SAMPLE2's the projects' variations. A longer SAMPLE2 or SAMPLE3 (uploaded
-under upstream Felucca) is shortened to its first 48 KiB once, at the next power-on (`SAMPLE2 SHORTENED TO 48K`,
-`SAMPLE3 SHORTENED TO 48K`); it keeps playing, minus what was past 48 KiB. Load your own samples with the web editor's
-Samples tab ([below](#web-editor)): it never writes past a slot's limit. Don't upload to SAMPLE2 or SAMPLE3 with upstream
-Felucca's tools: an 80 KiB upload there overwrites the variations or the lock banks. (If shortening SAMPLE2 ever fails,
-`SAMPLE2 CLAMP FAILED` shows at power-on and SAVE says `SAMPLE2 ERROR: NO SAVE` until the next power-on; the editor then
-refuses uploads to that slot too.)
+**The four samples hold 44 (SAMPLE1), 48 (SAMPLE2), 16 (SAMPLE3) and 68 KiB (SAMPLE4)**: the rest of SAMPLE2's
+flash holds the projects' lock banks, the rest of SAMPLE4's the projects' variations. A longer SAMPLE2 or SAMPLE4 (uploaded
+under upstream Felucca) is shortened to its first 48 or 68 KiB once, at the next power-on (`SAMPLE2 SHORTENED TO 48K`,
+`SAMPLE4 SHORTENED TO 68K`); it keeps playing, minus what was past its size. Load your own samples with the web editor's
+Samples tab ([below](#web-editor)): it never writes past a slot's limit. Don't upload to SAMPLE2 or SAMPLE4 with upstream
+Felucca's tools: an 80 KiB upload there overwrites the lock banks or the variations. (If shortening SAMPLE4 ever fails,
+`SAMPLE4 CLAMP FAILED` shows at power-on and SAVE says `SAMPLE4 ERROR: NO SAVE` until the next power-on; the editor then
+refuses uploads to that sample too; SAMPLE2 says `SAMPLE2 CLAMP FAILED`.)
 
-### Samples: SLOT, START, END
+### Samples: SMPL, CHOP, START, END
 
-The **SAMPLE** model (SAMPL) plays one sample of a set. SOUND 1: **TUNE**, **DECAY**, **TONE**, **DRIVE**; SOUND 2:
-**SET**, **SLOT**, **START**, **END**; SOUND 4: LVL, PAN, NOTE / CHOKE, PRIO, **PLAY**, **CUT**; SOUND 5 (its own page):
-**ATK**, **SUS**, **REL**, **LOOP**.
+The **SAMPLE** model (SAMPL) plays one chop of one of the four samples (SAMPLE1 to SAMPLE4: 44, 48, 16 and 68 KiB, loaded from the web editor; about 4.0, 4.4, 1.4 and 6.3 s at 22.05 kHz). The default kit is T1..T4 on SAMPLE1..SAMPLE4 and T5..T8 on SAMPLE4. SOUND 1, the **SAMPLE page**: **SMPL**, **CHOP**, **PLAY**, **CUT**, with the sample's name, chops and seconds on the left and its waveform (chop ticks, the current chop inverted, a playhead) on the right; SOUND 2: **TUNE**, **DECAY**, **TONE**, **DRIVE**; SOUND 3: **START**, **END**, LVL, PAN; SOUND 4: NOTE, CHOKE, PRIO; SOUND 5 (its own page): **ATK**, **SUS**, **REL**, **LOOP**.
 
-- **SET**: one of the user slots. **SLOT** steps through the set's samples, shown `3/16`: a slot reads `1/N` for its N samples (the web
-  editor's order), an empty one `--`. Each sample plays at its own pitch: TUNE (and a step's NOTE) transposes it. Turning SET keeps
-  SLOT inside the new set.
+- **PRESETS** picks the selected track's sample (SAMPLE1..4, no wrap) on any page; a popup names it and plays the current chop. **Hold EDIT** (0.4 s, or EDIT with a key) shows the **SAMPLES** list on any page: name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`); white keys 1..4 pick the sample, black keys preview its chops; the selected sample's key again opens **CHOP EDIT**.
+- **CHOP EDIT**: **START** (K1) and **END** (K2) move the chosen chop's cuts (a chop's end is the next chop's start), **EQUAL** (K3, OFF, 1..16) cuts the sample into equal chops, **LOOP** (K4) re-auditions the chop. Black keys or SELECT pick the chop. **SAVE** writes the cuts to flash (stopped only: `STOP FIRST`; `CHOPS WRITTEN`); **hold EDIT** reverts to the last saved cuts (`REVERTED`); **EQUAL OFF + SAVE** goes back to the uploaded chops; an EDIT tap leaves. Unsaved edits are kept until power-off; a new upload clears the device cuts; web backups keep and restore them (to older firmware: `BAD LENGTH`). With device cuts the START knob works fully for one chop of a sample at a time. Power loss during SAVE can lose the sample's start, as with RENAME.
+- **Per-step chop**: hold a step and turn SELECT (footer `CHOP:nn`); new steps take the chop last played; TOOLS **CHOPS** lays the chops across the pattern.
+
+- **SMPL**: one of the four samples. **CHOP** steps through its chops, shown `3/16`: a sample reads `1/N` for its N chops (the web
+  editor's order), an empty one `--`. Each chop plays at its own pitch: TUNE (and a step's NOTE) transposes it. Turning SMPL keeps
+  CHOP inside the new sample.
 - **START** and **END** cut the sample: 0–127 over its length, START 0 / END 127 the whole of it (as before). END
   below START plays a sliver from START. Like every SOUND knob they take MOTION, step locks, MIDI LEARN and an
   LFO DEST. A sample's own loop points are not played: LOOP loops between START and END instead.
@@ -333,18 +338,18 @@ The **SAMPLE** model (SAMPL) plays one sample of a set. SOUND 1: **TUNE**, **DEC
   web editor writes carry the decoder's states for it; a set written before that, or restored from such a backup,
   has START only in its first sample until you write it again from the editor).
 - **PLAY** (SOUND 4, after CHOKE and PRIO): **KEY** (the default, as before) or **CHOP**. KEY: in KEYS mode the keys
-  play the SLOT's sample chromatically (C4 its own pitch, TUNE on top), as they play any model. CHOP: a hit's note
+  play the CHOP's chop chromatically (C4 its own pitch, TUNE on top), as they play any model. CHOP: a hit's note
   picks the set's sample, a chop: chop = (note − C4) mod 16 + 1. In KEYS mode the 16 white keys (F3 to G5) are chops
   1 to 16 on any octave (OCT− / OCT+ change nothing), each at its own pitch + TUNE; the black keys and a key past the
   set's samples play nothing; the screen says which one played (`CHOP 5/12`). A key recorded live or with step record
   stores its chop as the step's NOTE (C4 + 0..15), so the pattern plays those chops back; a step's NOTE picks its
   chop, a MIDI note n chop (n − 60) mod 16 + 1 (ROUT SEL and TRACK; ROUT NOTE and the track keys hit at C4: chop 1).
-  SLOT is not used then. PLAY takes step locks, MOTION and MIDI LEARN (`T1 PLAY`), is saved with projects. CUT takes MIDI LEARN (`T1 CUT`) and is saved the same way (no
+  CHOP is not used then. PLAY takes step locks, MOTION and MIDI LEARN (`T1 PLAY`), is saved with projects. CUT takes MIDI LEARN (`T1 CUT`) and is saved the same way (no
   step locks).
 
-The **LAYER** (EDIT, then OCT+) puts a sample under any model: **SET**, **SLOT**, **LEVEL**, **TUNE** (1/2) and
-**DECAY** (2/2), SET and SLOT as the SAMPLE model's. MIDI LEARN names them `T3 L.SET`, `T3 L.SLOT`, `T3 L.LEVEL`,
-`T3 L.TUNE`, `T3 L.DECAY` (the SAMPLE model's own: `T3 SLOT`, `T3 START` ...).
+The **LAYER** (EDIT, then OCT+) puts a sample under any model: **SMPL**, **CHOP**, **LEVEL**, **TUNE** (1/2) and
+**DECAY** (2/2), SMPL and CHOP as the SAMPLE page's. MIDI LEARN names them `T3 L.SMPL`, `T3 L.CHOP`, `T3 L.LEVEL`,
+`T3 L.TUNE`, `T3 L.DECAY` (the SAMPLE page's own: `T3 CHOP`, `T3 START` ...).
 
 
 
@@ -368,6 +373,7 @@ clipboard and the step buffer hold, and each tool's result.
 | **A#4** PASTE SEL | then tap a step: the clipboard pasted from there (nothing past step 64); hold A#4 to paste at several steps |
 | **C#5** DUPLICATE | every track's pattern doubles: LEN x 2 (64 at most), the new steps a copy of the first ones |
 | **D#5** CLEAR | `CLEAR TRACK n?` for the selected track, as REC held on a SEQ page: OCT+ clears its steps, motion and locks, OCT- keeps them |
+| **F#5** CHOPS | lays the track's sample's chops across the pattern up to LEN (chop 1 first, each on the step nearest its place in the sample); clears the steps and locks inside LEN first, no undo |
 
 A copied step is all of it: on, accent, PROB, ratchet, note, slide and tie, and its parameter locks (a pasted step's
 own locks are replaced). When the project's locks are full a paste brings what fits and says `LOCKS FULL`. The keys
@@ -406,6 +412,10 @@ GLOBAL 3/7 **QUANT** sets where live recording puts a hit (keys, MIDI notes, the
 nearest even step (every other step); **1/32** the nearest half step (NUDGE 0 or +-50); **OFF** the nearest step,
 with the hit's own timing as its NUDGE (up to +-50). A device setting: saved, not part of projects.
 
+### SHIFT
+
+**SHIFT** (-50 to +50, default 0) moves the whole selected track early or late: that many percent of a step is added to each step's own NUDGE, clamped to +-50. It is on PATTERN (LEN DIV SWG SHIFT, KNOB 4) and on INSERT 2/2 (MIX SRR SHIFT SRC, KNOB 3), the same value on both. Live recording subtracts it (a recorded hit plays back where you played it); it does nothing on a track whose SRC is a Grids lane; INIT SOUND keeps it, TOOLS CLR ALL resets it. Saved in the project.
+
 ### Metronome
 
 GLOBAL 3/7 **METRO**: OFF, LOW, MID, HIGH. While playing, on the FM-1's own clock or following one, a click on every
@@ -414,11 +424,10 @@ MASTER volume, on the speaker, the headphones and USB audio. A device setting: s
 
 ### Screen colours
 
-MENU (hold HOME) **COLOR**: the screen's two colours. The row shows the theme's name: **RED** (the default, red
-ground and dark ink, the Machinedrum's look), **RED INV** (red on black), **BLUE** (white on blue), **BLUE INV** (blue
+MENU (hold HOME) **COLOR**: the screen's two colours. The row shows the theme's name: **RED** (red
+ground and dark ink, the Machinedrum's look), **RED INV** (red on black), **BLUE** (the default: white on blue, with a yellow playhead in the step grids and the original font), **BLUE INV** (blue
 on white), **GREEN** (dark on green), **GREEN INV** (green on black): each colour, then its inverse. KNOB 1 on the
-row steps back and on, OCT+ steps on; both wrap. A device setting: saved when the menu closes, not part of projects;
-a colour chosen on an older Hortator stays the same.
+row steps back and on, OCT+ steps on; both wrap. A device setting: saved when the menu closes, not part of projects.
 
 ### Knob acceleration
 
@@ -528,7 +537,7 @@ accept 10 CH** (its USB audio 1.0 driver and the channel layout): use 2 CH there
 
 When an audio block takes more than 85 % of its time, the FM-1 stops one sounding voice to catch up, and the top bar
 shows a red CPU icon for 2 s. A track with **PRIO LOW** loses its voices before a PRIO HIGH one, the oldest first;
-a held ACID note goes last. The same order picks the voice to stop when too many play at once. PRIO is on the track's last EDIT (SOUND) page, after CHOKE: HIGH by default, saved in the project.
+The same order picks the voice to stop when too many play at once. PRIO is on the track's last EDIT (SOUND) page, after CHOKE: HIGH by default, saved in the project.
 
 ## Web editor
 
@@ -542,13 +551,13 @@ From 1.0.0 the [editor](https://deadactive.github.io/hortator/webapp/editor/) wo
 - **Patterns**: every track's steps in each variation (NUDGE included), and the locks, editable; click a slot or
   variation to cue it, exactly as the cue keys do; copy a variation from this slot, another slot or a backup file;
   SAVE.
-- **Samples**: the three user sample slots (SAMPLE1 80 KiB, SAMPLE2 and SAMPLE3 48 KiB each), each a **set of up to 16
-  samples**, shown with its samples (name, length, size), how full it is and the room left. Load a WAV (or AIFF, if
+- **Samples**: the four samples (SAMPLE1 44 KiB, SAMPLE2 48, SAMPLE3 16, SAMPLE4 68), each up to **16
+  chops**, shown with its samples (name, length, size), how full it is and the room left. Load a WAV (or AIFF, if
   your browser opens it): the page mixes it to mono, lets you trim its start and end on the waveform, normalize it and
   pick the sample rate (its own up to 44.1 kHz, lower ones when the room needs them, with the resulting length),
   encodes it as the FM-1 stores it and plays you exactly what the FM-1 will play before you send it. Then **add** it
   to a set as its next sample, put it **in place of** one, or let it **replace the whole set**. A set's samples are
-  its SLOT 1, 2, 3 … on the SAMPLE model and the LAYER page (SET = SAMPLE1..SAMPLE3), in the order the page lists them.
+  its CHOP 1, 2, 3 … on the SAMPLE page and the LAYER page (SMPL = SAMPLE1..SAMPLE4), in the order the page lists them.
   For each sample: **Play** (as the FM-1 plays it), **Edit** (open it in the editor to trim, normalize or resample
   it, then replace it), move it up or down, rename or delete it. Moving, renaming and deleting wait for **Write**
   (the set's card says it has changes; Undo changes reads it back from the FM-1); adding, replacing and chopping
@@ -751,7 +760,8 @@ FM-1's keys as live record does. While a dialog or NAME is on the screen, the mi
 
 1. Open the [installer](https://deadactive.github.io/hortator/webapp/installer/) in Chrome or Edge on a computer.
 2. Connect the FM-1 straight to the computer with a USB data cable. No probe or Transporter is needed.
-3. Press Install and keep the cable in until it says Done. The FM-1 restarts with Hortator.
+3. Press Install and keep the cable in until it says Done. The FM-1 restarts with the new firmware.
+4. After installing FMPC-1, recalibrate the panel (MENU, HARDWARE CALIBRATION) and redo MIDI LEARN: the first start re-initialises the data area and neither is read from Hortator. The USB name stays "Hortator", and ABOUT keeps `HORTATOR BY DEADACTIVE`.
 
 Releases are also on [GitHub](https://github.com/DeadActive/hortator/releases) as `hortator-<version>.fwsc`, with
 what changed in each ([CHANGELOG.md](CHANGELOG.md)). `tools/fm1_install.py` installs a package from a terminal.

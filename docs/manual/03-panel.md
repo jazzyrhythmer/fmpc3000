@@ -14,7 +14,7 @@ Pressing a section button opens its first page. Pressing it again (it wraps to t
 | **MASTER** | The volume: the speaker, the headphones and USB audio. |
 | **SELECT** | Turns the pages of a section and moves the menu's cursor. On HOME's TRACKS mode it sets the tempo instead (`CLK USB` / `CLK TRS` when following a clock). |
 | **ALGORITHM** | Picks the selected track (T1 to T8), on any page. In MIDI LEARN it picks NEXT / PREV TRACK. |
-| **PRESETS** | Reserved: it will select the sample slot (coming next). It does nothing for now. |
+| **PRESETS** | Picks the selected track's sample, SAMPLE1 to SAMPLE4 (a popup names it with its chops and length and plays the current chop). It stops at the ends. |
 | **KNOB 1 to KNOB 4** | Edit the four values on the screen, one knob per column. Knob turns can be recorded as MOTION. |
 
 ## Buttons
@@ -22,9 +22,9 @@ Pressing a section button opens its first page. Pressing it again (it wraps to t
 | Button | Opens |
 | --- | --- |
 | **HOME** | Two modes: **TRACKS** (KNOB 1 TRACK, 2 LEVEL, 3 LEN, 4 PAN; the selected track's steps on the keys) and **HOME** (the scope, the track's first four knobs, the keys play the tracks; SELECT goes on to the compressor's pages). A tap on HOME switches between them; from any other screen it opens the one last shown. Power-on: TRACKS. **Hold HOME** for the device menu. |
-| **EDIT** | The selected track's sound and knobs. |
+| **EDIT** | The selected track's sound and knobs (SOUND page 1 is the SAMPLE page). **Hold EDIT** (0.4 s, or press a key with it) for the SAMPLES list on any page: see *Sounds*. |
 | **SEQ** | The steps on the white keys, then PATTERN, MOTION and SONG (a short tap turns pages, on its release). **Hold SEQ** (0.4 s, or press a key with it) for the step TOOLS screen. |
-| **FX** | The track's FILTER, FX (the sends), INSERT (with SRR), SLICER and RESON: 8 pages. **Hold FX** for PERFORM. |
+| **FX** | The track's FILTER, FX (the sends), INSERT (with SRR, SHIFT and SRC), SLICER and RESON: 8 pages. **Hold FX** for PERFORM. |
 | **ARP** | Grids, the map of drum patterns. |
 | **LFO** | The track's two LFOs side by side, then DEST. |
 | **ENV** | STEPS / TRACKS mode and parameter locks (a padlock in the top bar while STEPS). ENV turns KEYS off and SCL turns STEPS off. |
@@ -46,12 +46,14 @@ On HOME, EDIT, FX and LFO the selected track's key (a white key F3 to F4) is lit
 ## The keys
 
 - **16 white keys**: the steps 1 to 16 of the current bank (up to four banks, 64 steps); on HOME the white keys F3 to F4 play tracks 1 to 8; with [[GLO]] held they mute them.
-- **11 black keys**: with [[FX]] held, live effects on the whole mix. In KEYS, the sharps. On HOME and SEQ the first 8 black keys queue variations (see Sequencer).
-- **Held buttons** change what the keys do: [[GLO]] held: white keys mute, black keys solo; [[FX]] held: black keys are effects, white keys F3 to F4 repeat a track's step (REPEAT STEP), D5 to G5 pick its rate; [[SEQ]] held: step copy and paste tools; [[SAVE]] held: the cue map; [[OCT+]] held: a step tap sets its accent.
+- **11 black keys**: with [[FX]] held, live effects on the whole mix (see *Playing and recording*, PERFORM). In KEYS, the sharps. On HOME and SEQ the first 8 black keys queue variations (see Sequencer).
+- **Held buttons** change what the keys do: [[GLO]] held: white keys mute, black keys solo; [[FX]] held: black keys are effects, white keys F3 to F4 repeat a track's step (REPEAT STEP), D5 to G5 pick its rate, G4 to C5 are the LPF / HPF sweeps and the reverb / delay throws; [[SEQ]] held: step copy and paste tools; [[SAVE]] held: the cue map; [[OCT+]] held: a step tap sets its accent.
 
 ## Screens and the top bar
 
-The screen has an inverted **top bar** (title, track T1 to T8, tempo icon, messages such as `T3 DECAY 64`, `REC ALL`, `LOCK STEP 5`, `LOADED`, `BT CONNECTED`), a compact **knob row** with round dials and their values, the **graph area** (scope, sound graph, piano roll...), a **trig strip** of steps and a **breadcrumb** such as `T1>K909>SOUND`.
+The default colour is **BLUE**: white text on a blue ground, with the playhead (the step strip, the STEP, PATTERN and TRACKS grids) in yellow. The font is Hortator's. Other colours are in MENU, COLOR.
+
+The screen has an inverted **top bar** (title, track T1 to T8, tempo icon, messages such as `T3 DECAY 64`, `REC ALL`, `LOCK STEP 5`, `LOADED`, `BT CONNECTED`), a compact **knob row** with round dials and their values, the **graph area** (scope, sound graph, piano roll...), a **trig strip** of steps and a **breadcrumb** such as `T1>SAMPLE1>SOUND`.
 
 | Top-bar sign | Meaning |
 | --- | --- |

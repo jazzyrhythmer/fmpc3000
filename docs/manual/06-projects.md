@@ -32,9 +32,9 @@ TOOLS 2/3. All four are GO actions: the first right-turn detent arms (`AGAIN: <l
 | Knob | Label | What it does |
 | --- | --- | --- |
 | **KNOB 1** | CLRSQ | clears the selected track's steps, MOTION and locks (`PATTERN CLEARED`) |
-| **KNOB 2** | INIT | resets the selected track's sound to its model default, including FILTER (`SOUND INIT`) |
-| **KNOB 3** | CLR* | clears every track the same way (steps, MOTION and locks), resets LEN, DIV, SWG and SRC to defaults, and clears the song (`ALL PATTERNS CLEARED`); blocked during a song |
-| **KNOB 4** | INIT* | everything back to power-on: kit, sounds, patterns, FX, Grids, COMP, BPM, motion, song, PERFORM knobs; saved projects and device settings are untouched (`ALL INIT`) |
+| **KNOB 2** | INIT | resets the selected track's sound to its default, including FILTER (`SOUND INIT`); its SHIFT and INSERT are kept |
+| **KNOB 3** | CLR* | clears every track the same way (steps, MOTION and locks), resets LEN, DIV, SWG, SHIFT and SRC to defaults, and clears the song (`ALL PATTERNS CLEARED`); blocked during a song |
+| **KNOB 4** | INIT* | everything back to power-on: the default kit (T1 to T4 on SAMPLE1 to SAMPLE4, T5 to T8 on SAMPLE4), sounds, patterns, FX, Grids, COMP, BPM, motion, song, PERFORM knobs; saved projects and device settings are untouched (`ALL INIT`) |
 
 ## COPY and PASTE
 
@@ -53,5 +53,5 @@ PASTE again on the same slot before saving undoes it (`PASTE UNDONE`). Not while
 - Projects saved by 1.0.0 or later (they carry NUDGE) show an empty slot (`LOAD FAILED` at power-on) on 0.26.0 and older; going back is safe but not supported. Every older project loads, its steps at NUDGE 0. Projects saved before INSERT and SRR load them OFF; before the delay's MODE, NORM; before HALL they keep ROOM or SPRNG.
 - If a project's lock bank cannot be read, it loads without its locks and says `LOCKS LOST` once; unreadable variations say `VARIATIONS LOST`.
 - **1.0.1:** FM-1s sold recently with a different flash chip of the same size (a UC25HQ80) now save projects and settings; before, they stayed in RAM (`SAVED (RAM)`).
-- **User sample slots** SAMPLE2 and SAMPLE3 hold 48 KiB each: the rest of their flash holds the projects' variations and lock banks (see Sounds).
+- **User samples** SAMPLE1 to SAMPLE4 hold 44, 48, 16 and 68 KiB; SAMPLE4 and SAMPLE2 end beside the projects' variations and lock banks, which a sample never spills into (see Sounds).
 - Backups made with the web editor hold what is saved on the FM-1 (see Web editor).

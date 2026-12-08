@@ -19,10 +19,10 @@ Press [[SEQ]] for the sequencer. It has four pages, reached by pressing [[SEQ]] 
 | **KNOB 3** | ACC, accent | turn right: on, left: off |
 | **KNOB 4** | NUDGE | -50 to +50 hundredths of a step |
 
+- **Chop per step:** on a track that plays CHOP (see *Sounds*), hold a step and turn [[SELECT]]: the step's chop changes (and plays), `CHOP:05` in the footer. A new step takes the chop last played (a KEYS key, a MIDI note or a turn), so you can paint chops: play one, tap steps. Each on step shows its chop number in the grid. On a PLAY KEY track the same turn changes the step's note in semitones. While SELECT is turned with a step held it does not turn the page.
 - **Accent with a tap:** hold [[OCT+]] and tap a step: the step is accented (an off step turns on accented), or plain again. While [[OCT+]] is held the keys show the bank's accents.
 - **Banks:** [[KNOB 1]] on STEP shows `BANK n/m`. [[OCT+]] alone (on its release) goes to the next bank, [[OCT-]] to the previous.
-- **Piano roll:** on an ACID track the STEP page is a piano roll; notes, SLIDE and TIE are described under *Playing and recording*.
-- **Grids tracks:** a track whose PATTERN SRC is a Grids lane (`G-KCK`, `G-SNR`, `G-HAT`) shows that pattern read-only.
+- **Grids tracks:** a track whose SRC (INSERT 2/2, KNOB 4) is a Grids lane (`G-KCK`, `G-SNR`, `G-HAT`) shows that pattern read-only.
 - **Clear:** hold [[REC]] 0.7 s on a SEQ page to be asked `CLEAR TRACK n?` ([[OCT+]] yes). It and TOOLS **CLRSQ** clear the track's steps, its MOTION events and its parameter locks. An off step's first edit turns it on; a held key beyond LEN, or on a Grids track, takes the turn and does nothing.
 - **Where the held-step knobs work:** STEP, PATTERN, MOTION, SONG and TRACKS (with no track armed). Under ENV STEPS on other pages the same hold plus a knob is a parameter lock.
 
@@ -30,14 +30,16 @@ Press [[SEQ]] for the sequencer. It has four pages, reached by pressing [[SEQ]] 
 
 A step with PROB **FILL** plays only while a fill is active; **!FILL** plays only outside one. Hold [[REC]] (0.4 s) on any page other than SEQ's to play a fill while you hold it (`FILL` in the top bar). A shorter [[REC]] press arms as before. A learned REC and the SMC-Mixer's REC are always taps.
 
-## PATTERN: length, division, swing, source
+## PATTERN: length, division, swing, shift
 
 | Knob | Label | Values |
 | --- | --- | --- |
 | **KNOB 1** | LEN | 1 to 64 steps (default 16) |
 | **KNOB 2** | DIV | 4BAR, 2BAR, 1/1, 1/2, 1/4, 1/8, 8T, 1/16 (default), 16T, 1/32 |
 | **KNOB 3** | SWG | 0 to 100 %. The effective swing is this plus GLOBAL SWG, capped at 100 |
-| **KNOB 4** | SRC | STEP (the track's own steps), or **G-KCK**, **G-SNR**, **G-HAT** to follow a Grids channel (the track's own steps are not played) |
+| **KNOB 4** | SHIFT | -50 to +50 (0): the whole track early or late (see *SHIFT* below). The same value is on INSERT 2/2 |
+
+The track's **SRC** (STEP: its own steps, or **G-KCK**, **G-SNR**, **G-HAT** to follow a Grids channel, so its own steps are not played) is on INSERT 2/2, KNOB 4 (the FX button).
 
 PATTERN edits are blocked while a song plays (`STOP TO EDIT`). TRACKS' LEN knob is the same length.
 
@@ -69,6 +71,13 @@ SONG chains up to **16 rows**. Each row plays one project slot a number of times
 - Hold [[REC]] on a row: `DELETE ROW n?`; on the `+` row: `CLEAR SONG?` ([[OCT+]] yes).
 - [[PLAY]] on SONG plays the song. A row ends when its longest track has played its repeats. Each row plays its slot's variation 1 and its own project's locks.
 - Messages: `ADD A SONG ROW`, `PATTERN A EMPTY`, `STOP FIRST`, `STOP TO EDIT` (an edit during a song), `STOP SONG TO CUE`.
+
+## SHIFT: the whole track early or late
+
+SHIFT (-50 to +50, default 0) moves every step of the selected track by that many hundredths of a step, on top of each step's own NUDGE (the sum is clamped to -50..+50). It is a track parameter, not part of a pattern: it stays across variations and song rows and is saved in the project. Two pages edit the same value, so they move together: PATTERN (LEN DIV SWG SHIFT, KNOB 4) and INSERT 2/2 (MIX SRR SHIFT SRC, KNOB 3).
+
+- Live recording subtracts SHIFT: a hit you play lands as a step whose NUDGE plus SHIFT plays back where you played it.
+- It has no effect on a track whose SRC is a Grids lane. INIT SOUND leaves it; TOOLS CLR ALL resets it with LEN, DIV, SWG and SRC.
 
 ## Tempo, swing, clock
 
@@ -122,5 +131,6 @@ Hold [[SEQ]] (0.4 s, or press a key with it) for the **TOOLS** screen for the se
 | **A#4** PASTE SEL | then tap a step (`PICK A STEP`); hold A#4 to paste at several steps |
 | **C#5** DUPLICATE | every track's pattern twice as long, up to 64 steps, the new half a copy (`DUPLICATED`) |
 | **D#5** CLEAR | `CLEAR TRACK n?` ([[OCT+]] yes, [[OCT-]] no) |
+| **F#5** CHOPS | on a track with a sample: lays the sample's chops across the pattern up to LEN, chop 1 first, each on the step nearest its place in the sample. It clears the steps and locks inside LEN first and has no undo (`EMPTY` if the track has no sample) |
 
 A copied step keeps everything: accent, PROB, ratchet, note, slide and tie, its NUDGE and its parameter locks. With the locks full a paste brings what fits and says `LOCKS FULL`. Other messages: `COPIED a-b`, `COPIED, LOCKS CUT`, `CLIPBOARD EMPTY`. Keys pressed with SEQ play nothing, send nothing and record nothing; [[PLAY]] works. While a song plays, pastes are refused (`STOP TO EDIT`), copies are fine. The clipboard is kept until power-off, across projects. Holding SEQ while switching on is still the safe start.

@@ -95,7 +95,7 @@ The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Onl
 | --- | --- |
 | Fader 1-8 | track 1-8 LEVEL, with pickup; recorded as motion for the selected track while armed and playing |
 | Master fader | nothing |
-| Knob 1-4 | the selected track's first four knobs (TUNE DECAY TONE and the model's fourth; ACID: TUNE DECAY CUTOF RESO), one step a click; the top bar shows e.g. `T3 DECAY 64`; recorded as motion while armed and playing |
+| Knob 1-4 | the selected track's first four knobs (TUNE DECAY TONE and DRIVE), one step a click; the top bar shows e.g. `T3 DECAY 64`; recorded as motion while armed and playing |
 | Knob 5-8 | MIDI LEARN's (CC 20-23): learned to a parameter, a click steps it by one value; while LEARN waits for a CC, turning one learns it; not learned: nothing |
 | MUTE 1-8 | mute / unmute the track, as on the MUTE screen (MUTE: NEXT BAR applies) |
 | SOLO 1-8 | solo / unsolo the track |

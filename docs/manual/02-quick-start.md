@@ -13,7 +13,7 @@ You do not need to remember button names yet: every section of the screen is rea
 2. Tap white keys to turn steps on and off. A lit key is an active step.
 3. Press [[PLAY]]. The sequencer runs; the playhead moves along the keys.
 4. Turn [[ALGORITHM]] to pick another track (T2, T3, ...) and tap in its steps.
-5. Press [[EDIT]]. [[KNOB 1]] to [[KNOB 4]] shape TUNE, DECAY, TONE and DRIVE.
+5. Press [[EDIT]]: SOUND page 1 is the SAMPLE page, where [[KNOB 1]] to [[KNOB 4]] pick the track's sample (SMPL), its chop (CHOP), PLAY and CUT. Turn [[SELECT]] for TUNE, DECAY, TONE and DRIVE. Turn [[PRESETS]] to give the track another sample.
 6. Hold a step and turn [[KNOB 1]] (PROB, chance), [[KNOB 2]] (RATCH, ratchet), [[KNOB 3]] (ACCENT) or [[KNOB 4]] (NUDGE, early or late) to give that step character.
 7. Press [[SAVE]] and save the project into slot A to D. The last project saved loads at power-on.
 
@@ -23,7 +23,8 @@ You do not need to remember button names yet: every section of the screen is rea
 - **Tempo:** on HOME's TRACKS mode, [[SELECT]] sets the tempo. On any page, GLOBAL 1/7 [[KNOB 1]] does.
 - **Bank:** a track has up to 64 steps. [[OCT+]] / [[OCT-]] move between banks of 16.
 - **Mute and solo:** hold [[GLO]]: a white key mutes its track, a black key solos it.
-- **Perform:** hold [[FX]]: the black keys are live effects (repeat, reverse, tape stop...), the white keys repeat a track's step, the knobs become FILTER / CRUSH / THROW / DEPTH.
+- **Perform:** hold [[FX]]: the black keys are live effects (repeat, reverse, tape, vinyl, gate, dub, flanger, phaser, freeze), the white keys repeat a track's step or sweep / throw, the knobs become FILTER / CRUSH / THROW / DEPTH.
+- **Samples and chops:** hold [[EDIT]] for the SAMPLES list; its white keys pick a sample, the black keys preview its chops, and the selected sample's key again opens CHOP EDIT.
 - **Step tools:** hold [[SEQ]] for copy, paste, fill and duplicate on the steps.
 - **Finger-drum:** tap [[REC]] on any page except TRACKS to arm all tracks, then play the white keys while playing. [[REC]] never starts the transport; [[PLAY]] does.
 - **Play a melody:** tap [[SCL]] (shown as SEL on the simulator) for KEYS: the keys become a keyboard for the selected track, [[OCT-]] / [[OCT+]] its octave.

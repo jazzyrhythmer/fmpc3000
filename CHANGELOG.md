@@ -5,6 +5,17 @@ released yet are listed under Unreleased.
 
 ## Unreleased
 
+FMPC-1 (a fork of Hortator 1.0.1): the entries below this section are Hortator's history.
+
+- **Sample workflow**: four user samples, SAMPLE1 to SAMPLE4 (44, 48, 16 and 68 KiB), uploaded from the web editor. The default kit is T1..T4 on SAMPLE1..SAMPLE4 and T5..T8 on SAMPLE4.
+  - SOUND page 1 is the SAMPLE page (SMPL CHOP PLAY CUT) with the sample's waveform and chop ticks. The PRESETS knob picks the track's sample; holding EDIT shows the SAMPLES list (name, chops, seconds, tracks); the selected sample's key again opens CHOP EDIT.
+  - **CHOP EDIT**: START and END move a chop's cuts, EQUAL (OFF, 1..16) cuts equal chops, LOOP re-auditions; SAVE writes (stopped only), hold EDIT reverts to the last saved cuts, EQUAL OFF + SAVE returns to the uploaded chops. A new upload clears the device cuts; web backups keep them (restoring such a backup on older firmware fails with `BAD LENGTH`). With device cuts the START knob works fully for one chop at a time.
+  - **Chops in the sequencer**: hold a step and turn SELECT to set its chop; new steps take the last played chop; the footer shows `CHOP:nn`; TOOLS CHOPS (F#5) lays the chops across LEN (no undo).
+- **SHIFT**: a per-track nudge of the whole pattern (-50 to +50) on PATTERN (KNOB 4) and INSERT 2/2 (KNOB 3, with SRC moved to KNOB 4). Recording subtracts it.
+- **PERFORM**: new VINYL, GATE, DUB, FLANGER (from Skiff, GPL) and PHASER (fixed settings) on the black keys; LPF and HPF on G4 and A4, THROW REVERB on B4, THROW DELAY on C5. **OCT UP and OCT DN are removed**, with KNOB 4's shimmer.
+- **Look**: blue ground, white text, a yellow playhead, the original font. BLUE is the default colour.
+- After installing, recalibrate the panel and redo MIDI LEARN. The USB name stays Hortator.
+
 ## 1.0.1 - 2026-11-03
 
 - **Newer FM-1s save again**: FM-1s sold recently come with a different flash chip of the same size. Hortator now
@@ -763,7 +774,7 @@ measured behaviour is used, no code or data of it.
 ## 0.10.0 - 2026-10-07
 
 - **PERFORM** (Felucca 1.0's FX hold layer): hold FX, then the black keys play master effects while held (REPEAT 1/8
-  1/16 1/32, REVERSE, TAPE STOP, LPF, HPF, FREEZE, OCT UP, OCT DN), the white track keys mute their track while held,
+  1/16 1/32, REVERSE, TAPE STOP, LPF, HPF, FREEZE, OCT UP, OCT DN: the last two are gone in FMPC-1), the white track keys mute their track while held,
   KNOB 1..4 are FILTER / CRUSH / THROW / DEPTH (SHIMMER with OCT); a tap on FX still opens the FX pages (now on the
   release). MENU > PERFORM PAGE: holding FX opens a PERFORM screen that stays (keys and knobs work without FX) until
   another screen is chosen. REPEAT / REVERSE start on the 1/16 (the MIDI clock's when following); the buffer is the

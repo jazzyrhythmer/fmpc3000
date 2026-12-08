@@ -1,27 +1,19 @@
 # Playing and recording
-<!--blurb: KEYS, ACID, live record, step record, REC ALL, mutes, PERFORM and parameter locks.-->
+<!--blurb: KEYS, live record, step record, REC ALL, mutes, PERFORM and parameter locks.-->
 
 ## KEYS: the keys as a keyboard
 
-Tap [[SCL]] (SEL on the simulator): the 27 keys play the selected track chromatically. [[OCT-]] / [[OCT+]] set the octave, -2 to +2. Drum tracks play their sound transposed (C4 plays as tuned); ACID plays a bass line.
+Tap [[SCL]] (SEL on the simulator): the 27 keys play the selected track chromatically. [[OCT-]] / [[OCT+]] set the octave, -2 to +2. A track plays its sample transposed (C4 plays as tuned); on a PLAY CHOP track the keys pick chops instead (see *Sounds*).
 
 - With KEYS on, [[OCT-]] / [[OCT+]] are the octave. LAYER (from EDIT) and the LFO pages' RATE MODE need KEYS off.
 - On the STEP page the bank stays on [[KNOB 1]]; on TRACKS the OCT buttons remain the bank.
 - TRACKS, COMP, NAME, the menu, PERFORM (FX held), the MUTE screen (GLO held), the step TOOLS (SEQ held) and the cue map (SAVE held) keep their own key jobs.
-- KEYS notes send **no MIDI out**. An ACID note (or a tied chain) longer than 5.5 s is cut, a safety limit.
+- KEYS notes send **no MIDI out**.
 - [[ENV]] turns KEYS off, and [[SCL]] turns STEPS off.
 
 ## Notes on steps
 
-Every step holds a note. Drum tracks play their steps transposed from C4 (C4 plays as tuned). A step you turn on with the white keys takes the last KEYS note on an ACID track, or C4 on a drum (the last note resets on LOAD and on clearing the pattern). On an ACID track the STEP page is a **piano roll** and the note shows in the footer.
-
-## ACID: the 303-style bass
-
-ACID is a bass voice: a saw or square into a resonant 24 dB filter, with accent, slide and tie. Its knobs: **TUNE DECAY CUTOF RESO ENVMD ACCNT WAVE GATE**.
-
-- Up to **two tracks** can be ACID (`ACID: 2 TRACKS MAX`). A loaded project keeps ACID on its first two ACID tracks; the others come back as their power-on kit drum.
-- On ACID tracks a step can be a **TIE** (the note continues into the next step) or a **SLIDE** (legato glide).
-- ACID's SOUND page shows its filter and the note's shape. A held ACID note is the last voice to be stopped when the CPU is overloaded.
+Every step holds a note. A PLAY KEY track plays its steps transposed from C4 (C4 plays as tuned); a step you turn on takes C4. On a PLAY CHOP track the note is the step's **chop**: a step you turn on takes the chop last played (a KEYS key, a MIDI note, or a SELECT turn on a held step), the grid shows each step's chop number and the footer `CHOP:nn` (the last played chop's for a moment, a held step's while it is held). The last note resets on LOAD and on clearing the pattern. Hold a step and turn [[SELECT]] to change that step's chop; TOOLS **CHOPS** (hold [[SEQ]], F#5) lays them across the pattern. See *Sequencer*.
 
 ## Live recording
 
@@ -29,7 +21,7 @@ ACID is a bass voice: a saw or square into a resonant 24 dB filter, with accent,
 - **REC ALL.** On every other page a [[REC]] tap is REC ALL: every track armed (`REC ALL`, the REC LED lit). Each white track key then plays and records its own track wherever the keys play tracks (HOME, SOUND, FX, TRACKS...). KEYS, step record and knob motion stay the selected track's.
 - **Ending REC ALL.** A [[REC]] tap off TRACKS ends it and arms again the tracks armed before (`T3 REC ARMED`, or `REC OFF` if none). On TRACKS it ends it with the selected track armed.
 - **REC never starts the transport.** [[PLAY]] does; an armed track records once playing.
-- **What gets written.** A key writes a step as QUANT says (the nearest step by default; see Sequencer). A key held into later steps writes TIEs; a legato overlap writes a SLIDE (TIE and SLIDE on ACID tracks only).
+- **What gets written.** A key writes a step as QUANT says (the nearest step by default; see Sequencer). A key held into later steps writes TIEs.
 - **MIDI notes** into an armed track while playing are recorded, with their pitch on ROUT SEL and TRACK.
 - **Motion.** Knob turns on an armed, playing track are recorded as MOTION (see below).
 - While a song plays or is armed, REC says `STOP TO EDIT`. REC ALL is not saved in projects.
@@ -64,25 +56,28 @@ Hold [[GLO]]: the **MUTE screen**, up while GLO is held (a quick tap opens GLOBA
 | F#5 | solo mode: **TGL** (a tap solos / unsolos) or **MOM** (soloed only while the key is held, also after GLO is let go); kept over power-off (`SOLO: TOGGLE` / `SOLO: MOMENTARY`) |
 | G4 | MIDI LEARN on / off |
 
-- The eight tracks are boxes: **filled = heard, outline = muted, half filled = hushed by a solo elsewhere**, an **S** in the corner of a soloed box; each with its number and model, and under it the key.
+- The eight tracks are boxes: **filled = heard, outline = muted, half filled = hushed by a solo elsewhere**, an **S** in the corner of a soloed box; each with its number and its sample's name, and under it the key (an unnamed sample reads `SMPL1` to `SMPL4` in the narrow boxes).
 - `MUTE: NEXT BAR` (the same setting as GLOBAL 3/7 MUTE): a mute made while playing blinks, then lands on the next downbeat. It also works while following an external clock. A muted COMP source fades out just before the bar's first hit.
 - Solo itself is not saved (INIT and power-on clear it); mutes stay as they are under a solo. It is the same solo state the SMC-Mixer uses.
 - While the screen is up the keys play nothing and the knobs and other buttons rest, [[PLAY]] aside. Let go of GLO to return.
 
 ## PERFORM
 
-Hold [[FX]] for the PERFORM screen (it shows T1 to T8 and the four repeat rates).
+Hold [[FX]] for the PERFORM screen (it shows the effects, T1 to T8 and the four repeat rates).
 
 | Keys | While held |
 | --- | --- |
-| **F#3, G#3, A#3** | REPEAT 1/8, 1/16, 1/32 of the whole mix |
-| **C#4, D#4, F#4, G#4, A#4** | REVERSE, TAPE STOP, LPF sweep, HPF sweep, FREEZE |
-| **C#5, D#5** | OCT UP, OCT DN |
+| **F#3, G#3, A#3** | REPEAT 1/8, 1/16, 1/32 of the whole mix (`R1/8`, `R1/16`, `R1/32`) |
+| **C#4, D#4** | REV (reverse), TAPE (tape stop) |
+| **F#4, G#4, A#4, C#5** | VINYL, GATE, DUB, FLANGER |
+| **D#5** | PHASER |
+| **F#5** | FREEZE |
 | **white F3 to F4** | **REPEAT STEP** of tracks 1 to 8 (below) |
+| **G4, A4** | LPF, HPF sweep |
+| **B4, C5** | THROW REVERB, THROW DELAY: while held, the dry mix goes into the reverb or the delay |
 | **D5, E5, F5, G5** | the REPEAT STEP rate: 1/4, 1/8, 1/16 (power-on default), 1/32 (a tap picks it; the chosen one is lit; not saved) |
-| G4, A4, B4, C5, F#5 | nothing |
 
-The buffer effects (repeat, reverse, tape, freeze, octave) are the last pressed one playing; letting it go returns to the one held before. Repeat and reverse start on the next 1/16. A repeat or reverse longer than the loop at the tempo does nothing (shown dimmed).
+The buffer effects (repeat, reverse, tape, vinyl, flanger, phaser, freeze) are the last pressed one playing; letting it go returns to the one held before. Repeat and reverse start on the next 1/16. A repeat or reverse longer than the loop at the tempo does nothing (shown dimmed). **VINYL** runs the mix through a moving short delay with a low-pass and crackle, **GATE** chops the mix on the 1/16s, **DUB** sends the dry mix into the delay with its feedback raised, **FLANGER** and **PHASER** sweep the whole mix (the PHASER's settings are fixed, with a two-bar sweep). VINYL, GATE, DUB and FLANGER come from Skiff (GPL), a sibling Felucca fork.
 
 The four knobs become the macros:
 
@@ -91,7 +86,7 @@ The four knobs become the macros:
 | **KNOB 1** | FILTER (left LPF, right HPF; 0 at centre) |
 | **KNOB 2** | CRUSH |
 | **KNOB 3** | THROW (sends the dry mix into the delay and reverb) |
-| **KNOB 4** | DEPTH (buffer-effect level; shimmer while OCT UP / DN plays) |
+| **KNOB 4** | DEPTH (buffer-effect level) |
 
 While the PERFORM screen is up the knobs are only these, and [[SELECT]] turns no page under it. **The knob effects stay on** after FX is released and on every page; the top bar shows an amber `FX` while any is on. Turn them back to 0 on the PERFORM screen to switch off; TOOLS `INIT*` switches them all off. They are never saved. The buffer effects stop when their key is released. MENU PERFORM HOLD / PAGE: PAGE keeps the screen up after FX is released.
 
@@ -114,7 +109,7 @@ In STEPS, on any page whose knobs MOTION can record (HOME's macros, TRACKS' LEVE
 - Hold the step and tap [[OCT-]] to clear its locks on this page's knobs (`STEP 5 LOCKS CLEARED`); hold [[OCT-]] 0.6 s to clear all its locks (`STEP 5 ALL CLEARED`).
 - A step turned off keeps its locks for when it is on again. In STEPS the footer underlines each locked step.
 - Locks and MOTION share **1024 events per project** (`LOCKS FULL`). Locks always play; MOTION's PLAY and CLEAR apply to recorded motion only.
-- STOP, a model change, a MIDI LEARN CC and a preset SAVE use the knob's own value, never a lock's. Each SONG row plays its own project's locks.
+- STOP, a MIDI LEARN CC and a project LOAD use the knob's own value, never a lock's. Each SONG row plays its own project's locks.
 
 ## MOTION
 

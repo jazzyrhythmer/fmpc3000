@@ -44,7 +44,7 @@ An effect on every track, after DIST and before the SLICER.
 | CRUSH | BITS (1 to 16, default 9) | RATE (689 Hz to 44 kHz, default about 11 kHz) | LPF (cutoff) |
 | PHASR, FLANG, CHOR | RATE (Hz) | DEPTH (default 75 %) | FDBK (75 %) |
 
-**5/8:** [[KNOB 1]] **MIX** (dry to wet, 100 % by default; for the swept types the wet is the effect added to the dry, so 100 % is the whole effect), [[KNOB 2]] **SRR**.
+**5/8:** [[KNOB 1]] **MIX** (dry to wet, 100 % by default; for the swept types the wet is the effect added to the dry, so 100 % is the whole effect), [[KNOB 2]] **SRR**, [[KNOB 3]] **SHIFT** (the track early or late, -50 to +50; the same value as PATTERN's SHIFT, see *Sequencer*), [[KNOB 4]] **SRC** (the track's steps: STEP, or a Grids lane).
 
 - A TYPE change fades over 3 ms, without a click. TYPE OFF, MIX 0 and SRR OFF leave the sound exactly as before.
 - A, B, C, MIX and SRR take MOTION, step locks, LFO DEST and MIDI LEARN (`T3 I.DRIVE`, `T3 SRR`). TYPE does not.
@@ -140,4 +140,4 @@ The page draws the sweep over 4 seconds, as fast as the rate and as deep as the 
 
 ## PERFORM effects
 
-The live master effects (REPEAT, REVERSE, TAPE STOP, filter sweeps, FREEZE, OCT UP and DN, CRUSH, THROW) and REPEAT STEP are described under *Playing and recording*.
+The live master effects (REPEAT, REVERSE, TAPE STOP, VINYL, GATE, DUB, FLANGER, PHASER, FREEZE, the filter sweeps, the reverb and delay throws, CRUSH, THROW) and REPEAT STEP are described under *Playing and recording*.

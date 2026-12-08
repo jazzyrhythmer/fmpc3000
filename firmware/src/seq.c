@@ -302,6 +302,18 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
         ahead = 1;
         off = 0;
     } else {
+        if (q != QUANT_OFF && t->p[P_SHIFT]) {      /* the track's shifted grid: the hit's place in it is the time - SHIFT
+                                                     * (a step's start + SHIFT %: before this step's: the step before) */
+            int32_t sp = (int32_t)pos - t->p[P_SHIFT] * (int32_t)cur / 100;
+            if (sp < 0) {
+                cur = step_samples(t, period, t->seq_cnt - 1u);
+                idx = idx ? idx - 1u : len - 1u;
+                sp += (int32_t)cur;
+                if (sp < 0)
+                    sp = 0;
+            }
+            pos = (uint32_t)sp;                     /* (past this step's end: the step after, ahead below) */
+        }
         ahead = pos > cur / 2u;
         if (q == QUANT_8 && (idx & 1u)) {           /* an odd step: the even one before, or after (nearer) */
             ahead = 2u * pos + step_samples(t, period, t->seq_cnt - 1u) > cur;

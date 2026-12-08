@@ -2,7 +2,11 @@
  * case's cost in host instructions per sample (tools/fm1_bench.py compares it with the FM-1's console run).
  * The cases are the firmware's (drum_set_model, today's defaults), so the power-on here
  * is the firmware's too: host_init_live. */
+#include <stdint.h>
+static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash: the SAMPLE cases play the fixture's slots */
+#define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "drum_host.h"                             /* (with firmware/src/bench.c) */
+#include "fixture_slots.h"
 
 #define SECS(s) ((uint32_t)((s) * FS) / CTL * CTL)
 static int fails;
@@ -113,6 +117,7 @@ int main(int argc, char **argv)
 {
     uint32_t c, d, ok = 1;
     char a[32], b[32];
+    fx_slots_default();
     if (argc > 1 && !strcmp(argv[1], "measure")) {
         for (c = 0; c < BENCH_N; c++) {
             double best = 1e18, x;
@@ -175,6 +180,10 @@ int main(int argc, char **argv)
             bench_name(c, a);
             printf("     %s: after bench_reset %08x, after host_init %08x\n", a, hb, ha);
             ok = 0;
+        }
+        if (c && !pa) {
+            bench_name(c, a);
+            printf("     %s: silent\n", a);
         }
         ok &= c == 0 ? pa == 0 : pa > 0;             /* idle is silent, every other case sounds */
     }

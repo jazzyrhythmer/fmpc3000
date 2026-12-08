@@ -23,38 +23,28 @@
  * sample mirrored: no jump to click), its backward leg decoded forward a chunk at a time from states kept on the way
  * (smpl_loop_t), exactly the samples the forward leg played; a loop longer than SPP_K1 x SPP_K2 x SPP_B samples plays
  * FWD. At the defaults (ATK 0, SUS 0, LOOP OFF; REL does nothing then) a hit plays as before, bit for bit. */
-#include "felucca_seek.h"
 
-/* zone index of key in set (built-in sets, then USR1..3), 0xFFFF = none */
+/* zone index of key in set (a user slot USR1..), 0xFFFF = none */
 static uint32_t smp_find(uint32_t set, uint32_t key)
 {
     uint32_t i, zi = 0xFFFFu;
     set %= SMP_NALL;
-    if (set < SMP_NSETS) {
-        const smp_set_t *s = &SMP_SETS[set];
-        for (i = 0; i < s->nz; i++)
-            if (key >= SMP_ZONES[s->z0 + i].lo && key <= SMP_ZONES[s->z0 + i].hi)
-                zi = s->z0 + i;
-    } else {
-        uint32_t k = set - SMP_NSETS;
-        for (i = 0; i < usr_nz[k]; i++)
-            if (key >= usr_zone[k][i].lo && key <= usr_zone[k][i].hi)
-                zi = 0x8000u | k << 5 | i;
-    }
+    for (i = 0; i < usr_nz[set]; i++)
+        if (key >= usr_zone[set][i].lo && key <= usr_zone[set][i].hi)
+            zi = 0x8000u | set << 5 | i;
     return zi;
 }
 
 /* ---- SLOT: a set's samples */
 #define SMP_SLOT_N 16u                              /* SLOT's values: -16 .. -1 = sample 1 .. 16 */
 #define SMP_SLOT_V(i) ((int32_t)(i) - (int32_t)SMP_SLOT_N)
-_Static_assert(sizeof SMP_ZONES / sizeof SMP_ZONES[0] < 256u, "a built-in zone index is a byte");
 static uint8_t sl_n[SMP_NALL], sl_z[SMP_NALL][SMP_SLOT_N];   /* set: its samples; sample i: its zone in the set */
-static uint8_t sl_ok, sl_uok;                       /* the built-in sets' lists made; the user sets' (for sl_ugen) */
+static uint8_t sl_uok;                              /* the sets' lists made (for sl_ugen) */
 static uint32_t sl_ugen;
-static uint32_t smp_set_nz(uint32_t set) { return set < SMP_NSETS ? SMP_SETS[set].nz : usr_nz[set - SMP_NSETS]; }
+static uint32_t smp_set_nz(uint32_t set) { return usr_nz[set]; }
 static uint32_t smp_set_zi(uint32_t set, uint32_t j)   /* zone j of set as a voice's zone index */
 {
-    return set < SMP_NSETS ? SMP_SETS[set].z0 + j : 0x8000u | (set - SMP_NSETS) << 5 | j;
+    return 0x8000u | set << 5 | j;
 }
 static uint32_t smp_lo_of(uint32_t set, uint32_t j) { return smp_zone(smp_set_zi(set, j))->lo; }
 static int smp_same(const smp_zone_t *a, const smp_zone_t *b) { return a->off == b->off && a->n == b->n && a->rate == b->rate; }
@@ -89,20 +79,10 @@ static void sl_make(uint32_t set)
         sl_z[set][i] = z[i];
     sl_n[set] = (uint8_t)c;
 }
-static void sl_builtin(void)                        /* any context: the built-in lists never change */
-{
-    uint32_t k;
-    if (sl_ok)
-        return;
-    for (k = 0; k < SMP_NSETS; k++)
-        sl_make(k);
-    sl_ok = 1;
-}
 /* the samples set has now (0: none, an empty user slot) */
 static uint32_t smp_slot_count(uint32_t set)
 {
     set %= SMP_NALL;
-    sl_builtin();
     return sl_n[set];
 }
 /* SLOT value v of set -> its sample 0..N-1 (a KEY from before SLOT: the zone covering it, else the nearest); -1 none */
@@ -151,7 +131,7 @@ static uint32_t smp_slot_zone(uint32_t set, int32_t v, int32_t *off16)
     if (i < 0)
         return 0xFFFFu;
     zi = smp_set_zi(set, sl_z[set][i]);
-    return set >= SMP_NSETS && (zi & 31u) >= usr_nz[set - SMP_NSETS] ? 0xFFFFu : zi;   /* (a slot changing) */
+    return (zi & 31u) >= usr_nz[set] ? 0xFFFFu : zi;   /* (a slot changing) */
 }
 /* "3/16" (a KEY from before SLOT: its sample's), "--" an empty set; val: 6 bytes */
 static void smp_slot_text(uint32_t set, int32_t v, char *val)
@@ -218,28 +198,19 @@ static const uint8_t *smp_user_seek(uint32_t k, uint32_t j, uint32_t s)
 /* START s (1..127) of zone zi: the state there; 0 none (START plays from the beginning) */
 static int smp_seek_at(uint32_t zi, uint32_t s, int32_t *p, int32_t *ix)
 {
-    if (zi < 0x8000u) {
-        uint32_t r = zi < sizeof SMP_SEEK_ROW ? SMP_SEEK_ROW[zi] : 0xFFu;
-        if (r >= SMP_SEEK_NROW)
-            return 0;
-        *p = SMP_SEEK_P[r][s - 1u];
-        *ix = SMP_SEEK_I[r][s - 1u];
-        return 1;
-    } else {
-        uint32_t k = (zi >> 5) & 3u;
-        const uint8_t *q = k < SMP_USER_SLOTS ? smp_user_seek(k, zi & 31u, s) : 0;
-        if (q) {
-            *p = (int16_t)(q[0] | q[1] << 8);
-            *ix = q[2] <= 88u ? q[2] : 88;
-            return 1;
-        }
-        if (k >= SMP_USER_SLOTS || !((usr_seek_ok >> k) & 1u) || usr_seek_gen != smp_user_gen ||
-            usr_seek_z[k] != (zi & 31u))
-            return 0;
-        *p = usr_seek.p[k][s - 1u];
-        *ix = usr_seek.ix[k][s - 1u];
+    uint32_t k = (zi >> 5) & 3u;
+    const uint8_t *q = k < SMP_USER_SLOTS ? smp_user_seek(k, zi & 31u, s) : 0;
+    if (q) {
+        *p = (int16_t)(q[0] | q[1] << 8);
+        *ix = q[2] <= 88u ? q[2] : 88;
         return 1;
     }
+    if (k >= SMP_USER_SLOTS || !((usr_seek_ok >> k) & 1u) || usr_seek_gen != smp_user_gen ||
+        usr_seek_z[k] != (zi & 31u))
+        return 0;
+    *p = usr_seek.p[k][s - 1u];
+    *ix = usr_seek.ix[k][s - 1u];
+    return 1;
 }
 /* main loop (and persist_boot): the user sets' lists and START states for the slots as they are now (after an upload,
  * a clear: smp_user_scan moved smp_user_gen). A trigger meanwhile: the old lists (a zone past the slot's: none), no
@@ -247,21 +218,20 @@ static int smp_seek_at(uint32_t zi, uint32_t s, int32_t *p, int32_t *ix)
 static void smp_slots_sync(void)
 {
     uint32_t k, gen = smp_user_gen;
-    sl_builtin();
     if (sl_uok && sl_ugen == gen && usr_seek_gen == gen)
         return;
     fm1_irq_off();
     usr_seek_ok = 0;
-    for (k = SMP_NSETS; k < SMP_NALL; k++)
+    for (k = 0; k < SMP_NALL; k++)
         sl_make(k);
     sl_ugen = gen;
     sl_uok = 1;
     usr_seek_gen = gen;
     fm1_irq_on();
     for (k = 0; k < SMP_USER_SLOTS; k++) {          /* (the IRQ on: a trigger finds no state, starts at 0) */
-        if (!sl_n[SMP_NSETS + k])
+        if (!sl_n[k])
             continue;
-        usr_seek_z[k] = sl_z[SMP_NSETS + k][0];
+        usr_seek_z[k] = sl_z[k][0];
         smp_seek_fill(&usr_zone[k][usr_seek_z[k]], usr_seek.p[k], usr_seek.ix[k]);
         RING_PUBLISH();
         usr_seek_ok |= (uint8_t)(1u << k);

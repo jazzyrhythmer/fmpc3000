@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-"""Sample helpers shared by gen_samples.py (built-in sets), fm1_sample_upload.py
+"""Sample helpers shared by fm1_sample_upload.py
 (user slots) and tests/pitch.py. The web editor (web/editor.html) has a JS port of
 read_any_wav / resample / ima_encode / user_slot that must give the same bytes
 (web/test_web.mjs checks it).

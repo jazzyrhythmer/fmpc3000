@@ -1,5 +1,9 @@
 /* Drum fork host checks. Each test prints one line; any failure exits 1. */
+#include <stdint.h>
+static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash (zero: empty); fixture_slots.h fills it */
+#define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "drum_host.h"
+#include "fixture_slots.h"
 
 static int fails;
 static int check(const char *what, int ok)
@@ -42,10 +46,20 @@ static int track_idle(const track_t *t)
 
 /* a default hit (the old defaults, old_defs.h) of model mi at velocity vel on track 0: rendered into wl, returns the
  * end sample */
+/* the firmware has no built-in samples: a SAMPLE track plays chop 1 of the fixture's USR1 (key 60, its root) */
+static void smpl_on_fixture(track_t *t)
+{
+    fx_slots_default();
+    t->p[P_E4] = 0;
+    t->p[P_E5] = 60;
+}
+
 static uint32_t hit_model(uint32_t mi, uint32_t vel, uint32_t frames)
 {
     host_init();
     old_set_model(&trk[0], mi);
+    if (mi == DM_SMPL)
+        smpl_on_fixture(&trk[0]);
     drum_hit(&trk[0], vel);
     render_track(&trk[0], wl, frames);
     return end_of(wl, frames);
@@ -74,7 +88,7 @@ static void test_idle_silence(void)
 static void test_sample_hit(void)
 {
     uint32_t e = hit_model(DM_SMPL, 127, SECS(6));
-    check("SAMPLE: GM kick (key 36) is audible", peak_of(wl, 0, e) > 1500);
+    check("SAMPLE: chop 1 of the fixture slot (key 60) is audible", peak_of(wl, 0, e) > 1500);
     check("SAMPLE: ends within 6 s and stays at 0", e < SECS(6) - SECS(0.5) && track_idle(&trk[0]));
 }
 
@@ -83,6 +97,7 @@ static void test_declick_cut(void)
     int32_t a[CTL], b[CTL], last;
     host_init();
     old_set_model(&trk[0], DM_SMPL);
+    smpl_on_fixture(&trk[0]);
     drum_hit(&trk[0], 127);
     render_track(&trk[0], 0, SECS(0.02));
     drum_block_begin();
@@ -100,7 +115,7 @@ static void test_two_voices(void)
 {
     host_init();
     old_set_model(&trk[0], DM_SMPL);
-    trk[0].p[P_E5] = 49;                             /* a long crash */
+    smpl_on_fixture(&trk[0]);                        /* a chop of 0.2 s */
     drum_hit(&trk[0], 127);
     render_track(&trk[0], 0, SECS(0.1));
     drum_hit(&trk[0], 127);
@@ -174,7 +189,8 @@ static void test_empty_slot(void)
 {
     host_init();
     old_set_model(&trk[0], DM_SMPL);
-    trk[0].p[P_E4] = SMP_NSETS;                      /* USR1, nothing uploaded */
+    fx_none();
+    trk[0].p[P_E4] = 0;                      /* USR1, nothing uploaded */
     drum_hit(&trk[0], 127);
     render_track(&trk[0], wl, SECS(0.1));
     check("SAMPLE: an empty user slot is silent, no voice left running",
@@ -672,8 +688,9 @@ static void test_layer(void)
     host_init();
     old_set_model(&trk[0], DM_K909);
     trk[0].p[P_LLEVEL] = 100;
-    trk[0].p[P_LSET] = 0;                            /* PERC */
-    trk[0].p[P_LKEY] = 38;                           /* the GM snare sample on top of the kick */
+    fx_slots_default();
+    trk[0].p[P_LSET] = 2;                            /* DRUMS */
+    trk[0].p[P_LKEY] = 70;                           /* its chop 11 on top of the kick */
     drum_hit(&trk[0], 127);
     check("layer: a hit starts the model and the layer", trk[0].v[0].active && trk[0].lv[0].active);
     render_track(&trk[0], wl, SECS(6));
@@ -683,7 +700,8 @@ static void test_layer(void)
     host_init();
     old_set_model(&trk[0], DM_K909);
     trk[0].p[P_LLEVEL] = 100;
-    trk[0].p[P_LSET] = SMP_NSETS;                    /* USR1, empty */
+    fx_none();
+    trk[0].p[P_LSET] = 0;                    /* USR1, empty */
     drum_hit(&trk[0], 127);
     check("layer: an empty user slot adds nothing", !trk[0].lv[0].active && trk[0].v[0].active);
 }
@@ -742,6 +760,7 @@ static double kit_cost(uint32_t mi, int layers, int reson)
     uint64_t i0;
     uint32_t i;
     host_init();
+    fx_slots_default();                              /* (the samples and the layers play the fixture's DRUMS) */
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         old_set_model(t, mi);
@@ -752,10 +771,12 @@ static double kit_cost(uint32_t mi, int layers, int reson)
         if (mi == DM_SMPL) {                         /* the heaviest sample: 3 octaves up, driven */
             t->p[P_E0] = 24;
             t->p[P_E3] = 127;
-            t->p[P_E5] = 38;
+            t->p[P_E4] = 2;
+            t->p[P_E5] = 70;
         }
         t->p[P_LLEVEL] = layers ? 100 : 0;
-        t->p[P_LKEY] = 38;
+        t->p[P_LSET] = 2;
+        t->p[P_LKEY] = 70;
         t->p[P_DIST] = 60;
         t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 60;
         t->p[P_SLCR] = 1;
@@ -845,12 +866,14 @@ static void test_cost(void)
     return;
 #endif
     host_init();                                     /* realistic heavy use: the demo with everything on */
+    fx_slots_default();
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         for (k = 0; k < 16; k++)
             t->step[k].on = PAT[i][k] == 'x';
         t->p[P_LLEVEL] = 100;
-        t->p[P_LKEY] = 38;
+        t->p[P_LSET] = 2;
+        t->p[P_LKEY] = 70;
         t->p[P_DIST] = 40;
         t->p[P_SLCR] = 1;
         t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 40;
@@ -991,6 +1014,7 @@ static void test_golden(void)
     for (mi = 0; mi < NMODELS; mi++) {           /* the live defaults (drum_set_model), not the old ones: the goldens
                                                   * follow a change of a model's defaults (re-pinned with it) */
         host_init();
+        fx_none();                               /* (SAMPLE: no built-in sound: the empty slot, silence, is its golden) */
         drum_set_model(&trk[0], mi);
         drum_hit(&trk[0], 127);
         render_track(&trk[0], wl, SECS(1));
@@ -1101,7 +1125,8 @@ static void test_silent_sample_keeps_voices(void)
     render_mix(0, 0, CTL);
     before = voices_sounding();
     old_set_model(&trk[NTRK - 1], DM_SMPL);
-    trk[NTRK - 1].p[P_E4] = SMP_NSETS;               /* USR1, empty */
+    fx_none();
+    trk[NTRK - 1].p[P_E4] = 0;               /* USR1, empty */
     drum_hit(&trk[NTRK - 1], 127);
     trk[NTRK - 1].p[P_E4] = 0;
     trk[NTRK - 1].p[P_E5] = 0;                       /* PERC, a key with no sample */

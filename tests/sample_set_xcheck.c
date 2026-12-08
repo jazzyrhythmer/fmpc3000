@@ -24,7 +24,7 @@ int main(int argc, char **argv)
 {
     FILE *f;
     long n;
-    uint32_t i, j, set = SMP_NSETS, cnt;
+    uint32_t i, j, set = 0, cnt;
     if (argc < 2 || !(f = fopen(argv[1], "rb")))
         return 1;
     memset(usr_img, 0xFF, sizeof usr_img);

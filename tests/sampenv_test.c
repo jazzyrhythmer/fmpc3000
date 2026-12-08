@@ -229,7 +229,7 @@ static void smpl_on_usr(int32_t st, int32_t en, int32_t atk, int32_t sus, int32_
     trk[0].p[P_E1] = 127;
     trk[0].p[P_E2] = 127;
     trk[0].p[P_E3] = 0;
-    trk[0].p[P_E4] = SMP_NSETS;
+    trk[0].p[P_E4] = 0;
     trk[0].p[P_E5] = SMP_SLOT_V(0);
     trk[0].p[P_E6] = (int16_t)st;
     trk[0].p[P_E7] = (int16_t)en;
@@ -591,7 +591,7 @@ static void t_set_slots(void)
                                    (double)((int32_t)(r >> 16) % 2000) * (z == 1u ? 1.0 : 0.2));
         }
     enc_set(0, pc, zlen, 3, 1);
-    check("a set of 3 with the page's START table: 3 samples, SLOT order = key order", smp_slot_count(SMP_NSETS) == 3u);
+    check("a set of 3 with the page's START table: 3 samples, SLOT order = key order", smp_slot_count(0) == 3u);
     for (z = 0; z < 3u; z++) {
         snprintf(what, sizeof what, "set, the %s sample (SLOT %u/3): START 40 .. END 127, exact from its own START", W[z],
                  (unsigned)z + 1u);

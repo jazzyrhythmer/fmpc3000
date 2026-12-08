@@ -3,7 +3,7 @@
 /* The SAMPLE model's and the LAYER's sample knobs (dm_sample.c): their labels, SLOT (a set's samples 1..N, in key order,
  * each played at its own root; a stored note from before SLOT converted where it loads: projects, presets, the user
  * bank; LOCK / MOTION events keep their note and play it as before), START / END (0..127 over the sample, exact ADPCM
- * decoder states: generated for the built-in set, worked out in the main loop for a user slot; the defaults
+ * decoder states: worked out in the main loop for a user slot (there are no built-in sets); the defaults
  * bit-identical). The firmware's real project.c / presets.c / motion.c / ui on a host flash (tests/flash_host.h). */
 #define FELUCCA_FLASH 1
 #include <stdint.h>
@@ -11,6 +11,7 @@ static uint8_t hflash[0x100000];
 #define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
 #define VAR_XIP(off) ((const void *)(hflash + (off)))
 #include "ui_host.h"
+#include "fixture_slots.h"
 
 static int fails;
 static void check(const char *what, int ok)
@@ -123,6 +124,49 @@ static void ref_state(const smp_zone_t *z, uint32_t pos, int32_t *pred, int32_t 
     *idx = x;
 }
 
+/* ---------------------------------------------------------------- user slots only */
+/* every track on SAMPLE, all 16 steps on with RATCH 4, LFO 1 on START: the mix over `n` frames; its peak */
+static int32_t peak_all_tracks_playing(uint32_t n)
+{
+    static int32_t ml[SECS(2)], mr[SECS(2)];
+    uint32_t t, i;
+    host_init();
+    for (t = 0; t < NTRK; t++) {
+        track_t *q = &trk[t];
+        drum_set_model(q, DM_SMPL);
+        q->p[P_E4] = (int16_t)(t % SMP_NALL);
+        q->p[P_E5] = t & 1u ? (int16_t)(60 + t) : SMP_SLOT_V(t % 16u);
+        q->p[P_LLEVEL] = 0;
+        q->p[P_LFO1 + LF_DEST] = 7;                 /* START */
+        q->p[P_LFO1 + LF_DEPTH] = 64;
+        for (i = 0; i < 16u; i++) {
+            q->step[i].on = 1;
+            q->step[i].rat = 3;
+        }
+    }
+    transport_req = 1;
+    render_mix(ml, mr, n);
+    return peak(ml, n) > peak(mr, n) ? peak(ml, n) : peak(mr, n);
+}
+static void t_empty(void)
+{
+    uint32_t k, ok = 1;
+    check("SET lists only user slots", SMP_NALL == 3 && !strcmp(SMP_ALL_NAMES[0], "USR1"));
+    check("empty slot: smp_find finds nothing", smp_find(0, 60) == 0xFFFFu);
+    for (k = 0; k < SMP_NALL; k++)
+        ok &= smp_slot_count(k) == 0u && smp_find(k, 36) == 0xFFFFu;
+    check("empty slots: no samples, no zone for any key", ok);
+    check("empty slots: silent (8 tracks, 16 steps, RATCH 4, LFO on START)", peak_all_tracks_playing(SECS(2)) == 0);
+}
+static void t_fixture(void)
+{
+    check("fixture DRUMS: 16 zones", usr_nz[2] == 16);
+    check("fixture CHORDS / BASS: 8 zones each", usr_nz[0] == 8 && usr_nz[1] == 8);
+    check("CHOP: C4 plays chop 1 of DRUMS", smp_find(2, 60) == (0x8000u | 2u << 5 | 0u));
+    check("CHOP: D#5 plays chop 16 of DRUMS", smp_find(2, 75) == (0x8000u | 2u << 5 | 15u));
+    check("fixture slots play: the same tracks, loaded slots, sound", peak_all_tracks_playing(SECS(2)) > 0);
+}
+
 /* ---------------------------------------------------------------- labels */
 static void t_labels(void)
 {
@@ -167,29 +211,26 @@ static void t_labels(void)
 /* ---------------------------------------------------------------- SLOT */
 static void t_slot_list(void)
 {
-    uint32_t i, n = smp_slot_count(0), ok = 1, lo_prev = 0, d = 1;
-    check("PERC: 16 samples (24 zones, some sharing a sample)", n == 16u);
+    uint32_t i, n = smp_slot_count(2), ok = 1, lo_prev = 0, d = 1;
+    check("DRUMS: 16 samples (16 zones)", n == 16u);
     for (i = 0; i < n; i++) {
         int32_t o16;
-        uint32_t zi = smp_slot_zone(0, SMP_SLOT_V(i), &o16), j;
+        uint32_t zi = smp_slot_zone(2, SMP_SLOT_V(i), &o16), j;
         const smp_zone_t *z = smp_zone(zi);
-        uint32_t lo = 127;
-        for (j = 0; j < SMP_SETS[0].nz; j++)        /* the sample's lowest key */
-            if (SMP_ZONES[j].off == z->off && SMP_ZONES[j].lo < lo)
-                lo = SMP_ZONES[j].lo;
+        uint32_t lo = z->lo;
         ok &= zi != 0xFFFFu && o16 == 0 && lo >= lo_prev;
         lo_prev = lo;
         for (j = 0; j < i; j++) {
             int32_t q;
-            d &= smp_zone(smp_slot_zone(0, SMP_SLOT_V(j), &q))->off != z->off;
+            d &= smp_zone(smp_slot_zone(2, SMP_SLOT_V(j), &q))->off != z->off;
         }
     }
     check("SLOT 1..16: each a sample of its own, in key order, played at its root", ok && d);
-    check("SLOT 1 is the kick (key 36's sample)", smp_zone(smp_slot_zone(0, SMP_SLOT_V(0), &(int32_t){0}))->off ==
-                                                     smp_zone(smp_find(0, 36))->off);
+    check("SLOT 1 is the first chop (key 60's sample)", smp_zone(smp_slot_zone(2, SMP_SLOT_V(0), &(int32_t){0}))->off ==
+                                                           smp_zone(smp_find(2, 60))->off);
     {
         int32_t o;
-        ok = smp_slot_zone(0, -100, &o) == smp_slot_zone(0, SMP_SLOT_V(0), &o);
+        ok = smp_slot_zone(2, -100, &o) == smp_slot_zone(2, SMP_SLOT_V(0), &o);
         check("SLOT below 1 (a stray value) plays the first sample", ok);
     }
 }
@@ -199,15 +240,18 @@ static void t_slot_text(void)
     const char *u;
     ui_host_init();
     old_set_model(TSEL, DM_SMPL);
-    TSEL->p[P_E4] = 0;
+    TSEL->p[P_E4] = 2;
     param_format(&DMODELS[DM_SMPL].edit[5], SMP_SLOT_V(2), v, &u);
     check("SLOT text: 3/16", !strcmp(v, "3/16"));
-    param_format(&DMODELS[DM_SMPL].edit[5], 36, v, &u);
-    check("SLOT text of a note from before SLOT: its sample (36: 1/16)", !strcmp(v, "1/16"));
-    TSEL->p[P_E4] = SMP_NSETS;                      /* USR1, empty */
+    param_format(&DMODELS[DM_SMPL].edit[5], 62, v, &u);
+    check("SLOT text of a note from before SLOT: its sample (62: 3/16)", !strcmp(v, "3/16"));
+    TSEL->p[P_E4] = 0;
+    memset((void *)SMP_USER_XIP(0), 0xFF, 0x1000);   /* USR1 emptied */
+    smp_user_scan(0);
+    smp_slots_sync();
     param_format(&DMODELS[DM_SMPL].edit[5], SMP_SLOT_V(0), v, &u);
     check("SLOT text of an empty user slot: --", !strcmp(v, "--"));
-    TSEL->p[P_LSET] = 0;
+    TSEL->p[P_LSET] = 2;
     param_format(&TP[P_LKEY], SMP_SLOT_V(15), v, &u);
     check("the LAYER's SLOT reads the LAYER's SET: 16/16", !strcmp(v, "16/16"));
 }
@@ -218,7 +262,7 @@ static void t_slot_knob(void)
     const char *u;
     ui_host_init();
     old_set_model(TSEL, DM_K909);
-    TSEL->p[P_LSET] = 0;
+    TSEL->p[P_LSET] = 2;
     TSEL->p[P_LKEY] = SMP_SLOT_V(0);
     ui.home = 0;
     ui.page = (uint8_t)page_first(FAM_LAY);
@@ -232,21 +276,23 @@ static void t_slot_knob(void)
     turn(EN_K2, 1);
     ui_frame();
     check("LAYER SLOT: a detent a sample, 1 .. 16, stops at 16", ok && TSEL->p[P_LKEY] == SMP_SLOT_V(15));
-    TSEL->p[P_LKEY] = 50;                           /* a note from before SLOT (tom 47..50) */
+    TSEL->p[P_LKEY] = 64;                           /* a note from before SLOT (chop 5's key) */
     turn(EN_K2, 1);
     ui_frame();
     param_format(&TP[P_LKEY], TSEL->p[P_LKEY], v, &u);
     check("a detent on a note from before SLOT: from its sample on", TSEL->p[P_LKEY] < 0 &&
-                                                                          TSEL->p[P_LKEY] == smp_slot_of(0, 50) + 1 - 16);
-    user_slot(0, &(uz_t){4000, 0, 127, 60}, 1);
-    TSEL->p[P_LKEY] = SMP_SLOT_V(9);
-    turn(EN_K1, 1);                                 /* SET: PERC -> USR1 */
+                                                                          TSEL->p[P_LKEY] == smp_slot_of(2, 64) + 1 - 16);
+    TSEL->p[P_LKEY] = SMP_SLOT_V(12);
+    turn(EN_K1, -1);                                /* SET: DRUMS (16) -> BASS (8) */
     ui_frame();
-    check("SET changed: SLOT clamped to the new set's samples (1/1)",
-          TSEL->p[P_LSET] == SMP_NSETS && TSEL->p[P_LKEY] == SMP_SLOT_V(0));
+    check("SET changed: SLOT clamped to the new set's samples (8/8)",
+          TSEL->p[P_LSET] == 1 && TSEL->p[P_LKEY] == SMP_SLOT_V(7));
     old_set_model(TSEL, DM_SMPL);
     TSEL->p[P_E4] = 0;
     TSEL->p[P_E5] = SMP_SLOT_V(12);
+    memset((void *)SMP_USER_XIP(2), 0xFF, 0x1000);  /* USR3 emptied */
+    smp_user_scan(2);
+    smp_slots_sync();
     ml_set(TSEL, P_E4, 127);                        /* a learned CC: SET -> USR3 (empty) */
     check("SET by MIDI LEARN: SLOT kept inside the new set (an empty set: 1)", TSEL->p[P_E4] == SMP_NALL - 1 &&
                                                                                   TSEL->p[P_E5] == SMP_SLOT_V(0));
@@ -254,11 +300,11 @@ static void t_slot_knob(void)
 static void t_slot_play(void)
 {
     uint32_t i, ok = 1;
-    for (i = 0; i < smp_slot_count(0); i++) {       /* a sample whose root key plays it: SLOT = that note, exactly */
+    for (i = 0; i < smp_slot_count(2); i++) {       /* a sample whose root key plays it: SLOT = that note, exactly */
         int32_t o;
-        const smp_zone_t *z = smp_zone(smp_slot_zone(0, SMP_SLOT_V(i), &o));
-        uint32_t key = (uint32_t)z->root16 / 16u, zk = smp_find(0, key);
-        int16_t a[8] = {0, 127, 127, 0, 0, (int16_t)key, 0, 0}, b[8] = {0, 127, 127, 0, 0, SMP_SLOT_V(i), 0, 127};
+        const smp_zone_t *z = smp_zone(smp_slot_zone(2, SMP_SLOT_V(i), &o));
+        uint32_t key = (uint32_t)z->root16 / 16u, zk = smp_find(2, key);
+        int16_t a[8] = {0, 127, 127, 0, 2, (int16_t)key, 0, 0}, b[8] = {0, 127, 127, 0, 2, SMP_SLOT_V(i), 0, 127};
         if (zk == 0xFFFFu || smp_zone(zk)->off != z->off || smp_zone(zk)->root16 != (int16_t)(key * 16u))
             continue;
         smpl_raw(a);
@@ -269,21 +315,16 @@ static void t_slot_play(void)
     }
     check("SLOT n = the old KEY at that sample's root, bit for bit", ok);
     {
-        int16_t a[8] = {0, 127, 127, 0, 0, 42, 0, 127}, b[8] = {0, 127, 127, 0, 0, 0, 0, 127};
-        int32_t o;
-        b[5] = (int16_t)smp_slot_of(0, 0);          /* (placeholder) */
-        for (i = 0; i < smp_slot_count(0); i++)
-            if (smp_zone(smp_slot_zone(0, SMP_SLOT_V(i), &o))->off == SMP_ZONES[0].off)
-                b[5] = SMP_SLOT_V(i);
+        int16_t a[8] = {0, 127, 127, 0, 2, SMP_SLOT_V(0), 0, 127}, b[8] = {0, 127, 127, 0, 2, SMP_SLOT_V(1), 0, 127};
         smpl_raw(a);
         hit(wa, SECS(0.3));
         smpl_raw(b);
         hit(wb, SECS(0.3));
-        check("the closed hat (keys 42 / 44, under the low tom's 41..45) has a SLOT of its own",
-              b[5] < 0 && peak(wb, SECS(0.3)) > 0 && memcmp(wa, wb, sizeof(int32_t) * SECS(0.3)));
+        check("two chops of a slot: each sounds, and they differ",
+              peak(wa, SECS(0.3)) > 0 && peak(wb, SECS(0.3)) > 0 && memcmp(wa, wb, sizeof(int32_t) * SECS(0.3)));
     }
     {
-        int16_t a[8] = {5, 127, 127, 0, 0, 36, 0, 127}, b[8] = {5, 127, 127, 0, 0, SMP_SLOT_V(0), 0, 127};
+        int16_t a[8] = {5, 127, 127, 0, 2, 60, 0, 127}, b[8] = {5, 127, 127, 0, 2, SMP_SLOT_V(0), 0, 127};
         smpl_raw(a);
         hit(wa, SECS(0.5));
         smpl_raw(b);
@@ -295,27 +336,27 @@ static void t_slot_play(void)
         host_init();
         old_set_model(&trk[0], DM_K909);
         trk[0].p[P_LLEVEL] = 100;
-        trk[0].p[P_LSET] = 0;
-        trk[0].p[P_LKEY] = 38;
+        trk[0].p[P_LSET] = 2;
+        trk[0].p[P_LKEY] = 62;
         trk[0].p[P_LTUNE] = 3;
         hit(la, SECS(0.5));
         host_init();
         old_set_model(&trk[0], DM_K909);
         trk[0].p[P_LLEVEL] = 100;
-        trk[0].p[P_LSET] = 0;
-        trk[0].p[P_LKEY] = (int16_t)SMP_SLOT_V(smp_slot_of(0, 38));
+        trk[0].p[P_LSET] = 2;
+        trk[0].p[P_LKEY] = (int16_t)SMP_SLOT_V(smp_slot_of(2, 62));
         trk[0].p[P_LTUNE] = 3;
         hit(wb, SECS(0.5));
-        check("LAYER: SLOT of the snare = the old LKEY 38, bit for bit", !memcmp(la, wb, sizeof la));
+        check("LAYER: SLOT of chop 3 = the old LKEY 62, bit for bit", !memcmp(la, wb, sizeof la));
     }
     user_slot(1, (const uz_t[]){{3000, 0, 59, 48}, {2000, 60, 127, 72}}, 2);
     {
         int32_t o;
         check("a user slot with 2 samples: SLOT 1/2, 2/2 in key order",
-              smp_slot_count(SMP_NSETS + 1u) == 2u && smp_zone(smp_slot_zone(SMP_NSETS + 1u, SMP_SLOT_V(0), &o))->n == 3000u &&
-                  smp_zone(smp_slot_zone(SMP_NSETS + 1u, SMP_SLOT_V(1), &o))->n == 2000u);
+              smp_slot_count(1u) == 2u && smp_zone(smp_slot_zone(1u, SMP_SLOT_V(0), &o))->n == 3000u &&
+                  smp_zone(smp_slot_zone(1u, SMP_SLOT_V(1), &o))->n == 2000u);
         check("SLOT past the set's N (a value set for a bigger set) plays its last sample",
-              smp_slot_zone(SMP_NSETS + 1u, SMP_SLOT_V(9), &o) == smp_slot_zone(SMP_NSETS + 1u, SMP_SLOT_V(1), &o));
+              smp_slot_zone(1u, SMP_SLOT_V(9), &o) == smp_slot_zone(1u, SMP_SLOT_V(1), &o));
     }
 }
 
@@ -324,25 +365,29 @@ static void t_conv(void)
 {
     int32_t tu;
     check("conv: a root note -> its sample, TUNE kept",
-          (tu = 2, smp_slot_conv(0, 38, &tu)) == SMP_SLOT_V(smp_slot_of(0, 38)) && tu == 2);
+          (tu = 2, smp_slot_conv(2, 62, &tu)) == SMP_SLOT_V(smp_slot_of(2, 62)) && tu == 2);
+    user_slot(1, (const uz_t[]){{3000, 30, 59, 48}, {2000, 60, 127, 72}}, 2);
     tu = 1;
-    check("conv: 50 (low tom, root 48) -> its sample, TUNE +2",
-          smp_slot_conv(0, 50, &tu) == SMP_SLOT_V(smp_slot_of(0, 50)) && tu == 3);
+    check("conv: 50 (a zone of root 48) -> its sample, TUNE +2",
+          smp_slot_conv(1, 50, &tu) == SMP_SLOT_V(smp_slot_of(1, 50)) && tu == 3);
     tu = 23;
-    check("conv: 50 with TUNE 23: no room for +2: the note kept (plays as before)", smp_slot_conv(0, 50, &tu) == 50 && tu == 23);
+    check("conv: 50 with TUNE 23: no room for +2: the note kept (plays as before)", smp_slot_conv(1, 50, &tu) == 50 && tu == 23);
     tu = 0;
-    check("conv: 20 (no sample there) -> the nearest (the kick, 35..36), TUNE kept",
-          smp_slot_conv(0, 20, &tu) == SMP_SLOT_V(0) && tu == 0);
+    check("conv: 20 (no sample there) -> the nearest (the lowest zone, 30..59), TUNE kept",
+          smp_slot_conv(1, 20, &tu) == SMP_SLOT_V(0) && tu == 0);
     tu = 0;
-    check("conv: a SLOT value stays", smp_slot_conv(0, SMP_SLOT_V(7), &tu) == SMP_SLOT_V(7) && tu == 0);
+    check("conv: a SLOT value stays", smp_slot_conv(2, SMP_SLOT_V(7), &tu) == SMP_SLOT_V(7) && tu == 0);
+    memset((void *)SMP_USER_XIP(2), 0xFF, 0x1000);
+    smp_user_scan(2);
+    smp_slots_sync();
     tu = 0;
-    check("conv: an empty user slot: the note kept", smp_slot_conv(SMP_NSETS + 2u, 40, &tu) == 40 && tu == 0);
+    check("conv: an empty user slot: the note kept", smp_slot_conv(2, 40, &tu) == 40 && tu == 0);
     user_slot(0, &(uz_t){4000, 0, 127, 60}, 1);
     tu = 0;
     check("conv: a one-sample user slot, KEY 36 (root 60) -> 1/1, TUNE -24",
-          smp_slot_conv(SMP_NSETS, 36, &tu) == SMP_SLOT_V(0) && tu == -24);
+          smp_slot_conv(0, 36, &tu) == SMP_SLOT_V(0) && tu == -24);
     tu = -3;
-    check("conv: .. with TUNE -3: -27 does not fit: the note kept", smp_slot_conv(SMP_NSETS, 36, &tu) == 36 && tu == -3);
+    check("conv: .. with TUNE -3: -27 does not fit: the note kept", smp_slot_conv(0, 36, &tu) == 36 && tu == -3);
 }
 
 /* a project from before SLOT (KEY notes, START / END 0): saved, loaded after a power cycle, converted, the same sound */
@@ -352,6 +397,7 @@ static void t_project(void)
     static const int16_t K[2][8] = {{1, 127, 127, 0, 0, 50, 0, 0}, {23, 127, 127, 0, 0, 50, 0, 0}};
     uint32_t k;
     fresh();
+    user_slot(0, (const uz_t[]){{3000, 30, 59, 48}, {2000, 60, 127, 72}}, 2);   /* a zone of root 48 under key 50 */
     for (k = 0; k < 2u; k++) {                      /* the sound before: the notes as KEY (the stored form), track k */
         uint32_t i;
         track_t keep;
@@ -366,6 +412,7 @@ static void t_project(void)
         hit(a[k], SECS(0.5));
     }
     fresh();
+    user_slot(0, (const uz_t[]){{3000, 30, 59, 48}, {2000, 60, 127, 72}}, 2);
     for (k = 0; k < 2u; k++) {
         uint32_t i;
         drum_set_model(&trk[k], DM_SMPL);
@@ -386,7 +433,7 @@ static void t_project(void)
           trk[0].p[P_E5] == SMP_SLOT_V(smp_slot_of(0, 50)) && trk[0].p[P_E0] == 3 && trk[0].p[P_E7] == 127 &&
               trk[0].p[P_E6] == 0);
     check("loaded: KEY 50 with TUNE 23 kept as the note (no room for +2)", trk[1].p[P_E5] == 50 && trk[1].p[P_E0] == 23);
-    check("loaded: LAYER SLOT 38 -> the snare, 20 -> the nearest (the kick)",
+    check("loaded: LAYER SLOT 38 -> its sample, 20 -> the nearest (the first)",
           trk[2].p[P_LKEY] == SMP_SLOT_V(smp_slot_of(0, 38)) && trk[3].p[P_LKEY] == SMP_SLOT_V(0));
     check("loaded: not marked as edited", !slot_dirty(0));
     {                                               /* a cue into the slot stages the same knobs (project.c) */
@@ -419,40 +466,16 @@ static void t_project(void)
     }
 }
 
-/* factory presets: the SAMPLE ones stored as SLOT / END now (tools/presets.json), each the hit its old KEY played;
- * the user bank's old KEY / END converted when loaded */
+/* the user bank's old KEY / END converted when loaded (the factory SAMPLE presets went with the built-in sets) */
 static void t_presets(void)
 {
-    static const int16_t OLD[4][8] = {{0, 127, 127, 0, 0, 36, 0, 0}, {0, 127, 127, 0, 0, 54, 0, 0},
-                                      {0, 127, 110, 0, 0, 82, 0, 0}, {-5, 127, 100, 60, 0, 63, 0, 0}};   /* 0.28.0's */
-    uint32_t id, n = 0, ok = 1;
-    for (id = 0; id < PRE_NFACT; id++) {
-        preset_t pr;
-        int32_t tu;
-        if (!preset_get(id, &pr) || pr.model != DM_SMPL)
-            continue;
-        if (n >= 4u) {
-            ok = 0;
-            break;
-        }
-        tu = OLD[n][0];
-        ok &= pr.k[5] == smp_slot_conv(0, OLD[n][5], &tu) && tu == pr.k[0] && pr.k[6] == 0 && pr.k[7] == 127;
-        smpl_raw(OLD[n]);
-        hit(wa, SECS(0.5));
-        host_init();
-        preset_apply(&trk[0], &pr, id);
-        trk[0].p[P_LLEVEL] = 0;
-        hit(wb, SECS(0.5));
-        ok &= !memcmp(wa, wb, sizeof(int32_t) * SECS(0.5)) && peak(wa, SECS(0.5)) > 0;
-        n++;
-    }
-    check("factory SAMPLE presets: SLOT / END (their old KEY converted), the same hits bit for bit", n == 4u && ok);
     fresh();
+    fx_slots_default();
     upr.magic = UPR_MAGIC;
     upr.s[5].used = UPR_USED;
     upr.s[5].model = DM_SMPL;
     {
-        static const int8_t K[8] = {-2, 100, 127, 0, 0, 63, 0, 0};   /* conga 62..64, root 63 */
+        static const int8_t K[8] = {-2, 100, 127, 0, 0, 63, 0, 0};   /* chop 4 (CHORDS), key 63 = its root */
         memcpy(upr.s[5].k, K, 8);
     }
     st_save(OBJ_UPRESET0 + 1u, &upr, sizeof upr);
@@ -464,7 +487,7 @@ static void t_presets(void)
         host_init();
         preset_get(PRE_NFACT + 5u, &pr);
         preset_apply(&trk[0], &pr, PRE_NFACT + 5u);
-        check("a user preset from before SLOT loads as SLOT (conga), TUNE -2, END 127",
+        check("a user preset from before SLOT loads as SLOT (chop 4), TUNE -2, END 127",
               trk[0].p[P_E5] == SMP_SLOT_V(smp_slot_of(0, 63)) && trk[0].p[P_E0] == -2 && trk[0].p[P_E7] == 127);
     }
 }
@@ -492,25 +515,6 @@ static void t_locks(void)
 }
 
 /* ---------------------------------------------------------------- START / END */
-static void t_seek_table(void)
-{
-    uint32_t zi, s, ok = 1, rows = 0;
-    for (zi = 0; zi < sizeof SMP_ZONES / sizeof SMP_ZONES[0]; zi++) {
-        const smp_zone_t *z = &SMP_ZONES[zi];
-        for (s = 1; s < 128u; s++) {
-            int32_t p, x, rp, rx;
-            if (!smp_seek_at(zi, s, &p, &x)) {
-                ok = 0;
-                continue;
-            }
-            ref_state(z, (z->n * s) >> 7, &rp, &rx);
-            ok &= p == rp && x == rx;
-        }
-        rows += SMP_SEEK_ROW[zi] != 0xFFu;
-    }
-    check("built-in START states (generated) = the decoder's, every zone, every START", ok && rows == 24u);
-    check("built-in START states: one table per sample (16), 6 KB of flash", SMP_SEEK_NROW == 16u);
-}
 static void t_start_end(void)
 {
     static int16_t K[8] = {0, 127, 127, 0, 0, 0, 0, 127};
@@ -522,7 +526,7 @@ static void t_start_end(void)
     hit(wa, SECS(1));
     n0 = last_sound(wa, SECS(1));
     {
-        static int16_t D[8] = {0, 127, 127, 0, 0, 36, 0, 0};   /* the defaults as stored before: KEY 36, END 0 */
+        static int16_t D[8] = {0, 127, 127, 0, 0, 60, 0, 0};   /* the defaults as stored before: KEY 60 (chop 1), END 0 */
         smpl_raw(D);
         hit(wb, SECS(1));
         check("START 0 / END 127 = START / END as stored before (0 / 0), bit for bit", !memcmp(wa, wb, sizeof(int32_t) * SECS(1)));
@@ -568,7 +572,7 @@ static void t_start_end(void)
 }
 static void t_user_start(void)
 {
-    static int16_t K[8] = {0, 127, 127, 0, SMP_NSETS, 0, 96, 127};
+    static int16_t K[8] = {0, 127, 127, 0, 0, 0, 96, 127};
     const smp_zone_t *z;
     int32_t p, x;
     uint32_t pos;
@@ -606,7 +610,7 @@ static void t_user_start(void)
     smp_slots_sync();
     check(".. the main loop works them out again", smp_seek_at((uint32_t)trk[0].v[0].sv.s[4], 96, &p, &x));
     user_slot(1, (const uz_t[]){{3000, 0, 59, 48}, {2000, 60, 127, 72}}, 2);
-    K[4] = SMP_NSETS + 1;
+    K[4] = 1;
     K[5] = SMP_SLOT_V(1);
     smpl_raw(K);
     drum_play(&trk[0], 127, 0);
@@ -617,18 +621,26 @@ static void t_user_start(void)
 int main(void)
 {
     fresh();
+    t_empty();
+    fx_slots_default();
+    t_fixture();
     t_labels();
     t_slot_list();
     t_slot_text();
+    fresh();
+    fx_slots_default();
     t_slot_knob();
     fresh();
+    fx_slots_default();
     t_slot_play();
     fresh();
+    fx_slots_default();
     t_conv();
     t_project();
     t_presets();
     t_locks();
-    t_seek_table();
+    fresh();
+    fx_slots_default();
     t_start_end();
     fresh();
     t_user_start();

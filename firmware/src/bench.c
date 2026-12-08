@@ -192,7 +192,7 @@ static void bench_kit(uint32_t mi, int fx_on, int32_t r, uint32_t nr)
         if (mi == DM_SMPL) {                             /* the heaviest sample: 3 octaves up, driven */
             t->p[P_E0] = 24;
             t->p[P_E3] = 127;
-            t->p[P_E5] = 38;
+            t->p[P_E5] = SMP_SLOT_V(0);   /* (the loaded slot's first sample: no built-in set) */
         }
         t->p[P_LLEVEL] = 0;
         t->p[P_DIST] = (int16_t)(fx_on ? 60 : 0);

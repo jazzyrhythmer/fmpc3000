@@ -1,5 +1,9 @@
 /* Drum firmware UI checks on the host. */
+#include <stdint.h>
+static uint8_t usr_img[3u * 0x14000u];               /* the user slots' flash (zero: empty); the SAMPLE hit's picture needs one */
+#define SMP_USER_XIP(k) ((const uint8_t *)usr_img + (k) * 0x14000u)
 #include "ui_host.h"
+#include "fixture_slots.h"
 
 static int fails;
 static int check(const char *what, int ok)
@@ -9249,6 +9253,7 @@ static void test_vg_layout(void)
     uint32_t i, k, ok = 1, okg = 1;
     char want[12], lab[20];
     ui_host_init();
+    fx_slots_default();                              /* (no built-in samples: SAMPL plays the fixture's USR1) */
     song.sel = 0;
     tap(B_EDIT);
     for (i = 0; i < NMODELS; i++) {
@@ -9257,6 +9262,8 @@ static void test_vg_layout(void)
         const char *vs = DMODELS[mi].voices > 1 ? "2 VOICES" : "1 VOICE";
         int found;
         old_set_model(TSEL, mi);
+        if (mi == DM_SMPL)
+            TSEL->p[P_E5] = 60;                     /* (chop 1 of the fixture's USR1: no built-in KEY 36) */
         TSEL->p[P_CHOKE] = 2;
         TSEL->p[P_LLEVEL] = 100;
         if (mi == DM_ACID) {
@@ -9317,9 +9324,12 @@ static void test_vg_deterministic(void)
         const param_desc_t *d = &DMODELS[M[i]].edit[1];
         int16_t old;
         ui_host_init();
+        fx_slots_default();
         song.sel = 0;
         tap(B_EDIT);
         old_set_model(TSEL, M[i]);
+        if (M[i] == DM_SMPL)
+            TSEL->p[P_E5] = 60;
         vg.sig = 0;
         engine_view_ready();
         graph_copy(a);
@@ -9333,6 +9343,8 @@ static void test_vg_deterministic(void)
         same &= !memcmp(a, c, sizeof a);
         differs += memcmp(a, b, sizeof a) != 0;
         old_set_model(&trk[1], M[i]);
+        if (M[i] == DM_SMPL)
+            trk[1].p[P_E5] = 60;
         old_set_model(&trk[2], DM_HATO);
         drum_hit(&trk[0], 127);
         drum_hit(&trk[1], 90);

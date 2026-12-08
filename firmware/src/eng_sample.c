@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* SAMPLE: IMA ADPCM sample sets. */
-/* IMA ADPCM sample sets (tools/gen_samples.py), native rates, zones across
+/* IMA ADPCM sample sets (user slots only), native rates, zones across
  * the keyboard, loops with the ADPCM state stored at the loop start.
  * SET is P_E0 (EDIT 1, KNOB 1). */
 typedef struct {
@@ -11,11 +11,10 @@ typedef struct {
     int16_t pred;                /* ADPCM state at the loop start */
     uint8_t idx, lo, hi, looped;
 } smp_zone_t;
-typedef struct {
-    const char *name;
-    uint16_t z0, nz;
-} smp_set_t;
-#include "felucca_samples.h"
+/* zone off is relative to this anchor: a user zone's off is rebased onto it (smp_user_scan), so a decoder reads
+ * (uintptr_t)SMP_DATA + z->off, straight in the slot's XIP window. Always through the integer address: indexing the
+ * array itself would let the compiler read its (all-zero, one byte) initializer instead */
+static const uint8_t SMP_DATA[1];
 
 static const int16_t IMA_STEP[89] = {
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
@@ -47,7 +46,7 @@ static uint32_t pow2_q16(int32_t d16)
 #define SMP_USR2_SIZE 0xC000u                       /* USR2: 48 KiB, the variations after it */
 #define SMP_USR3_SIZE 0xC000u                       /* USR3: 48 KiB, the lock banks after it */
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
-#define SMP_NALL (SMP_NSETS + SMP_USER_SLOTS)
+#define SMP_NALL SMP_USER_SLOTS
 typedef struct {
     uint32_t magic;
     uint16_t version;
@@ -58,7 +57,7 @@ typedef struct {
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
 static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
 static uint8_t usr_nz[SMP_USER_SLOTS];
-static const char *const SMP_ALL_NAMES[SMP_NALL] = {SMP_SET_NAMES_INIT, "USR1", "USR2", "USR3"};
+static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3"};
 
 #ifndef SMP_USER_XIP                                /* host tests: a RAM image of the slots */
 #define SMP_USER_XIP(k) fm1_xip_ptr(SMP_USER_BASE + (k) * SMP_USER_SIZE)
@@ -101,17 +100,17 @@ __attribute__((noinline)) static void smp_user_scan(uint32_t k)
     slc_user_scan(k, 1);
 }
 
-/* zone index in a voice: < 0x8000 built-in, else 0x8000 | slot << 5 | zone */
+/* zone index in a voice: 0x8000 | slot << 5 | zone */
 static inline const smp_zone_t *smp_zone(uint32_t zi)
 {
-    return zi < 0x8000u ? &SMP_ZONES[zi] : &usr_zone[(zi >> 5) & 3u][zi & 31u];
+    return &usr_zone[(zi >> 5) & 3u][zi & 31u];
 }
 
 /* voice: ph[0] position (samples), ph[1] fraction Q16, s[0] predictor, s[1] step
  * index, s[2] previous sample, s[3] current sample, s[4] zone, s[5] step Q16 */
 static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 {
-    uint32_t pos = v->ph[0], b = SMP_DATA[z->off + (pos >> 1)];
+    uint32_t pos = v->ph[0], b = ((const uint8_t *)((uintptr_t)SMP_DATA + z->off))[pos >> 1];
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
     int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88], vd = step >> 3;
     if (code & 4u)

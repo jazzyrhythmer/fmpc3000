@@ -638,6 +638,11 @@ static int tools_edit(int edit)
     ui.step_t0[2] = 1;
     ui.step_si[2] = 2;
     ok &= step_edit(3u, 4) == 1 && (trk[s].step[2].micro != 0) == edit;
+    trk[s].step[2].on = 1;                              /* step 3 held + SELECT -1 (Task 3): its chop / note 1 -> 0 */
+    trk[s].step[2].nt = 1;
+    ui.step_t0[2] = 1;
+    ok &= step_chop_turn(-1) == 1 && (trk[s].step[2].nt == 0) == edit && trk[s].step[2].on &&
+          (ui.step_t0[2] & 2u);                         /* (swallowed: no tap at the release either) */
     ui.step_t0[2] = 0;
     song.rec = (uint8_t)(1u << s);                       /* armed, playing: a hit (QUANT's live record) */
     song.playing = 1;
@@ -688,7 +693,7 @@ static void t_restoring_lock(void)
     ok &= tools_edit(0) && ed_restoring() && !memcmp(&proj_slot[1], &staged, sizeof staged) && same_flash(keep);
     ok &= rs_op(ED_RS_ABORT) == ED_OK && tools_edit(1);
     transport_req = 0;
-    check("RESTORING: the TOOLS screen's pastes, DUPLICATE and CLEAR, a held step's KNOB 1-4 refused (RESTORING), live "
+    check("RESTORING: the TOOLS screen's pastes, DUPLICATE and CLEAR, a held step's KNOB 1-4 and SELECT refused (RESTORING), live "
           "recording records nothing, the copies work; after the restore they edit again", (int)ok);
 
     transport_req = 0;

@@ -2413,7 +2413,8 @@ static void mute_bar_run(int32_t *o, int mute, int src)
     for (f = 0; f < 5u * MBAR; f += CTL) {
         if (mute && (f / CTL == (MBAR + MBAR / 2) / CTL || f / CTL == (2 * MBAR + MBAR / 2) / CTL))
             song.mute_q |= 1;                        /* as TRACKS: mute for bar 2, unmute for bar 3 */
-        render_mix(o + f, 0, CTL);
+        render_mix(o + f, 0, 5u * MBAR - f < CTL ? 5u * MBAR - f : CTL);   /* (5 bars are not whole blocks: the
+                                                                             * last one cut to the array) */
     }
 }
 
@@ -2426,10 +2427,15 @@ static void test_mute_next_bar(void)
         int32_t on2 = 2 * MBAR - 64, on3 = 3 * MBAR - 64, i, leak = 0, pr = 0, pb = 0, dref = 0, dout = 0;
         mute_bar_run(mb_ref, 0, src);
         mute_bar_run(mb_out, 1, src);
-        while (abs(mb_ref[on2]) <= 64 || abs(mb_ref[on2] - mb_ref[on2 - 1]) < 200)   /* the downbeat kick's onset */
-            on2++;
-        while (abs(mb_ref[on3]) <= 64 || abs(mb_ref[on3] - mb_ref[on3 - 1]) < 200)
+        while (on2 < 2 * MBAR + 4000 && (abs(mb_ref[on2]) <= 64 || abs(mb_ref[on2] - mb_ref[on2 - 1]) < 200))
+            on2++;                                   /* the downbeat kick's onset (within 4000 samples of the bar) */
+        while (on3 < 3 * MBAR + 4000 && (abs(mb_ref[on3]) <= 64 || abs(mb_ref[on3] - mb_ref[on3 - 1]) < 200))
             on3++;
+        snprintf(what, sizeof what, "mute on the bar (%s): the reference's onsets found (%d, %d)",
+                 WHO[src], (int)(on2 - 2 * MBAR), (int)(on3 - 3 * MBAR));
+        check(what, on2 < 2 * MBAR + 4000 && on3 < 3 * MBAR + 4000);
+        if (on2 >= 2 * MBAR + 4000 || on3 >= 3 * MBAR + 4000)
+            continue;
         for (i = on2 + 64; i < on2 + 2000; i++)      /* after the old tail's declick (~30 samples); a kick that
                                                          * leaks lasts the 5 ms mute fade */
             leak += abs(mb_out[i]) > 64;

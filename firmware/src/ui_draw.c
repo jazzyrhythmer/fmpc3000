@@ -2442,7 +2442,7 @@ static void draw_foot(void)
     }
     if (note)
         right[0] = 0;
-    md_fit(left, b, sizeof left, note ? 112 : 226 - (right[0] ? md_text_w(&MD_F3, 2, right) + 8 : 0));
+    md_fit(left, b, sizeof left, note ? 106 : 226 - (right[0] ? md_text_w(&MD_F3, 2, right) + 8 : 0));
     if (ui.hot_t && ui.hot_col < 4u && ui.focus_l[0]) {   /* a knob touched: its whole value ("CUT 16.0 KHZ") */
         str_cpy(b, ui.focus_l, sizeof b);
         str_cpy(b + str_len(b), " ", 2);

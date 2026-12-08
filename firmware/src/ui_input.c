@@ -837,23 +837,26 @@ static int32_t slot_cur_nt(const track_t *t) { return t->p[P_SPLAY] == 1 ? (int3
 static int step_chop_turn(int32_t d)
 {
     track_t *t = TSEL;
-    uint32_t k, len = (uint32_t)t->p[P_SLEN], n = 0;
-    int32_t top = chop_track(t) ? (int32_t)smp_slot_count((uint32_t)t->p[P_E4]) - 1 : NT_MAX, nt = 0, v;
-    for (k = 0; k < 16u; k++)
+    uint32_t k, len = (uint32_t)t->p[P_SLEN], n = 0, held = 0;
+    int32_t nt = 0, v;
+    for (k = 0; k < 16u; k++) {
+        held |= ui.step_t0[k];
         n += ui.step_t0[k] && ui.step_si[k] < len;
-    if (!n)
+    }
+    if (!held)
         return 0;
     for (k = 0; k < 16u; k++)                          /* edited: no key down is a tap any more */
         if (ui.step_t0[k])
             ui.step_t0[k] |= 2u;
-    if (view_src(t) || ui_locked() || chain_busy())
+    if (!n || view_src(t) || ui_locked() || chain_busy())   /* (a key held outside LEN, a Grids track: takes the
+                                                         * turn, edits nothing, as step_edit) */
         return 1;
     for (n = 0, k = 0; k < 16u; k++) {                /* (n: the key pressed last edited) */
         step_t *s = &t->step[ui.step_si[k] % NSTEP];
         if (!ui.step_t0[k] || ui.step_si[k] >= len)
             continue;
         step_hold_on(k);
-        v = chop_track(t) ? clamp((int32_t)((uint32_t)(int32_t)s->nt & 15u) + d, 0, top > 0 ? top : 0)
+        v = chop_track(t) ? chop_clamp(t, (int32_t)((uint32_t)(int32_t)s->nt & 15u) + d)
                           : clamp((int32_t)s->nt + d, NT_MIN, NT_MAX);
         s->nt = (int8_t)v;
         if (k == ui.held || !n)                        /* (the key pressed last, else the last one) */
@@ -1316,8 +1319,9 @@ static void chop_seen(void)
 {
     static uint8_t sel = 0xFFu, n;
     static int8_t nt;
-    if (song.sel == sel && (TSEL->key_nt != nt || keys_chop_n != n) && chop_track(TSEL))
+    if (song.sel == sel && (TSEL->key_nt != nt || keys_chop_n != n) && chop_track(TSEL) && !chop_quiet)
         ui.chop_t = 60;
+    chop_quiet = 0;
     sel = song.sel;
     nt = TSEL->key_nt;
     n = keys_chop_n;

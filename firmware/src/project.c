@@ -581,6 +581,7 @@ static __attribute__((noinline)) void proj_tracks_in(const project_t *p, int cue
         t->p[P_MODEL] = (int16_t)m;
         t->model = (uint8_t)m;
         t->key_nt = 0;                                  /* no last KEYS note carried over (spec §2) */
+        chop_quiet = 1;
         proj_steps_to(t->step, s->step);
     }
     for (k = 0, i = 0; k < NTRK; k++)                   /* RESON on 4 tracks at most: the first four keep it */
@@ -926,6 +927,7 @@ static __attribute__((noinline)) int proj_cue_apply(void)
             t->p[P_MUTE] = mute;                      /* (the mutes are the performance's) */
             t->model = (uint8_t)t->p[P_MODEL];
             t->key_nt = 0;
+            chop_quiet = 1;
             mem_swap(t->step, g->st[k], sizeof t->step);
         }
         mem_swap(&mo.b, &lk_slot[s], sizeof mo.b);    /* (lk_slot[s] holds the outgoing bank until cue_poll) */

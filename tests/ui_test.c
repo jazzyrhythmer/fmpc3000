@@ -3725,18 +3725,47 @@ static void test_topbar(void)
 }
 
 /* §5 breadcrumb: an ink bar 212..238, T<n>>model>page left, the page number right */
+/* s in the breadcrumb's text (BG on the ink bar, F3 2x) at x, y Y_CRUMB + 8, whole: its glyphs and nothing else in its
+ * box, and `clear` ink columns after it (not cut, nothing touching) */
+static int crumb_at(const char *s, uint32_t x0, uint32_t clear)
+{
+    uint32_t w = (uint32_t)md_text_w(&MD_F3, 2, s) + clear, h = 10u, x, y;
+    cv_begin(w, h, C_BG);
+    md_text(0, 0, &MD_F3, 2, s, C_INK);
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w && x0 + x < 240u; x++)
+            if ((fb[(Y_CRUMB + 8u + y) * 240u + x0 + x] == C_BG) != (cv_px[y * w + x] == swap16(C_INK)))
+                return 0;
+    return 1;
+}
 static void test_crumb(void)
 {
+    char e[24];
     ui_host_init();
-    TSEL->p[P_E4] = 1;                               /* (the fixture's BASS: a name as short as before Plan 2; an
-                                                      * empty slot's SAMPLE4 runs into the note's place) */
+    TSEL->p[P_E4] = 3;                               /* SAMPLE4 (empty in the fixture): the longest default name */
     tap(B_EDIT);
     ui.force = 1;
     ui_frame();
     check("breadcrumb: an ink bar (>= 70 % ink)", fb_count(1, Y_CRUMB, 238, 27, C_INK) > 238u * 27u * 7u / 10u);
-    check("breadcrumb: text on the left (T1...) and the page number at the right",
-          fb_count(6, Y_CRUMB + 8u, 40, 10, C_BG) > 20u && fb_count(200, Y_CRUMB + 8u, 34, 10, C_BG) > 10u &&
-          foot_lit() == 0u);
+    check("breadcrumb: T1>SAMPLE4>SOUND whole on the left and the page number 1/5 at the right",
+          crumb_at("T1>SAMPLE4>SOUND", 6, 2) && crumb_at("1/5", 234u - (uint32_t)md_text_w(&MD_F3, 2, "1/5"), 2));
+    ui.chop_t = 60;                                   /* a chop just played: CHOP:01 at x 120 */
+    ui_frame();
+    md_fit(e, "T1>SAMPLE4>SOUND", sizeof e, 106);
+    check("breadcrumb with CHOP:01: the crumb cut before it (T1>SAMPLE4>SO, 8 px clear), CHOP:01 whole at x 120",
+          str_eq(e, "T1>SAMPLE4>SO") && crumb_at(e, 6, 8) && crumb_at("CHOP:01", 120, 2) &&
+              6 + md_text_w(&MD_F3, 2, e) + 8 <= 120);
+    ui.chop_t = 0;
+    ui_frame();
+    TSEL->p[P_E4] = 0;                                /* SAMPLE1, CHORDS */
+    TSEL->key_nt = 4;
+    ui.chop_t = 60;
+    ui.force = 1;
+    ui_frame();
+    md_fit(e, "T1>CHORDS>SOUND", sizeof e, 106);
+    check("breadcrumb on CHORDS with CHOP:05: T1>CHORDS>SOU, then CHOP:05 whole, apart",
+          str_eq(e, "T1>CHORDS>SOU") && crumb_at(e, 6, 8) && crumb_at("CHOP:05", 120, 2));
+    ui.chop_t = 0;
 }
 
 /* §5 trig strip: 10x10 on a 14 px pitch + 2 per beat at y 186: accent solid, a plain trig outline + dither, an empty
@@ -6547,7 +6576,7 @@ static void test_step_key_note_drum(void)
     keys(0);
     ui_frame();
     check("a step the grid keys turn on (tap, hold, hold + knob) is C4 after KEYS played D4",
-          t->step[0].on && t->step[1].on && t->step[2].on && t->step[0].nt == 0 && t->step[1].nt == 0 &&
+          t->key_nt == 2 && t->step[0].on && t->step[1].on && t->step[2].on && t->step[0].nt == 0 && t->step[1].nt == 0 &&
               t->step[2].nt == 0);
 }
 
@@ -9303,6 +9332,63 @@ static void test_chop_paint(void)
     grid_wait(STEP_HOLD_MS + 50u);
     grid_up(WHITE[11]);
     check("paint: an off step held: on with the current chop", TSEL->step[11].on && TSEL->step[11].nt == 5);
+    chop_ready(0);                                    /* SAMPLE1 CHORDS: 8 chops */
+    midi_play(TSEL, 100u, 80 - 60);                   /* MIDI G#5: key_nt 20 */
+    grid_down(WHITE[3]);
+    grid_up(WHITE[3]);
+    midi_play(TSEL, 100u, 75 - 60);                   /* MIDI D#5: key_nt 15, chop 16 (CHORDS has 8) */
+    grid_down(WHITE[5]);
+    grid_up(WHITE[5]);
+    check("paint after MIDI notes 80 and 75 (key_nt 20, 15) on 8 chops: chop 4 (20 & 15), chop 7 (clamped to the last)",
+          TSEL->step[3].on && TSEL->step[3].nt == 4 && TSEL->step[5].on && TSEL->step[5].nt == 7);
+    quiet_all();
+}
+
+/* review I2a: a step held + SELECT on a track the grid shows Grids' steps of (view_src): swallowed, nt as it was, the
+ * release no tap (the step stays on); ui_locked (RESTORING): tests/editor_backup_test.c tools_edit */
+static void test_chop_turn_view_src(void)
+{
+    uint32_t pg;
+    chop_ready(2);
+    pg = ui.page;
+    TSEL->step[4].on = 1;
+    TSEL->step[4].nt = 1;
+    TSEL->p[P_SRC] = 1;                               /* Grids BD */
+    grid_down(WHITE[4]);
+    chop_turn(3);
+    grid_up(WHITE[4]);
+    check("chop: SELECT on a held step of a Grids-source track: swallowed (nt 1, still on), the page stays",
+          view_src(TSEL) && TSEL->step[4].on && TSEL->step[4].nt == 1 && ui.page == pg);
+    TSEL->p[P_SRC] = 0;
+}
+
+/* review M2: a load or INIT puts key_nt back to C4 (chop 1): not a chop played, no CHOP:01 in the footer */
+static void test_chop_seen_load(void)
+{
+    uint32_t ok;
+    chop_ready(2);
+    project_save(0);
+    TSEL->key_nt = 5;                                 /* a chop played: CHOP:06 */
+    ui_frame();
+    ok = ui.chop_t != 0;
+    ui.chop_t = 0;
+    ui_frame();
+    project_load(0);                                  /* key_nt 0 */
+    ui_frame();
+    ui_frame();
+    ok &= TSEL->key_nt == 0 && chop_track(TSEL) && !ui.chop_t;
+    TSEL->key_nt = 5;
+    ui_frame();
+    ui.chop_t = 0;
+    init_all();                                       /* TOOLS INIT*: the kit, key_nt 0 */
+    ui_frame();
+    ui_frame();
+    ok &= TSEL->key_nt == 0 && chop_track(TSEL) && !ui.chop_t;
+    TSEL->key_nt = 3;                                 /* a chop played after it: shown again */
+    ui_frame();
+    check("chop footer: a project load and INIT (key_nt back to 0) show no CHOP:01; a chop played after still does",
+          ok && ui.chop_t);
+    ui.chop_t = 0;
 }
 
 /* text s at 1x in the graph band, its top left within x0..x1, y0..y1 (screen), 1 px clear around it */
@@ -9572,6 +9658,8 @@ int main(void)
     test_slot_peaks();
     test_chop_select_hold();
     test_chop_paint();
+    test_chop_seen_load();
+    test_chop_turn_view_src();
     test_chop_grid();
     test_tools_chops();
     test_popups_keep_their_margins();

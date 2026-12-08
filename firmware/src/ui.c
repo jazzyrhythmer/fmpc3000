@@ -407,10 +407,20 @@ static void bank_fix(void)                             /* LEN shortened (knob, p
 
 /* a SAMPLE track on PLAY CHOP: a step's NOTE is its chop ((NOTE - C4) & 15, dm_sample.c smpl_chop) */
 static int chop_track(const track_t *t) { return (uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL && t->p[P_SPLAY] == 1; }
+static uint8_t chop_quiet;                          /* key_nt reset (a load, a cue, INIT, a track's CLEAR): not a
+                                                     * chop played (ui_input.c chop_seen: no CHOP:01 then) */
+static int32_t chop_clamp(const track_t *t, int32_t c)  /* c inside t's set's chops, 0 .. count - 1 (none: 0) */
+{
+    int32_t top = (int32_t)smp_slot_count((uint32_t)t->p[P_E4]) - 1;
+    return clamp(c, 0, top > 0 ? top : 0);
+}
 /* the NOTE of a step the grid keys turn on: PLAY CHOP the current chop (Plan 2 Task 3, spec 5.3: paint with it; key_nt:
  * the last KEYS, MIDI note, step-hold SELECT or slot preview played, C4 after a clear or a load); else C4 (spec §2, user
  * 2026-10-10: a note is set only by KEYS record or step record's NOTE) */
-static int8_t new_step_nt(const track_t *t) { return chop_track(t) ? t->key_nt : 0; }
+static int8_t new_step_nt(const track_t *t)
+{
+    return chop_track(t) ? (int8_t)chop_clamp(t, (int32_t)((uint32_t)(int32_t)t->key_nt & 15u)) : 0;
+}
 
 /* a step key down this long is a hold, not a tap (owner 2026-10-23: holding a step is for editing it, never toggles
  * it). 0.3 s: a deliberate tap on these keys is well under it (~0.1 s down), a hold to edit is felt as one past it,
@@ -506,6 +516,7 @@ static void track_clear(track_t *t)               /* its steps, its motion and i
 {
     memset(t->step, 0, sizeof t->step);
     t->key_nt = 0;
+    chop_quiet = 1;
     motion_clear((uint32_t)(t - trk));
     lock_clear_track((uint32_t)(t - trk));
 }
@@ -537,6 +548,7 @@ static void init_all(void)
     transport_req = 2;
     fm1_irq_off();                                      /* the audio ISR must not see half a kit */
     drum_tracks_init();
+    chop_quiet = 1;
     song.master_q12 = master;
     song.playing = 0;
     song.rec = 0;

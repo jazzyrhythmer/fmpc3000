@@ -10,6 +10,6 @@
 # storage.c's variation objects OBJ_VAR0..3 at 0xC0000..0xC7FFF (the map comment, the object enum, st_sector; nothing else)
 # frozen-base-fmpc0 (user decision 2026-12-08, FMPC-1 fork): Hortator 1.0.1 (44c9ad4) as released; upstream's frozen-base-11 commit is not published
 # frozen-base-fmpc1 (user decision 2026-12-08): frozen-base-fmpc0 + usb_app.c's app product string "FMPC3000" (was "Hortator"; the update loader, VID/PID and every other frozen file unchanged)
-FROZEN_BASE frozen-base-fmpc1 0e94eb35b8988b4cd6a2e0d0f0d928c2403eff9b
+FROZEN_BASE frozen-base-fmpc1 ef3ebbfccd3f13d602fa78d82652752eb9acb596
 # the update loader the FM-1 runs (build/loader/ota.bin, 6493 B): it must not change
 LOADER_SHA256 cc98eed224299fa42ca22a546073e0f8b98d8362e26b5f325a9aaeab287bdf5d

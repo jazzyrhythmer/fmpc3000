@@ -1,140 +1,165 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-     Drum machine fork: 2026 DEADACTIVE -->
+     Drum machine fork: 2026 DEADACTIVE
+     The FMPC3000 installer. web/make_site.py fills in the libraries, the release (the LIB and META marks) and the site's
+     top bar, footer and styles (web/brand.py: the BRAND markers). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install FMPC3000</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<meta name="color-scheme" content="dark">
+<title>Install FMPC3000 — FMPC3000</title>
+<meta name="description" content="Install FMPC3000 on the M-VAVE FM-1 from Chrome or Edge, over USB.">
+<!--BRAND:CSS-->
 <style>
-  :root {
-    --backdrop: #c3c8ce; --ink: #23272c; --ink-soft: #4d545c; --panel: #5a5e65; --panel-ink: #e6e4dc;
-    --card: #d3d7dc; --rule: #a9afb6; --warn-bg: #e9ddc7; --warn-ink: #4a3a1c; --accent: #23272c; --on-accent: #f3f4f6;
-    color-scheme: light dark;
+  /* the installer's own parts, in the site's tokens (web/brand.css) */
+  .inst-intro { display: grid; grid-template-columns: 1.05fr 1fr; gap: 70px; align-items: end; padding: 10px 0 46px;
+    border-bottom: 1px solid #3c3c37; }
+  .inst-meta { display: grid; gap: 0; border-top: 1px solid var(--jr-line); font: 10px/1.5 var(--jr-mono); letter-spacing: .6px; }
+  .inst-meta > div { display: grid; grid-template-columns: 120px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--jr-soft); }
+  .inst-meta dt { color: var(--jr-dim); text-transform: uppercase; }
+  .inst-meta dd { margin: 0; color: var(--jr-paper); overflow-wrap: anywhere; }
+  .inst-meta a { color: var(--jr-paper); text-underline-offset: 4px; }
+  dl.inst-meta { margin: 0; }
+  #midi-check { margin: 0 0 30px; max-width: 880px; }
+
+  ol.steps { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--jr-line); }
+  ol.steps > li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding: 28px 0 30px;
+    border-bottom: 1px solid var(--jr-soft); }
+  .step-n { font: 400 42px/1 var(--jr-sans); letter-spacing: -2px; color: var(--jr-paper); }
+  .step-n small { display: block; margin-top: 10px; font: 9px/1.5 var(--jr-mono); letter-spacing: 1px; color: var(--jr-dim); }
+  ol.steps h3 { font: 500 24px/1.2 var(--jr-sans); letter-spacing: -.6px; color: #eeeee2; margin: 2px 0 10px; }
+  ol.steps p { margin: 0; color: var(--jr-body); max-width: 640px; line-height: 1.75; }
+  ol.steps > li.go { padding-bottom: 36px; }
+
+  .panel { margin-top: 22px; border: 1px solid var(--jr-line); background: var(--jr-panel); padding: 22px; max-width: 760px; }
+  #variants { border: 0; padding: 0; margin: 0 0 20px; display: grid; gap: 8px; }
+  #variants legend { padding: 0; margin-bottom: 10px; font: 9px/1.5 var(--jr-mono); letter-spacing: 1px; text-transform: uppercase; color: var(--jr-dim); }
+  #variants label { display: flex; gap: 12px; align-items: center; border: 1px solid var(--jr-line); padding: 12px 14px; cursor: pointer;
+    font: 11px/1.4 var(--jr-mono); letter-spacing: .4px; color: var(--jr-paper); }
+  #variants label:has(input:checked) { border-color: var(--jr-paper); }
+  #variants input { accent-color: var(--fm-yellow); width: 16px; height: 16px; margin: 0; }
+  #variants p { margin: 4px 0 0; font-size: 12px; color: var(--jr-dim); }
+  .go-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+  #go { min-width: 240px; }
+  #go:not(:disabled) { background: var(--jr-paper); border-color: var(--jr-paper); color: var(--jr-ink); }
+  #go:not(:disabled):hover { background: var(--fm-yellow); border-color: var(--fm-yellow); }
+  .go-ver { font: 10px/1.5 var(--jr-mono); color: var(--jr-dim); letter-spacing: .6px; text-transform: uppercase; }
+  progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 6px; margin: 22px 0 0; border: 0;
+    background: #24241f; color: var(--fm-yellow); }
+  progress::-webkit-progress-bar { background: #24241f; }
+  progress::-webkit-progress-value { background: var(--fm-yellow); transition: width .2s; }
+  progress::-moz-progress-bar { background: var(--fm-yellow); }
+  #status { margin: 14px 0 0; min-height: 1.6em; font: 12px/1.6 var(--jr-mono); letter-spacing: .3px; color: var(--jr-paper);
+    display: flex; gap: 10px; align-items: baseline; }
+  #status:empty { display: block; }
+  #status:not(:empty):before { content: ""; width: 7px; height: 7px; flex-shrink: 0; background: var(--jr-muted); transform: translateY(-1px); }
+  #status[data-state="ready"]:before { background: var(--jr-paper); }
+  #status[data-state="busy"]:before { background: var(--fm-yellow); animation: pulse 1s steps(2) infinite; }
+  #status[data-state="ok"] { color: var(--jr-ok); }
+  #status[data-state="ok"]:before { background: var(--jr-ok); }
+  #status[data-state="err"] { color: var(--jr-err); }
+  #status[data-state="err"]:before { background: var(--jr-err); }
+  @keyframes pulse { 50% { opacity: .2; } }
+  #counted { margin: 8px 0 0; font-size: 12px; color: var(--jr-dim); }
+
+  .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .notes .fm-card { display: flex; flex-direction: column; align-items: flex-start; }
+  .notes .fm-card p { font-size: 13px; }
+  .notes .fm-card a { color: var(--jr-paper); text-underline-offset: 4px; }
+  .notes .risk { border-color: var(--fm-yellow); }
+  .notes .risk .mono { color: var(--fm-yellow); }
+  details.log { margin: 0 0 10px; border-top: 1px solid var(--jr-line); padding: 18px 0; }
+  details.log summary { cursor: pointer; font: 10px var(--jr-mono); letter-spacing: 1px; text-transform: uppercase; color: var(--jr-muted); }
+  pre#log { font: 11px/1.6 var(--jr-mono); white-space: pre-wrap; margin: 12px 0 0; padding: 14px; background: var(--jr-panel);
+    border: 1px solid var(--jr-soft); color: var(--jr-body); max-height: 320px; overflow: auto; }
+  pre#log:empty:before { content: "Nothing yet."; color: var(--jr-dim); }
+
+  @media (max-width: 1100px) { .notes { grid-template-columns: 1fr 1fr; } .notes .risk { grid-column: 1 / -1; } }
+  @media (max-width: 760px) {
+    .inst-intro { grid-template-columns: 1fr; gap: 26px; padding-bottom: 32px; }
+    .inst-meta > div { grid-template-columns: 96px 1fr; }
+    ol.steps > li { grid-template-columns: 1fr; gap: 10px; padding: 24px 0; }
+    .step-n { font-size: 34px; display: flex; align-items: baseline; gap: 12px; }
+    .step-n small { margin: 0; }
+    ol.steps h3 { font-size: 21px; }
+    .panel { padding: 16px; }
+    #go { width: 100%; }
+    .notes { grid-template-columns: 1fr; }
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --backdrop: #1f2226; --ink: #e3e6ea; --ink-soft: #a7aeb6; --card: #2a2e33;
-      --rule: #3c4249; --warn-bg: #3a3222; --warn-ink: #ead9b5; --accent: #e6e4dc; --on-accent: #1f2226; }
-  }
-  :root[data-theme="dark"] { --backdrop: #1f2226; --ink: #e3e6ea; --ink-soft: #a7aeb6; --card: #2a2e33;
-    --rule: #3c4249; --warn-bg: #3a3222; --warn-ink: #ead9b5; --accent: #e6e4dc; --on-accent: #1f2226; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--backdrop); color: var(--ink);
-         font: 400 16px/1.55 "IBM Plex Sans", system-ui, sans-serif; padding: 16px; }
-  a { color: inherit; }
-  .back { display: inline-block; font-size: 14px; color: var(--ink-soft); text-decoration: none; margin: 8px 0 0; }
-  .back:hover { color: var(--ink); text-decoration: underline; }
-  main { max-width: 600px; margin: 0 auto; }
-  .plate {
-    margin: 20px 0 28px; padding: 22px 24px 20px; border-radius: 22px; color: var(--panel-ink);
-    background: linear-gradient(170deg, #63676e, var(--panel) 45%, #474b51);
-    box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 12px 30px rgba(20,24,30,.3);
-  }
-  .plate .silk { font: 13px/1 "Silkscreen", ui-monospace, monospace; letter-spacing: .04em; color: #c9ccd1; margin: 0 0 10px; }
-  h1 { font-size: 28px; font-weight: 600; line-height: 1.2; margin: 0; }
-  .plate p { margin: 8px 0 0; color: #d9dce0; max-width: 46ch; }
-  ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 28px; }
-  ol.steps > li { counter-increment: step; position: relative; padding: 0 0 22px 52px; }
-  ol.steps > li::before {
-    content: counter(step); position: absolute; left: 0; top: -2px; width: 34px; height: 34px; border-radius: 9px;
-    display: grid; place-items: center; font: 14px/1 "Silkscreen", ui-monospace, monospace;
-    background: linear-gradient(180deg, #4a4e55, #3b3e44); color: #e6e4dc; box-shadow: 0 2px 0 #1c1e21;
-  }
-  ol.steps > li:not(:last-child)::after {
-    content: ""; position: absolute; left: 16px; top: 38px; bottom: 4px; width: 2px; background: var(--rule);
-  }
-  ol.steps h2 { font-size: 17px; font-weight: 600; margin: 3px 0 2px; }
-  ol.steps p { margin: 0; color: var(--ink-soft); }
-  #go {
-    font: 600 17px/1 "IBM Plex Sans", system-ui, sans-serif; margin: 10px 0 0; padding: 14px 34px; border: 0;
-    border-radius: 999px; background: var(--accent); color: var(--on-accent); cursor: pointer;
-    box-shadow: 0 6px 18px rgba(0,0,0,.22);
-  }
-  #go:disabled { opacity: .35; cursor: default; box-shadow: none; }
-  #variants { border: 0; padding: 0; margin: 10px 0 4px; }
-  #variants legend { padding: 0; font-weight: 500; }
-  #variants label { display: block; margin: 4px 0 0; cursor: pointer; }
-  #variants p { margin: 6px 0 0; font-size: 14px; }
-  progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 8px; margin: 16px 0 0;
-             border: 0; border-radius: 4px; background: var(--card); overflow: hidden; }
-  progress::-webkit-progress-bar { background: var(--card); border-radius: 4px; }
-  progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; }
-  progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }
-  #status { margin: 10px 0 0; min-height: 1.55em; font-weight: 500; color: var(--ink); }
-  #counted { margin: 6px 0 0; font-size: 13px; opacity: .75; }
-  .notes { background: var(--card); border-radius: 16px; padding: 18px 20px; margin: 0 0 20px; }
-  .notes p { margin: 0 0 12px; font-size: 15px; color: var(--ink-soft); }
-  .notes p:last-child { margin-bottom: 0; }
-  .notes .risk { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 10px 12px; }
-  details { margin: 0 0 24px; font-size: 14px; color: var(--ink-soft); }
-  summary { cursor: pointer; }
-  pre { font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
-  footer { font-size: 13px; color: var(--ink-soft); border-top: 1px solid var(--rule); padding-top: 14px; }
-  footer p { margin: 0 0 8px; }
-  .midi-check { background: var(--card); border-left: 4px solid var(--ink-soft); border-radius: 12px; padding: 14px 18px; margin: 0 0 24px; font-size: 15px; }
-  .midi-check.is-warn { background: var(--warn-bg); color: var(--warn-ink); border-left-color: var(--warn-ink); }
-  .midi-check p { margin: 0 0 8px; } .midi-check p:last-child { margin: 0; }
-  .midi-title { font-weight: 600; } .midi-fine { font-size: 13px; opacity: .85; }
-  .midi-link code { overflow-wrap: anywhere; } .midi-copy { font: inherit; font-size: 13px; margin-left: 6px; cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 </style>
 </head>
 <body>
-<main>
-  <a class="back" href="../../">← FMPC3000: play it in the browser</a>
-  <header class="plate">
-    <p class="silk">FMPC3000</p>
-    <h1>Install FMPC3000 on your FM-1</h1>
-    <p>Sample-chop firmware for the M-VAVE FM-1. It installs over USB from this page, in a few minutes.</p>
-  </header>
+<a class="jr-skip" href="#main">Skip to content</a>
+<!--BRAND:HEADER-->
+<main id="main" class="jr-wrap" tabindex="-1">
+  <div class="jr-topline"><span>FREE / OPEN SOURCE / M–VAVE FM–1</span><span class="jr-status"><i aria-hidden="true"></i>RELEASE / <span id="ver-top"></span></span></div>
+  <h1 class="jr-title">Install FMPC3000</h1>
+  <div class="inst-intro">
+    <p class="jr-lead"><strong>FROM THE BROWSER, OVER USB.</strong><br>A four-sample lo-fi sampler firmware for the M-VAVE FM-1. It installs from this page in a few minutes, in Chrome or Edge.</p>
+    <dl class="inst-meta" aria-label="This release">
+      <div><dt>Version</dt><dd id="ver">—</dd></div>
+      <div><dt>For</dt><dd>M-VAVE FM-1, by USB data cable</dd></div>
+      <div><dt>Browser</dt><dd>Chrome or Edge on a computer</dd></div>
+      <div><dt>Releases</dt><dd><a href="https://github.com/jazzyrhythmer/fmpc3000/releases" target="_blank" rel="noopener">Notes and downloads on GitHub ↗</a></dd></div>
+    </dl>
+  </div>
 
-  <div id="midi-check" class="midi-check" role="status" aria-live="polite" hidden></div>
-  <ol class="steps">
-    <li><h2>Use Chrome or Edge</h2><p data-t="intro"></p></li>
-    <li><h2>Connect the FM-1</h2><p data-t="direct"></p></li>
-    <li>
-      <h2>Install</h2>
-      <p data-t="warn"></p>
-      <fieldset id="variants" hidden>
-        <legend data-t="which"></legend>
-        <label><input type="radio" name="variant" value="std" checked> <span data-t="v_std"></span></label>
-        <label><input type="radio" name="variant" value="ble"> <span data-t="v_ble"></span></label>
-        <p data-t="v_ble_note"></p>
-      </fieldset>
-      <button id="go" disabled data-t="install"></button>
-      <progress id="bar" max="100" value="0"></progress>
-      <p id="status" role="status"></p>
-      <p id="counted" data-t="counted" hidden></p>
-    </li>
-  </ol>
-
-  <section class="notes" aria-label="Before you install">
-    <p class="risk" data-t="risk"></p>
-    <p><span data-t="brick"></span>
-      <a href="https://github.com/DeadActive/hortator/blob/main/docs/RECOVERY.md" target="_blank" rel="noopener">Recovery
-      guide</a>. <span data-t="brick2"></span>
-      <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">FM-1-transporter</a></p>
-    <p><span data-t="back"></span>
-      <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download</a></p>
+  <section class="jr-section" aria-labelledby="steps-title">
+    <div class="jr-section-heading"><p class="eyebrow">01 / INSTALL</p><div><h2 id="steps-title">Three steps.<br>A few minutes.</h2>
+      <p>Back up your projects and samples with the web editor first. Then one cable, one button.</p></div></div>
+    <div id="midi-check" class="jr-notice" role="status" aria-live="polite" hidden></div>
+    <ol class="steps">
+      <li><div class="step-n" aria-hidden="true">01<small>BROWSER</small></div><div><h3>Use Chrome or Edge</h3><p data-t="intro"></p></div></li>
+      <li><div class="step-n" aria-hidden="true">02<small>CONNECT</small></div><div><h3>Connect the FM-1</h3><p data-t="direct"></p></div></li>
+      <li class="go"><div class="step-n" aria-hidden="true">03<small>INSTALL</small></div><div>
+        <h3>Install</h3>
+        <p data-t="warn"></p>
+        <div class="panel">
+          <fieldset id="variants" hidden>
+            <legend data-t="which"></legend>
+            <label><input type="radio" name="variant" value="std" checked> <span data-t="v_std"></span></label>
+            <label><input type="radio" name="variant" value="ble"> <span data-t="v_ble"></span></label>
+            <p data-t="v_ble_note"></p>
+          </fieldset>
+          <div class="go-row"><button id="go" class="btn" disabled data-t="install"></button><span class="go-ver" id="ver-go"></span></div>
+          <progress id="bar" max="100" value="0" aria-label="Install progress"></progress>
+          <p id="status" role="status"></p>
+          <p id="counted" data-t="counted" hidden></p>
+        </div>
+      </div></li>
+    </ol>
   </section>
 
-  <details>
+  <section class="jr-section" aria-labelledby="safe-title">
+    <div class="jr-section-heading"><p class="eyebrow">02 / BEFORE YOU INSTALL</p><div><h2 id="safe-title">Your own risk.<br>Always a way back.</h2></div></div>
+    <div class="notes" aria-label="Before you install">
+      <article class="fm-card risk"><span class="mono">READ FIRST</span><h3>Install at your own risk</h3><p class="risk" data-t="risk"></p></article>
+      <article class="fm-card"><span class="mono">IF IT STOPS ANSWERING</span><h3>Recovery</h3>
+        <p><span data-t="brick"></span>
+          <a href="https://github.com/DeadActive/hortator/blob/main/docs/RECOVERY.md" target="_blank" rel="noopener">Recovery
+          guide</a>. <span data-t="brick2"></span>
+          <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">FM-1-transporter</a></p></article>
+      <article class="fm-card"><span class="mono">BACK TO OFFICIAL</span><h3>M-VAVE's firmware</h3>
+        <p><span data-t="back"></span>
+          <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download</a></p></article>
+    </div>
+  </section>
+
+  <details class="log">
     <summary>Technical log</summary>
     <pre id="log"></pre>
   </details>
-
-  <footer>
-    <p>FMPC3000, a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic),
-      <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>.</p>
-    <p>Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Samples: Versilian Studios VSCO-2 Community Edition and
-      VCSL (CC0 1.0). M-VAVE and FM-1 are trademarks of their respective owners.</p>
-    <p><span data-t="license"></span> <a href="../../source.tar.gz">Source code</a></p>
-  </footer>
 </main>
+<div class="jr-credits">
+  <p>FMPC3000, a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic),
+    <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>.</p>
+  <p>Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Samples: Versilian Studios VSCO-2 Community Edition and
+    VCSL (CC0 1.0). M-VAVE and FM-1 are trademarks of their respective owners.</p>
+  <p><span data-t="license"></span> <a href="../../source.tar.gz">Source code</a></p>
+</div>
+<!--BRAND:FOOTER-->
 <script type="module">
 /*LIB*/
 const $ = (id) => document.getElementById(id);
@@ -182,12 +207,15 @@ function applyLang() {
   if (lastKey) $("status").textContent = t(lastKey) + lastArg;
 }
 applyLang();
-const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; };
-const say = (txt) => { lastKey = null; $("status").textContent = txt; };
+const STATE = { start: "busy", verify: "busy", loader: "busy", write: "busy", reboot: "busy", done: "ok" };   // #status's look
+const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; $("status").dataset.state = STATE[k] || "err"; };
+const say = (txt) => { lastKey = null; $("status").textContent = txt; $("status").dataset.state = "ready"; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
 let writing = false;
 const meta = /*META*/;
+const showVersion = () => { $("ver").textContent = $("ver-top").textContent = meta.version; $("ver-go").textContent = `FMPC3000 ${meta.version}`; };
+showVersion();
 
 // MIDI before the browser's question (midi_access.mjs): the browser, the site permission, followed while the page is open
 const PAGE_URL = location.href.split("#")[0];
@@ -197,7 +225,7 @@ const showMidi = (code, error = "") => {
   const el = $("midi-check"), help = midiHelp(code, { action: "Install", url: PAGE_URL, browser, state: midiState, error });
   el.hidden = !help;
   if (!help) return;
-  el.className = `midi-check is-${help.tone}`;
+  el.className = `jr-notice is-${help.tone}`;
   el.innerHTML = help.html;
 };
 midiWireCopy($("midi-check"));
@@ -226,6 +254,7 @@ document.querySelectorAll('input[name="variant"]').forEach((r) => r.addEventList
   if (!v || writing) return;
   meta.pkg = v.pkg;
   meta.version = v.version;
+  showVersion();
   image = null;
   $("go").disabled = true;
   const radios = document.querySelectorAll('input[name="variant"]');   // one download at a time: no stale image

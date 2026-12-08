@@ -22,7 +22,8 @@
 
   web/make_site.py build/felucca-X.Y.fwsc X.Y OUT_DIR [build/felucca-ble-X.Y.fwsc]
   web/make_site.py --preview OUT_DIR    no package: the landing page (installer "coming soon"), the editor, the
-                                        manual and the licence texts, to look at locally
+                                        manual, the licence texts and the installer page (which then says it
+                                        cannot load a package), to look at locally
 
 The package identity (FM-1_9xx) is read from the package; the device reports it
 after the install.
@@ -38,6 +39,8 @@ from html import escape
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import brand  # noqa: E402  (the site's top bar, footer and styles on the installer, the editor and the manual)
 LIB = ("fm1pkg.js", "fm1ota.js", "sim/counter.js",   # inlined into the installer (sim/counter.js: the install count;
        "editor/midi_access.mjs")                     # midi_access.mjs: the MIDI permission's preflight, shared with the editor)
 BLOCKS, BLK, KEEP = 20, 0x30, 0x2F
@@ -115,6 +118,17 @@ def editor_html():
     return html.replace("</body>", f'<script type="module">\n{counter}\nloadPageCounter();\n</script>\n</body>')
 
 
+def installer_html(info):
+    """index_pkg.html with its libraries, the release's metadata (info) and the site's look filled in"""
+    html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
+    lib = "\n".join(strip_module((HERE / f).read_text(encoding="utf-8")) for f in LIB)
+    for mark in ("/*LIB*/", "/*META*/"):
+        if html.count(mark) != 1:
+            raise SystemExit(f"index_pkg.html must contain {mark} once; update make_site.py")
+    html = html.replace("/*LIB*/", lib).replace("/*META*/", json.dumps(info))
+    return brand.apply(html, "../../", "start", "index_pkg.html")
+
+
 def product_of(raw):
     """the package identity: one marker byte after each of the first 20 blocks (fm1pkg.js productOf)"""
     return "".join(chr((m - i - 1) & 0xFF) for i in range(BLOCKS) if (m := raw[i * BLK + KEEP]) != 0x7D)
@@ -137,19 +151,13 @@ def main(pkg, version, out, ble_pkg=None):
     raw, product = checked(pkg)
     if ble_pkg is not None and checked(ble_pkg)[1] != product:
         raise SystemExit(f"{ble_pkg}: identity {checked(ble_pkg)[1]} is not {product}'s")
-    html = (HERE / "index_pkg.html").read_text(encoding="utf-8")
-    lib = "\n".join(strip_module((HERE / f).read_text(encoding="utf-8")) for f in LIB)
     name = f"felucca-{re.sub(r'[^A-Za-z0-9.-]', '-', version)}.fwsc"
     info = {"version": version, "product": product, "pkg": "../../firmware/" + name}
     ble_name = name.replace(".fwsc", "-ble.fwsc")
     if ble_pkg is not None:                         # the installer's choice: the plain version first, the default
         info["variants"] = [{"id": "std", "version": version, "pkg": info["pkg"]},
                             {"id": "ble", "version": version + "+ble", "pkg": "../../firmware/" + ble_name}]
-    meta = json.dumps(info)
-    for mark in ("/*LIB*/", "/*META*/"):
-        if html.count(mark) != 1:
-            raise SystemExit(f"index_pkg.html must contain {mark} once; update make_site.py")
-    html = html.replace("/*LIB*/", lib).replace("/*META*/", meta)
+    html = installer_html(info)
     inst, ed, fw = out / "webapp" / "installer", out / "webapp" / "editor", out / "firmware"
     for d in (inst, ed, fw):
         d.mkdir(parents=True, exist_ok=True)
@@ -242,11 +250,16 @@ def preview(out):
     out = Path(out)
     (out / "webapp" / "editor").mkdir(parents=True, exist_ok=True)
     (out / "webapp" / "editor" / "index.html").write_text(editor_html(), encoding="utf-8")
+    (out / "webapp" / "installer").mkdir(parents=True, exist_ok=True)   # its look only: no package to load
+    pkg = "../../firmware/felucca-preview.fwsc"
+    (out / "webapp" / "installer" / "index.html").write_text(installer_html(
+        {"version": "preview", "product": "FM-1_900", "pkg": pkg, "variants": [{"id": "std", "version": "preview", "pkg": pkg},
+         {"id": "ble", "version": "preview+ble", "pkg": pkg}]}), encoding="utf-8")
     manual(out)
     licences(out / "firmware")
     shots = landing(out)
-    print(f"site preview: {out}: index.html ({len(shots)} screens), webapp/editor, manual, firmware/LICENSES "
-          "(no installer: no package)")
+    print(f"site preview: {out}: index.html ({len(shots)} screens), webapp/editor, webapp/installer (no package: "
+          "it says it cannot load one), manual, firmware/LICENSES")
 
 
 SIM = HERE.parent / "build" / "sim"

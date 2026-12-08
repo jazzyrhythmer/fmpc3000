@@ -3452,7 +3452,7 @@ static void test_boot_title(void)
         ok &= stray == 0u;
     }
     check("boot: two tones only, in every theme", ok);
-    theme_set(THEME_TAG | 0u);
+    theme_set(THEME_TAG | 2u);
     memset(fb, 0, sizeof fb);
     draw_boot_title();
     check("boot: the downbeat bar full (52 px over the line, 52 under), solid", fb_count(48, 40, 12, 52, C_INK) == 624u &&
@@ -3559,7 +3559,7 @@ static void test_theme_menu(void)
 {
     uint32_t k, ok, seen = 0;
     ui_host_init();
-    ok = settings.palette == (THEME_TAG | 0u);
+    ok = settings.palette == (THEME_TAG | 2u);       /* (BLUE: THEME_SHOWN[2]) */
     ui.menu = 1;
     ui.menu_sel = MI_COLOR;
     ui.force = 1;
@@ -3568,22 +3568,28 @@ static void test_theme_menu(void)
         ui_frame();
         release_all();
         ui_frame();
-        ok &= str_eq(THEMES[theme_index(settings.palette)].name, THEME_SHOWN[k % NTHEMES]) &&
+        ok &= str_eq(THEMES[theme_index(settings.palette)].name, THEME_SHOWN[(2u + k) % NTHEMES]) &&
               C_BG == THEMES[theme_index(settings.palette)].bg;
         seen |= 1u << theme_index(settings.palette);
     }
     turn(EN_K1, -1);
     ui_frame();
-    ok &= str_eq(THEMES[theme_index(settings.palette)].name, "GREEN INV");
+    ok &= str_eq(THEMES[theme_index(settings.palette)].name, "RED INV");
     turn(EN_K1, -1);
     ui_frame();
-    ok &= str_eq(THEMES[theme_index(settings.palette)].name, "GREEN");
+    ok &= str_eq(THEMES[theme_index(settings.palette)].name, "RED");
+    turn(EN_K1, -1);
+    ui_frame();
+    ok &= str_eq(THEMES[theme_index(settings.palette)].name, "GREEN INV");   /* (wraps) */
     turn(EN_K1, 1);
     ui_frame();
     turn(EN_K1, 1);
     ui_frame();
-    ok &= settings.palette == (THEME_TAG | 0u);
-    check("COLOR: a new device is RED; OCT+ steps RED > RED INV > BLUE > BLUE INV > GREEN > GREEN INV > RED (every "
+    ok &= str_eq(THEMES[theme_index(settings.palette)].name, "RED INV");     /* (wraps) */
+    turn(EN_K1, 1);
+    ui_frame();
+    ok &= settings.palette == (THEME_TAG | 2u);
+    check("COLOR: a new device is BLUE; OCT+ steps BLUE > BLUE INV > GREEN > GREEN INV > RED > RED INV > BLUE (every "
           "theme once); KNOB 1 left steps back, right on, both wrap", ok && seen == (1u << NTHEMES) - 1u);
     menu_close();
     ui_frame();
@@ -3630,7 +3636,7 @@ static void test_theme_row_name(void)
     check("MENU: COLOR shows the theme's name (RED .. GREEN INV) right-aligned as the other rows' values, cursor or not",
           ok);
     check("MENU: COLOR draws no boxes (nothing between the label and the name)", clear);
-    settings.palette = THEME_TAG | 0u;
+    settings.palette = THEME_TAG | 2u;
     theme_set(settings.palette);
     menu_close();
     ui_frame();
@@ -3647,7 +3653,7 @@ static void test_theme_repaint(void)
     ui.menu = 1;
     ui.menu_sel = MI_COLOR;
     ui.force = 1;
-    turn(EN_K1, 1);                                  /* RED -> RED INV -> BLUE (a detent per frame) */
+    turn(EN_K1, 1);                                  /* BLUE -> BLUE INV -> GREEN (a detent per frame) */
     ui_frame();
     turn(EN_K1, 1);
     ui_frame();
@@ -3655,10 +3661,10 @@ static void test_theme_repaint(void)
     ui_frame();
     ui_frame();
     for (i = 0; i < 240u * 240u; i++)
-        stale += fb[i] == THEMES[0].bg || fb[i] == THEMES[0].ink;
-    check("theme change: the whole screen repaints in the new theme (no MD RED pixel left)",
-          settings.palette == (THEME_TAG | 2u) && stale == 0);
-    theme_set(THEME_TAG | 0u);
+        stale += fb[i] == THEMES[2].bg || fb[i] == THEMES[2].ink;
+    check("theme change: the whole screen repaints in the new theme (no BLUE pixel left)",
+          settings.palette == (THEME_TAG | 3u) && stale == 0);
+    theme_set(THEME_TAG | 2u);
 }
 
 /* spec 2026-10-19-md-ui §5: the pixels of colour c in a screen rectangle */
@@ -4237,7 +4243,7 @@ static void test_theme_sheet(void)
         safe_start = 0;
     }
     sheet_t = 0;
-    theme_set(THEME_TAG | 0u);
+    theme_set(THEME_TAG | 2u);
     check("theme sheet: 16 screens in each of the 6 themes, every pixel the theme's BG or INK", sheet_stray == 0u);
 }
 

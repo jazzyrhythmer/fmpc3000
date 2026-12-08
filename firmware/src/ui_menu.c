@@ -279,8 +279,10 @@ static void menu_close(void)
     go_home();                                         /* HOME in the mode last shown */
 }
 
+static uint8_t persist_init;                        /* project.c: this boot erased Hortator's data (data_area_init) */
 /* the start screen (main.c fm1_main, right after lcd_init; spec 2026-10-19-md-ui §9a): the VU mark still on its
- * downbeat frame, HORTATOR under it, in the stored theme; two bands of 120 rows (the canvas holds 124) */
+ * downbeat frame, HORTATOR under it, in the stored theme; FMPC-1 INIT below when this boot re-initialised the data
+ * area (once: the next boot finds nothing to erase); two bands of 120 rows (the canvas holds 124) */
 static void draw_boot_title(void)
 {
     uint32_t pass;
@@ -289,6 +291,8 @@ static void draw_boot_title(void)
         cv_oy = -(int32_t)(pass * 120u);             /* (drawn in screen rows) */
         cv_vu(48, 34, 0, 0, 0);
         md_text(120 - md_text_w(&MD_F3, 2, "HORTATOR") / 2, 168, &MD_F3, 2, "HORTATOR", C_INK);
+        if (persist_init)
+            md_text(120 - md_text_w(&MD_F3, 2, "FMPC-1 INIT") / 2, 196, &MD_F3, 2, "FMPC-1 INIT", C_INK);
         cv_frame(0, 0, 240, 240, C_INK);
         cv_oy = 0;
         cv_blit(0, pass * 120u);

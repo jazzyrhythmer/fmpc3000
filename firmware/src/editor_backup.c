@@ -34,44 +34,24 @@
     } while (0)
 
 static struct {
-    uint8_t on, kind, slot, park, ld, ver;          /* restoring; the target; the park staged into; the target is the
-                                                     * loaded slot; the record's format (16 FDRG, 15 FDRF: with
-                                                     * a lock bank and variations; 1..14 older) */
+    uint8_t on, kind, slot, park, ld;               /* restoring; the target; the park staged into; the target is the
+                                                     * loaded slot */
     uint8_t g_obj, g_copy;                          /* BACKUP_GET: the object its last first piece found (+1; 0 none)
                                                      * and its storage copy, while g_fp (edb_heads) holds */
     uint16_t size[ED_PART_N], got[ED_PART_N], last[ED_PART_N];   /* last: the last piece's offset + 1 (0 none) */
     uint32_t crc[ED_PART_N], magic, t, g_fp;        /* t: the last request (ED_RESTORE_IDLE_MS) */
 } edb;
 
-/* a project record format's size (1..15 FDR1..FDRF, converted at load; 16 FDRG). Each fits its RAM home, proj_slot[s]
- * (a project_t): the staging bound (edb_data writes below a part's size, BEGIN takes no other size) */
-#define EDB_FDRF 15u                                /* FDRF: the oldest with a lock bank and variations (FDRG's layout) */
-#define EDB_FDRG 16u                                /* FDRG: project.c's PROJ_MAGIC */
-static const uint16_t EDB_RSZ[17] = {0, sizeof proj_old.v1, sizeof proj_old.v2, sizeof proj_old.v3, sizeof proj_old.v4,
-                                     sizeof proj_old.v5, sizeof proj_old.v6, sizeof proj_old.v7, sizeof proj_old.v8,
-                                     sizeof proj_old.v9, sizeof proj_old.va, sizeof proj_old.vb, sizeof proj_old.vc,
-                                     sizeof proj_old.vd, sizeof proj_old.ve, sizeof proj_old.vf, sizeof(project_t)};
-_Static_assert(sizeof proj_old <= sizeof(project_t) && sizeof proj_old.vf == sizeof(project_t),
-               "every record format fits proj_slot[s]");
-_Static_assert(PROJ_MAGIC == 0x47524446u, "FDRG is the current record (EDB_FDRG)");
-static uint32_t edb_fmt(uint32_t m)                 /* a record magic's format: 1..16, 0 not "FDR1".."FDRG" */
+/* a whole record ("FMP1", project.c PROJ_MAGIC): its magic, its size field = n = sizeof(project_t), its FNV-1a sum
+ * (proj_fetch's checks). Hortator's ("FDR1".."FDRG") are not FMPC-1 objects */
+static int edb_rec_ok(const uint8_t *p, uint32_t n)
 {
-    uint32_t v = m >> 24;
-    if ((m & 0xFFFFFFu) != 0x524446u)
-        return 0;
-    return v >= '1' && v <= '9' ? v - '0' : v >= 'A' && v <= 'G' ? v - 'A' + 10u : 0u;
-}
-/* a whole record's format: its magic, its size field = n = the format's size, its FNV-1a sum (proj_fetch's checks);
- * 0 not one */
-static uint32_t edb_rec_ver(const uint8_t *p, uint32_t n)
-{
-    uint32_t h[2], sum, v;
-    if (n < 12u)
+    uint32_t h[2], sum;
+    if (n != sizeof(project_t))
         return 0;
     memcpy(h, p, 8);
     memcpy(&sum, p + n - 4u, 4);
-    v = edb_fmt(h[0]);
-    return v && EDB_RSZ[v] == n && h[1] == n && sum == proj_hash(p, n - 4u) ? v : 0u;
+    return h[0] == PROJ_MAGIC && h[1] == n && sum == proj_hash(p, n - 4u);
 }
 
 /* storage object so's copy c: its commit record valid and its payload's CRC right, read through XIP -> the payload */
@@ -121,17 +101,15 @@ static void edb_slot(uint32_t s, edb_obj_t o[3], uint32_t want)
     st_hdr_t h;
     const uint8_t *p, *b;
     const project_t *q;
-    uint32_t c, v, i, copy = 0;
+    uint32_t c, i, copy = 0;
     memset(o, 0, 3u * sizeof *o);
     p = edb_current(OBJ_PROJECT0 + s, &h, &copy);
-    v = p ? edb_rec_ver(p, h.len) : 0u;
-    if (!v)
+    if (!p || !edb_rec_ok(p, h.len))
         return;
     q = (const project_t *)p;
     o[0].flags = o[1].flags = o[2].flags = slot_dirty(s) ? ED_BF_UNSAVED : 0u;
-    o[0].flags |= v < EDB_FDRG ? ED_BF_OLD : 0u;
     edb_found(&o[0], p, &h, copy);
-    for (i = 1; v >= EDB_FDRF && i < 3u; i++) {   /* (FDRF, FDRG: linked; an older record holds its motion) */
+    for (i = 1; i < 3u; i++) {
         if (!(want >> i & 1u) || !(i == 1u ? q->lk_n : q->var_len))
             continue;
         for (c = 0; c < 2u && !o[i].p; c++) {
@@ -234,10 +212,6 @@ static int edb_write(void)
     uint32_t s = edb.slot;
     project_t *q = &proj_slot[s];
     var_bank_t *vb = &var_buf[edb.park];
-    if (edb.ver < EDB_FDRF)                         /* an older record: as it is, converted at load */
-        return st_save(OBJ_PROJECT0 + s, q, edb.size[ED_PART_RECORD]);
-    /* FDRG, or FDRF (an editor file from before NUDGE: the same layout, its magic kept, converted at load as flash's
-     * FDRF records are: the steps' spare bytes moved to xp, every micro 0) */
     if (q->lk_n)
         lk_seal(&lk_slot[s], s);
     else
@@ -261,10 +235,8 @@ static int edb_valid(void)
     const var_bank_t *v = &var_buf[edb.park];
     if (memcmp(edb_home(ED_PART_RECORD), &edb.magic, 4))
         return 0;
-    if (edb_rec_ver(edb_home(ED_PART_RECORD), edb.size[ED_PART_RECORD]) != edb.ver)
+    if (!edb_rec_ok(edb_home(ED_PART_RECORD), edb.size[ED_PART_RECORD]))
         return 0;
-    if (edb.ver < EDB_FDRF)
-        return 1;
     return !q->lk_n == !edb.size[ED_PART_LOCKS] && !q->var_len == !edb.size[ED_PART_VARS] &&
            (!q->lk_n || (b->slot < 4u && lk_valid(b, b->slot) && b->count == q->lk_n && proj_link(b) == q->lk_link)) &&
            (!q->var_len || (v->slot < 4u && q->var_len == edb.size[ED_PART_VARS] && var_valid(v, v->slot, q->var_len) &&
@@ -285,7 +257,7 @@ static int edb_can_write(uint32_t kind)
 
 static void edb_begin(const uint8_t *a, uint32_t n)
 {
-    uint32_t kind, s, m, v, c, i;
+    uint32_t kind, s, m, c, i;
     if (n != ED_LEN_RESTORE_BEGIN)
         EDB_NO(ED_RESTORE, ED_E_BAD, ED_D_LENGTH, "BAD LENGTH");
     if (!edb_can_write(ED_RK_PRESETS))              /* (playing: nothing changes, a restore running neither) */
@@ -294,7 +266,6 @@ static void edb_begin(const uint8_t *a, uint32_t n)
     kind = a[1];
     s = a[2];
     m = ed_get_u35(a + 3);
-    v = edb_fmt(m);
     if (kind != ED_RK_PROJECT || s > 3u)            /* (kind 0, the user presets: none in FMPC-1) */
         EDB_NO(ED_RESTORE, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
     if (!edb_can_write(kind))
@@ -304,9 +275,7 @@ static void edb_begin(const uint8_t *a, uint32_t n)
         edb.crc[i] = ed_get_u35(a + 10u + 7u * i);
         edb.got[i] = edb.last[i] = 0;
     }
-    if (!v && (m & 0xFFFFFFu) == 0x524446u && (m >> 24) > 'G')
-        EDB_NO(ED_RESTORE, ED_E_REFUSED, ED_D_NEWER, "UPDATE THE FM-1 FIRST");
-    if (!v || edb.size[0] != EDB_RSZ[v] || (v < EDB_FDRF && (edb.size[1] || edb.size[2])) ||
+    if (m != PROJ_MAGIC || edb.size[0] != sizeof(project_t) ||
         (edb.size[1] && edb.size[1] != sizeof(lk_bank_t)) ||
         (edb.size[2] && (edb.size[2] < ED_SZ_VARS_MIN || edb.size[2] > VAR_BYTES)))
         EDB_NO(ED_RESTORE, ED_E_REFUSED, ED_D_BAD_OBJECT, "NOT A HORTATOR OBJECT");
@@ -321,7 +290,6 @@ static void edb_begin(const uint8_t *a, uint32_t n)
     edb.kind = (uint8_t)kind;
     edb.slot = (uint8_t)s;
     edb.magic = m;
-    edb.ver = (uint8_t)v;
     edb.park = (uint8_t)(var_play ^ 1u);
     edb.ld = var_who[var_play] == s + 1u;
     edb.t = EDB_MS();

@@ -7,6 +7,7 @@
 #include <stdint.h>
 static uint8_t hflash[0x100000];
 #define SMP_USER_XIP(k) ((const uint8_t *)hflash + 0xA0000u + (k) * 0x14000u)
+#define VAR_XIP(off) ((const void *)(hflash + (off)))   /* (the variations: read through XIP) */
 #include "ui_host.h"
 
 static int fails;
@@ -27,19 +28,6 @@ static void rfill(void *p, uint32_t n)
         *b++ = (uint8_t)(rnd() >> 24);
 }
 
-/* the live motion events as an old project's store (FDR8..FDRE records built from the live state) */
-static motion_store_t mo_legacy(void)
-{
-    motion_store_t m;
-    uint32_t i;
-    memset(&m, 0, sizeof m);
-    for (i = 0; i < mo.b.count && m.count < MOTION_MAX; i++)
-        if (!lk_is_lock(&mo.b, i))
-            m.ev[m.count++] = (motion_event_t){(uint8_t)(mo.b.key[i] >> 13), (uint8_t)((mo.b.key[i] >> 7) & 63u),
-                                               (uint8_t)(mo.b.key[i] & 127u), mo.b.val[i]};
-    m.on = mo.b.on;
-    return m;
-}
 static int bank_events_eq(const lk_bank_t *a, const lk_bank_t *b)   /* the same events, kinds and PLAY bits */
 {
     uint32_t i;
@@ -98,35 +86,9 @@ static void flash_image(int kind, uint32_t seed)
             p.panel.magic = PANEL_MAGIC;              /* a valid panel magic over random ids */
         st_save(OBJ_SETTINGS, &p, sizeof p);
         for (k = 0; k < 4; k++) {
-            if (kind == F_HEADERS && k == 1u) {      /* an M1 project ("FDR1"): valid sum over random fields */
-                project_v1_t v;
-                rfill(&v, sizeof v);
-                v.magic = PROJ_MAGIC_V1;
-                v.size = sizeof v;
-                v.sum = proj_hash(&v, sizeof v - 4u);
-                st_save(OBJ_PROJECT0 + k, &v, sizeof v);
-                continue;
-            }
-            if (kind == F_HEADERS && k == 2u) {      /* an M3 project ("FDR3") */
-                project_v3_t v;
-                rfill(&v, sizeof v);
-                v.magic = PROJ_MAGIC_V3;
-                v.size = sizeof v;
-                v.sum = proj_hash(&v, sizeof v - 4u);
-                st_save(OBJ_PROJECT0 + k, &v, sizeof v);
-                continue;
-            }
-            if (kind == F_HEADERS && k == 3u) {      /* an M2 project ("FDR2"): valid sum over random fields */
-                project_v2_t v;
-                rfill(&v, sizeof v);
-                v.magic = PROJ_MAGIC_V2;
-                v.size = sizeof v;
-                v.sum = proj_hash(&v, sizeof v - 4u);
-                st_save(OBJ_PROJECT0 + k, &v, sizeof v);
-                continue;
-            }
             rfill(&pr, sizeof pr);
-            pr.magic = kind == F_FELUCCA ? 0x334E5546u : PROJ_MAGIC;   /* Felucca's "FUN3", or ours */
+            pr.magic = kind == F_FELUCCA ? 0x334E5546u                  /* Felucca's "FUN3" */
+                     : k ? 0x47524446u : PROJ_MAGIC;                     /* Hortator's "FDRG" (not read), or ours */
             pr.size = sizeof pr;
             pr.sum = proj_sum(&pr);                   /* ours: valid sum over random tracks */
             st_save(OBJ_PROJECT0 + k, &pr, sizeof pr);
@@ -446,7 +408,7 @@ static int settings_oversize_refused(void)
     memset(&settings, 0, sizeof settings);           /* power off */
     persist_boot();
     settings_init();
-    return settings.palette == (THEME_TAG | 0u);   /* the default: MD RED */
+    return settings.palette == (THEME_TAG | 2u);   /* the default: BLUE */
 }
 
 /* spec 2026-10-10 §8: an older record (no Bluetooth bits) loads exactly as before: SPEAKER EQ BASS+ stays, no device,
@@ -801,204 +763,6 @@ static int clock_beyond_range_is_int(void)
     return (int)(ok & (song.g[G_CLOCK] == 0));
 }
 
-/* an M1 project in flash ("FDR1") loads: its steps and settings; PROB 100 %, 1 hit, SRC STEP, Grids defaults */
-static int fdr1_converts(void)
-{
-    project_v1_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V1;
-    v.size = sizeof v;
-    for (i = 0; i < G_GMODE; i++)
-        v.g[i] = song.g[i];
-    v.g[G_BPM] = 133;
-    v.sel = 2;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_SRC; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[3].p[P_SLEN] = 23;
-    v.t[3].step[5].on = v.t[3].step[5].acc = 1;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    song.g[G_GLEN2] = 3;                             /* the live state differs: the load replaces it */
-    trk[3].p[P_SRC] = 2;
-    trk[3].step[5].cond = 9;
-    project_load(1);
-    return trk[3].p[P_SLEN] == 23 && trk[3].step[5].on && trk[3].step[5].acc && trk[3].step[5].cond == 0 &&
-           trk[3].step[5].rat == 0 && !trk[3].step[6].on && trk[3].p[P_SRC] == 0 && song.g[G_BPM] == 133 &&
-           song.g[G_GLEN2] == 12 && song.g[G_GMODE] == 0 && song.sel == 2;
-}
-
-/* an FDR1 step byte of 2 (any non-zero is set) loads as on / acc, not as its low bit */
-static int fdr1_flags_nonzero(void)
-{
-    project_v1_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V1;
-    v.size = sizeof v;
-    for (i = 0; i < G_GMODE; i++)
-        v.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_SRC; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[2].step[4].on = 2;
-    v.t[2].step[4].acc = 2;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    project_load(1);
-    return trk[2].step[4].on && trk[2].step[4].acc;
-}
-
-/* an M2 project in flash ("FDR2") loads: everything it has, COMP off, DUCK off */
-static int fdr2_converts(void)
-{
-    project_v2_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V2;
-    v.size = sizeof v;
-    for (i = 0; i < G_CSRC; i++)
-        v.g[i] = song.g[i];
-    v.g[G_GLEN2] = 5;
-    v.sel = 3;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_DUCK; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[2].p[P_SRC] = 3;
-    v.t[2].step[9].on = 1;
-    v.t[2].step[9].cond = 33;
-    v.t[2].step[9].rat = 2;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 2u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    song.g[G_CSRC] = 4;                              /* the live state differs: the load replaces it */
-    trk[2].p[P_DUCK] = 1;
-    project_load(2);
-    return song.g[G_GLEN2] == 5 && song.sel == 3 && trk[2].p[P_SRC] == 3 && trk[2].step[9].on &&
-           trk[2].step[9].cond == 33 && trk[2].step[9].rat == 2 && song.g[G_CSRC] == 0 && trk[2].p[P_DUCK] == 0 &&
-           song.g[G_CRAT] == GP[G_CRAT].def && song.g[G_CMKUP] == 0;
-}
-
-/* an M3 project ("FDR3") loads: everything it has, the LFOs off */
-static int fdr3_converts(void)
-{
-    project_v3_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V3;
-    v.size = sizeof v;
-    for (i = 0; i < G_CGHOST; i++)
-        v.g[i] = song.g[i];
-    v.g[G_CSRC] = 2;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_LFO1; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[1].p[P_DUCK] = 1;
-    v.t[1].step[3].on = 1;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 3u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    trk[1].p[P_LFO1 + LF_DEST] = 4;                  /* the live state differs: the load replaces it */
-    project_load(3);
-    return song.g[G_CSRC] == 2 && trk[1].p[P_DUCK] == 1 && trk[1].step[3].on && trk[1].p[P_LFO1 + LF_DEST] == 0 &&
-           trk[1].p[P_LFO1 + LF_WAVE] == TP[P_LFO1 + LF_WAVE].def && trk[1].p[P_LFO2 + LF_RATE] == 23;
-}
-
-/* an FDR4 record (LFOs, no RESON) loads: its parameters; RESON OFF at the defaults */
-static int fdr4_converts(void)
-{
-    project_v4_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V4;
-    v.size = sizeof v;
-    for (i = 0; i < G_CGHOST; i++)
-        v.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_RMODEL; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[2].p[P_LFO1 + LF_DEST] = 9;
-    v.t[2].step[5].on = 1;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 3u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    trk[2].p[P_RMODEL] = RS_PIPE;                    /* the live state differs: the load replaces it */
-    project_load(3);
-    return trk[2].p[P_LFO1 + LF_DEST] == 9 && trk[2].step[5].on && trk[2].p[P_RMODEL] == RS_OFF &&
-           trk[2].p[P_RTUNE] == TP[P_RTUNE].def && trk[2].p[P_RDECAY] == TP[P_RDECAY].def;
-}
-/* an FDR5 record (RESON, no GHOST) loads: its parameters; GHOST KEEP (as it sounded) */
-static int fdr5_converts(void)
-{
-    project_v5_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V5;
-    v.size = sizeof v;
-    for (i = 0; i < G_CGHOST; i++)
-        v.g[i] = song.g[i];
-    v.g[G_CSRC] = 1;
-    v.g[G_CMKUP] = 77;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_FTYPE; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[2].p[P_RMODEL] = RS_PIPE;
-    v.t[2].step[5].on = 1;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 3u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    song.g[G_CGHOST] = CG_HIDE;                      /* the live state differs: the load replaces it */
-    project_load(3);
-    return song.g[G_CSRC] == 1 && song.g[G_CMKUP] == 77 && song.g[G_CGHOST] == CG_KEEP &&
-           trk[2].p[P_RMODEL] == RS_PIPE && trk[2].step[5].on;
-}
-/* an FDR6 record (GHOST, no reverb TYPE; 3024 B like an FDR5 one) loads: its values; TYPE ROOM */
-static int fdr6_converts(void)
-{
-    project_v6_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V6;
-    v.size = sizeof v;
-    for (i = 0; i < G_RTYPE; i++)
-        v.g[i] = song.g[i];
-    v.g[G_CGHOST] = CG_HIDE;
-    v.g[G_RSIZE] = 33;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_FTYPE; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[4].step[7].on = 1;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 3u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    song.g[G_RTYPE] = 1;                             /* SPRING running: the load sets ROOM */
-    project_load(3);
-    return song.g[G_CGHOST] == CG_HIDE && song.g[G_RSIZE] == 33 && song.g[G_RTYPE] == 0 && trk[4].step[7].on;
-}
 /* (Skiff) HALL (TYPE 2) through a save and a load; ROOM / SPRING keep their ids (0 / 1, fdr7_round_trip) */
 static int hall_round_trip(void)
 {
@@ -1077,32 +841,6 @@ static int fdr8_motion_round_trip(void)
     project_load(2);
     return bank_events_eq(&mo.b, &want);
 }
-/* an FDR7 record (3028 B, no motion) loads: its values, no motion */
-static int fdr7_converts(void)
-{
-    project_v7_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V7;
-    v.size = sizeof v;
-    for (i = 0; i < G_NSTORED; i++)
-        v.g[i] = song.g[i];
-    v.g[G_RTYPE] = 1;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_FTYPE; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[2].step[9].on = 1;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    motion_add(0, 1, P_E1, 5);                       /* motion in RAM before: the load replaces it */
-    song.g[G_DMODE] = 1;                             /* PING-PONG running: an old record loads NORMAL */
-    project_load(1);
-    return song.g[G_RTYPE] == 1 && trk[2].step[9].on && mo.b.count == 0u && sizeof v == 3028u && song.g[G_DMODE] == 0;
-}
 /* a broken motion block: the project loads, the motion dropped */
 static int fdr8_bad_motion_dropped(void)
 {
@@ -1159,39 +897,6 @@ static int fdr9_round_trip(void)
            chain.cfg.row[0].repeat == 4u && chain.cfg.row[1].slot == 3u && chain.cfg.row[1].repeat == 16u &&
            str_eq(chain.name, "BREAK 2") && chain.from == 3u && sizeof(project_t) == 3840u;   /* (FDRE) */
 }
-/* an FDR9 record (3592 B): its values, steps, motion, song and name; the filter OFF */
-static int fdr9_converts(void)
-{
-    project_v9_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V9;
-    v.size = sizeof v;
-    for (i = 0; i < G_NSTORED; i++)
-        v.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_FTYPE; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[1].p[P_E1] = 99;
-    v.t[2].step[9].on = 1;
-    v.motion.count = 1;
-    v.motion.on = 1;
-    v.motion.ev[0] = (motion_event_t){0, 4, P_E1, 77};
-    v.song.count = 1;
-    v.song.row[0] = (chain_row_t){2, 3};
-    memcpy(v.name, "OLD ONE", 7);
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    trk[0].p[P_FTYPE] = FT_LP;                       /* before: the load sets the filter OFF */
-    project_load(1);
-    return sizeof v == 3592u && trk[1].p[P_E1] == 99 && trk[2].step[9].on && mo.b.count == 1u &&
-           chain.cfg.count == 1u && chain.cfg.row[0].slot == 2u && str_eq(chain.name, "OLD ONE") &&
-           trk[0].p[P_FTYPE] == FT_OFF && trk[0].p[P_FCUT] == 127 && trk[0].p[P_FDEC] == 40;
-}
 /* FDRA: the five filter knobs through a save and a load (flash) */
 static int fdra_round_trip(void)
 {
@@ -1225,82 +930,6 @@ static int fdra_clamps(void)
     p->sum = proj_sum(p);
     (void)proj_load(0, 1);                          /* (the edited slot: as DISCARD EDITS? YES) */
     return trk[4].p[P_FTYPE] == FT_N - 1 && trk[4].p[P_FCUT] == 127 && trk[4].p[P_FENV] == -64;
-}
-/* FDRB (ACID): the step's bytes: byte 0 = on | acc << 1 | slide << 2 | tie << 3 | rat << 4, byte 1 cond, byte 2 nt */
-static int fdrb_step_layout(void)
-{
-    step_t s;
-    const uint8_t *b = (const uint8_t *)&s;
-    memset(&s, 0, sizeof s);
-    s.on = 1;
-    s.tie = 1;
-    s.rat = 2;
-    s.cond = 5;
-    s.nt = -3;
-    return sizeof(step_t) == 4u && b[0] == (1u | 8u | 0x20u) && b[1] == 5u && (int8_t)b[2] == -3 && b[3] == 0u &&
-           sizeof(project_vb_t) == 3672u;
-}
-/* an FDRA record in flash (same size as FDRB: told by its marker): steps into the flags, NOTE C4, no SLIDE / TIE */
-static int fdra_flash_converts(void)
-{
-    static project_va_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_VA;
-    v.size = sizeof v;
-    for (i = 0; i < G_NSTORED; i++)
-        v.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_PRIO; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[3].p[P_FCUT] = 33;
-    v.t[3].step[7] = (step_v9_t){1, 1, 5, 2};
-    v.t[3].step[8] = (step_v9_t){0, 1, 0, 0};
-    memcpy(v.name, "FDRA ONE", 8);
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 2u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    project_load(2);
-    return sizeof v == 3672u && trk[3].p[P_FCUT] == 33 && trk[3].step[7].on && trk[3].step[7].acc &&
-           trk[3].step[7].cond == 5u && trk[3].step[7].rat == 2u && trk[3].step[7].nt == 0 &&
-           !trk[3].step[7].tie && !trk[3].step[8].on && trk[3].step[8].acc && str_eq(chain.name, "FDRA ONE");
-}
-/* an FDRA image left in a RAM slot by 0.15.0 (.noinit, 3672 B a slot): FDRC's slots are larger, so the image is not
- * read; the slot is fetched from flash (its FDRA record converted) */
-static int fdra_ram_refetched(void)
-{
-    static project_va_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(proj_slot, 0, sizeof proj_slot);
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_VA;
-    v.size = sizeof v;
-    for (i = 0; i < G_NSTORED; i++)
-        v.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_PRIO; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.g[G_BPM] = 133;
-    v.t[6].p[P_FCUT] = 33;
-    v.t[6].step[3] = (step_v9_t){1, 0, 0, 3};
-    v.t[7].step[NSTEP - 1u] = (step_v9_t){2, 1, 4, 1};   /* the last step; on 2: set */
-    memcpy(v.name, "RAM FDRA", 8);
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);        /* (0.15.0 saved it to flash too) */
-    v.g[G_BPM] = 99;                                 /* the RAM image differs: it must not be what loads */
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    memcpy((uint8_t *)proj_slot + sizeof v, &v, sizeof v);   /* slot 2 of the old layout */
-    persist_boot();
-    project_load(1);
-    return trk[6].step[3].on && trk[6].step[3].rat == 3u && trk[6].step[3].nt == 0 && song.g[G_BPM] == 133 &&
-           trk[6].p[P_FCUT] == 33 && trk[7].step[NSTEP - 1u].on && trk[7].step[NSTEP - 1u].acc &&
-           trk[7].step[NSTEP - 1u].cond == 4u && trk[7].step[NSTEP - 1u].rat == 1u && !trk[7].step[NSTEP - 1u].tie &&
-           !trk[6].step[4].on && str_eq(chain.name, "RAM FDRA") && trk[6].p[P_PRIO] == 0;
 }
 /* FDRB: TIE and the note through a save and a load (flash) */
 static int fdrb_round_trip(void)
@@ -1338,35 +967,6 @@ static int fdrb_clamps(void)
     return trk[4].step[2].on && trk[4].step[2].acc && trk[4].step[2].tie &&
            trk[4].step[2].rat == 3u && ((const uint8_t *)&trk[4].step[2])[0] == 0x3Bu &&
            trk[4].step[2].micro == MICRO_MAX && trk[4].step[3].nt == NT_MAX && trk[4].step[5].nt == NT_MIN;
-}
-/* an FDR8 record (3544 B): its motion, an empty song, no name */
-static int fdr8_converts(void)
-{
-    project_v8_t v;
-    uint32_t i, k;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&v, 0, sizeof v);
-    v.magic = PROJ_MAGIC_V8;
-    v.size = sizeof v;
-    for (i = 0; i < G_NSTORED; i++)
-        v.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < P_FTYPE; i++)
-            v.t[k].p[i] = trk[k].p[i];
-    v.t[2].step[9].on = 1;
-    v.motion.count = 1;
-    v.motion.on = 1;
-    v.motion.ev[0] = (motion_event_t){0, 4, P_E1, 77};
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    chain.cfg.count = 3;                             /* a song and a name in RAM before: the load replaces them */
-    name_set(chain.name, "OLD");
-    project_load(1);
-    return trk[2].step[9].on && mo.b.count == 1u && mo.b.val[0] == 77 && chain.cfg.count == 0u &&
-           !chain.name[0] && sizeof v == 3544u;
 }
 /* a broken song or name: the project loads, they are dropped */
 static int fdr9_bad_song_name_dropped(void)
@@ -1448,78 +1048,8 @@ static int rename_slot(void)
     return project_name(3, b) && str_eq(b, "INTRO") && proj_slot[3].t[1].step[2].on && str_eq(chain.name, "INTRO") &&
            !project_name(2, b) && !b[0];
 }
-/* ---- FDRC (spec 2026-10-11 §10): PRIO per track; the older formats load with PRIO HIGH */
-
-/* the live state as an FDRB record (0.16.0: every parameter before P_PRIO) */
-static void fdrb_of_live(project_vb_t *v)
-{
-    uint32_t i, k;
-    memset(v, 0, sizeof *v);
-    v->magic = PROJ_MAGIC_VB;
-    v->size = sizeof *v;
-    for (i = 0; i < G_NSTORED; i++)
-        v->g[i] = song.g[i];
-    v->sel = song.sel;
-    for (k = 0; k < NTRK; k++) {
-        for (i = 0; i < P_PRIO; i++)
-            v->t[k].p[i] = trk[k].p[i];
-        memcpy(v->t[k].step, trk[k].step, sizeof v->t[k].step);
-    }
-    v->motion = mo_legacy();
-    v->song = chain.cfg;
-    memcpy(v->name, chain.name, NAME_LEN);
-    v->sum = proj_hash(v, sizeof *v - 4u);
-}
-
-static void all_prio(int16_t p)
-{
-    uint32_t k;
-    for (k = 0; k < NTRK; k++)
-        trk[k].p[P_PRIO] = p;
-}
-static int all_prio_is(int16_t p)
-{
-    uint32_t k, ok = 1;
-    for (k = 0; k < NTRK; k++)
-        ok &= trk[k].p[P_PRIO] == p;
-    return (int)ok;
-}
-
-/* an FDRB record (0.16.0) loads: its steps (note, TIE; a SLIDE dropped), parameters, motion, song and name; PRIO HIGH */
-static int fdrb_converts(void)
-{
-    static project_vb_t v;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    memset(&mo, 0, sizeof mo);
-    memset(&chain, 0, sizeof chain);
-    trk[2].step[4].on = 1;
-    trk[2].step[4].nt = -12;
-    trk[2].step[5].tie = 1;
-    trk[5].p[P_FCUT] = 21;
-    trk[5].p[P_FDEC] = 99;                           /* the last parameter FDRB has */
-    song.g[G_BPM] = 91;
-    song.sel = 5;
-    motion_add(1, 3, P_E1, 50);
-    chain.cfg.count = 1;
-    chain.cfg.row[0] = (chain_row_t){2, 2};
-    name_set(chain.name, "FDRB ONE");
-    fdrb_of_live(&v);
-    st_save(OBJ_PROJECT0 + 2u, &v, sizeof v);
-    host_init();
-    memset(&mo, 0, sizeof mo);
-    memset(&chain, 0, sizeof chain);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    all_prio(1);                                     /* LOW before: the load sets HIGH */
-    project_load(2);
-    return sizeof v == 3672u && trk[2].step[4].on && trk[2].step[4].nt == -12 &&
-           trk[2].step[5].tie && trk[5].p[P_FCUT] == 21 && trk[5].p[P_FDEC] == 99 && song.g[G_BPM] == 91 &&
-           song.sel == 5 && mo.b.count == 1u && mo.b.val[0] == 50 && chain.cfg.count == 1u &&
-           str_eq(chain.name, "FDRB ONE") && all_prio_is(0) && str_eq(ui.msg, "LOADED");
-}
-
-/* PRIO through a save and a load (flash; FDRC's, now FDRD's) */
+/* ---- PRIO per track (spec 2026-10-11 §10) */
+/* PRIO through a save and a load (flash) */
 static int fdrc_round_trip(void)
 {
     memset(hflash, 0xFF, sizeof hflash);
@@ -1533,7 +1063,7 @@ static int fdrc_round_trip(void)
     persist_boot();
     project_load(0);
     return trk[1].p[P_PRIO] == 1 && trk[6].p[P_PRIO] == 1 && trk[0].p[P_PRIO] == 0 && sizeof(project_t) == 3840u &&
-           proj_slot[0].magic == 0x47524446u;       /* "FDRG" (2026-10-31: MICRO) */
+           proj_slot[0].magic == PROJ_MAGIC;
 }
 
 /* one pattern played 2 s from a loaded slot: a hash of the mix */
@@ -1566,140 +1096,8 @@ static void pattern_kit(void)                        /* the power-on kit, a groo
     }
 }
 
-/* FDR1, FDRA and FDRB records of one pattern load with PRIO HIGH everywhere and play as its FDRC save does */
-static int old_formats_play_same(void)
-{
-    static project_v1_t v1;
-    static project_va_t va;
-    static project_vb_t vb;
-    uint32_t i, k, s, ref, ref2, h1, ha, hb, ok = 1;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    persist_boot();
-    pattern_kit();
-    project_save(0);                                 /* FDRC */
-    memset(&v1, 0, sizeof v1);                       /* FDR1: globals before G_GMODE, parameters before P_SRC */
-    v1.magic = PROJ_MAGIC_V1;
-    v1.size = sizeof v1;
-    for (i = 0; i < G_GMODE; i++)
-        v1.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++) {
-        for (i = 0; i < P_SRC; i++)
-            v1.t[k].p[i] = trk[k].p[i];
-        for (s = 0; s < NSTEP; s++) {
-            v1.t[k].step[s].on = trk[k].step[s].on;
-            v1.t[k].step[s].acc = trk[k].step[s].acc;
-        }
-    }
-    v1.sum = proj_hash(&v1, sizeof v1 - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v1, sizeof v1);
-    memset(&va, 0, sizeof va);                       /* FDRA: everything before P_PRIO, the old steps */
-    va.magic = PROJ_MAGIC_VA;
-    va.size = sizeof va;
-    for (i = 0; i < G_NSTORED; i++)
-        va.g[i] = song.g[i];
-    for (k = 0; k < NTRK; k++) {
-        for (i = 0; i < P_PRIO; i++)
-            va.t[k].p[i] = trk[k].p[i];
-        for (s = 0; s < NSTEP; s++)
-            va.t[k].step[s] = (step_v9_t){trk[k].step[s].on, trk[k].step[s].acc, 0, 0};
-    }
-    va.sum = proj_hash(&va, sizeof va - 4u);
-    st_save(OBJ_PROJECT0 + 2u, &va, sizeof va);
-    fdrb_of_live(&vb);
-    st_save(OBJ_PROJECT0 + 3u, &vb, sizeof vb);
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    host_init();
-    ref = play_hash(0);
-    host_init();
-    ref2 = play_hash(0);
-    host_init();
-    all_prio(1);
-    h1 = play_hash(1);
-    ok &= all_prio_is(0);
-    host_init();
-    all_prio(1);
-    ha = play_hash(2);
-    ok &= all_prio_is(0);
-    host_init();
-    all_prio(1);
-    hb = play_hash(3);
-    ok &= all_prio_is(0);
-    if (ref != ref2 || h1 != ref || ha != ref || hb != ref)
-        printf("     play hashes: FDRC %08x (again %08x), FDR1 %08x, FDRA %08x, FDRB %08x\n", ref, ref2, h1, ha, hb);
-    return (int)ok && ref == ref2 && h1 == ref && ha == ref && hb == ref;
-}
-
-
-/* ---- FDRE (fixes 2026-10-21 item 3): the LFO DEST slots. An FDRD record's per-LFO DEST and DEPTH are slots 1 and 2
- * (sources LFO 1 and LFO 2), slots 3 and 4 off: it plays as its FDRE save, its motion kept; a preset reference it
- * holds is none (FMPC-1: no presets) */
-static void fdrd_of_live(project_vd_t *v)
-{
-    uint32_t i, k;
-    memset(v, 0, sizeof *v);
-    v->magic = PROJ_MAGIC_VD;
-    v->size = sizeof *v;
-    for (i = 0; i < G_NSTORED; i++)
-        v->g[i] = song.g[i];
-    v->sel = song.sel;
-    for (k = 0; k < NTRK; k++) {
-        for (i = 0; i <= P_PRIO; i++)
-            v->t[k].p[i] = trk[k].p[i];
-        memcpy(v->t[k].step, trk[k].step, sizeof v->t[k].step);
-        v->pre[k] = (uint16_t)PROJ_PRE_NONE;
-    }
-    v->motion = mo_legacy();
-    v->song = chain.cfg;
-    memcpy(v->name, chain.name, NAME_LEN);
-    v->sum = proj_hash(v, sizeof *v - 4u);
-}
-static int fdrd_lfo_converts(void)
-{
-    static project_vd_t v;
-    uint32_t k, ok = 1, ref, h;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    persist_boot();
-    pattern_kit();
-    trk[0].p[P_LFO1 + LF_DEST] = 3;                  /* T1: LFO 1 on TONE, LFO 2 on LVL */
-    trk[0].p[P_LFO1 + LF_DEPTH] = 40;
-    trk[0].p[P_LFO1 + LF_WAVE] = LW_SQUARE;
-    trk[0].p[P_LFO1 + LF_MODE] = LM_HZ;
-    trk[0].p[P_LFO1 + LF_RATE] = 80;
-    trk[0].p[P_LFO2 + LF_DEST] = 9;
-    trk[0].p[P_LFO2 + LF_DEPTH] = -30;
-    trk[0].p[P_LFO2 + LF_WAVE] = LW_SAW;
-    trk[3].p[P_LFO2 + LF_DEST] = 10;                 /* T4: LFO 2 alone, on PAN */
-    trk[3].p[P_LFO2 + LF_DEPTH] = 64;
-    motion_add(0, 2, P_LFO1 + LF_DEPTH, 12);         /* motion on LFO 1's DEPTH: slot 1's now */
-    name_set(chain.name, "LFO OLD");
-    fdrd_of_live(&v);
-    v.pre[2] = 148;                                  /* a factory preset reference (Hortator's uid), edited */
-    v.pre_ed[2] = 1;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    project_save(0);                                 /* the same state as FDRE */
-    memset(proj_slot, 0, sizeof proj_slot);
-    persist_boot();
-    host_init();
-    ref = play_hash(0);
-    host_init();
-    h = play_hash(1);
-    for (k = 0; k < NTRK; k++)
-        ok &= trk[k].p[P_LSRC1] == 0 && trk[k].p[P_LSRC2] == 1 && trk[k].p[P_LS3DEST] == 0 && trk[k].p[P_LS3DEPTH] == 0 &&
-              trk[k].p[P_LS4DEST] == 0 && trk[k].p[P_LS4DEPTH] == 0;
-    ok &= trk[0].p[P_LFO1 + LF_DEST] == 3 && trk[0].p[P_LFO1 + LF_DEPTH] == 40 && trk[0].p[P_LFO2 + LF_DEST] == 9 &&
-          trk[0].p[P_LFO2 + LF_DEPTH] == -30 && trk[3].p[P_LFO2 + LF_DEST] == 10 && trk[3].p[P_LFO2 + LF_DEPTH] == 64;
-    ok &= proj_slot[1].rsv_pre[2] == PROJ_PRE_NONE && !proj_slot[1].rsv_pre_ed[2] && mo.b.count == 1u &&
-          (mo.b.key[0] & 127u) == P_LFO1 + LF_DEPTH &&
-          str_eq(chain.name, "LFO OLD");
-    if (h != ref || !ok)
-        printf("     FDRD -> FDRE: play %08x (FDRE save %08x), fields %u\n", h, ref, ok);
-    return (int)ok && h == ref && sizeof v == 3712u && proj_slot[1].magic == PROJ_MAGIC && proj_ok(&proj_slot[1]);
-}
-/* FDRE round trip: slots 3 and 4 (sources, DEST, DEPTH) and changed sources of 1 and 2 */
+/* ---- the LFO DEST slots (fixes 2026-10-21 item 3) */
+/* round trip: slots 3 and 4 (sources, DEST, DEPTH) and changed sources of 1 and 2 */
 static int fdre_slots_round_trip(void)
 {
     memset(hflash, 0xFF, sizeof hflash);
@@ -1724,7 +1122,7 @@ static int fdre_slots_round_trip(void)
            trk[5].p[P_LS3DEPTH] == -64 && trk[5].p[P_LS4SRC] == 0 && trk[5].p[P_LS4DEST] == 2 &&
            trk[5].p[P_LS4DEPTH] == 33 && trk[6].p[P_LS3DEST] == 27 && trk[6].p[P_LFO2 + LF_DEST] == 19 &&
            sizeof(project_t) == 3840u && sizeof(project_t) <= ST_PAYLOAD_MAX &&
-           proj_slot[3].magic == 0x47524446u;       /* "FDRG" (2026-10-31: MICRO) */
+           proj_slot[3].magic == PROJ_MAGIC;
 }
 
 /* RESON KEYF (P_RKEY): FDRE's parameter block is full, so a track's KEYF rides in its first step's spare byte; kept
@@ -1749,7 +1147,7 @@ static int fdre_keyf_round_trip(void)
         for (i = 0; i < NSTEP; i++)
             ok &= trk[k].step[i].rsv == 0;
     }
-    return (int)ok && sizeof(project_t) == 3840u && proj_slot[2].magic == 0x47524446u && proj_ok(&proj_slot[2]);
+    return (int)ok && sizeof(project_t) == 3840u && proj_slot[2].magic == PROJ_MAGIC && proj_ok(&proj_slot[2]);
 }
 /* an FDRE record from before KEYF (its steps' spare bytes 0, as every earlier firmware wrote them) loads with KEYF
  * off on every track, and plays as it did */
@@ -1815,7 +1213,7 @@ static int fdre_inserts_round_trip(void)
         for (i = 0; i < NSTEP; i++)
             ok &= trk[k].step[i].rsv == 0;
     }
-    return (int)ok && sizeof(project_t) == 3840u && proj_slot[2].magic == 0x47524446u && proj_ok(&proj_slot[2]);
+    return (int)ok && sizeof(project_t) == 3840u && proj_slot[2].magic == PROJ_MAGIC && proj_ok(&proj_slot[2]);
 }
 /* a record from before SRR and the INSERT (its steps' spare bytes 0, as 0.26.0 and every earlier firmware wrote
  * them) loads with SRR 0 and the INSERT OFF on every track (A B C MIX at their power-on values), and plays as it did */
@@ -1847,48 +1245,14 @@ static int fdre_old_inserts_off(void)
     return (int)ok && h == ref;
 }
 
-/* RAM slots left by 0.16.0 (.noinit, FDRB at 3672 B a slot; FDRC's are 3688 B): never read as projects; every slot
- * comes from flash (FDRB converted, PRIO HIGH), a slot with no flash record is empty */
-static int fdrb_ram_refetched(void)
-{
-    static project_vb_t v;
-    uint32_t k, ok = 1;
-    char b[NAME_LEN + 1u];
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    persist_boot();
-    memset(&chain, 0, sizeof chain);
-    for (k = 0; k < 4u; k++) {
-        song.g[G_BPM] = (int16_t)(101 + k);
-        name_set(chain.name, k == 0u ? "FLASH A" : k == 1u ? "FLASH B" : k == 2u ? "FLASH C" : "FLASH D");
-        fdrb_of_live(&v);
-        if (k < 3u)
-            st_save(OBJ_PROJECT0 + k, &v, sizeof v);   /* slot D: in RAM only */
-        v.g[G_BPM] = (int16_t)(150 + k);               /* the RAM images differ from flash */
-        v.sum = proj_hash(&v, sizeof v - 4u);
-        memcpy((uint8_t *)proj_slot + k * sizeof v, &v, sizeof v);
-    }
-    persist_boot();                                  /* the new firmware's boot */
-    for (k = 0; k < 3u; k++) {
-        host_init();
-        all_prio(1);
-        project_load(k);
-        ok &= song.g[G_BPM] == (int16_t)(101 + k) && all_prio_is(0) && project_name(k, b) && b[6] == (char)('A' + k);
-    }
-    host_init();
-    project_load(3);
-    return (int)ok && !project_used(3) && song.g[G_BPM] == 120 && str_eq(ui.msg, "EMPTY SLOT");
-}
-
 /* ---- the last project at power-on (spec 2026-10-11 §6, §9: lowcut's bits 2..4) */
 
 static uint32_t host_jedec_keep;
 /* main.c's boot after a power cycle: .noinit anything, .bss zero (song, the tracks, ui), the flash kept; SEQ held:
  * safe start. Returns the IRQ enables drum_boot_init did (main.c turns them on after audio_init: none) */
-static uint32_t power_on(int seq)
+static uint32_t power_on_noinit(int seq)              /* .. with .noinit's settings as they are (a reset) */
 {
     uint32_t irq;
-    rfill(&settings, sizeof settings);
     rfill(proj_slot, sizeof proj_slot);
     memset(&song, 0, sizeof song);
     memset(trk, 0, sizeof trk);
@@ -1905,6 +1269,11 @@ static uint32_t power_on(int seq)
     drum_boot_init();
     fm1_in.buttons = 0;
     return host_irq_on - irq;
+}
+static uint32_t power_on(int seq)
+{
+    rfill(&settings, sizeof settings);
+    return power_on_noinit(seq);
 }
 static uint32_t lc_bits(void)                         /* the stored record's lowcut bits 0..7 */
 {
@@ -1941,6 +1310,74 @@ static void fresh_flash(void)                        /* a device with nothing sa
     settings_init();
     settings.lowcut = 2;
     fx_lowcut = 2;
+}
+
+/* Review Focus 2: a Hortator 1.0.1 flash on FMPC-1's first boot. tests/fixtures/hortator_101_flash.bin: upstream
+ * Hortator 1.0.1's (44c9ad4) host flash 0x97000..0xFFFFF after it saved projects A and D (each with a variation and
+ * its lock bank), a user preset, a MIDI LEARN map and its settings (COLOR GREEN): everything in its "FELU" commit
+ * records. Booted after the update (a reset: .noinit holds Hortator's settings, GREEN): its projects, variations and
+ * settings are not read, its records in the data area are erased once (FMPC-1 INIT on the boot screen), the next boot
+ * writes nothing; MIDI LEARN's sectors (0xDC000..0xDDFFF) and the settings' (0xFC000..0xFDFFF) are not touched */
+static uint32_t rd32(uint32_t off) { uint32_t v; memcpy(&v, hflash + off, 4); return v; }
+static uint32_t boot_inits;                          /* boots that erased a data-area sector (the re-initialisation) */
+static int data_area_clean(void)                     /* no Hortator ("FELU") commit record but MIDI LEARN's */
+{
+    uint32_t off;
+    for (off = 0x97000u; off < 0xE0000u; off += 0x1000u)
+        if ((off < 0xDC000u || off >= 0xDE000u) && rd32(off) == 0x554C4546u)
+            return 0;
+    return rd32(0xDC000u) == 0x554C4546u;            /* (MIDI LEARN's: kept as it was) */
+}
+static void hortator_power_on(void)
+{
+    uint32_t i, init = 0;
+    host_nflog = 0;
+    power_on_noinit(0);
+    for (i = 0; i < host_nflog && i < HOST_NFLOG; i++)
+        init |= host_flog[i].erase && host_flog[i].off >= 0x97000u && host_flog[i].off < 0xE0000u;
+    boot_inits += init;
+}
+static uint32_t boot_ink_rows(uint32_t y0, uint32_t y1)   /* the start screen drawn: its ink in rows y0..y1 (the
+                                                           * frame's columns 0 / 239 not counted) */
+{
+    uint32_t x, y, n = 0;
+    memset(fb, 0, sizeof fb);
+    draw_boot_title();
+    for (y = y0; y < y1; y++)
+        for (x = 1; x < 239u; x++)
+            n += fb[y * 240u + x] == C_INK;
+    return n;
+}
+static int hortator_flash(void)
+{
+    FILE *f = fopen("tests/fixtures/hortator_101_flash.bin", "rb");
+    uint32_t crc_dc000, crc_fc000, ok, n;
+    memset(hflash, 0xFF, sizeof hflash);
+    n = f ? (uint32_t)fread(hflash + 0x97000u, 1, 0x100000u - 0x97000u, f) : 0u;
+    if (f)
+        fclose(f);
+    if (!check("Hortator flash: the fixture read (0x69000 B)", n == 0x100000u - 0x97000u))
+        return 0;
+    host_init();
+    crc_dc000 = st_crc32(hflash + 0xDC000u, 0x2000u);
+    crc_fc000 = st_crc32(hflash + 0xFC000u, 0x2000u);
+    settings.magic = SETTINGS_MAGIC;                 /* Hortator's .noinit settings after the update's reset */
+    settings.palette = THEME_TAG | 3u;
+    settings.zoom = 1;
+    boot_inits = 0;
+    hortator_power_on();
+    check("Hortator flash: projects read as empty", !project_used(0) && !project_used(3));
+    check("Hortator flash: settings at defaults, theme BLUE", settings.palette == (THEME_TAG | 2u) &&
+          settings.zoom == 0u && settings.accel == 1u && settings.lowcut == 0u && !lastp.set && !ui.confirm);
+    ok = persist_init == 1u && boot_ink_rows(190, 210) > 0u;   /* (main.c: the start screen after settings_init) */
+    hortator_power_on();
+    check("Hortator flash: FMPC-1 INIT on the first boot's start screen only",
+          ok && persist_init == 0u && boot_ink_rows(190, 210) == 0u);
+    check("second boot: no re-init, no loop", boot_inits == 1u && host_nflog == 0u);
+    check("MIDI LEARN map area untouched by init", st_crc32(hflash + 0xDC000u, 0x2000u) == crc_dc000);
+    check("settings sectors (outside the data area) untouched by init", st_crc32(hflash + 0xFC000u, 0x2000u) == crc_fc000);
+    check("Hortator flash: its commit records in the data area erased (MIDI LEARN's kept)", data_area_clean());
+    return 1;
 }
 
 /* a flash SAVE remembers its slot (settings saved); the next power-on loads it, stopped, LOADED, without enabling
@@ -2133,7 +1570,6 @@ static int reson_extremes(void)
 }
 /* ---- USR3 at 48 KiB (spec 2026-10-24 parameter locks: the lock banks take its last 32 KiB) */
 #define U3 0xC8000u
-static uint32_t rd32(uint32_t off) { uint32_t v; memcpy(&v, hflash + off, 4); return v; }
 static void usr_image(uint32_t at, uint32_t data_len) /* an upstream-style USR2 / USR3 at at: 3 zones A (inside 48 KiB),
                                                        * B (across 0xBE00, its loop start past the cut), C (past it);
                                                        * random data */
@@ -2349,7 +1785,7 @@ static int usr2_usr3_both(void)
     return (int)ok;
 }
 
-/* ---- FDRF: the motion and the locks in per-slot lock banks (spec 2026-10-24 parameter locks) */
+/* ---- the motion and the locks in per-slot lock banks (spec 2026-10-24 parameter locks) */
 static void wipe_ram(void)                            /* a power cycle's RAM: .noinit slots gone, .bss banks zero */
 {
     memset(&mo, 0, sizeof mo);
@@ -2385,63 +1821,6 @@ static int fdrf_round_trip(void)
            sizeof proj_slot[2].xp == 56u && sizeof proj_slot[2].xp2 == 32u && sizeof proj_slot[2].xp3 == 16u && !proj_slot[2].var_len &&
            !proj_slot[2].var_link && str_eq(ui.msg, "LOADED");
 }
-static void fdre_of_live(project_ve_t *v)            /* the live state as 0.23.3 saved it ("FDRE") */
-{
-    uint32_t i, j;
-    memset(v, 0, sizeof *v);
-    v->magic = PROJ_MAGIC_VE;
-    v->size = sizeof *v;
-    for (i = 0; i < G_NSTORED; i++)
-        v->g[i] = song.g[i];
-    v->sel = song.sel;
-    for (i = 0; i < NTRK; i++) {
-        memcpy(v->t[i].p, trk[i].p, sizeof v->t[i].p);
-        memcpy(v->t[i].step, trk[i].step, sizeof trk[i].step);
-        for (j = P_NSTORED; j < P_COUNT; j++)        /* (FDRE / FDRF: the parameters past the block in steps 0..6) */
-            v->t[i].step[j - P_NSTORED].rsv = proj_xp_enc(j, trk[i].p[j]);
-        v->pre[i] = (uint16_t)PROJ_PRE_NONE;
-    }
-    v->motion = mo_legacy();
-    v->song = chain.cfg;
-    memcpy(v->name, chain.name, NAME_LEN);
-    v->sum = proj_hash(v, sizeof *v - 4u);
-}
-static int fdre_migrates(void)
-{
-    static project_ve_t v;
-    static track_t want[NTRK];
-    uint32_t k, ok = 1;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    wipe_ram();
-    persist_boot();
-    pattern_kit();
-    trk[2].p[P_E1] = 17;
-    trk[6].p[P_RKEY] = 99;
-    motion_add(0, 4, P_E1, 100);
-    motion_add(2, 9, P_LEVEL, 3);
-    motion_add(6, 63, P_RKEY, 120);
-    mo.b.on = 0x05;
-    name_set(chain.name, "OLD FDRE");
-    for (k = 0; k < NTRK; k++) {                     /* (FDRE has no PLAY / CUT: an old record loads them KEY / OFF,
-                                                      * as it played; the power-on kit's CHOP / ON is not in it) */
-        trk[k].p[P_SPLAY] = TP[P_SPLAY].def;
-        trk[k].p[P_SCUT] = TP[P_SCUT].def;
-    }
-    fdre_of_live(&v);
-    memcpy(want, trk, sizeof trk);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    wipe_ram();
-    host_init();
-    persist_boot();
-    project_load(1);
-    for (k = 0; k < NTRK; k++)
-        ok &= !memcmp(trk[k].p, want[k].p, sizeof want[k].p) && !memcmp(trk[k].step, want[k].step, sizeof want[k].step);
-    ok &= mo.b.count == 3u && lk_count(&mo.b, 0, LK_LOCK) + lk_count(&mo.b, 2, LK_LOCK) + lk_count(&mo.b, 6, LK_LOCK) == 0u;
-    ok &= lk_find(&mo.b, lk_key(6, 63, P_RKEY), 0) >= 0 && mo.b.on == 5u && !lk_lost && !(persist_note & PN_LOCKS);
-    return (int)ok && sizeof v == 3840u && proj_slot[1].magic == PROJ_MAGIC && str_eq(ui.msg, "LOADED") &&
-           str_eq(chain.name, "OLD FDRE");
-}
 /* MICRO (spec 2026-10-31 §1): "FDRG" keeps every step's micro in its spare byte, and the 7 parameters past the block
  * (KEYF, SRR, the INSERT's TYPE A B C MIX) in the reserved area (7 B a track) */
 static int fdrg_micro_round_trip(void)
@@ -2465,7 +1844,7 @@ static int fdrg_micro_round_trip(void)
     for (k = 0; k < NTRK; k++)
         memcpy(want[k], trk[k].step, sizeof want[k]);
     project_save(2);
-    ok &= proj_slot[2].magic == 0x47524446u && proj_slot[2].t[0].step[4].micro == 50 &&
+    ok &= proj_slot[2].magic == PROJ_MAGIC && proj_slot[2].t[0].step[4].micro == 50 &&
           proj_slot[2].t[0].step[0].micro == -50 && proj_slot[2].xp[2][P_RKEY - P_NSTORED] == 99u &&
           proj_slot[2].xp[5][P_IMIX - P_NSTORED] == (uint8_t)(0 - TP[P_IMIX].def);
     host_init();
@@ -2477,59 +1856,6 @@ static int fdrg_micro_round_trip(void)
     ok &= trk[2].p[P_RKEY] == 99 && trk[2].p[P_SRR] == 40 && trk[5].p[P_ITYPE] == IT_CRUSH && trk[5].p[P_IMIX] == 0 &&
           trk[6].p[P_IA] == 3 && trk[0].p[P_RKEY] == 0 && trk[0].p[P_IMIX] == TP[P_IMIX].def;
     return (int)ok && proj_ok(&proj_slot[2]) && sizeof(project_t) == 3840u && str_eq(ui.msg, "LOADED");
-}
-/* a 0.26.0 record ("FDRF": the 7 parameters in steps 0..6's spare bytes, no micro) converts on load: the parameters
- * kept, every micro 0, its lock bank and variations still linked (no LOCKS LOST) */
-static int fdrf_converts(void)
-{
-    static project_t v;
-    static step_t want[NTRK][NSTEP];
-    uint32_t k, j, ok = 1;
-    memset(hflash, 0xFF, sizeof hflash);
-    host_init();
-    wipe_ram();
-    persist_boot();
-    pattern_kit();
-    trk[1].p[P_RKEY] = 127;
-    trk[1].p[P_SRR] = 1;
-    trk[4].p[P_ITYPE] = IT_CHORUS;
-    trk[4].p[P_IB] = 0;
-    trk[7].p[P_IMIX] = 5;
-    lock_set(3, 2, P_E1, 33);
-    for (k = 0; k < NTRK; k++)
-        memcpy(want[k], trk[k].step, sizeof want[k]);
-    project_save(1);
-    v = proj_slot[1];                                /* as 0.26.0 wrote it */
-    for (k = 0; k < NTRK; k++)
-        for (j = 0; j < PROJ_XP; j++)               /* (FDRF: the 7 in the steps; ATK .. LOOP after them: none) */
-            v.t[k].step[j].rsv = v.xp[k][j];
-    memset(v.xp, 0, sizeof v.xp);
-    memset(v.xp2, 0, sizeof v.xp2);
-    memset(v.xp3, 0, sizeof v.xp3);
-    v.magic = 0x46524446u;
-    v.sum = proj_hash(&v, sizeof v - 4u);
-    st_save(OBJ_PROJECT0 + 1u, &v, sizeof v);
-    host_init();
-    wipe_ram();
-    persist_boot();
-    project_load(1);
-    for (k = 0; k < NTRK; k++)
-        ok &= !memcmp(trk[k].step, want[k], sizeof want[k]);   /* (micro 0 everywhere: the bytes were parameters) */
-    ok &= trk[1].p[P_RKEY] == 127 && trk[1].p[P_SRR] == 1 && trk[4].p[P_ITYPE] == IT_CHORUS && trk[4].p[P_IB] == 0 &&
-          trk[7].p[P_IMIX] == 5 && trk[0].p[P_RKEY] == 0 && trk[0].p[P_ITYPE] == IT_OFF;
-    ok &= lock_count(3) == 1u && !lk_lost && !(persist_note & PN_LOCKS);
-    return (int)ok && proj_slot[1].magic == 0x47524446u && proj_ok(&proj_slot[1]) && str_eq(ui.msg, "LOADED");
-}
-static int fdre_ram_refetched(void)                  /* after fdre_migrates: unsaved, a reset (RAM slot kept) */
-{
-    memset(lk_slot, 0, sizeof lk_slot);
-    memset(&mo, 0, sizeof mo);
-    persist_note = 0;
-    host_init();
-    persist_boot();
-    project_load(1);
-    return mo.b.count == 3u && mo.b.on == 5u && lk_find(&mo.b, lk_key(2, 9, P_LEVEL), 0) >= 0 && !lk_lost &&
-           !(persist_note & PN_LOCKS) && str_eq(ui.msg, "LOADED");
 }
 static void fill_bank(int lock)                      /* mo.b: 1024 events */
 {
@@ -2701,22 +2027,6 @@ static int writes_stay_in_map(void)
     return host_nflog > 60u && all_writes_in_map() && str_eq(ui.msg, "RENAMED");
 }
 
-/* review fix 1: a record written alone (RENAME is the only path) after its bank changed in RAM only (an FDRE converted
- * at boot, a SAVE ERROR) writes the bank first: the pair stays whole */
-static int fdre_rename_keeps_motion(void)
-{
-    char b[NAME_LEN + 1u];
-    if (!fdre_migrates())                            /* FDRE in flash, converted in RAM (its bank never in flash) */
-        return 0;
-    project_rename(1, "RENAMED");
-    wipe_ram();
-    host_init();
-    persist_boot();
-    project_load(1);
-    return mo.b.count == 3u && mo.b.on == 5u && lk_find(&mo.b, lk_key(6, 63, P_RKEY), 0) >= 0 &&
-           str_eq(ui.msg, "LOADED") && proj_slot[1].magic == PROJ_MAGIC && project_name(1, b) && str_eq(b, "RENAMED") &&
-           !lk_lost && !(persist_note & PN_LOCKS);
-}
 static int save_error_rename_writes_bank(void)
 {
     int i;
@@ -2781,31 +2091,18 @@ int main(void)
     char what[96];
     host_jedec_keep = host_jedec;
     int k, s, seq;
-    check("project: an M1 record (FDR1) loads with PROB 100 %, 1 hit, SRC STEP, Grids defaults", fdr1_converts());
-    check("project: an FDR1 step's on / acc of 2 load set (not their low bit)", fdr1_flags_nonzero());
-    check("project: an M2 record (FDR2) loads with COMP off and DUCK off", fdr2_converts());
-    check("project: an M3 record (FDR3) loads with the LFOs off", fdr3_converts());
-    check("project: an FDR4 record loads with RESON off", fdr4_converts());
-    check("project: an FDR5 record loads with GHOST KEEP", fdr5_converts());
-    check("project: an FDR6 record (same size as FDR5) loads with reverb TYPE ROOM", fdr6_converts());
     check("project: the reverb TYPE survives a save and a load", fdr7_round_trip());
     check("project: TYPE HALL (2) survives a save and a load", hall_round_trip());
     check("project: the delay MODE (PING-PONG) survives a save and a load, in the reserved byte", dmode_round_trip());
     check("project: a record from before the delay MODE loads NORMAL", dmode_old_normal());
     check("project: FDR8 keeps the motion through a save and a load", fdr8_motion_round_trip());
-    check("project: an FDR7 record (3028 B) loads with no motion", fdr7_converts());
     check("project: a broken motion block is dropped, the project loads", fdr8_bad_motion_dropped());
     check("project: a load while motion plays: the old base is not put back", fdr8_load_while_playing());
     check("project: FDRA keeps the song and the name through a save and a load", fdr9_round_trip());
-    check("project: an FDR9 record loads, the filter OFF", fdr9_converts());
     check("project: FDRA keeps the five filter knobs through a save and a load", fdra_round_trip());
     check("project: out-of-range filter values are clamped on load", fdra_clamps());
-    check("project: FDRB's step layout (flags, cond, note offset) in 4 bytes", fdrb_step_layout());
-    check("project: an FDRA record in flash converts (NOTE C4, no SLIDE / TIE)", fdra_flash_converts());
-    check("project: an FDRA image in a RAM slot (0.15.0's layout) is not read; the flash copy loads", fdra_ram_refetched());
     check("project: FDRB keeps TIE and the note through a save and a load", fdrb_round_trip());
     check("project: a stored step's reserved bits are cleared, its note and MICRO clamped", fdrb_clamps());
-    check("project: an FDR8 record (3544 B) loads with its motion, no song, no name", fdr8_converts());
     check("project: a broken song or name is dropped, the project loads", fdr9_bad_song_name_dropped());
     check("song: an empty slot refused; a slot's garbage made safe (ASan)", song_garbage_slot());
     check("song: LOAD while a song plays: STOP TO LOAD", song_blocks_load());
@@ -2839,12 +2136,7 @@ int main(void)
           quant_persists());
     check("project: SYNC / ROUT load OFF / NOTE from older projects; ROUT in range; SYNC BLE / BOTH without Bluetooth: "
           "OFF / USB", sync_rout_load());
-    check("project: an FDRB record (0.16.0) loads with PRIO HIGH, its steps, motion, song and name", fdrb_converts());
     check("project: PRIO kept through a save and a load (FDRE)", fdrc_round_trip());
-    check("project: FDR1, FDRA and FDRB records load with PRIO HIGH and play as the FDRC save", old_formats_play_same());
-    check("project: 0.16.0's RAM slots (FDRB) are not read; the flash records load (converted)", fdrb_ram_refetched());
-    check("project: an FDRD record's LFO DEST / DEPTH load as DEST slots 1 / 2 (LFO 1 / 2), 3 / 4 off; it plays as its "
-          "FDRE save, motion and presets kept", fdrd_lfo_converts());
     check("project: the DEST slots kept through a save and a load (FDRE, 3840 B: one flash sector)", fdre_slots_round_trip());
     check("project: RESON KEYF kept through a save and a load (FDRE, still 3840 B: the steps' spare bytes)",
           fdre_keyf_round_trip());
@@ -2865,13 +2157,8 @@ int main(void)
     check("FDRF: motion, locks and PLAY bits through a save and a load (the project record 3840 B, 504 B reserved: xp, "
           "xp2, the rest 0)",
           fdrf_round_trip());
-    check("FDRF: an FDRE record (0.23.3) migrates: its motion as motion events, PLAY bits, every knob and step",
-          fdre_migrates());
-    check("FDRF: an FDRE converted in RAM, unsaved, converts again after a reset (no LOCKS LOST)", fdre_ram_refetched());
     check("FDRG: every step's MICRO and the 7 parameters past the block through a save and a load (3840 B)",
           fdrg_micro_round_trip());
-    check("FDRG: a 0.26.0 record (FDRF) converts: KEYF, SRR, the INSERT kept, micro 0, its locks still linked",
-          fdrf_converts());
     check("FDRF: 1024 events: every bank sector's +0xF00..+0xF4F stays erased (the loader's scan)", bank_scan_offset_erased());
     check("FDRF: a save torn in the project record, the bank's commit or its payload: the old pair loads together",
           bank_torn_keeps_pair());
@@ -2880,8 +2167,6 @@ int main(void)
     check("FDRF: a bank wrong inside (magic, slot, order, count, not the linked one) loads empty, LOCKS LOST",
           bad_bank_never_misread());
     check("FDRF: boot, four saves of 1024 events and a rename write only inside the flash map", writes_stay_in_map());
-    check("FDRF: a migrated FDRE renamed before any save keeps its motion (the bank written before the record)",
-          fdre_rename_keeps_motion());
     check("FDRF: a RENAME after a SAVE ERROR is RAM's only (unsaved edits); flash's pair loads whole after a reset",
           save_error_rename_writes_bank());
     check("USR3: a failed clamp: no lock-bank write that boot (SAVE / RENAME refuse), USR3 CLAMP FAILED said",
@@ -2901,6 +2186,7 @@ int main(void)
                 snprintf(what, sizeof what, "boot: %s #%d (%s)", KIND[k], s, seq ? "safe" : "normal");
                 check(what, boot(k, (uint32_t)s + 1u, seq));
             }
+    hortator_flash();
     check("flash: no erase or program in any test outside the map (projects, USR2's header, the variations, USR3's "
           "header, lock banks, user objects, settings)", host_fl_stray == 0);
     check("flash: nothing in the core writes the Bluetooth store's sectors (0x9F000 / 0xFE000)", host_fl_bt == 0);

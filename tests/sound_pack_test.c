@@ -268,9 +268,10 @@ static void test_switch_round_trip_silent(void)
     check("TYPE ROOM -> SPRING -> ROOM, send silent: the wet is exactly 0 (nothing stale plays)", ok);
 }
 
-#define HASH_FLAT 0xf26f6bc0u      /* (re-pinned: ROOM's loops round towards zero, its tail ends in silence; again for
-                                    * FMPC-1's one-model kit: SAMPL on the fixture slots) */
-#define HASH_LOWCUT 0xac78089eu
+#define HASH_FLAT 0xf57b073cu      /* (re-pinned: ROOM's loops round towards zero, its tail ends in silence; again for
+                                    * FMPC-1's one-model kit: SAMPL on the fixture slots; again at ad0ca92: the fixture's
+                                    * DRUMS chops shrink to 1960 samples to fit the 16K USR3; was 0xf26f6bc0) */
+#define HASH_LOWCUT 0xf413101eu    /* (ad0ca92, the same cause; was 0xac78089e) */
 
 int main(void)
 {

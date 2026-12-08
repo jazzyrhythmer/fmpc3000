@@ -89,9 +89,10 @@ static double dbfs(int32_t p) { return 20.0 * log10(p / 32767.0); }
 
 /* 0.16.0's render of beat() at 120 BPM, 4 s, through the whole mix (L then R): METRO OFF keeps it (re-pinned when ROOM's
  * loops came to round towards zero: the kit's reverb tail; 0.16.0's was 0x70ce896a; re-pinned again at FMPC-1's
- * one-model table, the kit SAMPL on the fixture's DRUMS: was 0xf85a95e6) */
-#define OFF_HASH_L 0xaa63165eu
-#define OFF_HASH_R 0xaa63165eu
+ * one-model table, the kit SAMPL on the fixture's DRUMS: was 0xf85a95e6; again at ad0ca92: the fixture's DRUMS chops
+ * shrink to 1960 samples to fit the 16K USR3: was 0xaa63165e) */
+#define OFF_HASH_L 0x08c6679cu
+#define OFF_HASH_R 0x08c6679cu
 
 static void test_off_identical(void)
 {

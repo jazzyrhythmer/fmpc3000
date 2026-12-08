@@ -100,7 +100,17 @@ static void smp_cuts_load(uint32_t k, const uint8_t *b, uint32_t nz)
     if (n < 1u || n > 16u)
         return;
     for (i = 0; i + 1u < n; i++) {
-        uint32_t f = b[2u + 2u * i] | (uint32_t)b[3u + 2u * i] << 8, pos = (uint32_t)(((uint64_t)tl * f) >> 16);
+        uint32_t f = b[2u + 2u * i] | (uint32_t)b[3u + 2u * i] << 8, j;
+        uint32_t pos = (uint32_t)(((uint64_t)tl * f + 32768u) >> 16);   /* (rounded, as WRITE rounds: the cut exactly up
+                                                     * to a timeline of 65,536 samples, within 1 above) */
+        for (j = 0; tl > 65536u && j < nz; j++) {  /* above: a zone's start 1 sample away is that start (a cut at a
+                                                     * join stays there: the chop never crosses it) */
+            uint32_t zs = usr_zone[k][j].off * 2u, d = zs > pos ? zs - pos : pos - zs;
+            if (usr_zone[k][j].n && d <= 1u) {
+                pos = zs;
+                break;
+            }
+        }
         if (pos <= prev || pos >= tl)
             return;
         c->cut[i] = prev = pos;

@@ -442,9 +442,10 @@ export class SamplesModel {
   }
   async backup(k) {
     try {
+      this.cache.delete(k); // (the cuts made on the FM-1 change no CRC: read the header block as it is now)
       const r = await this.readSlot(k);
       this.say(`${S.SLOT_NAMES[k]} backed up.`);
-      return { bytes: S.backupBytes(r.header, r.data), name: S.backupName(k, r.info.name) };
+      return { bytes: S.backupBytes(r.raw.subarray(0, S.DATA_OFF), r.data), name: S.backupName(k, r.info.name) };
     } catch (e) { this.say(e.message, true); throw e; }
   }
   /** a backup file (.fsmp) into slot k: checked first (nothing sent when it fails) */

@@ -158,7 +158,9 @@ static struct { int16_t p[SMP_USER_SLOTS][127]; uint8_t ix[SMP_USER_SLOTS][127];
 static uint8_t usr_seek_z[SMP_USER_SLOTS];          /* the zone usr_seek holds for, while usr_seek_ok's bit is set */
 static uint8_t usr_seek_ok;
 static uint32_t usr_seek_gen;                       /* smp_user_gen they were worked out for */
-#define SEEK_CHOP 0x40u                             /* usr_seek_z: SEEK_CHOP | i, device chop i's (Plan 2 R8) */
+#define SEEK_CHOP 0x40u                             /* usr_seek_z: SEEK_CHOP | i, device chop i's (Plan 2 R8). One
+                                                     * chop's START states a slot at a time: two tracks with START on
+                                                     * different chops of a slot work them out in turn (accepted) */
 static volatile uint8_t usr_seek_want[SMP_USER_SLOTS];   /* the IRQ -> the main loop: a device chop's START asked for
                                                      * (SEEK_CHOP | i), its states not worked out */
 /* ---- the device's cuts (Plan 2 R8; eng_sample.c usr_cuts). The slot's timeline: its zones joined, zone j from off * 2
@@ -266,10 +268,12 @@ static uint32_t chop_zone(uint32_t k, uint32_t i)
         return 0xFFFFu;
     return 0x8000u | k << 5 | j;
 }
-/* the main loop: the decoder's state at each chop's start of slot k from chop `from` on (p / x[from] known: 0 after a
- * scan), in locals, then in (the IRQ off); a START's states for a chop no longer hold. Until then (ok 0) a device chop
- * does not play (smp_go_chop): no hit from a wrong state */
-static void cuts_states(uint32_t k, uint32_t from)
+/* the main loop: the decoder's state at the starts of slot k's chops from + 1 .. to (p / x[from] known: 0 after a
+ * scan; the state at a position is the timeline's, whatever the other cuts: a cut moved changes its own only), in
+ * locals, then in (the IRQ off); a START's states for a chop no longer hold. Until then (ok 0) a device chop does not
+ * play (smp_go_chop): no hit from a wrong state. All of them (EQUAL, a scan): the timeline decoded once, up to its
+ * last cut (139,264 nibbles at most: SAMPLE4 full) */
+static void cuts_states(uint32_t k, uint32_t from, uint32_t to)
 {
     smp_cuts_t *c = &usr_cuts[k];
     int16_t p[16];
@@ -289,7 +293,7 @@ static void cuts_states(uint32_t k, uint32_t from)
         x[0] = 0;
     }
     chop_span(k, from, &a, &e);
-    for (i = from + 1u; i < n; i++) {
+    for (i = from + 1u; i < n && i <= to; i++) {
         chop_span(k, i, &s, &e);
         tl_walk(k, a, s, &q, &y);
         p[i] = (int16_t)q;
@@ -333,7 +337,7 @@ static int slot_cuts_equal(uint32_t k, uint32_t n)
     for (i = 1; i < n; i++)
         cut[i - 1u] = (uint32_t)((uint64_t)tl * i / n);
     cuts_set(k, cut, n);
-    cuts_states(k, 0);
+    cuts_states(k, 0, 15u);
     return 0;
 }
 /* the zones' chops as cuts (their starts, in SLOT order: each chop as it played, a pad nibble between no one's); -1
@@ -350,7 +354,7 @@ static int slot_cuts_zones(uint32_t k)
         else
             cut[i - 1u] = s;
     cuts_set(k, cut, n);
-    cuts_states(k, 0);
+    cuts_states(k, 0, 15u);
     return 0;
 }
 /* cut j (1..N-1: chop j's start, chop j - 1's end) of slot k moved d samples, CUT_GAP from its neighbours at least (a
@@ -372,7 +376,10 @@ static int32_t slot_cut_move(uint32_t k, uint32_t j, int32_t d)
     cut[j - 1u] = (uint32_t)pos;
     lo = c->ok;                                     /* (the states before it held: from the chop before it on) */
     cuts_set(k, cut, c->n);
-    cuts_states(k, lo ? j - 1u : 0u);
+    if (lo)
+        cuts_states(k, j - 1u, j);                  /* (only the moved cut's state: chop j - 1 decoded once) */
+    else
+        cuts_states(k, 0, 15u);
     return (int32_t)pos;
 }
 /* no cuts: the uploaded zones' chops again (CHOP EDIT's EQUAL turned below 1; the header's cuts stay until a WRITE) */
@@ -504,7 +511,7 @@ static void smp_slots_sync(void)
     }
     for (k = 0; k < SMP_USER_SLOTS; k++) {
         if (usr_cuts[k].n && !usr_cuts[k].ok)
-            cuts_states(k, 0);
+            cuts_states(k, 0, 15u);
         w = usr_seek_want[k];
         if (!w || !usr_cuts[k].n || !usr_cuts[k].ok || (((usr_seek_ok >> k) & 1u) && usr_seek_z[k] == w))
             continue;
@@ -1132,6 +1139,9 @@ static int smpl_playable(const track_t *t)          /* SET / SLOT (CHOP: the cho
 {
     int32_t o;
     uint32_t zi = smpl_zone(t, &o);
+    if (smpl_dchop(t) >= 0 && !usr_cuts[(uint32_t)t->p[P_E4] % SMP_NALL].ok)
+        return 0;                                   /* (a device chop, its states not worked out yet: smp_go_chop would
+                                                     * not start; no voice taken, none cut) */
     return zi != 0xFFFFu && smp_zone(zi)->n;
 }
 

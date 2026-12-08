@@ -174,7 +174,8 @@ static void drum_play(track_t *t, uint32_t vel, int32_t nt)
         int32_t o16 = 0, dc = smp_dchop(ls, -1, t->p[P_LKEY]);   /* (a chop cut on the device: Plan 2 R8) */
         zi = dc >= 0 ? chop_zone(ls, (uint32_t)dc) : smp_slot_zone(ls, t->p[P_LKEY], &o16);   /* (dm_sample.c: SLOT, or
                                                          * a KEY) */
-        if (zi != 0xFFFFu && smp_zone(zi)->n) {
+        if (zi != 0xFFFFu && smp_zone(zi)->n && (dc < 0 || usr_cuts[ls].ok)) {   /* (a device chop's states not
+                                                         * worked out yet: no voice taken) */
             v = dv_alloc(t, t->lv, nv, 1u);
             dv_init(v, vel);
             if (dc < 0)

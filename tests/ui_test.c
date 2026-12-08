@@ -8037,9 +8037,28 @@ static void test_chop_edit(void)
     turn(EN_K1 + 3u, 1);
     ui_frame();
     ok = ui.ce_loop && trk_sounds(0);
+    ui_frame();                                       /* (heard sounding) */
     quiet_all();
     ui_frame();
     check("K4 LOOP ON: auditions, and again each time it ends", ok && trk_sounds(0));
+    {                                                 /* LOOP on a track that cannot sound (muted): not asked again
+                                                         * each pass, and the track's note kept */
+        int8_t nt0 = TSEL->nt;
+        uint32_t asks = 0;
+        quiet_all();
+        TSEL->p[P_MUTE] = 1;
+        for (i = 0; i < 100u; i++) {                  /* (100 passes, ~1 ms each) */
+            ui_input();
+            asks += prev_req != 0;
+            if (prev_req) {
+                keyboard_block();
+                render_mix(0, 0, CTL);
+            }
+        }
+        TSEL->p[P_MUTE] = 0;
+        check("LOOP, the audition unable to sound: asked again a few times a second, not every pass; the note kept",
+              asks <= 2u && TSEL->nt == nt0);
+    }
     turn(EN_K1 + 3u, -1);
     ui_frame();
     check(".. LOOP OFF", !ui.ce_loop);
@@ -8080,6 +8099,22 @@ static void test_chop_edit(void)
     turn(EN_K1 + 2u, -12);                            /* from OFF: 16 - 12 */
     ui_frame();
     ui_frame();
+    solo_mom = 1;                                     /* SOLO MOMENTARY, T2 soloed: a black key of the screen's (T2's
+                                                         * solo key) let go is no solo key's */
+    song.solo = 1u << 1;
+    keys(1u << 3);
+    ui_frame();
+    keys(0);
+    ui_frame();
+    ui_frame();
+    ok = song.solo == 1u << 1 && !kb_mute_up;
+    tap(B_EDIT);
+    ui_frame();
+    check("SOLO MOMENTARY: black keys let go in CHOP EDIT unsolo nothing (then or on its exit)", ok && song.solo == 1u << 1);
+    song.solo = 0;
+    solo_mom = 0;
+    ced_enter(2);
+    check("(CHOP EDIT again)", ui.ced == 3u);
     tap(B_EDIT);
     check("EDIT tap: out, the page as it was; the edits kept in RAM (EQUAL 4)", !ui.ced && !ui.slots && ui.page == pg &&
           usr_cuts[2].n == 4u && usr_cuts[2].dirty && slot_nchops(2) == 4u && !(mute_mask & MUTE_LATCH));
@@ -8094,6 +8129,23 @@ static void test_chop_edit(void)
     ced_enter(3);
     check("CHOP EDIT on an empty slot: not opened (EMPTY)", !ui.ced && strstr(ui.msg, "EMPTY"));
     release_all();
+    slot_preset_ready(2);                             /* samples not stored in key order: no cuts from them */
+    {
+        uint32_t o = usr_zone[2][0].off;
+        usr_zone[2][0].off = usr_zone[2][1].off;
+        usr_zone[2][1].off = o;
+        smp_user_gen++;
+        smp_slots_sync();
+    }
+    host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;
+    ced_enter(2);
+    ui.ce_sel = 1;
+    turn(EN_K1, 1);
+    ui_frame();
+    check("K1 on samples not in key order: NOT IN ORDER: USE EQUAL (nothing moved)",
+          ui.ced == 3u && str_eq(ui.msg, "NOT IN ORDER: USE EQUAL") && !usr_cuts[2].n);
+    tap(B_EDIT);
+    fx_slots_default();
     host_ticks += (CE_ARM_MS + 100u) * 1000u * FM1_TICKS_PER_US;
     ui_frame();
     slot_cuts_hdr = 0;

@@ -810,7 +810,7 @@ export class MockDevice {
     this.smp.writes.push({ slot: k, off, n: b.length });
   }
   smpHeader(k) { const p = parseHeader(this.smp.flash[k].subarray(0, HDR_SIZE)); return headerProblem(p, SLOT_MAX[k]) ? null : p; }
-  smpWriteHeader(k, h) { this.smpProg(k, 4, h.subarray(4, HDR_SIZE)); this.smpProg(k, 0, h.subarray(0, 4)); } // the magic last
+  smpWriteHeader(k, h) { this.smpProg(k, 4, h.subarray(4, Math.min(h.length, DATA_OFF))); this.smpProg(k, 0, h.subarray(0, 4)); } // the magic last
   /** a slot holding a sample (development, screenshots): flash written as an upload leaves it */
   seedSample(k, header, data) {
     for (let off = 0; off < DATA_OFF + data.length; off += SECTOR) this.smpErase(k, off);
@@ -881,7 +881,7 @@ export class MockDevice {
       case CMD.SMP_END: {
         mine();
         if (this.playing) refuse(RC.STOP, DETAIL.STOP, STOP_UP);
-        if (a.header.length !== HDR_SIZE) refuse(RC.BAD, DETAIL.LENGTH);
+        if (a.header.length !== HDR_SIZE && a.header.length !== DATA_OFF) refuse(RC.BAD, DETAIL.LENGTH); // (512: a restore, the cuts too)
         if (up.next !== up.len) refuse(RC.REFUSED, DETAIL.INCOMPLETE);
         const p = parseHeader(a.header);
         if (headerProblem(p, max) || p.dataLen !== up.len || p.crc !== up.crc) { drop(); refuse(RC.REFUSED, DETAIL.INVALID); }

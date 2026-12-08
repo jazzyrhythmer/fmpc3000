@@ -281,6 +281,12 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
     const re = upload(1, enc);
     ok(re.rc === 0 && info(1).valid === 1 && info(1).cuts === 0 && m.smp.flash[1].subarray(480, 512).every((b) => b === 255),
       "an upload over cuts made on the FM-1: they are gone (0xFF, cuts 0)");
+    m.smpProg(1, 480, cb);
+    const pb = S.parseBackup(readAll(1), 1), rb = upload(1, pb);
+    ok(pb.header.length === 512 && rb.rc === 0 && info(1).cuts === 4 && eqb(m.smp.flash[1].subarray(480, 512), cb)
+      && S.parseBackup(S.backupBytes(enc.header, enc.data), 1).header.length === 480,
+      "a backup restored: END carries the 512-byte block, the cuts kept (none: 480 B, as before)");
+    ok(upload(1, enc).rc === 0 && info(1).cuts === 0, ".. a fresh upload clears them again");
     ok(m.smp.writes.every((w) => w.slot === 1 && w.off >= 0 && w.off + w.n <= S.SLOT_SIZE[1]) && m.smp.writes.at(-1).off === 0 && m.smp.writes.at(-1).n === 4
       && m.smp.writes.at(-2).off === 4, "the header written last, its magic last of all; every write inside SAMPLE2");
     const rp = q(CMD.SMP_READ, { slot: 1, offset: 0, crc: 1 });

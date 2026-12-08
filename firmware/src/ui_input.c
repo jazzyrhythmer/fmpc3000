@@ -804,15 +804,20 @@ static void mute_keys(uint32_t hits)                   /* the keys the ISR gave 
     if ((hits >> KEY_LEARN) & 1u)                      /* G4: MIDI LEARN on / off (ui_learn.c) */
         ml_toggle();
 }
+static uint32_t ced_keys;                              /* the keys CHOP EDIT / the SLOTS list took, until let go (no
+                                                         * solo key's) */
 static void mute_ups(void)                             /* SOLO MOMENTARY: a solo key let go (GLO held or not) unsolos */
 {
-    uint32_t ups, k;
+    uint32_t ups, k, own;
     if (!kb_mute_up)
         return;
     fm1_irq_off();
     ups = kb_mute_up;
     kb_mute_up = 0;
     fm1_irq_on();
+    own = ups & ced_keys;                               /* (CHOP EDIT's keys let go: no solo's) */
+    ced_keys &= ~own;
+    ups &= ~own;
     if (solo_mom)
         for (k = 0; k < NTRK; k++)
             if ((ups >> CUE_BK[k]) & 1u)
@@ -922,7 +927,7 @@ static int slot_cuts_write(uint32_t k)
         b[0] = c->n;
         b[1] = 0;                                   /* (flags: none yet) */
         for (i = 0; i + 1u < c->n; i++) {
-            f = (uint32_t)((((uint64_t)c->cut[i] << 16) + tl / 2u) / tl);
+            f = (uint32_t)((((uint64_t)c->cut[i] << 16) + tl / 2u) / tl);   /* (rounded; smp_cuts_load rounds back) */
             f = f < 1u ? 1u : f > 65535u ? 65535u : f;
             b[2u + 2u * i] = (uint8_t)f;
             b[3u + 2u * i] = (uint8_t)(f >> 8);
@@ -971,11 +976,15 @@ static int ced_hears(uint32_t k)                       /* the selected track can
 {
     return (uint32_t)TSEL->p[P_MODEL] % NMODELS == DM_SMPL && (uint32_t)TSEL->p[P_E4] == k;
 }
+static uint8_t ce_heard;                               /* the audition sounded (LOOP: again once it ended) */
+static uint32_t ce_try;                                /* .. asked at (LOOP: one that did not sound, again 250 ms on) */
 static void ced_audition(void)
 {
     if (ui.ced && ced_hears(ui.ced - 1u)) {
         prev_nt = (int8_t)ui.ce_sel;
         prev_req = 2;
+        ce_heard = 0;
+        ce_try = fm1_ticks();
     }
 }
 static void ced_open(uint32_t now)
@@ -1026,6 +1035,7 @@ static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the 
         hits = kb_mute_hit;
         kb_mute_hit = 0;
         fm1_irq_on();
+        ced_keys |= hits;
     }
     if (fm1_in.buttons & bit) {                         /* EDIT: a tap out, a hold REVERT */
         if (!ui.ce_t0)
@@ -1067,8 +1077,10 @@ static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the 
     }
     tl = slot_tl_len(k);
     for (i = 0; i < 2u; i++)                            /* K1 START: the cut before the chop; K2 END: the one after */
-        if ((s = panel_enc(EN_K1 + i)) != 0 && ui.ce_sel + i >= 1u && ui.ce_sel + i < n)
-            slot_cut_move(k, ui.ce_sel + i, accel(EN_K1 + i, s, 1024) * (int32_t)(tl >= 2048u ? tl / 1024u : 2u));
+        if ((s = panel_enc(EN_K1 + i)) != 0 && ui.ce_sel + i >= 1u && ui.ce_sel + i < n &&
+            slot_cut_move(k, ui.ce_sel + i, accel(EN_K1 + i, s, 1024) * (int32_t)(tl >= 2048u ? tl / 1024u : 2u)) < 0)
+            ui_message("NOT IN ORDER: USE EQUAL");     /* (samples not stored in key order: they cannot become
+                                                         * cuts, dm_sample.c slot_cuts_zones) */
     if ((s = panel_enc(EN_K1 + 2u)) != 0) {             /* K3 EQUAL N (from the chops it has; below 1: OFF) */
         v = usr_cuts[k].n ? clamp((int32_t)usr_cuts[k].n + s, 0, 16) : clamp((int32_t)n + s, 1, 16);
         if (v == 0)
@@ -1081,8 +1093,11 @@ static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the 
         if (ui.ce_loop)
             ced_audition();
     }
-    if (ui.ce_loop && !prev_req && slot_playhead(TSEL) < 0)
-        ced_audition();                                 /* (the audition ended: again) */
+    if (slot_playhead(TSEL) >= 0)
+        ce_heard = 1;
+    else if (ui.ce_loop && !prev_req && (ce_heard || now - ce_try >= 250u * 1000u * FM1_TICKS_PER_US))
+        ced_audition();                                 /* (the audition ended: again; one that could not sound, a
+                                                         * muted track, states not worked out: 4 times a second) */
     if ((pressed >> panel.btn[B_SAVE]) & 1u) {         /* SAVE: WRITE */
         int r = slot_cuts_write(k);
         ui_message(r == -2 ? "STOP FIRST" : r ? "WRITE FAILED" : "CHOPS WRITTEN");
@@ -1104,6 +1119,7 @@ static void slots_input(uint32_t now, uint32_t notes)
         hits = kb_mute_hit;
         kb_mute_hit = 0;
         fm1_irq_on();
+        ced_keys |= hits;
     }
     if (fm1_in.buttons & bit) {
         if (!*t0) {
@@ -1528,8 +1544,15 @@ static void ui_input(void)
 #if USB8_OK
     usb_mode_service();                                 /* MENU > USB AUDIO: the reconnect, once the menu closed */
 #endif
-    if (ced_input(now, pressed))                        /* CHOP EDIT owns the panel (Plan 2 R8) */
+    if (ced_input(now, pressed)) {                      /* CHOP EDIT owns the panel (Plan 2 R8); what runs whatever
+                                                         * the panel does still runs */
+#if FELUCCA_BLE
+        bt_autostart();
+#endif
+        cue_poll();
+        mute_ups();
         return;
+    }
     acc_oct_poll();                                     /* OCT+ let go on the steps: the next bank (item 1) */
     env_poll(now, pressed);                             /* ENV: STEPS / TRACKS */
 #if FELUCCA_BLE

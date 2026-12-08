@@ -238,7 +238,8 @@ static uint32_t info(uint32_t k, info_t *o)
 }
 
 /* a sample: len data bytes (deterministic noise, every loader window made harmless as the page does) + its header */
-static uint8_t D[0x14000], H[ED_SMP_HDR];
+static uint8_t D[0x14000], H[ED_SMP_HDR_CUTS];
+static uint32_t hdr_len = ED_SMP_HDR;                 /* END's header block: 480, or 512 (a restore: the cuts too) */
 static uint32_t t_rng = 1;
 static uint32_t rnd(void) { t_rng = t_rng * 1664525u + 1013904223u; return t_rng >> 8; }
 static void window_of(const uint8_t *d, uint32_t len, uint32_t at, uint8_t *w)   /* data offset `at`: 80 bytes, 0xFF past */
@@ -273,7 +274,7 @@ static void make_sample(uint32_t len, uint32_t seed, const char *name)
     h.zone[0].root16 = 960;
     h.zone[0].lo = 0;
     h.zone[0].hi = 127;
-    memcpy(H, &h, sizeof H);
+    memcpy(H, &h, ED_SMP_HDR);
 }
 /* a set of nz samples as the web editor makes it (sampset.mjs): zone i its own data (lens[i] bytes, 2 samples a byte),
  * one key each from C2 (the first down to 0, the last up to 127), then the names trailer ("SLNM"); D / H; its length */
@@ -306,7 +307,7 @@ static uint32_t make_set(uint32_t nz, const uint32_t *lens, uint32_t seed, const
     h.nz = (uint8_t)nz;
     h.data_len = len;
     h.crc = st_crc32(D, len);
-    memcpy(H, &h, sizeof H);
+    memcpy(H, &h, ED_SMP_HDR);
     return len;
 }
 static uint32_t begin(uint32_t k, uint32_t len, uint32_t crc)
@@ -326,7 +327,7 @@ static uint32_t piece(uint32_t k, uint32_t off, const uint8_t *d, uint32_t len)
 static uint32_t end(uint32_t k, const uint8_t *hdr)
 {
     a_put(k);
-    pack7(a_put, hdr, ED_SMP_HDR);
+    pack7(a_put, hdr, hdr_len);
     return req(ED_SMP_END);
 }
 /* a whole upload of D / H (len bytes): the first rc that is not 0 (0x200 + rc at END) */
@@ -495,7 +496,7 @@ static void t_limits(void)
             case 12: h.zone[0].le = 4000; break;
             default: h.zone[0].lo = 100; h.zone[0].hi = 99; break;
             }
-            memcpy(H, &h, sizeof H);
+            memcpy(H, &h, ED_SMP_HDR);
             rc = upload(k, 2000);
             ok &= rc == 0x200u + ED_E_REFUSED && rc_detail == ED_D_INVALID;
             ok &= hflash[SLOT_LO[k]] == 0xFFu && usr_nz[k] == 0u && flog_in(k);
@@ -722,7 +723,7 @@ static void t_refusals(void)
         smp_user_hdr_t h;                                                        /* the header says what BEGIN said */
         memcpy(&h, H, sizeof h);
         h.crc ^= 1u;
-        memcpy(H, &h, sizeof H);
+        memcpy(H, &h, ED_SMP_HDR);
     }
     ok &= end(0, H) == ED_E_REFUSED && rc_detail == ED_D_CRC && !eds.on && usr_nz[0] == 0u && hflash[0xA0000u] == 0xFFu;
     ok &= info(0, &o) == 0 && !o.valid;
@@ -783,7 +784,7 @@ static void t_loader_window(void)
         smp_user_hdr_t h;
         memcpy(&h, H, sizeof h);
         h.crc = st_crc32(D, len);
-        memcpy(H, &h, sizeof H);
+        memcpy(H, &h, ED_SMP_HDR);
     }
     rc = upload(0, len);
     ok &= rc == ED_E_REFUSED && rc_detail == ED_D_REFUSED_DATA && !eds.on;
@@ -822,7 +823,7 @@ static void t_loader_window(void)
         h.crc = st_crc32(D, at + 40u);
         h.zone[0].n = 2u * (at + 40u);
         h.zone[0].le = h.zone[0].n - 1u;
-        memcpy(H, &h, sizeof H);
+        memcpy(H, &h, ED_SMP_HDR);
     }
     ok &= loader_takes(rec);
     rc = upload(0, at + 40u);
@@ -872,7 +873,7 @@ static void t_sets(void)
             smp_user_hdr_t h;
             memcpy(&h, H, sizeof h);
             h.crc = st_crc32(D, len);
-            memcpy(H, &h, sizeof H);
+            memcpy(H, &h, ED_SMP_HDR);
         }
         host_nflog = 0;
         rc = upload(0, len);
@@ -1069,6 +1070,11 @@ static void t_cuts_write(void)
     memcpy(ra + ra_n, "NEWNAME", 8);
     ra_n += 8u;
     check("RENAME keeps the cuts", req(ED_SMP_RENAME) == 0 && usr_cuts[3].n == 6u);
+    memcpy(H, hflash + SLOT_LO[3], ED_SMP_HDR_CUTS);  /* a backup (SMP_READ: the raw header block) restored */
+    hdr_len = ED_SMP_HDR_CUTS;
+    ok = upload(3, len) == 0 && usr_cuts[3].n == 6u && !memcmp(hflash + SLOT_LO[3], H, ED_SMP_HDR_CUTS);
+    hdr_len = ED_SMP_HDR;
+    check("a backup's restore (END with the 512-byte block): the cuts kept", ok && info(3, &x) == 0 && x.cuts == 6u);
     slot_cuts_equal(3, 3);
     slot_cuts_revert(3);
     check("REVERT: the cuts as written (6), not dirty", usr_cuts[3].n == 6u && !usr_cuts[3].dirty && slot_nchops(3) == 6u);

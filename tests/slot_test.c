@@ -726,6 +726,33 @@ static void t_cuts_zones(void)                      /* the fixture's 16-chop set
         check("KEY: the CHOP knob's chop 6 = device chop 6 (its zone the chop's first)",
               smpl_zone(&trk[0], &o) == (0x8000u | 2u << 5 | 10u) && smp_slot_of(2, SMP_SLOT_V(15)) == 7);
     }
+    ok = slot_cuts_equal(2, 8) == 0;                 /* a cut moved (across joins too): its own state worked out only */
+    for (i = 1; i < 8u; i++) {
+        int16_t p0[16];
+        uint8_t x0[16];
+        ok &= slot_cut_move(2, i, (i & 1u) ? 2500 : -2300) >= 0 && usr_cuts[2].ok;
+        memcpy(p0, usr_cuts[2].p, sizeof p0);
+        memcpy(x0, usr_cuts[2].x, sizeof x0);
+        cuts_states(2, 0, 15u);
+        ok &= !memcmp(p0, usr_cuts[2].p, sizeof p0) && !memcmp(x0, usr_cuts[2].x, sizeof x0);
+    }
+    check("a cut moved: its state alone worked out (from the chop before it) = all of them worked out again", ok);
+    {                                                /* a hit while the states are not worked out: no voice taken, the
+                                                      * one sounding not cut (CUT ON) */
+        uint32_t a0 = 0, a1 = 0, q;
+        chop_hit(2, 1, 0, 127);
+        trk[0].p[P_SCUT] = 1;
+        for (q = 0; q < NDV; q++)
+            a0 |= (uint32_t)trk[0].v[q].active << q;
+        usr_cuts[2].ok = 0;
+        drum_play(&trk[0], 127, 2);
+        for (q = 0; q < NDV; q++)
+            a1 |= (uint32_t)trk[0].v[q].active << q;
+        cuts_states(2, 0, 15u);
+        trk[0].p[P_SCUT] = 0;
+        check("a device chop hit before its states are worked out: no voice taken, the one sounding not cut",
+              a0 && a1 == a0);
+    }
     slot_cuts_revert(2);
     check("REVERT: the zones again", !usr_cuts[2].n && slot_nchops(2) == 16u);
 }
@@ -818,6 +845,61 @@ static void t_cuts_header(void)                     /* the header's spare bytes:
     check("N 0 in the header: none", !usr_cuts[1].n);
 }
 
+/* review fix round 1 (I1): WRITE then the scan gives the cuts back: a cut at a zone's start exactly (the chop never
+ * crosses that join), any other within a sample (exactly up to a timeline of 65,536). Zones as the web editor packs
+ * them: random lengths, odd ones too, each starting on a byte (a pad nibble after an odd one) */
+static int rt_hdr(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n)   /* (editor_sample.c's write, faked) */
+{
+    memcpy(hflash + smp_user_base(k) + off, p, n);
+    return 0;
+}
+static uint32_t rt_rnd(uint32_t *x) { return *x = *x * 1103515245u + 12345u, *x >> 8; }
+static void t_cuts_roundtrip(void)
+{
+    static const uint32_t TL[5] = {3000, 40000, 65536, 90001, 137000};
+    uint32_t seed = 4242u, r, t, i, j, nz, w[16], ws, tl, cut[15], zs[16], ok_z = 1, ok_a = 1, ok_x = 1, nzc = 0, na = 0;
+    uz_t z[16];
+    slot_cuts_hdr = rt_hdr;
+    for (r = 0; r < 300u; r++) {
+        t = TL[r % 5u];
+        nz = 2u + rt_rnd(&seed) % 15u;
+        for (ws = 0, i = 0; i < nz; i++)
+            ws += w[i] = 1u + rt_rnd(&seed) % 1000u;
+        for (i = 0; i < nz; i++) {
+            z[i].n = (uint32_t)((uint64_t)t * w[i] / ws);
+            z[i].n = (z[i].n < 140u ? 140u : z[i].n) | (rt_rnd(&seed) & 1u);
+            z[i].lo = z[i].hi = z[i].root = 60u + i;
+        }
+        user_slot(3, z, nz);
+        tl = slot_tl_len(3);
+        for (i = 0; i < nz; i++)
+            zs[i] = usr_zone[3][i].off * 2u;
+        cuts_set(3, zs + 1, nz);                     /* the zones' starts as cuts */
+        ok_z &= slot_cuts_write(3) == 0;
+        smp_user_scan(3);
+        for (i = 0; i + 1u < nz; i++, nzc++)
+            ok_z &= usr_cuts[3].n == nz && usr_cuts[3].cut[i] == zs[i + 1u];
+        j = 2u + rt_rnd(&seed) % 15u;                /* any cuts, 64 apart at least */
+        for (i = 0; i + 1u < j; i++)
+            cut[i] = (uint32_t)((uint64_t)tl * (i + 1u) / j) + rt_rnd(&seed) % (tl / j / 2u) - tl / j / 4u;
+        cuts_set(3, cut, j);
+        ok_a &= slot_cuts_write(3) == 0;
+        smp_user_scan(3);
+        for (i = 0; i + 1u < j; i++, na++) {
+            uint32_t c = usr_cuts[3].cut[i], d = c > cut[i] ? c - cut[i] : cut[i] - c, near = 0, q;
+            for (q = 1; q < nz; q++)
+                near |= (zs[q] > cut[i] ? zs[q] - cut[i] : cut[i] - zs[q]) <= 2u;
+            ok_a &= usr_cuts[3].n == j && (d <= 1u || (near && d <= 2u));
+            ok_x &= tl > 65536u || d == 0u;
+        }
+    }
+    slot_cuts_hdr = 0;
+    check("WRITE + scan: every zone-start cut back exactly (300 sets of random zones, timelines 3000 .. 137000)",
+          ok_z && nzc > 1000u);
+    check(".. any cut within 1 sample (2 when 2 samples from a join: it snaps onto the join, above 65,536)", ok_a && na > 1000u);
+    check(".. exactly, up to a timeline of 65,536", ok_x);
+}
+
 int main(void)
 {
     fresh();
@@ -850,6 +932,7 @@ int main(void)
     t_cuts_loop();
     fresh();
     t_cuts_header();
+    t_cuts_roundtrip();
     printf("slot_test: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;
 }

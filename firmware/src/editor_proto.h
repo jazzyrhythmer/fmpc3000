@@ -82,10 +82,13 @@ enum { ED_P_CHANGED = 0x40, ED_P_STATE, ED_P_STEPS_CHANGED, ED_P_LOCKS_CHANGED }
 #define ED_LEN_SMP_BEGIN 11u        /* slot, len u35, crc u35 */
 #define ED_LEN_SMP_DATA_MIN 6u      /* slot, offset u35; then the packed piece */
 #define ED_LEN_SMP_END 550u         /* slot, the packed 480-byte header (549) */
+#define ED_LEN_SMP_END_CUTS 587u    /* .. or the header and its 32 spare bytes (512: 586; a backup's restore keeps the
+                                     * device's cuts, Plan 2 R8) */
 #define ED_LEN_SMP_READ 11u         /* slot, offset u35, crc u35 */
 #define ED_LEN_SMP_CLEAR 1u         /* slot */
 #define ED_LEN_SMP_RENAME_MIN 3u    /* slot, 1..8 characters, 0 */
 #define ED_SMP_HDR 480u             /* the slot header (eng_sample.c smp_user_hdr_t) END carries */
+#define ED_SMP_HDR_CUTS 512u        /* .. with the spare bytes (the cuts: eng_sample.c SMP_CUTS_OFF) */
 
 /* ------------------------------------------------------------ result codes --- */
 enum { ED_OK, ED_E_BAD, ED_E_REFUSED, ED_E_STOP, ED_E_FLASH, ED_E_STALE, ED_E_BUSY,   /* rc 0..6 */

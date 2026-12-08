@@ -268,10 +268,11 @@ export function encodeSample(pcm, hz, name, opts = {}) {
 }
 
 /* ------------------------------------------------------------------- backups --- */
-/** a backup file: the raw slot, 512 + data bytes (the header, 32 bytes 0xFF, the data) */
+/** a backup file: the raw slot, 512 + data bytes (the header, its 32 spare bytes: the cuts made on the FM-1, 0xFF
+ * when header is 480 B, the data) */
 export function backupBytes(header, data) {
   const b = new Uint8Array(DATA_OFF + data.length).fill(255, HDR_SIZE, DATA_OFF);
-  b.set(header.subarray(0, HDR_SIZE));
+  b.set(header.subarray(0, DATA_OFF));
   b.set(data, DATA_OFF);
   return b;
 }
@@ -279,11 +280,12 @@ const date = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).
 export const backupName = (slot, name) =>
   `hortator-sample-${SLOT_NAMES[slot]}-${String(name || "SAMPLE").replace(/\s+/g, "-").replace(/[^A-Za-z0-9._-]/g, "") || "SAMPLE"}-${date()}.fsmp`;
 const kib = (n) => `${Math.round(n / 1024)} KiB`;
-/** a backup file checked for slot: { header (480 B), data, info (parseHeader) }; SampleError with the reason */
+/** a backup file checked for slot: { header (480 B; 512 with the cuts made on the FM-1: SMP_END carries them back),
+ * data, info (parseHeader) }; SampleError with the reason */
 export function parseBackup(b, slot) {
   const bytes = b instanceof Uint8Array ? b : new Uint8Array(b);
   if (bytes.length < DATA_OFF + 1) throw new SampleError("Not a sample file (.fsmp): too short.");
-  const header = bytes.slice(0, HDR_SIZE), info = parseHeader(header);
+  const cuts = parseCuts(bytes.subarray(HDR_SIZE, DATA_OFF)), header = bytes.slice(0, cuts ? DATA_OFF : HDR_SIZE), info = parseHeader(header);
   if (!info.ok || info.version !== 1 || !info.nz || info.nz > 16) throw new SampleError("Not a sample file (.fsmp): no FSMP header.");
   if (bytes.length !== DATA_OFF + info.dataLen) throw new SampleError(`The file's size (${bytes.length} B) is not its header's (${DATA_OFF + info.dataLen} B): damaged.`);
   const data = bytes.slice(DATA_OFF);

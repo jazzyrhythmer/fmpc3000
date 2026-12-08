@@ -247,6 +247,14 @@ export async function runSamplesTests(log = console.log) {
       await sm2.refresh();
       ok(sm2.slots[2].cuts === 0 && hdr(2).length && m2.smp.flash[2].subarray(480, 512).every((b) => b === 255)
         && !cardHtml(sm2, 2, false).includes("Cut on the FM-1"), "the set written again from the page: the cuts gone (0xFF)");
+      m2.smpProg(2, 480, Uint8Array.of(3, 0, 0x55, 0x55, 0xaa, 0xaa));
+      await sm2.refresh();
+      const bk = await sm2.backup(2);
+      await sm2.restore(2, bk.bytes);
+      await sm2.refresh();
+      ok(sm2.slots[2].cuts === 3 && eqb(m2.smp.flash[2].subarray(480, 486), [3, 0, 0x55, 0x55, 0xaa, 0xaa]),
+        "Back up, then Restore: the cuts made on the FM-1 kept");
+      await sm2.openSet(2); // (the set read again, as before)
     }
     /* chop */
     {

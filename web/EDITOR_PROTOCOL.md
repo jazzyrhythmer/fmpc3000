@@ -85,7 +85,7 @@ the command needs.
 | 21 | SMP_INFO | SAMPLES | slot u7 (0..3) | slot u7, valid u7, name str, len u35, crc u35, max u35, nz u7, n u35, rate u35, cuts u7 (§2.7) |
 | 22 | SMP_BEGIN | SAMPLES | slot u7, len u35, crc u35 | slot u7, max u35 |
 | 23 | SMP_DATA | SAMPLES | slot u7, offset u35, data pack | slot u7, offset u35, len u14 |
-| 24 | SMP_END | SAMPLES | slot u7, header pack (480 B) | slot u7, valid u7 |
+| 24 | SMP_END | SAMPLES | slot u7, header pack (480 B, or 512: with the cuts) | slot u7, valid u7 |
 | 25 | SMP_READ | SAMPLES | slot u7, offset u35, crc u35 | slot u7, offset u35, len u14, data pack |
 | 26 | SMP_CLEAR | SAMPLES | slot u7 | slot u7 |
 | 27 | SMP_RENAME | SAMPLES | slot u7, name str (1..8 characters) | slot u7, name str |
@@ -322,7 +322,8 @@ projects, the variations or the lock banks.
   cuts (u7, last; firmware before it sends none: read as 0) = the chops cut on the device (CHOP EDIT: 1..16, the
   slot's zones joined as one timeline and cut there), 0: none (the zones are the chops). The device keeps them in
   the header block's spare bytes 480..511 (N, flags, 15 × u16 cut = timeline × 65,536, little-endian; 0xFF: none);
-  an upload leaves those 0xFF, so writing a slot clears its cuts.
+  an upload leaves those 0xFF, so writing a slot clears its cuts; a backup's restore sends END the 512-byte block
+  (the header and those 32 bytes, as SMP_READ gave them) and keeps them.
 - **Upload: SMP_BEGIN → SMP_DATA … → SMP_END.** One at a time; the transport stopped throughout (the flash writes
   stall the audio).
   - **BEGIN** (allow 2 s): len = the data bytes (1..max; more: rc 2 detail 31 "TOO BIG", nothing changes), crc =
@@ -340,7 +341,8 @@ projects, the variations or the lock banks.
     send the piece again). **The update loader's sweep** (Appendix): a piece holding a sector's bytes +0xF00..+0xF4F
     that could read as an update record is refused, rc 2 detail 35 "DATA REFUSED", and the upload dropped (the slot
     stays empty). The page checks this before sending and avoids it (§5 samples).
-  - **END** (allow 2 s): the header (480 bytes, the Appendix's layout). The device checks: every byte received (else
+  - **END** (allow 2 s): the header (480 bytes, the Appendix's layout; or 512, the header and its spare bytes: a
+    backup's restore, the device's cuts written too). The device checks: every byte received (else
     rc 2 detail 27, the upload stays); the header: magic "FSMP", version 1, 1..16 zones, data length = BEGIN's len,
     CRC = BEGIN's crc, every zone inside the data and well formed (eng_sample.c `smp_user_scan`'s checks) (else rc 2
     detail 26, dropped); the CRC-32 of the data as flash holds it = crc (else rc 2 detail 25, dropped); the update

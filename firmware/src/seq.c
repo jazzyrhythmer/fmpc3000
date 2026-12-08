@@ -418,10 +418,12 @@ static void keyboard_block(void)
     if (prev_req == 2u) {                         /* CHOP EDIT's audition: chop prev_nt as PLAY CHOP plays it, the
                                                      * track's PLAY and current note kept */
         int16_t pl = TSEL->p[P_SPLAY];
+        int8_t nt = TSEL->nt;
         prev_req = 0;
         TSEL->p[P_SPLAY] = 1;
         drum_play(TSEL, 100u, prev_nt);
         TSEL->p[P_SPLAY] = pl;
+        TSEL->nt = nt;                              /* (the track's note as it was: its hits, its KEYF) */
         if (pl == 1)
             TSEL->key_nt = prev_nt;
     } else if (prev_req) {

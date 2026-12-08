@@ -246,14 +246,15 @@ static void eds_data(const uint8_t *a, uint32_t n)
 
 static void eds_end(const uint8_t *a, uint32_t n)
 {
-    uint32_t k = a[0];
+    uint32_t k = a[0], hl;
     smp_user_hdr_t *h = (smp_user_hdr_t *)(void *)st_buf;
     if (!eds.on || k != eds.slot)
         EDS_NO(ED_SMP_END, ED_E_BAD, ED_D_NOT_RESTORING, "NO UPLOAD");
     if (transport_busy() || chain_busy())
         EDS_NO(ED_SMP_END, ED_E_STOP, ED_D_STOP, "STOP TO UPLOAD");
     cue_cancel();
-    if (ed_unpack7(a + 1, n - 1u, st_buf, ED_SMP_HDR) != ED_SMP_HDR)
+    hl = n == ED_LEN_SMP_END_CUTS ? ED_SMP_HDR_CUTS : ED_SMP_HDR;   /* (a restore: the cuts too; an upload: 0xFF) */
+    if (ed_unpack7(a + 1, n - 1u, st_buf, hl) != hl)
         EDS_NO(ED_SMP_END, ED_E_BAD, ED_D_LENGTH, "BAD LENGTH");
     if (eds.got != eds.len)
         EDS_NO(ED_SMP_END, ED_E_REFUSED, ED_D_INCOMPLETE, "INCOMPLETE");
@@ -270,7 +271,7 @@ static void eds_end(const uint8_t *a, uint32_t n)
         EDS_NO(ED_SMP_END, ED_E_BUSY, EDS_OTA_REQ() ? ED_D_NONE : ED_D_RESTORING, EDS_OTA_REQ() ? "UPDATE" : "RESTORING");
     }
     eds_drop();
-    if (eds_prog(k, eds_base(k) + 4u, st_buf + 4, ED_SMP_HDR - 4u) || eds_prog(k, eds_base(k), st_buf, 4u))
+    if (eds_prog(k, eds_base(k) + 4u, st_buf + 4, hl - 4u) || eds_prog(k, eds_base(k), st_buf, 4u))
         EDS_NO(ED_SMP_END, ED_E_FLASH, ED_D_NONE, "SAVE ERROR");   /* (the magic, last) */
     eds_rescan(k);
     ed_reply(ED_SMP_END, ED_OK);
@@ -397,7 +398,7 @@ static int ed_sample_cmd(uint32_t cmd, const uint8_t *a, uint32_t n)
     if (cmd < ED_SMP_INFO || cmd > ED_SMP_RENAME)
         return 0;
     if (cmd == ED_SMP_INFO ? n != ED_LEN_SMP_INFO : cmd == ED_SMP_BEGIN ? n != ED_LEN_SMP_BEGIN
-        : cmd == ED_SMP_DATA ? n < ED_LEN_SMP_DATA_MIN : cmd == ED_SMP_END ? n != ED_LEN_SMP_END
+        : cmd == ED_SMP_DATA ? n < ED_LEN_SMP_DATA_MIN : cmd == ED_SMP_END ? n != ED_LEN_SMP_END && n != ED_LEN_SMP_END_CUTS
         : cmd == ED_SMP_READ ? n != ED_LEN_SMP_READ : cmd == ED_SMP_CLEAR ? n != ED_LEN_SMP_CLEAR
         : n < ED_LEN_SMP_RENAME_MIN || n > ED_LEN_SMP_RENAME_MIN + 7u)
         ed_fail(cmd, ED_E_BAD, ED_D_LENGTH, "BAD LENGTH");

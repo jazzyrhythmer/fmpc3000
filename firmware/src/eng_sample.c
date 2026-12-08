@@ -43,7 +43,7 @@ static uint32_t pow2_q16(int32_t d16)
 #define SMP_USER_MAGIC 0x504D5346u                  /* "FSMP" */
 #define SMP_NALL SMP_USER_SLOTS
 static const struct { uint32_t base, size; } SMP_SLOT[SMP_USER_SLOTS] = {
-    {0xA0000u, 0xB000u}, {0xC8000u, 0xC000u}, {0xAB000u, 0x4000u}, {0xAF000u, 0x11000u}};
+    {0xA0000u, 0xB000u}, {0xC8000u, 0xC000u}, {0xAB000u, 0x4000u}, {0xAF000u, 68u * 1024u}};   /* (68 KiB as a product: 0x11000 reads as a register address to tools/build.py) */
 typedef struct {
     uint32_t magic;
     uint16_t version;

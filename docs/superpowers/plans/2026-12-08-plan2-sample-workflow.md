@@ -23,8 +23,12 @@
 
 - R1. Old Hortator sample data is not erased. `smp_user_scan` already rejects headers that don't fit the new slot size. A leftover valid sample at `0xC8000` simply shows up in USR2.
 - R2. `trk_name()` shows the slot's uploaded 8-character name (fallback `USR1..4`), not `NAME:chop`, because a CHOP track's chop varies per step. The held/current chop is shown in the footer.
-- R3. The SOUND page keeps its 4-knob pages. The first page becomes `SET  SLOT  PLAY  CUT` and the rest keep their order. The existing graph gets chop-boundary ticks; it does not get a new raw-waveform renderer.
-- R4. The SLOTS overview (EDIT hold) reuses `graph_slots` / `GR_SLOTS`, the 4-row list template.
+- R3. The SOUND family's first page is a real SAMPLE page. It is built in the existing SOUND page structure and its graph band, so there is no new screen type. The user asked on 2026-12-08 for this to be done properly with new pages and the space freed up, not a bare name.
+  - **Knobs:** `SET  SLOT  PLAY  CUT`. The other SAMPL pages keep their order.
+  - **Left part of the graph band** (where MODEL name, `#n/n`, voices and choke were; the preset line there is blank since Plan 1): slot number and uploaded name (`3 DRUMLOOP`), `16 CHOPS`, length in seconds, rate, and `CHOP 05` for the track's current chop. `EMPTY` when the slot is empty.
+  - **Right part of the graph band:** a real slot overview waveform in place of the offline-rendered hit. It is a min/max peak per column across the whole slot data, worked out once per slot in the main loop after scan or upload, like the SEEK states (4 × 136 B RAM). Chop boundaries are drawn as 1-px ticks, the current chop is shown inverted/highlighted, and the playhead moves inside it while the voice plays.
+  - The same overview widget is reused in the SLOTS list rows (small) and in Task 6's CHOP EDIT (large, with trims dimmed).
+- R4. The SLOTS overview (EDIT hold) is a new page of the existing list view. It reuses `graph_slots` / `GR_SLOTS`, the 4-row PROJECTS list. Each row shows the slot number, name, chops, seconds, a small overview waveform, and the tracks using the slot (`T1 T5`). The PRESETS popup (`draw_msg`) shows the same row for one slot.
 - R5. PERFORM ids grow. `midi_learn.c`'s `PF_T1`/`PF_N` static asserts are updated, which is fine because MIDI LEARN maps were already reset by Plan 1.
 - R7. Track nudge (user request 2026-12-08) = one per-track parameter `SHIFT` in the same units as the step NUDGE (MICRO, % of a step). It is added to every step's own nudge when the step fires, and the sum is clamped to the existing nudge range. It lives on an existing TRACK/SEQ settings page next to LEN or swing, so no new page is needed.
 - R8. On-device slice adjust (user request 2026-12-08) = a per-chop START/END trim in 1/128 of the chop. It uses the slot's existing SEEK decoder-state table, so there are no ADPCM glitches and no re-encode. The trims are stored in the slot header's 32 spare bytes (header 480 B, data at +512): 16 × {start u8, end u8}, with 0/0 meaning untouched. They travel with the sample, and the web editor reads and writes them. Edits are live in RAM and are written to flash only on an explicit WRITE, while stopped, through the same sector read-modify-write path as `eds_rename`. Moving a boundary into the neighbouring chop and adding or deleting chops stay in the web editor.
@@ -69,7 +73,8 @@
   - The popup is `draw_msg`.
   - The hold reuses the SEQ hold timing (`TL_HOLD_MS` pattern).
   - The list reuses `graph_slots` rows: name, chops, seconds, and the tracks using the slot (`T1 T5`).
-  - `graph_model` draws one 1-px tick at each zone start over the existing wave area, scaled by `off / data_len`.
+  - `graph_model`'s left part shows the slot info and its right part shows the slot overview waveform, both per R3 (`slot_peaks(k)` is computed in the main loop and invalidated on upload, clear or trim write).
+  - Tests: the peaks of a fixture slot are non-flat and match a reference decode, max/min within ±1. The highlighted span for chop 5 starts at the tick for zone 5. An empty slot draws `EMPTY` and no wave.
 - [ ] Run focused tests. Commit: `UI: PRESETS picks the slot; EDIT hold shows SLOTS`.
 
 ### Task 3: Per-step chop

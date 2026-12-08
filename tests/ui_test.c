@@ -3582,7 +3582,7 @@ static int near_c(uint16_t a, uint16_t b)             /* the same colour, retune
 }
 
 /* user 2026-12-08: the start screen animated by the main loop's frames (ui_menu.c boot_anim_*): FMPC3000 a letter every
- * 60 ms, the accent playhead's sweep under it, then BOOT_BY, the normal screen at 1 s; a key skips it (and does nothing
+ * 60 ms, the accent playhead's sweep under it, then BOOT_BY, held, the normal screen at 2.2 s; a key skips it (and does nothing
  * else); the engine renders the same blocks with it as without it (no dropout, no extra latency) */
 static uint32_t ba_ink(uint32_t x, uint32_t y, uint32_t w, uint32_t h) { return fb_count(x, y, w, h, C_INK); }
 static uint32_t ba_audio(int anim, int32_t *l, int32_t *r, uint32_t nblk)   /* nblk frames, one block each, from power-on */
@@ -3619,7 +3619,7 @@ static int ba_logo_is(uint32_t f)                     /* the screen's logo (x 62
 }
 static void test_boot_anim(void)
 {
-    static int32_t l0[80 * CTL], r0[80 * CTL], l1[80 * CTL], r1[80 * CTL];
+    static int32_t l0[160 * CTL], r0[160 * CTL], l1[160 * CTL], r1[160 * CTL];
     uint32_t tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE), tx = 120u - tw / 2u, w1 = (uint32_t)md_text_w(&MD_F3, 4, "F");
     uint32_t page, nf, ok;
     uint16_t norm[240 * 240];
@@ -3657,12 +3657,16 @@ static void test_boot_anim(void)
     check("boot anim: 980 ms: the pads played one bar and rest on frame 16 (= frame 0, the still), the byline kept",
           ba_logo_is(16) && ba_logo_is(0) && ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
     shot("build/ui_shots/boot/logo_boot_final.ppm");
-    fm1_ms = 11000u;
-    ui_frame();                                      /* 1 s: the normal screen */
+    fm1_ms = 11900u;
+    ui_frame();                                      /* 1.9 s: the last frame held, to be read (user 2026-12-09) */
+    check("boot anim: 1.9 s: the last frame held (pads at rest, playhead, byline), still running",
+          ba_logo_is(0) && fb_count(tx, 180, tw, 3, C_ACC) == tw * 3u && ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
+    fm1_ms = 12200u;
+    ui_frame();                                      /* 2.2 s: the normal screen */
     memcpy(norm, fb, sizeof norm);
     ui.force = 1;
     ui_frame();
-    check("boot anim: 1 s: over, the normal screen drawn whole (= a forced redraw)", !boot_anim.on &&
+    check("boot anim: 2.2 s: over, the normal screen drawn whole (= a forced redraw)", !boot_anim.on &&
           !memcmp(norm, fb, sizeof norm));
 
     persist_init = 1;                                /* the first boot after Hortator: FMPC3000 INIT kept under it */
@@ -3702,10 +3706,10 @@ static void test_boot_anim(void)
     keys(0);
     check("boot anim: a step key skips it too, no step set", !boot_anim.on && !TSEL->step[3].on);
 
-    nf = ba_audio(1, l1, r1, 80);
-    ba_audio(0, l0, r0, 80);
-    check("boot anim: ~1 s of frames (16 ms each) animated, the audio blocks the same as without it",
-          nf >= 60u && nf <= 63u && !memcmp(l0, l1, sizeof l0) && !memcmp(r0, r1, sizeof r0));
+    nf = ba_audio(1, l1, r1, 160);
+    ba_audio(0, l0, r0, 160);
+    check("boot anim: ~2.2 s of frames (16 ms each) animated, the audio blocks the same as without it",
+          nf >= 136u && nf <= 139u && !memcmp(l0, l1, sizeof l0) && !memcmp(r0, r1, sizeof r0));
     {
         uint32_t i, any = 0;
         for (i = 0; i < 80u * CTL; i++)
@@ -10180,7 +10184,7 @@ static void test_flow_boot(void)
     turn(EN_ALGO, 2);
     turn(EN_K1, 3);
     ui_frame();
-    fm1_ms += 1200u;                                   /* (it ends on its own) */
+    fm1_ms += 2400u;                                   /* (it ends on its own) */
     ui_frame();
     ui_frame();
     check("flow: SELECT, ALGORITHM, KNOB 1 turned during the start screen: no page, track or value moved after it",

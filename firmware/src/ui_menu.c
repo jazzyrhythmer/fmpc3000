@@ -286,7 +286,7 @@ static uint8_t persist_init;                        /* project.c: this boot eras
 #define BOOT_LETTER_MS 60u
 #define BOOT_SWEEP_MS 480u                        /* the playhead: 480 .. 680 ms */
 #define BOOT_BY_MS 700u
-#define BOOT_END_MS 1000u
+#define BOOT_END_MS 2200u                         /* the last frame (by 960 ms) held ~1.2 s, so it can be read (user 2026-12-09) */
 static struct {
     uint8_t on, started, drawn;                     /* on: armed by draw_boot_title, until its end or a key */
     uint32_t t0, sig;                               /* t0: fm1_ms at the loop's first frame; sig: the state last drawn */

@@ -36,8 +36,23 @@ A step with PROB **FILL** plays only while a fill is active; **!FILL** plays onl
 | --- | --- | --- |
 | **KNOB 1** | LEN | 1 to 64 steps (default 16) |
 | **KNOB 2** | DIV | 4BAR, 2BAR, 1/1, 1/2, 1/4, 1/8, 8T, 1/16 (default), 16T, 1/32 |
-| **KNOB 3** | SWG | 0 to 100 %. The effective swing is this plus GLOBAL SWG, capped at 100 |
+| **KNOB 3** | SWG | 50 to 75 % (50, straight), MPC 3000 style: see *Swing* below |
 | **KNOB 4** | SHIFT | -50 to +50 (0): the whole track early or late (see *SHIFT* below). The same value is on INSERT 2/2 |
+
+PATTERN's second page (press [[SEQ]] again) has **SWRES** on KNOB 1: the track's swing resolution, **1/16** (default) or **1/8**.
+
+### Swing
+
+SWG works as on the MPC 3000: it delays only the off-beat note of each pair, to SWG % of the pair. 50 % is straight, 66 % is close to a triplet feel and 75 % a dotted feel. Every other note stays on its straight time.
+
+- **SWRES 1/16** (default): the 2nd 16th of each pair of 16ths moves. On a 1/16 track that is every odd step.
+- **SWRES 1/8**: only the off-beat 8th moves (the 3rd 16th of each beat on a 1/16 track). The 1st, 2nd and 4th 16ths stay straight. At 75 % the off-beat 8th lands on the 4th 16th, and both play.
+- With a DIV finer than the resolution (1/32, 16T), only the steps that sit exactly on an off-beat move. A 16T track has no step on a 16th off-beat, so SWRES 1/16 leaves it straight.
+- With a DIV as coarse as the resolution or coarser (1/8, 8T, 1/4 ...), the odd step of each pair of steps moves.
+- **GLOBAL SWG** (GLOBAL 1/7) swings the 16ths of every track the same way. On SWRES 1/16 tracks it adds to the track's SWG (the sum capped at 75 %); on SWRES 1/8 tracks it moves the 16th off-beats and the track's SWG the 8th ones.
+- Projects from before keep their swing: an old 0 to 100 % reads 50 to 70 % (100 % was 70 %), and plays as it did.
+
+SWRES is a track parameter (like SHIFT): it stays across variations and song rows, is saved in the project, and TOOLS CLR ALL resets it. A project from before loads with SWRES 1/16.
 
 The track's **SRC** (STEP: its own steps, or **G-KCK**, **G-SNR**, **G-HAT** to follow a Grids channel, so its own steps are not played) is on INSERT 2/2, KNOB 4 (the FX button).
 
@@ -82,7 +97,7 @@ SHIFT (-50 to +50, default 0) moves every step of the selected track by that man
 ## Tempo, swing, clock
 
 - **BPM** 40 to 240 (default 120): on TRACKS [[SELECT]] sets it (a `TEMPO` popup shows); on GLOBAL 1/7 [[KNOB 1]] sets it on any page.
-- **SWG** (GLOBAL 1/7) is global swing, 0 to 100 %; each track adds its own.
+- **SWG** (GLOBAL 1/7) is global swing, 50 to 75 % (50, straight) on the 16ths; see *Swing* above.
 - When the clock is external, the tempo controls say `CLK USB`, `CLK TRS`, `CLK BLE` or `CLK LINK` instead.
 - The four boxes on HOME above `PROJ` show the bar of a four-bar cycle.
 

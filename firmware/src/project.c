@@ -23,10 +23,10 @@ typedef struct {
 } proj_trk_t;
 #define PROJ_XP (P_SATK - P_NSTORED)            /* the parameters past the block: 7 (KEYF, SRR, the INSERT) */
 #define PROJ_XP2 (P_SPLAY - P_SATK)             /* .. and after them (xp2: the SAMPLE model's ATK SUS REL LOOP) */
-#define PROJ_XP3 (P_COUNT - P_SPLAY)            /* .. (xp3: its PLAY CUT, the track's SHIFT) */
-typedef char proj_xp_fit[PROJ_XP == 7 && PROJ_XP2 == 4 && PROJ_XP3 == 3 && P_NSTORED == 69 ? 1 : -1];   /* (the
-                                                                    * block: 69; xp 56 B, xp2 32 B, xp3 24 B of rsv_mo's:
-                                                                    * a record from before SHIFT has 0 there) */
+#define PROJ_XP3 (P_COUNT - P_SPLAY)            /* .. (xp3: its PLAY CUT, the track's SHIFT SWRES) */
+typedef char proj_xp_fit[PROJ_XP == 7 && PROJ_XP2 == 4 && PROJ_XP3 == 4 && P_NSTORED == 69 ? 1 : -1];   /* (the
+                                                                    * block: 69; xp 56 B, xp2 32 B, xp3 32 B of rsv_mo's:
+                                                                    * a record from before SHIFT / SWRES has 0 there) */
 /* a parameter past the block as stored (0 = the power-on value) */
 static uint8_t proj_xp_enc(uint32_t id, int32_t v) { return (uint8_t)(clamp(v, -128, 255) - TP[id].def); }
 typedef struct {
@@ -40,7 +40,7 @@ typedef struct {
     uint16_t var_len;                           /* .. its stored length (0: none, variations 2..8 empty) */
     uint8_t xp[NTRK][PROJ_XP];                  /* the parameters past the block (proj_xp_enc) */
     uint8_t xp2[NTRK][PROJ_XP2];                /* .. the SAMPLE model's ATK SUS REL LOOP (proj_xp_enc) */
-    uint8_t xp3[NTRK][PROJ_XP3];                /* .. its PLAY CUT, SHIFT (proj_xp_enc) */
+    uint8_t xp3[NTRK][PROJ_XP3];                /* .. its PLAY CUT, SHIFT SWRES (proj_xp_enc) */
     uint8_t rsv_mo[504 - NTRK * (PROJ_XP + PROJ_XP2 + PROJ_XP3)];   /* reserved, 0 */
     chain_config_t song;                        /* the song (song.c) */
     char name[NAME_LEN];                        /* the name (NAME_SET, 0-padded; "" = none) */

@@ -42,6 +42,7 @@ static const page_t PAGES[] = {
     {"STEP", FAM_SEQ, SC_GRID, GR_GRID, {0xFF, 0xFF, 0xFF, 0xFF}},   /* KNOB 1: bank */
     {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SLEN, P_SDIV, P_SSWING, P_SHIFT}},   /* SHIFT: the track's nudge (SRC
                                                      * on INSERT 2/2) */
+    {"PATTERN", FAM_SEQ, SC_TRACK, GR_STEPS, {P_SWRES, 0xFF, 0xFF, 0xFF}},   /* SWRES: the track's swing 1/16 or 1/8 */
     {"MOTION", FAM_SEQ, SC_TRACK, GR_MOTION, {0xFF, 0xFF, 0xFF, 0xFF}},   /* PLAY EVENT - CLEAR (motion.c) */
     {"SONG", FAM_SEQ, SC_GLOBAL, GR_SONG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* ROW SLOT REPS LOOP (song.c) */
     {"GLOBAL", FAM_GLO, SC_GLOBAL, GR_NONE, {G_BPM, G_SWING, G_CLOCK, G_DRCH}},

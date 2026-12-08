@@ -59,6 +59,7 @@ typedef struct {
     uint8_t bit;                 /* this step's pattern bit (latched at its start) */
     uint8_t rec_on;              /* recording this step */
     uint8_t rem;                 /* the slice length's remainder carried to the next (as seq.c's steps) */
+    uint8_t ph;                  /* the swing's phase: steps since the start, mod 24 (a beat's off-beats) */
 } sl_t;
 static sl_t sl[NTRK];
 static uint8_t sl_lent;          /* perform.c has borrowed sl_buf: STUT plays live, records nothing */
@@ -70,6 +71,7 @@ static void slicer_start(void)   /* seq_start: the next block starts step 0 of e
         sl[k].idx = 15;
         sl[k].pos = sl[k].len = 0;
         sl[k].rem = 0;
+        sl[k].ph = 0;
     }
 }
 
@@ -85,9 +87,11 @@ static void sl_enter(const track_t *t, sl_t *s)
         uint32_t den = SL_DEN[(uint32_t)t->p[P_SLRATE] % 6u], x = beat_samples() + s->rem;
         s->base = x / den;
         s->rem = (uint8_t)(x % den);
-        sw = track_swing(t) * (int32_t)(beat_samples() / den) / 250;   /* as seq.c step_samples: the plain length */
+        sw = swing_delay(t, beat_samples() / den, den, s->ph + 1u) -
+             swing_delay(t, beat_samples() / den, den, s->ph);   /* as seq.c step_samples: the plain length */
+        s->ph = (uint8_t)((s->ph + 1u) % 24u);
     }
-    s->len = s->base + (uint32_t)((s->idx & 1u) ? -sw : sw);
+    s->len = s->base + (uint32_t)sw;
     s->pos = 0;
     s->bit = (uint8_t)((sl_pattern(t) >> s->idx) & 1u);
     s->rp = 0;

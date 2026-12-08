@@ -16,12 +16,35 @@ static const uint8_t KIT_NOTE[NTRK] = {36, 38, 39, 42, 46, 45, 37, 49};
 
 static const dmodel_t *trk_model(const track_t *t) { return &DMODELS[(uint32_t)t->p[P_MODEL] % NMODELS]; }
 
-/* a track's swing: its own + the global one, capped at 100 (upstream #31: 200 made 1.8 / 0.2 steps); seq.c, slicer.c */
-#define SWING_MAX 100
+/* a track's swing: its own + the global one, capped at 125 (75 %; upstream #31: uncapped, 1.8 / 0.2 steps); seq.c,
+ * slicer.c. SWG is MPC 3000's: shown 50 .. 75 % (params.c F_SWG), the off-beat note at that share of its pair; kept as
+ * the offset it always was (v = (% - 50) x 5: a step pair's off-beat v / 250 of a step late), so projects load as they
+ * played */
+#define SWING_MAX 125
+static uint32_t beat_samples(void);               /* fx.c: a quarter note, the clock's when following */
 static inline int32_t track_swing(const track_t *t)
 {
     int32_t sw = t->p[P_SSWING] + song.g[G_SWING];
     return sw < 0 ? 0 : sw > SWING_MAX ? SWING_MAX : sw;
+}
+/* the delay of a swing at resolution u (a beat's 16ths: 4, 8ths: 2) on the step played as count c, s steps a beat
+ * (1: a beat or longer), of plain length len: a step as long as u's or longer swings its step pairs (the odd step
+ * late), as before; a shorter one only where it sits on u's off-beat (MPC 3000: the other steps straight) */
+static inline int32_t swing_at(int32_t v, uint32_t u, uint32_t s, uint32_t len, uint32_t c)
+{
+    if (s <= u)
+        return (c & 1u) ? v * (int32_t)len / 250 : 0;
+    c %= s;
+    return !(c * u % s) && ((c * u / s) & 1u) ? v * (int32_t)(beat_samples() / u) / 250 : 0;
+}
+/* the swing delay of the step played as count c (its phase since PLAY: seq.c, slicer.c): the global SWG on the 16ths'
+ * off-beats; the track's on SWRES's (1/16, as before: with the global's, their sum capped; 1/8: the 8ths', apart) */
+static inline int32_t swing_delay(const track_t *t, uint32_t len, uint32_t s, uint32_t c)
+{
+    int32_t g = song.g[G_SWING] < 0 ? 0 : song.g[G_SWING] > SWING_MAX ? SWING_MAX : song.g[G_SWING];
+    if (!t->p[P_SWRES] || s <= 2u)                  /* the two on the same steps */
+        return swing_at(track_swing(t), 4u, s, len, c);
+    return swing_at(t->p[P_SSWING] < SWING_MAX ? t->p[P_SSWING] : SWING_MAX, 2u, s, len, c) + swing_at(g, 4u, s, len, c);
 }
 
 static void dv_cut(track_t *t, dvoice_t *v)

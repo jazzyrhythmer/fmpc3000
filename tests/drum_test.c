@@ -266,7 +266,9 @@ static void test_seq_edges(void)
         play();
         n = hits_at(0, 8 * div_samples(d), at, 80);
         ok &= n >= 7 && n <= 9;
-        host_init();                                 /* length 2, swing 100 + 100: long / short pairs */
+        host_init();                                 /* length 2, swing 100 + 100 (75 %, capped): long / short pairs (1/32
+                                                      * 16T: the off-beat 16ths, a 1/32's at 75 % meets the next: both in
+                                                      * one block) */
         trk[0].p[P_SDIV] = (int16_t)d;
         trk[0].p[P_SLEN] = 2;
         trk[0].p[P_SSWING] = 100;
@@ -274,9 +276,9 @@ static void test_seq_edges(void)
         trk[0].step[0].on = trk[0].step[1].on = 1;
         play();
         n = hits_at(0, 8 * div_samples(d), at, 80);
-        ok &= n >= 7 && n <= 9;
+        ok &= n >= (d == 3u ? 5u : 7u) && n <= 9;
     }
-    check("seq: lengths 1 and 2, every division, swing 100+100: one hit per step, never stuck", ok);
+    check("seq: lengths 1 and 2, every division, swing 100+100 (75 %): one hit per step, never stuck", ok);
     host_init();
     trk[0].p[P_SLEN] = 64;
     trk[0].step[63].on = 1;
@@ -1303,17 +1305,17 @@ static void test_q24(void)
     }
 }
 
-/* a percent shows the share of the knob's own range (swing 0..100 is 60 % at 60, 100 % at its end) */
+/* a percent shows the share of the knob's own range; swing is MPC 3000's: 50 % + v / 5 (60 is 62 %, 125 its end 75 %) */
 static void test_percent_display(void)
 {
     char a[8], b[8], c[8], d[8];
     const char *u;
     param_format(&TP[P_SSWING], 60, a, &u);
-    param_format(&TP[P_SSWING], 100, b, &u);
+    param_format(&TP[P_SSWING], 125, b, &u);
     param_format(&GP[G_DFDBK], 120, c, &u);
     param_format(&TP[P_REV], 127, d, &u);
-    check("display: swing 60 shows 60 %, swing 100 shows 100 %, feedback at its end 100 %, a 0..127 knob at 127 100 %",
-          str_eq(a, "60") && str_eq(b, "100") && str_eq(c, "100") && str_eq(d, "100") && str_eq(u, "%"));
+    check("display: swing 60 shows 62 %, at its end (125) 75 %, feedback at its end 100 %, a 0..127 knob at 127 100 %",
+          str_eq(a, "62") && str_eq(b, "75") && str_eq(c, "100") && str_eq(d, "100") && str_eq(u, "%"));
 }
 
 /* H4: the first seconds cost no more than upstream's (spec: device readiness) */
@@ -3107,8 +3109,8 @@ static void test_reson_keyfollow(void)
     check("RESON KEYF: a hit at G4 while C4's ring sounds retunes it to G3 (TUNE C3)", fabs(rs_kf_cents(f, 55)) < 10);
 }
 
-/* upstream issue #31: track swing + global swing (each up to 100) is capped at 100 (1.4 / 0.6 steps), not 200
- * (1.8 / 0.2) */
+/* upstream issue #31: track swing + global swing is capped (MPC 3000: at 75 %, 125: 1.5 / 0.5 steps), not summed to
+ * 200 (1.8 / 0.2) */
 static void test_swing_cap(void)
 {
     uint32_t at[4], n = 0, f, a;
@@ -3127,8 +3129,8 @@ static void test_swing_cap(void)
         }
     }
     r = n == 3u ? (double)(at[1] - at[0]) / (double)(at[2] - at[1]) : 0;
-    printf("     swing 100 + 100: long / short step %.2f (capped 1.4 / 0.6 = 2.33)\n", r);
-    check("swing: track + global swing capped at 100 (#31)", n == 3u && r > 2.1 && r < 2.6);
+    printf("     swing 100 + 100: long / short step %.2f (capped at 75 %%: 1.5 / 0.5 = 3)\n", r);
+    check("swing: track + global swing capped at 75 % (#31)", n == 3u && r > 2.8 && r < 3.2);
 }
 
 /* PROB codes (params.c): knob position 0..56 <-> stored value; a zeroed step is 100 % */
@@ -3418,7 +3420,7 @@ static void test_exact_timing(void)
 /* final review: the SLICER keeps the steps' exact timing (its slices carry their remainder too): the k-th slice and
  * the k-th step of the same division keep their offset within a block (the slice is seen about a block before its step) for
  * 2 minutes at 120 BPM (1/8 1/16 1/32 8T 16T); before, the slices fell behind by ~240 samples a minute */
-static void test_slicer_exact(void)
+static int slicer_exact_run(int16_t tsw, int16_t gsw, int16_t swres, uint32_t secs, uint32_t minst)
 {
     static const int16_t SLR[5] = {0, 1, 2, 3, 4}, DIV[5] = {1, 2, 3, 4, 5};   /* SLRATE -> the same step DIV */
     static uint32_t st[4000], sv[4000];
@@ -3433,10 +3435,13 @@ static void test_slicer_exact(void)
         trk[0].p[P_SDIV] = DIV[r];
         trk[0].p[P_SLCR] = 1;                        /* GATE */
         trk[0].p[P_SLRATE] = SLR[r];
+        trk[0].p[P_SSWING] = tsw;
+        trk[0].p[P_SWRES] = swres;
+        song.g[G_SWING] = gsw;
         play();
         cnt = trk[0].seq_cnt;
         idx = sl[0].idx;
-        for (f = 0; f < 120u * FS; f += CTL) {
+        for (f = 0; f < secs * FS; f += CTL) {
             render_mix(0, 0, CTL);
             if (trk[0].seq_cnt != cnt && ns < 4000u)
                 st[ns++] = f;
@@ -3453,9 +3458,17 @@ static void test_slicer_exact(void)
         if (bad)
             printf("     SLRATE %d: %u of %u slices off their step's offset (last %d samples, first %d)\n", SLR[r], bad, ns,
                    (int32_t)(sv[ns < nv ? ns - 1u : nv - 1u] - st[ns < nv ? ns - 1u : nv - 1u]), (int32_t)(sv[0] - st[0]));
-        ok &= bad == 0u && ns > 400u && nv >= ns - 1u;
+        ok &= bad == 0u && ns > minst && nv >= ns - 1u;
     }
-    check("exact timing: SLICER slices keep their steps' timing for 2 minutes at 120 BPM (5 rates)", ok);
+    song.g[G_SWING] = 0;
+    return (int)ok;
+}
+static void test_slicer_exact(void)
+{
+    check("exact timing: SLICER slices keep their steps' timing for 2 minutes at 120 BPM (5 rates)",
+          slicer_exact_run(0, 0, 0, 120u, 400u));
+    check("SWRES 1/8 (SWG 60 %, global 54 %): the SLICER's slices follow the swung steps (5 rates, 20 s)",
+          slicer_exact_run(50, 20, 1, 20u, 60u));
 }
 
 /* FMPC-1: one model, SAMPL. The power-on / new-project kit: every track SAMPL, PLAY CHOP, CUT ON, SET from KIT_SET

@@ -8,7 +8,7 @@ Tap [[GLO]] for seven pages: **GLOBAL 1/7**, **SYSTEM 2/7**, **GLOBAL 3/7**, the
 | Page | Knob | Label | Values (default) |
 | --- | --- | --- | --- |
 | GLOBAL 1/7 | **KNOB 1** | BPM | 40 to 240 (120); `CLK <source>` while following an outside clock |
-| GLOBAL 1/7 | **KNOB 2** | SWG | global swing 0 to 100 % (0) |
+| GLOBAL 1/7 | **KNOB 2** | SWG | global swing on the 16ths, 50 to 75 % (50, straight; MPC 3000 style) |
 | GLOBAL 1/7 | **KNOB 3** | CLK | INT (default), USB, TRS; BLE and LINK in the Bluetooth version |
 | GLOBAL 1/7 | **KNOB 4** | CH | the drum MIDI channel, 1 to 16 (10) |
 | SYSTEM 2/7 | **KNOB 1** | USB | read-only status: OFF, WAIT, BUS, ENUM, MIDI |

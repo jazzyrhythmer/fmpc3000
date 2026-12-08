@@ -16,7 +16,8 @@
 enum {
     F_INT, F_PCT, F_BIPCT, F_TIME, F_LFOHZ, F_CUTOFF, F_DB, F_SEMI, F_ENUM, F_BPM, F_NOTE,
     F_ONOFF, F_OCT, F_STEPS, F_CTHR, F_CRAT, F_CATK, F_CREL, F_CMKUP, F_LRATE1, F_LRATE2, F_LDEST, F_LPHASE,
-    F_NOTEO, F_RDECAY, F_FDEC, F_SRR, F_SLOT, F_LSLOT   /* SLOT: the SAMPLE model's (its SET), the LAYER's (LAYER SET) */
+    F_NOTEO, F_RDECAY, F_FDEC, F_SRR, F_SLOT, F_LSLOT,  /* SLOT: the SAMPLE model's (its SET), the LAYER's (LAYER SET) */
+    F_SWG                        /* SWG: MPC 3000 swing, 50 + v / 5 %, a turn 1 % (5); drum_core.c track_swing */
 };
 
 typedef struct {
@@ -71,6 +72,9 @@ enum {                          /* per-track parameters */
     P_SCUT,                      /* .. CUT: 0 OFF (as before: hits overlap), 1 ON (a hit cuts the sounding one); xp3 */
     P_SHIFT,                     /* SHIFT (Plan 2 R7): the track's nudge, added to each step's MICRO as it fires (seq.c
                                   * step_micro, the sum clamped to +-MICRO_MAX); INSERT 2/2. xp3 */
+    P_SWRES,                     /* SWRES: the track's swing resolution, 0 1/16 (as before: its step pairs), 1 1/8 (its
+                                  * own SWG on 8th pairs, the global's on the step pairs; drum_core.c swing_off);
+                                  * PATTERN 2/2. xp3 */
     P_COUNT
 };
 #define P_NSTORED P_RKEY         /* the parameters in a project's block (FDRE: P_MODEL .. P_LS4DEPTH) */
@@ -193,7 +197,7 @@ typedef struct track {
     uint16_t seq_idx;
     uint32_t seq_cnt;            /* steps played since PLAY: swing pairs follow it, so any length stays on the bar */
     uint8_t seq_rem;             /* the step length's remainder carried to the next step (seq.c div_period) */
-    uint8_t seq_par;             /* the swing pairs' phase: a song's row keeps them on the bar (song.c) */
+    uint8_t seq_par;             /* the swing pairs' phase (mod 24): a song's row keeps them on the bar (song.c) */
     uint8_t rskip, rskip_idx;    /* live recording put a hit into the step about to play: skip it once */
     uint32_t rng;                /* PROB: the track's random sequence (LCG), seeded at PLAY */
     uint32_t rat_len;            /* RATCH: the playing roll's step length (samples) */

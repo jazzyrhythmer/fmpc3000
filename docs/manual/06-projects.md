@@ -33,7 +33,7 @@ TOOLS 2/3. All four are GO actions: the first right-turn detent arms (`AGAIN: <l
 | --- | --- | --- |
 | **KNOB 1** | CLRSQ | clears the selected track's steps, MOTION and locks (`PATTERN CLEARED`) |
 | **KNOB 2** | INIT | resets the selected track's sound to its default, including FILTER (`SOUND INIT`); its SHIFT and INSERT are kept |
-| **KNOB 3** | CLR* | clears every track the same way (steps, MOTION and locks), resets LEN, DIV, SWG, SHIFT and SRC to defaults, and clears the song (`ALL PATTERNS CLEARED`); blocked during a song |
+| **KNOB 3** | CLR* | clears every track the same way (steps, MOTION and locks), resets LEN, DIV, SWG, SHIFT, SWRES and SRC to defaults, and clears the song (`ALL PATTERNS CLEARED`); blocked during a song |
 | **KNOB 4** | INIT* | everything back to power-on: the default kit (T1 to T4 on SAMPLE1 to SAMPLE4, T5 to T8 on SAMPLE4), sounds, patterns, FX, Grids, COMP, BPM, motion, song, PERFORM knobs; saved projects and device settings are untouched (`ALL INIT`) |
 
 ## COPY and PASTE

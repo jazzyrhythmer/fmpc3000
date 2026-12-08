@@ -358,6 +358,7 @@ export class MockDevice {
     const d = k.desc, f = this.d.fmt[d.fmt];
     switch (f) {
       case "PCT": { const r = d.max - d.min > 0 ? d.max - d.min : 1; return [String(Math.trunc(((v - d.min) * 100 + Math.trunc(r / 2)) / r)), "%"]; }
+      case "SWG": return [String(50 + Math.trunc((v + 2) / 5)), "%"]; // MPC 3000 swing: 50 + v / 5
       case "BIPCT": { const x = Math.trunc(v * 100 / 64); return [(x > 0 ? "+" : "") + x, "%"]; }
       case "ENUM": return [k.names[v - d.min] ?? String(v), d.unit || ""];
       case "LDEST": return [k.names[v] ?? String(v), ""];

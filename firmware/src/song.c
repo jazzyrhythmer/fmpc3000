@@ -96,7 +96,7 @@ static uint32_t seq_restart(uint32_t x, uint32_t b24)
         t->seq_cnt = 0xFFFFFFFFu;
         {                                          /* the grid since PLAY: its remainder, its swing pair phase */
             uint32_t den, s24 = step24((uint32_t)t->p[P_SDIV], &den);
-            t->seq_par = (uint8_t)((b24 / s24) & 1u);
+            t->seq_par = (uint8_t)((b24 / s24) % 24u);   /* (mod 24: the step pairs, SWRES's 8th pairs of 4 6 8) */
             t->seq_rem = (uint8_t)(b24 * beat_samples() % 24u * den / 24u);
         }
         t->rskip = 0;

@@ -642,7 +642,10 @@ static seqst_t seqst(uint32_t k)
     q.idx = trk[k].seq_idx;
     q.cnt = trk[k].seq_cnt % (uint32_t)trk[k].p[P_SLEN];
     q.rem = trk[k].seq_rem;
-    q.par = (trk[k].seq_cnt ^ trk[k].seq_par) & 1u;
+    {   /* the swing pairs' phase since PLAY: the step pairs, or SWRES 1/8's 8th pairs (a beat's steps) */
+        uint32_t den, spb = 24u / step24((uint32_t)trk[k].p[P_SDIV], &den), m = spb >= 4u && !(spb & 1u) ? spb : 2u;
+        q.par = (trk[k].seq_cnt + trk[k].seq_par) % m;
+    }
     return q;
 }
 static int seq_same(seqst_t a, seqst_t b) { return a.pos == b.pos && a.idx == b.idx && a.cnt == b.cnt && a.rem == b.rem && a.par == b.par; }
@@ -706,17 +709,21 @@ static void cue_boundary_lens(void)
     check("cue: a queued variation switches exactly at the end of the longest track's pattern (LEN / DIV 16 1/16, 12 "
           "1/16, 7 8T, 64 1/32, 3 1/4; a shorter second track), on the plain loop's grid", (int)ok);
 }
-static void cue_grid_kept(void)
+static void cue_grid_kept_run(uint32_t len, int16_t swres, const char *what)
 {
     uint32_t ok = 1, t_end, k;
     seqst_t r[NTRK];
-    pattern_slot(16, 2);
+    pattern_slot(len, 2);
     trk[0].p[P_SSWING] = 60;
-    trk[1].p[P_SLEN] = 16;
+    trk[0].p[P_SWRES] = trk[1].p[P_SWRES] = swres;
+    trk[1].p[P_SSWING] = swres ? 60 : 0;             /* (SWRES: both tracks on one grid; a restart puts every track at
+                                                      * the longest's step 0, so a track swung otherwise would move) */
+    trk[1].p[P_SLEN] = (int16_t)len;
     song.g[G_SWING] = 20;
     project_save(0);
     VTM[0][2] = 60;                                   /* variation 2: the same timing */
-    VTM[1][0] = 16;
+    VTM[1][2] = trk[1].p[P_SSWING];
+    VTM[1][0] = (int16_t)len;
     t_end = 5u * 4u * 22050u + 999u;                 /* 4 bars after the first boundary (120 BPM) */
     play();
     while (now_s < t_end)
@@ -738,7 +745,15 @@ static void cue_grid_kept(void)
     OK(var_cur == 1u);
     stop();
     song.g[G_SWING] = 0;
-    check("cue: 4 bars after a switch (SWING 60 / 20, 1/16) every step sits where a never-switched loop's does", (int)ok);
+    trk[0].p[P_SWRES] = trk[1].p[P_SWRES] = 0;
+    trk[1].p[P_SSWING] = 0;
+    check(what, (int)ok);
+}
+static void cue_grid_kept(void)
+{
+    cue_grid_kept_run(16, 0, "cue: 4 bars after a switch (SWING 60 / 20, 1/16) every step sits where a never-switched "
+                             "loop's does");
+    cue_grid_kept_run(6, 1, "cue: .. SWRES 1/8, LEN 6 (the switch mid beat): the 8th off-beats' phase kept too");
 }
 static void cue_again_now(void)
 {

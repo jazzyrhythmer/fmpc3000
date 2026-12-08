@@ -49,6 +49,7 @@ static const char *const N_FTYPE[] = {"OFF", "LP", "BP", "HP", "NOT"};   /* FILT
 static const char *const N_PRIO[] = {"HIGH", "LOW"};                 /* P_PRIO */
 static const char *const N_SLOOP[] = {"OFF", "FWD", "PING", "LOOPI", "ONE"};   /* P_SLOOP: the SAMPLE model's LOOP
                                                                      * (dm_sample.c; stored: append only) */
+static const char *const N_SWRES[] = {"1/16", "1/8"};               /* P_SWRES: the track's swing resolution */
 static const char *const N_SPLAY[] = {"KEY", "CHOP"};                /* P_SPLAY: the SAMPLE model's PLAY (dm_sample.c) */
 static const char *const N_LSRC[] = {"LFO1", "LFO2"};                /* an LFO DEST slot's SRC */
 static const char *const N_ITYPE[] = {"OFF", "SOFT", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASR", "FLANG", "CHOR"};   /* INSERT
@@ -79,7 +80,7 @@ static const param_desc_t TP[P_COUNT] = {
     [P_SLDEPTH] = PD("DEPTH", F_PCT, 0, 127, 127),
     [P_SLEN] = PD("LEN", F_STEPS, 1, NSTEP, 16),
     [P_SDIV] = PE("DIV", N_DIV, 2),
-    [P_SSWING] = PD("SWG", F_PCT, 0, 100, 0),
+    [P_SSWING] = PD("SWG", F_SWG, 0, 125, 0),       /* 50 .. 75 % (MPC 3000), kept as the offset (drum_core.c) */
     [P_LSET] = PE("SMPL", SMP_ALL_NAMES, 0),       /* the LAYER (MIDI LEARN: "T1 L.SMPL") */
     [P_LKEY] = PD("CHOP", F_LSLOT, -16, -1, -16),  /* dm_sample.c: SET's samples 1..N (stored -16..-1; >= 0 a KEY note) */
     [P_LLEVEL] = PD("LEVEL", F_PCT, 0, 127, 0),
@@ -123,11 +124,12 @@ static const param_desc_t TP[P_COUNT] = {
     [P_SPLAY] = PE("PLAY", N_SPLAY, 0),            /* KEY as before; CHOP: a hit's note picks the sample (chop) */
     [P_SCUT] = PE("CUT", N_ONOFF, 0),              /* OFF as before (hits overlap); ON: a hit cuts the one sounding */
     [P_SHIFT] = PD("SHIFT", F_INT, -MICRO_MAX, MICRO_MAX, 0),   /* the track's nudge, NUDGE's units (% of a step) */
+    [P_SWRES] = PE("SWRES", N_SWRES, 0),           /* 1/16 as before; 1/8: the track's swing on 8th pairs */
 };
 
 static const param_desc_t GP[G_COUNT] = {
     [G_BPM] = PD("BPM", F_BPM, 40, 240, 120),
-    [G_SWING] = PD("SWG", F_PCT, 0, 100, 0),
+    [G_SWING] = PD("SWG", F_SWG, 0, 125, 0),        /* as the track's: 50 .. 75 %, on the 16ths */
     [G_CLOCK] = PE("CLK", N_CLOCK, 0),
     [G_DTIME] = PE("TIME", N_DTIME, 1),
     [G_DFDBK] = PD("FDBK", F_PCT, 0, 120, 60),
@@ -235,6 +237,8 @@ static int32_t param_turn(const param_desc_t *d, int32_t v, int32_t steps)
     const uint8_t *o = enum_order(d);
     if (o)
         return o[clamp(enum_rank(d, v) - d->min + steps, 0, d->max - d->min)] + d->min;
+    if (d->fmt == F_SWG)                              /* whole % (5 each; a value between, as LFO / LEARN set it: its %) */
+        return clamp(((clamp(v, d->min, d->max) + 2) / 5 + steps) * 5, d->min, d->max);
     return clamp(v + steps, d->min, d->max);
 }
 
@@ -282,6 +286,10 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "%";
         break;
     }
+    case F_SWG:                                       /* MPC 3000 swing: the off-beat at 50 .. 75 % of its pair */
+        fmt_int(val, 50 + (v + 2) / 5);
+        *unit = "%";
+        break;
     case F_BIPCT:
         fmt_int(val, v * 100 / 64);
         if (v > 0) {

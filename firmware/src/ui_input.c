@@ -332,7 +332,9 @@ static int32_t accel(uint32_t role, int32_t s, int32_t range)
 /* a knob (role) turned s on the value v of d: the new value; a list of names one entry a click (upstream 1.1.5) */
 static int32_t knob_turn(uint32_t role, const param_desc_t *d, int32_t v, int32_t s)
 {
-    return param_turn(d, v, accel(role, s, d->fmt == F_ENUM ? 0 : d->max - d->min));
+    return param_turn(d, v, accel(role, s, d->fmt == F_ENUM  ? 0
+                                           : d->fmt == F_SWG ? (d->max - d->min) / 5   /* (its %s) */
+                                                             : d->max - d->min));
 }
 
 /* a step key held + KNOB 1: its PROB, KNOB 2: its RATCH, KNOB 3: its accent (a detent right ACC on, left off),

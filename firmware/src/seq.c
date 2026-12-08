@@ -77,13 +77,15 @@ static uint32_t div_rem_next(uint32_t div, uint32_t rem)
     uint32_t den, num = div_num_den(div, &den);
     return (beat_samples() * num + rem) % den;
 }
-/* the length of the step played as number cnt since PLAY: SWING (the track's + the global) makes the
- * even steps longer and the odd ones shorter, so every odd step starts late. Counted from PLAY, not from
- * the step index, so a pattern of any length (1, 3, ...) keeps the long / short pairs on the bar. */
+/* the length of the step played as number cnt since PLAY: SWING (the track's + the global) starts the off-beat steps
+ * late (drum_core.c swing_delay: a step pair's odd one, as before; MPC 3000), so the step before is longer and the
+ * swung one shorter (0 when it meets the next: both play). Counted from PLAY, not from the step index, so a pattern of
+ * any length (1, 3, ...) keeps the swing on the bar. */
 static uint32_t step_samples(const track_t *t, uint32_t period, uint32_t cnt)
 {
-    int32_t sw = track_swing(t) * (int32_t)div_samples((uint32_t)t->p[P_SDIV]) / 250;
-    return period + (uint32_t)(((cnt ^ t->seq_par) & 1u) ? -sw : sw);
+    uint32_t den, div = (uint32_t)t->p[P_SDIV], len = div_samples(div), s = div_num_den(div, &den) > 1u ? 1u : den;
+    cnt += t->seq_par;
+    return period + (uint32_t)(swing_delay(t, len, s, cnt + 1u) - swing_delay(t, len, s, cnt));
 }
 
 /* Grids' clock: one Grids step per 1/32, counted on the 1/16 grid exactly as a 1/16 step track (no track swing)

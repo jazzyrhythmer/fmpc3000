@@ -1890,7 +1890,8 @@ static void test_tools_seq_tap(void)
     seq_hold_frames(100);
     release_all();
     ui_frame();
-    check("TOOLS: SEQ held 0.1 s alone: a tap (MOTION)", !ui.tools && str_eq(cur_page()->title, "MOTION"));
+    check("TOOLS: SEQ held 0.1 s alone: a tap (PATTERN 2/2: SWRES)", !ui.tools && str_eq(cur_page()->title, "PATTERN") &&
+          page_id(cur_page(), 0) == P_SWRES);
     tap(B_HOME);
     song.rec = 0xFFu;                                /* REC ALL, playing: the keys would play and record */
     transport_req = 1;
@@ -3374,7 +3375,7 @@ static void test_backlight_beats_everywhere(void)
         printf("      (beats missing on:%s)\n", bad);
     check("BACKLIGHT ON, every page and the HOME screen, KEYS off / on, armed or not: where the keys are steps (every "
           "SEQ page, TRACKS unarmed) on steps full, the unlit beats 1 5 9 13 at 25 % in bank 1 and bank 2, the rest 5 %",
-          ok_steps && mix_seen && n_steps == 10u);   /* 4 SEQ pages x armed / not, TRACKS unarmed x KEYS off / on */
+          ok_steps && mix_seen && n_steps == 12u);   /* 5 SEQ pages x armed / not, TRACKS unarmed x KEYS off / on */
     check("BACKLIGHT ON: where the keys are not steps (EDIT FX LFO GLOBAL SAVE GRIDS COMP, the HOME screen, KEYS, "
           "TRACKS armed) no key at 25 %", ok_other && n_other > 0u);
     ui.home = 0;                                     /* a SEQ page under the menu, the MUTE screen, PERFORM: their
@@ -6219,6 +6220,26 @@ static void test_insert_screens(void)
     check("PATTERN KNOB 4 turns it: INSERT reads the same", TSEL->p[P_SHIFT] == 20);
     snap_page("insert/pattern_shift");
     TSEL->p[P_SHIFT] = 0;
+    tap(B_SEQ);                                      /* PATTERN's second page: SWRES */
+    {
+        char v[16];
+        const char *u;
+        param_format(&TP[P_SWRES], TSEL->p[P_SWRES], v, &u);
+        check("PATTERN 2/2 KNOB 1: the track's SWRES, 1/16 by default, its label whole in the column, the rest empty",
+              str_eq(cur_page()->title, "PATTERN") && page_id(cur_page(), 0) == P_SWRES &&
+                  str_eq(page_desc(cur_page(), 0, &vp)->label, "SWRES") && TSEL->p[P_SWRES] == 0 && str_eq(v, "1/16") &&
+                  md_text_w(&MD_F3, 2, "SWRES") <= 59 - 2 && page_id(cur_page(), 1) == 0xFF &&
+                  page_id(cur_page(), 2) == 0xFF && page_id(cur_page(), 3) == 0xFF);
+        turn(EN_K1, 5);
+        ui_frame();
+        param_format(&TP[P_SWRES], TSEL->p[P_SWRES], v, &u);
+        check("SWRES turns to 1/8 (its end), the selected track's only", TSEL->p[P_SWRES] == 1 && str_eq(v, "1/8") &&
+              trk[(song.sel + 1u) % NTRK].p[P_SWRES] == 0);
+        snap_page("seq/pattern_swres");
+        turn(EN_K1, -5);
+        ui_frame();
+        check("SWRES turns back to 1/16", TSEL->p[P_SWRES] == 0);
+    }
     TSEL->p[P_ITYPE] = IT_OFF;
 }
 

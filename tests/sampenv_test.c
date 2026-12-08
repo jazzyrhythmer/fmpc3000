@@ -863,6 +863,10 @@ static void t_project(void)
     trk[5].p[P_SREL] = 127;
     trk[2].p[P_SHIFT] = 25;                          /* SHIFT (Plan 2 R7): xp3 after PLAY CUT */
     trk[6].p[P_SHIFT] = -50;
+    trk[1].p[P_SWRES] = 1;                           /* SWRES 1/8: xp3 after SHIFT */
+    trk[7].p[P_SWRES] = 1;
+    trk[3].p[P_SSWING] = 100;                        /* an old project's SWG 100 % (the offset kept: MPC 3000's 70 %) */
+    song.g[G_SWING] = 35;
     project_save(0);
     power_cycle();
     project_load(0);
@@ -872,6 +876,18 @@ static void t_project(void)
                                                 trk[2].p[P_SCUT] == 1 && trk[3].p[P_SLOOP] == 3 && trk[4].p[P_SLOOP] == 4);
     check("a project keeps SHIFT (0 where unset)", trk[2].p[P_SHIFT] == 25 && trk[6].p[P_SHIFT] == -50 &&
                                                   trk[0].p[P_SHIFT] == 0);
+    {
+        char a[8], b[8];
+        const char *u;
+        param_format(&TP[P_SSWING], trk[3].p[P_SSWING], a, &u);
+        param_format(&GP[G_SWING], song.g[G_SWING], b, &u);
+        check("an old SWG 100 (track) / 35 (global) loads as it was, shown 70 % / 57 %",
+              trk[3].p[P_SSWING] == 100 && song.g[G_SWING] == 35 && !strcmp(a, "70") && !strcmp(b, "57"));
+        song.g[G_SWING] = 0;
+        trk[3].p[P_SSWING] = 0;
+    }
+    check("a project keeps SWRES (1/16 where unset)", trk[1].p[P_SWRES] == 1 && trk[7].p[P_SWRES] == 1 &&
+                                                     trk[0].p[P_SWRES] == 0 && trk[2].p[P_SWRES] == 0);
     check(".. the other parameters past the block where they were (xp)", proj_slot[0].xp[2][0] == 0 &&
                                                                        proj_xp_get(&proj_slot[0], 2, P_IMIX) == 127);
     memset(proj_slot[0].xp2, 0, sizeof proj_slot[0].xp2);   /* a record from before them: 0 there */
@@ -885,6 +901,7 @@ static void t_project(void)
                                                                              trk[2].p[P_SPLAY] == 0 &&
                                                                              trk[2].p[P_SCUT] == 0);
     check(".. SHIFT 0", trk[2].p[P_SHIFT] == 0 && trk[6].p[P_SHIFT] == 0);
+    check(".. SWRES 1/16", trk[1].p[P_SWRES] == 0 && trk[7].p[P_SWRES] == 0);
 }
 static void t_locks(void)
 {

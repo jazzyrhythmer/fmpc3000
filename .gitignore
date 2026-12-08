@@ -1,1 +1,7 @@
 .superpowers/
+build/
+.DS_Store
+__pycache__/
+.venv/
+docs/manual/index.html
+docs/terminus.woff

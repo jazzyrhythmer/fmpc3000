@@ -424,17 +424,27 @@ static void shift_timing(void)
 
 /* live recording keeps where played (Plan 2 R7): QUANT OFF: the recorded NUDGE = the played offset - the track's SHIFT,
  * clamped; quantized (1/8 1/16 1/32): on the track's shifted grid, NUDGE 0, it plays at grid + SHIFT (final review I1) */
-static void shift_rec_one(int32_t sh)
+/* the hit lands lead blocks past step 2's shifted position (the first block: just before it, so QUANT steps back to
+ * step 1 and forward again): step 2, NUDGE 0; no second hit in the rest of the step (the pending late hit is this
+ * one's); the next loop exactly one hit, at grid + SHIFT (no rskip left on the step) */
+static void shift_rec_one(int32_t sh, uint32_t q, uint32_t lead)
 {
+    uint32_t at[8], n0, n1, fr;
     int8_t m;
-    char w[96];
-    rec_setup(QUANT_16);
+    char w[112];
+    rec_setup(q);
     trk[0].p[P_SHIFT] = (int16_t)sh;
-    rec_to(due(2, sh) + CTL);                        /* just past step 2's shifted position: on the grid */
+    rec_to(due(2, sh) + lead * CTL);
     input_hit(&trk[0], 100u);
     m = trk[0].step[2].micro;
-    snprintf(w, sizeof w, "SHIFT %+d, QUANT 1/16: a hit on the grid records NUDGE 0, plays back at grid + SHIFT", (int)sh);
-    check(w, trk[0].step[2].on && m == 0 && step_micro(&trk[0], &trk[0].step[2]) == sh);
+    fr = S0[4] - rec_now;
+    n0 = hits_at(0, fr, at, 8);                      /* (the rest of step 2 and step 3) */
+    fr = (fr + CTL - 1u) / CTL * CTL;
+    n1 = hits_at(0, S0[16 + 4] - rec_now - fr, at, 8);
+    snprintf(w, sizeof w, "SHIFT %+d, QUANT %s, hit at the shifted point +%u blocks: step 2, NUDGE 0, one hit, plays next loop at grid + SHIFT",
+             (int)sh, q == QUANT_8 ? "1/8" : "1/16", (unsigned)lead);
+    check(w, trk[0].step[2].on && m == 0 && step_micro(&trk[0], &trk[0].step[2]) == sh && n0 == 0u && n1 == 1u &&
+             at[0] + (rec_now + fr) / CTL == CEILB(due(16 + 2, sh)));
 }
 /* QUANT measures from the track's shifted grid: a hit right on step 5's shifted position records on step 5, NUDGE 0,
  * at SHIFT +-50 too (it never snaps to the neighbour); a hit on step 5's UNshifted start with SHIFT +50 is a tie
@@ -464,8 +474,12 @@ static void shift_rec(void)
     shift_rec_snap();
     int8_t m0 = 0, m1 = 0;
     int32_t s0, s1;
-    shift_rec_one(25);
-    shift_rec_one(-25);
+    shift_rec_one(25, QUANT_16, 1u);
+    shift_rec_one(25, QUANT_16, 3u);
+    shift_rec_one(-25, QUANT_16, 1u);
+    shift_rec_one(-25, QUANT_16, 3u);
+    shift_rec_one(25, QUANT_8, 1u);
+    shift_rec_one(25, QUANT_8, 3u);
     s0 = rec_at(QUANT_OFF, 2, 30, &m0);              /* (SHIFT 0: the played offset) */
     rec_setup(QUANT_OFF);
     trk[0].p[P_SHIFT] = 40;

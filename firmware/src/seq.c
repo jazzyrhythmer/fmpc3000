@@ -298,6 +298,7 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
     uint32_t period = div_period((uint32_t)t->p[P_SDIV], t->seq_rem), cur = step_samples(t, period, t->seq_cnt);
     uint32_t q = rec_quant, ahead;
     int32_t off, m = 0;
+    uint32_t back = 0;
     if (pos >= 0x7FFFFFFFu) {                       /* PLAY's block: step 0, on it */
         ahead = 1;
         off = 0;
@@ -306,6 +307,7 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
                                                      * (a step's start + SHIFT %: before this step's: the step before) */
             int32_t sp = (int32_t)pos - t->p[P_SHIFT] * (int32_t)cur / 100;
             if (sp < 0) {
+                back = 1;
                 cur = step_samples(t, period, t->seq_cnt - 1u);
                 idx = idx ? idx - 1u : len - 1u;
                 sp += (int32_t)cur;
@@ -334,7 +336,11 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
                                                      * where played (Plan 2 R7). Quantized: on the track's shifted
                                                      * grid, NUDGE 0 (it plays at grid + SHIFT, on the groove) */
         m = clamp(m - t->p[P_SHIFT], -MICRO_MAX, MICRO_MAX);
-    if (ahead) {
+    if (ahead && back) {                            /* stepped back, then forward again: the playing step itself, its late
+                                                     * hit (SHIFT) not yet due: this hit is that step's, not another */
+        idx = (idx + 1u) % len;
+        t->mic &= (uint8_t)~MIC_DUE;
+    } else if (ahead) {
         idx = (idx + 1u) % len;
         t->rskip = 1;                               /* it sounds now: that step must not hit again */
         t->rskip_idx = (uint8_t)idx;

@@ -76,7 +76,7 @@ SONG chains up to **16 rows**. Each row plays one project slot a number of times
 
 SHIFT (-50 to +50, default 0) moves every step of the selected track by that many hundredths of a step, on top of each step's own NUDGE (the sum is clamped to -50..+50). It is a track parameter, not part of a pattern: it stays across variations and song rows and is saved in the project. Two pages edit the same value, so they move together: PATTERN (LEN DIV SWG SHIFT, KNOB 4) and INSERT 2/2 (MIX SRR SHIFT SRC, KNOB 3).
 
-- Live recording subtracts SHIFT: a hit you play lands as a step whose NUDGE plus SHIFT plays back where you played it.
+- Live recording with QUANT OFF takes SHIFT off the recorded NUDGE: a hit you play lands as a step whose NUDGE plus SHIFT plays back where you played it. With QUANT on, the hit snaps to the track's shifted grid (NUDGE 0, so it plays at the grid plus SHIFT).
 - It has no effect on a track whose SRC is a Grids lane. INIT SOUND leaves it; TOOLS CLR ALL resets it with LEN, DIV, SWG and SRC.
 
 ## Tempo, swing, clock

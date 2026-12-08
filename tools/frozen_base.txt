@@ -8,6 +8,7 @@
 # objects OBJ_LOCKS0..3 at 0xD4000..0xDBFFF (the map comment, the object enum, st_sector; nothing else)
 # frozen-base-11 (user decision 2026-10-26, USR2 -> 48 KiB, spec 2026-10-26 cue / variations): frozen-base-10 +
 # storage.c's variation objects OBJ_VAR0..3 at 0xC0000..0xC7FFF (the map comment, the object enum, st_sector; nothing else)
-FROZEN_BASE frozen-base-11 33ef0f3f2e2461d9092fb2394896aa48352f2294
+# frozen-base-fmpc0 (user decision 2026-12-08, FMPC-1 fork): Hortator 1.0.1 (44c9ad4) as released; upstream's frozen-base-11 commit is not published
+FROZEN_BASE frozen-base-fmpc0 44c9ad4aa57bebf63f412bd552e57143c30b4065
 # the update loader the FM-1 runs (build/loader/ota.bin, 6493 B): it must not change
 LOADER_SHA256 cc98eed224299fa42ca22a546073e0f8b98d8362e26b5f325a9aaeab287bdf5d

@@ -601,13 +601,14 @@ test('features reel: a clip per chapter (not Bluetooth: no page), each over 5 s,
   assert.ok(seen.size > reel.frames / 15 * 0.9, `${seen.size} different screens in ${reel.frames / 15} s`);
 });
 
-test('lab ids: one model (SAMPL), the three demo slots; no banks or presets; every DM the pages name exists', () => {
+test('lab ids: one model (SAMPL), the demo samples (SAMPLE4 empty); no banks or presets; every DM the pages name exists', () => {
   const ids = JSON.parse(readFileSync(join(DIR, 'lab_ids.json'), 'utf8'));
   assert.equal(ids.models.length, 1);
   for (const m of ids.models) assert.equal(ids.DM[m.name], m.id, m.name);
   assert.deepEqual(ids.DM, { SAMPL: 0 });
   assert.deepEqual(ids.models[0].edit.slice(0, 4).map(d => d.label), ['TUNE', 'DECAY', 'TONE', 'DRIVE']);
-  assert.deepEqual(ids.slots, [{ name: 'CHORDS', chops: 8 }, { name: 'BASS', chops: 8 }, { name: 'DRUMS', chops: 16 }]);
+  assert.deepEqual(ids.slots, [{ name: 'CHORDS', chops: 8 }, { name: 'BASS', chops: 8 }, { name: 'DRUMS', chops: 16 },
+                              { name: '', chops: 0 }]);
   assert.ok(!('banks' in ids) && !('presets' in ids) && !('list' in ids), 'no preset banks, no MODEL list');
   for (const f of readdirSync('web/sim').filter(f => f.endsWith('.js')))
     for (const [, n] of readFileSync(`web/sim/${f}`, 'utf8').matchAll(/\bDM\.(\w+)/g))

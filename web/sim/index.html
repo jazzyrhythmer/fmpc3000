@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FMPC3000: sample-chop firmware for the M-VAVE FM-1</title>
-<meta name="description" content="FMPC3000 turns the M-VAVE FM-1 into an eight-track sample-chop instrument: SAMPL on every track, three user sample slots. Play it in your browser, then install it over USB.">
+<meta name="description" content="FMPC3000 turns the M-VAVE FM-1 into an four-sample lo-fi sampler with MPC3000-style swing: SAMPL on every track, four user samples. Play it in your browser, then install it over USB.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -38,11 +38,11 @@
     </div>
 
     <div class="hero-copy" id="hero-copy">
-      <h1>Eight tracks of drums, inside the M&#8209;VAVE&nbsp;FM&#8209;1.</h1>
-      <p>Custom firmware by DEADACTIVE, named after the drummer who kept a Roman galley's rowers in time. Scroll on
-        to play the real firmware in your browser.</p>
-      <p class="hero-count"><b>8</b> tracks of SAMPL, the sample player, on <b>3</b> user sample slots of up to
-        <b>16</b> chops each.</p>
+      <h1>Four samples. That swing. Inside the M&#8209;VAVE&nbsp;FM&#8209;1.</h1>
+      <p>A four-sample lo-fi sampler firmware with MPC3000-style swing, by Jazzy Rhythmer, built on Hortator by
+        DEADACTIVE. Scroll on to play the real firmware in your browser.</p>
+      <p class="hero-count"><b>8</b> tracks of SAMPL, the sample player, on <b>4</b> user samples, SAMPLE1 to
+        SAMPLE4, of up to <b>16</b> chops each.</p>
       <p class="hero-actions">
         <a class="cta" href="#play">Play it</a>
         <span class="cta-slot"><a class="cta ghost" href="webapp/installer/">Install on your FM-1</a><span class="install-count" id="install-count" hidden></span></span>
@@ -119,7 +119,7 @@
       <ul>
         <li data-ctl="HOME"><b>HOME</b> TRACKS (levels, lengths, pans) and HOME (the scope, the track's first four knobs);
           a tap switches. Hold it: the menu.</li>
-        <li data-ctl="EDIT"><b>EDIT</b> The track's sound: SAMPL's knobs, its sample slot and chop.</li>
+        <li data-ctl="EDIT"><b>EDIT</b> The track's sound: SAMPL's knobs, its sample and chop.</li>
         <li data-ctl="SEQ"><b>SEQ</b> The steps on the white keys, then PATTERN, MOTION and SONG. Hold it: the step
           tools, copy and paste.</li>
         <li data-ctl="FX"><b>FX</b> FILTER, FX, INSERT (and SRR), SLICER, RESON. Hold it: PERFORM.</li>
@@ -172,9 +172,9 @@
     </li>
     <li class="guide" id="m-sound">
       <h3>Shape a sound</h3>
-      <p>EDIT opens the track's sound, SAMPL: TUNE, DECAY, TONE and DRIVE, then SET (the sample slot), SLOT, START
-        and END, the level, pan, note, choke group and PRIO, PLAY (KEY or CHOP) and CUT, and ATK SUS REL LOOP on the
-        next pages. PLAY CHOP: each step's note picks a chop of the slot.</p>
+      <p>EDIT opens the track's sound, SAMPL: the SAMPLE page first (SMPL picks the sample, CHOP the chop, then PLAY and
+        CUT), then TUNE, DECAY, TONE and DRIVE, START and END, the level, pan, note, choke group and PRIO, and ATK SUS REL LOOP on the
+        next pages. PLAY CHOP: each step's note picks a chop of the sample.</p>
       <p class="where"><b>EDIT</b>, then <b>SELECT</b> through its pages; <b>KNOB1</b> to <b>KNOB4</b> the values.</p>
     </li>
     <li class="guide" id="m-live">
@@ -261,10 +261,10 @@
   </header>
   <article class="chapter" id="f-voices" aria-labelledby="f-voices-title">
     <div class="ch-text">
-      <h3 id="f-voices-title">Chops of three sample slots</h3>
-      <p>Every track plays SAMPL: a chop of one of three user sample slots, here the simulator's three generated
-        ones (CHORDS, BASS, DRUMS). TUNE, DECAY, TONE and DRIVE shape it.</p>
-      <p class="where"><b>EDIT</b>: the four knobs; the next page, <b>KNOB1</b> picks the slot (SET).</p>
+      <h3 id="f-voices-title">Chops of four samples</h3>
+      <p>Every track plays SAMPL: a chop of one of four user samples, here the simulator's three generated
+        ones (CHORDS, BASS, DRUMS; SAMPLE4 is left empty). TUNE, DECAY, TONE and DRIVE shape it.</p>
+      <p class="where"><b>EDIT</b>: SOUND page 1 is the SAMPLE page, where <b>SMPL</b> picks the sample and <b>CHOP</b> the chop.</p>
       <figure class="device-screen">
         <canvas width="240" height="240" role="img" aria-label="The FM-1's screen"></canvas>
         <figcaption>The FM-1’s own screen.</figcaption>

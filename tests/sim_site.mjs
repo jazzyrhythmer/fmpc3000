@@ -99,7 +99,8 @@ test('landing: hero (with the device and the #play end), features, install; inst
   assert.match(LANDING, /href="source\.tar\.gz"/);
   assert.match(LANDING.match(/<title>(.*)<\/title>/)[1], /FMPC3000/);
   assert.doesNotMatch(LANDING, /FM-1 Drums|FM-1 DRUMS/, 'the old name is gone');
-  assert.match(LANDING, /galley/, 'the name\'s origin is told');
+  assert.match(LANDING, /MPC3000-style swing/, 'the concept is told');
+  assert.doesNotMatch(LANDING, /galley/, 'not Hortator\'s name story');
   assert.match(LANDING, /id="device"/, 'the simulator is on the page');
 });
 
@@ -375,7 +376,7 @@ test('the hero and the voices chapter tell the firmware\'s one model on its samp
   assert.deepEqual(FW.slots.map(s => [s.k, s.name, s.chops]), [[0, 'CHORDS', 8], [1, 'BASS', 8], [2, 'DRUMS', 16]]);
   const hero = words(LANDING.slice(LANDING.indexOf('id="hero-copy"'), LANDING.indexOf('id="scroll-cue"')));
   assert.match(hero, /\bSAMPL\b/, 'the hero names the model');
-  assert.match(hero, new RegExp(`\\b${FW.nslots}\\b[^.]*sample slots`), 'and the slots\' count');
+  assert.match(hero, new RegExp(`\\b${FW.nslots}\\b[^.]*samples`), 'and the samples\' count');
   const v = words(chapter('voices'));
   assert.match(v, /SAMPL/);
   for (const s of FW.slots) assert.match(v, new RegExp(`\\b${s.name}\\b`), `the voices chapter names ${s.name}`);

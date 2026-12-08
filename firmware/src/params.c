@@ -80,8 +80,8 @@ static const param_desc_t TP[P_COUNT] = {
     [P_SLEN] = PD("LEN", F_STEPS, 1, NSTEP, 16),
     [P_SDIV] = PE("DIV", N_DIV, 2),
     [P_SSWING] = PD("SWG", F_PCT, 0, 100, 0),
-    [P_LSET] = PE("SET", SMP_ALL_NAMES, 0),       /* the LAYER (MIDI LEARN: "T1 L.SET") */
-    [P_LKEY] = PD("SLOT", F_LSLOT, -16, -1, -16),  /* dm_sample.c: SET's samples 1..N (stored -16..-1; >= 0 a KEY note) */
+    [P_LSET] = PE("SMPL", SMP_ALL_NAMES, 0),       /* the LAYER (MIDI LEARN: "T1 L.SMPL") */
+    [P_LKEY] = PD("CHOP", F_LSLOT, -16, -1, -16),  /* dm_sample.c: SET's samples 1..N (stored -16..-1; >= 0 a KEY note) */
     [P_LLEVEL] = PD("LEVEL", F_PCT, 0, 127, 0),
     [P_LTUNE] = PD("TUNE", F_SEMI, -24, 24, 0),
     [P_LDEC] = PD("DECAY", F_INT, 0, 127, 127),

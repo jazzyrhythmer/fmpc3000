@@ -7910,6 +7910,65 @@ static void test_slot_edit_hold(void)
     check("EDIT tap again: the next SOUND page", ui.page == k + 1u && !ui.slots);
 }
 
+/* follow-up: the list's track column, one T then the digits, a run of 3+ as "a-b", never cut (the overview narrows) */
+static int graph_has_text_inv(const char *s)          /* graph_has_text in a selected (inverted) row: BG on INK */
+{
+    uint32_t w = (uint32_t)md_text_w(&MD_F3, 2, s), h = 10u, x0, y0, x, y;
+    int ok;
+    cv_begin(w, h, C_BG);
+    md_text(0, 0, &MD_F3, 2, s, C_INK);
+    for (y0 = Y_GRAPH; y0 + h <= Y_GRAPH + H_GRAPH; y0++)
+        for (x0 = 0; x0 + w <= 240u; x0++) {
+            for (ok = 1, y = 0; y < h && ok; y++)
+                for (x = 0; x < w && ok; x++)
+                    ok = (fb[(y0 + y) * 240u + x0 + x] == C_BG) == (cv_px[y * w + x] == swap16(C_INK));
+            if (ok)
+                return 1;
+        }
+    return 0;
+}
+static void test_slot_trks_column(void)
+{
+    static const uint8_t W[NTRK] = {2, 2, 1, 2, 2, 1, 2, 2};   /* T1 T2 T4 T5 T7 T8 on DRUMS, T3 T6 on BASS */
+    char b[16];
+    uint32_t i, ok = 1;
+    slot_preset_ready(1);                             /* T1 selected .. */
+    for (i = 0; i < NTRK; i++)
+        trk[i].p[P_E4] = W[i];
+    song.sel = 2;                                     /* .. then T3 (BASS's row inverted, DRUMS's plain) */
+    ui.force = 1;
+    ui_frame();
+    slot_trks(2, b);
+    ok &= str_eq(b, "T124578");
+    slot_trks(1, b);
+    ok &= str_eq(b, "T36");
+    edit_hold_ms(600);
+    check("SAMPLES list: the track column T124578 (worst case) drawn whole, T36; the title SAMPLES",
+          ok && ui.slots && graph_has_text("T124578") && graph_has_text_inv("T36") && graph_has_text_inv("SAMPLES") &&
+              graph_has_text("KEYS 1-4 SAMPLE, BLACK: CHOP"));
+    snap_page("fixes/slots_list_worst");
+    release_all();
+    ui_frame();
+    for (i = 0; i < NTRK; i++)
+        trk[i].p[P_E4] = (int16_t)(i & 1u ? 1 : 2);
+    slot_trks(2, b);
+    ok = str_eq(b, "T1357");
+    for (i = 0; i < NTRK; i++)
+        trk[i].p[P_E4] = (int16_t)(i < 2u ? 1 : 2);
+    slot_trks(2, b);
+    ok &= str_eq(b, "T3-8");
+    for (i = 0; i < NTRK; i++)
+        trk[i].p[P_E4] = 2;
+    slot_trks(2, b);
+    ok &= str_eq(b, "T1-8");
+    ui.force = 1;
+    ui_frame();
+    edit_hold_ms(600);
+    check("SAMPLES list: T1357, T3-8; all 8 on one: T1-8 drawn whole (its row selected)", ok && graph_has_text_inv("T1-8"));
+    release_all();
+    ui_frame();
+}
+
 /* fix round 1: EDIT held shows the list on every page (HOME in the scope's place, TRACKS, MOTION, SONG: their own
  * graphs drew instead before, the keys taken under them); its release repaints the page whole, nothing of it left */
 static void slots_from(int home, uint32_t graph, const char *what)
@@ -7964,8 +8023,8 @@ static void test_slot_sound_page(void)
     song.sel = 0;
     tap(B_EDIT);
     pg = cur_page();
-    check("SOUND page 1 (the SAMPLE page): SET SLOT PLAY CUT", page_id(pg, 0) == P_E4 && page_id(pg, 1) == P_E5 &&
-          page_id(pg, 2) == P_SPLAY && page_id(pg, 3) == P_SCUT && col_has(0, "SET") && col_has(1, "SLOT") &&
+    check("SOUND page 1 (the SAMPLE page): SMPL CHOP PLAY CUT", page_id(pg, 0) == P_E4 && page_id(pg, 1) == P_E5 &&
+          page_id(pg, 2) == P_SPLAY && page_id(pg, 3) == P_SCUT && col_has(0, "SMPL") && col_has(1, "CHOP") &&
           col_has(2, "PLAY") && col_has(3, "CUT"));
     TSEL->key_nt = 4;
     ui.force = 1;
@@ -9506,6 +9565,7 @@ int main(void)
     test_slot_presets();
     test_slot_empty();
     test_slot_edit_hold();
+    test_slot_trks_column();
     test_slots_any_page();
     test_slot_sound_page();
     test_slot_names();

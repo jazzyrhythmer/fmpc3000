@@ -100,7 +100,7 @@ export function composeSet(slots, name, max, opts = {}) {
   const keys = keyLayout(n), gaps = new Array(n + 1).fill(0); // gaps[n]: before the names trailer
   for (let t = 0; t < GAP_TRIES; t++) {
     const len = setBytes(slots) + gaps.reduce((a, g) => a + g, 0);
-    if (len > max) throw new S.SampleError(`The set needs ${len} bytes, the slot holds ${max}: remove or shorten a sample.`);
+    if (len > max) throw new S.SampleError(`The set needs ${len} bytes, the SAMPLE holds ${max}: remove or shorten a sample.`);
     const data = new Uint8Array(len), offs = [], ends = [];
     let at = 0;
     slots.forEach((s, i) => {
@@ -156,7 +156,7 @@ export function parseSet(h, data) {
   const end = Math.max(0, ...z.map((a) => a.off + Math.ceil(a.n / 2)));
   const names = trailer(data, list.length, end), keys = keyLayout(list.length);
   const slots = list.map((j, i) => ({
-    name: names ? names[i] || `SLOT ${i + 1}` : list.length === 1 ? info.name || "SAMPLE" : `SLOT ${i + 1}`,
+    name: names ? names[i] || `CHOP ${i + 1}` : list.length === 1 ? info.name || "SAMPLE" : `CHOP ${i + 1}`,
     data: data.slice(z[j].off, z[j].off + Math.ceil(z[j].n / 2)), n: z[j].n, rate: z[j].rate, zone: j,
   }));
   const plain = list.length === info.nz && list.every((j, i) => j === i && !z[j].looped && z[j].lo === keys[i].lo

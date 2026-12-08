@@ -158,7 +158,7 @@ static void ml_pick_act(uint32_t code)
     ml_arm = ml_btn(code) ? 2u : 1u;
 }
 /* the picked one's name: "T3 DECAY", a section's knob with its section ("T3 L1.RATE", a DEST slot's "T3 D2.DEPTH",
- * "T3 F.DECAY", "T3 R.TUNE", "T3 S.RATE", the LAYER's "T3 L.SLOT": the same labels are on other pages); an action "PLAY", "REC", "NEXT TRACK", "PREV TRACK", "FX R1/16",
+ * "T3 F.DECAY", "T3 R.TUNE", "T3 S.RATE", the LAYER's "T3 L.CHOP": the same labels are on other pages); an action "PLAY", "REC", "NEXT TRACK", "PREV TRACK", "FX R1/16",
  * "FX RPT T3", "FX FILTER"; b: 16 bytes */
 static const char *const ML_ACT_NAME[4] = {"PLAY", "REC", "NEXT TRACK", "PREV TRACK"};
 static const char *const ML_MAC_NAME[4] = {"FX FILTER", "FX CRUSH", "FX THROW", "FX DEPTH"};

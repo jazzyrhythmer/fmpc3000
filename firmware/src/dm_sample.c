@@ -893,6 +893,6 @@ static void smpl_render(track_t *t, dvoice_t *v, int32_t *out, uint32_t n)
 }
 
 #define DM_SMPL_DEF {"SAMPL", 2, 0, {PD("TUNE", F_SEMI, -24, 24, 0), PD("DECAY", F_INT, 0, 127, 127), \
-    PD("TONE", F_INT, 0, 127, 127), PD("DRIVE", F_PCT, 0, 127, 0), PE("SET", SMP_ALL_NAMES, 0), \
-    PD("SLOT", F_SLOT, -16, -1, -16), PD("START", F_INT, 0, 127, 0), PD("END", F_INT, 1, 127, 127)}, smpl_trigger, \
+    PD("TONE", F_INT, 0, 127, 127), PD("DRIVE", F_PCT, 0, 127, 0), PE("SMPL", SMP_ALL_NAMES, 0), \
+    PD("CHOP", F_SLOT, -16, -1, -16), PD("START", F_INT, 0, 127, 0), PD("END", F_INT, 1, 127, 127)}, smpl_trigger, \
     smpl_render}

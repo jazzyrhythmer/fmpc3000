@@ -426,6 +426,18 @@ static const char *trk_name(const track_t *t)
     uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL;
     return slot_name(k, nm[k]);
 }
+/* .. in the narrow fields (the mixer's row 46 px, the MUTE box 51 px: SAMPLE1 is 54): SMPL1..4 when it has no uploaded
+ * name; an uploaded one as trk_name */
+static const char *trk_name_n(const track_t *t)
+{
+    static char sn[6] = "SMPL1";
+    uint32_t k = (uint32_t)t->p[P_E4] % SMP_NALL;
+    const char *n = trk_name(t);
+    if (!str_eq(n, SMP_ALL_NAMES[k]))
+        return n;
+    sn[4] = (char)('1' + k);
+    return sn;
+}
 
 static uint32_t steps_hash(const track_t *t)
 {
@@ -1061,11 +1073,11 @@ static uint32_t slots_dirty(void)                   /* bit per slot: unsaved edi
         m |= (uint32_t)slot_dirty(i) << i;
     return m;
 }
-/* the tracks on slot k ("T1 T5", a run of 3+ "T3-8") into b (16 B) */
+/* the tracks on slot k into b (16 B): one T, then the tracks' digits, a run of 3+ as "a-b": "T1357", "T3-8", "T124578" (7
+ * characters at most) */
 static void slot_trks(uint32_t k, char *b)
 {
     uint32_t i = 0, j, n = 0;
-    b[0] = 0;
     while (i < NTRK) {
         if ((uint32_t)trk[i].p[P_E4] % SMP_NALL != k) {
             i++;
@@ -1073,23 +1085,18 @@ static void slot_trks(uint32_t k, char *b)
         }
         for (j = i; j + 1u < NTRK && (uint32_t)trk[j + 1u].p[P_E4] % SMP_NALL == k; j++)
             ;
-        if (n && n < 14u)
-            b[n++] = ' ';
-        if (n + 4u < 16u) {
+        if (!n)
             b[n++] = 'T';
+        if (j >= i + 2u) {
             b[n++] = (char)('1' + i);
-            if (j >= i + 2u) {
-                b[n++] = '-';
-                b[n++] = (char)('1' + j);
-            } else if (j == i + 1u) {
-                b[n++] = ' ';
-                b[n++] = 'T';
-                b[n++] = (char)('1' + j);
-            }
-        }
-        b[n] = 0;
+            b[n++] = '-';
+            b[n++] = (char)('1' + j);
+        } else
+            for (; i <= j; i++)
+                b[n++] = (char)('1' + i);
         i = j + 1u;
     }
+    b[n] = 0;
 }
 /* the SLOTS list (EDIT held, Plan 2 R4; the PROJECTS list's rows): a row a slot, the selected track's inverted: number
  * and name, chops, seconds, the overview small, the tracks on it; an empty slot EMPTY */
@@ -1097,6 +1104,7 @@ static void slot_row(uint32_t k, int32_t y, int sel)
 {
     uint16_t pen = sel ? C_BG : C_INK, bg = sel ? C_INK : C_BG;
     uint32_t n = smp_slot_count(k), tl = slot_tl_len(k);
+    int32_t tw;
     char b[16], nm[9], f[16];
     if (sel)
         cv_rect(2, y - 2, 236, 14, C_INK);
@@ -1111,20 +1119,21 @@ static void slot_row(uint32_t k, int32_t y, int sel)
         slot_secs(b, tl, slot_hz(k));
         b[str_len(b) - 2u] = 0;                         /* ("1.62": the row is narrow) */
         md_text(144 - md_text_w(&MD_F3, 2, b), y, &MD_F3, 2, b, pen);
-        draw_slot_wave(k, 148, y - 1, 40, 12, -1, -1, pen, bg);
     }
-    slot_trks(k, b);
-    md_fit(f, b, sizeof f, 44);
-    md_text(234 - md_text_w(&MD_F3, 2, f), y, &MD_F3, 2, f, pen);
+    slot_trks(k, f);                                  /* (never cut: the overview narrows for it) */
+    tw = md_text_w(&MD_F3, 2, f);
+    md_text(234 - tw, y, &MD_F3, 2, f, pen);
+    if (n && tl && 228 - tw - 148 >= 8)
+        draw_slot_wave(k, 148, y - 1, 228 - tw - 148 < 40 ? 228 - tw - 148 : 40, 12, -1, -1, pen, bg);
 }
 static void graph_slots(void)
 {
     uint32_t i, dirty = slots_dirty();
     if (ui.slots) {
-        cv_tab(2, 2, "SLOTS", C_INK, C_BG);
+        cv_tab(2, 2, "SAMPLES", C_INK, C_BG);
         for (i = 0; i < SMP_USER_SLOTS; i++)
             slot_row(i, 22 + (int32_t)i * 16, (uint32_t)TSEL->p[P_E4] % SMP_NALL == i);
-        md_text(6, 92, &MD_F3, 2, "KEYS 1-4 SLOT, BLACK: CHOP", C_INK);
+        md_text(6, 92, &MD_F3, 2, "KEYS 1-4 SAMPLE, BLACK: CHOP", C_INK);
         return;
     }
     char nb[NAME_LEN + 1u], f[NAME_LEN + 1u], row[NAME_LEN + 5u];
@@ -1183,7 +1192,7 @@ static void mix_row(uint32_t c, uint32_t bank, uint32_t ph)
     uint16_t pen = sel ? C_BG : C_INK;
     char b[2] = {(char)('1' + c), 0};
     int32_t lw;
-    md_fit(mn, trk_name(t), sizeof mn, 46);       /* (the slot's name: 6 glyphs before the steps) */
+    md_fit(mn, trk_name_n(t), sizeof mn, 46);     /* (the sample's name: 6 glyphs before the steps) */
     cv_rect(0, 0, 1, MX_RH, C_INK);
     cv_rect(239, 0, 1, MX_RH, C_INK);
     if (sel)                                      /* the cursor: number + name inverted */
@@ -1967,7 +1976,7 @@ static void draw_mute(void)
         b[0] = (char)('1' + k);
         b[1] = 0;
         md_text(bx + ((int32_t)MU_BW - md_text_w(&MD_F3, 2, b)) / 2, by + 6, &MD_F3, 2, b, pen);
-        md_fit(mn, trk_name(&trk[k]), sizeof mn, (int32_t)MU_BW - 4);
+        md_fit(mn, trk_name_n(&trk[k]), sizeof mn, (int32_t)MU_BW - 4);
         md_text(bx + ((int32_t)MU_BW - md_text_w(&MD_F3, 2, mn)) / 2, by + 22, &MD_F3, 2, mn, pen);
         if ((song.solo >> k) & 1u)
             md_text(bx + 4, by + 6, &MD_F3, 2, "S", pen);

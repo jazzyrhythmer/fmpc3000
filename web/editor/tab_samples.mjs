@@ -61,7 +61,7 @@ export class SamplesModel {
 
   /* ----------------------------------------------------------------- the slots --- */
   async refresh() {
-    if (!this.available) { this.say("This FM-1's firmware has no sample slots for the editor: Update the FM-1 to 1.0.0 or later.", true); return; }
+    if (!this.available) { this.say("This FM-1's firmware has no samples for the editor: Update the FM-1 to 1.0.0 or later.", true); return; }
     if (this.loading) return this.loading;
     this.loading = (async () => {
       this.emit("loading", true);
@@ -182,7 +182,7 @@ export class SamplesModel {
     const set = this.sets[k], name = S.SLOT_NAMES[k];
     if (!set) throw new Error(`${name} is not read yet.`);
     if (!set.plain) {
-      throw Object.assign(new Error(`${name} holds a set made elsewhere (${set.nz} zones, ${set.slots.length} samples): changing it lays it out again as ${set.slots.length} plain slots, one key each.`), { relayout: true });
+      throw Object.assign(new Error(`${name} holds a set made elsewhere (${set.nz} zones, ${set.slots.length} samples): changing it lays it out again as ${set.slots.length} plain samples, one key each.`), { relayout: true });
     }
     return set;
   }
@@ -459,7 +459,7 @@ export class SamplesModel {
   }
   async clear(k) {
     try {
-      this.stopped("clear a slot");
+      this.stopped("clear a SAMPLE");
       await this.s.request(CMD.SMP_CLEAR, { slot: k });
       this.cache.delete(k);
       this.sets[k] = null;
@@ -651,7 +651,7 @@ export function mountSamples(el, ctx) {
     <span class="snd-load" hidden>Reading the FM-1…</span></div>
     <div class="smp-acts"><button type="button" class="smp-btn main" data-a="open">Load a sound file…</button>
       <button type="button" class="smp-btn" data-a="reload">Read again</button></div>
-    <p class="smp-note">Each set holds up to 16 samples: SLOT 1, 2, 3 … on the FM-1 play them in this order (TUNE sets the pitch;
+    <p class="smp-note">Each set holds up to 16 samples: CHOP 1, 2, 3 … on the FM-1 play them in this order (TUNE sets the pitch;
       a MIDI note plays the selected one transposed). ${slotSizesText()}, half that at 44.1 kHz.
       Adding a sample, replacing one or chopping writes the whole set; moving, renaming
       and deleting wait for Write. Writing needs the FM-1 stopped; a cancelled or failed write leaves the set empty on the

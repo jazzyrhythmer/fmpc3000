@@ -170,19 +170,19 @@ static void t_fixture(void)
 /* ---------------------------------------------------------------- labels */
 static void t_labels(void)
 {
-    static const char *const L[5] = {"SET", "SLOT", "LEVEL", "TUNE", "DECAY"};
-    static const char *const S[8] = {"TUNE", "DECAY", "TONE", "DRIVE", "SET", "SLOT", "START", "END"};
+    static const char *const L[5] = {"SMPL", "CHOP", "LEVEL", "TUNE", "DECAY"};
+    static const char *const S[8] = {"TUNE", "DECAY", "TONE", "DRIVE", "SMPL", "CHOP", "START", "END"};
     uint32_t i, ok = 1, w = 1;
     for (i = 0; i < 5u; i++)
         ok &= !strcmp(TP[P_LSET + i].label, L[i]);
-    check("LAYER: SET SLOT LEVEL TUNE DECAY", ok);
+    check("LAYER: SMPL CHOP LEVEL TUNE DECAY", ok);
     for (ok = 1, i = 0; i < 8u; i++) {
         ok &= !strcmp(DMODELS[DM_SMPL].edit[i].label, S[i]);
         w &= str_len(DMODELS[DM_SMPL].edit[i].label) <= 5u;
     }
     for (i = 0; i < 5u; i++)
         w &= str_len(TP[P_LSET + i].label) <= 5u;
-    check("SAMPLE: TUNE DECAY TONE DRIVE / SET SLOT START END", ok);
+    check("SAMPLE: TUNE DECAY TONE DRIVE / SMPL CHOP START END", ok);
     check("labels fit the 5-character columns", w);
     {
         char b[16];
@@ -190,18 +190,18 @@ static void t_labels(void)
         ui.ml.trk = 2;
         ui.ml.id = P_LKEY;
         ml_name(b);
-        ok = !strcmp(b, "T3 L.SLOT");
+        ok = !strcmp(b, "T3 L.CHOP");
         ui.ml.id = P_LLEVEL;
         ml_name(b);
         ok &= !strcmp(b, "T3 L.LEVEL");
         host_smpl_old(&trk[2]);
         ui.ml.id = P_E5;
         ml_name(b);
-        ok &= !strcmp(b, "T3 SLOT");
+        ok &= !strcmp(b, "T3 CHOP");
         ui.ml.id = P_E6;
         ml_name(b);
         ok &= !strcmp(b, "T3 START");
-        check("MIDI LEARN names: T3 L.SLOT, T3 L.LEVEL (the LAYER's), T3 SLOT, T3 START", ok);
+        check("MIDI LEARN names: T3 L.CHOP, T3 L.LEVEL (the LAYER's), T3 CHOP, T3 START", ok);
     }
     check("START and END are learnable SOUND knobs (no longer '-')",
           ml_knob_real(&DMODELS[DM_SMPL].edit[6]) && ml_knob_real(&DMODELS[DM_SMPL].edit[7]) && motion_param(P_E6) &&

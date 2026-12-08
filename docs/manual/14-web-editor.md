@@ -66,9 +66,9 @@ The Patterns tab edits the sequence of the **loaded slot**.
 
 ## Samples
 
-The Samples tab loads your own sounds into **SAMPLE1, SAMPLE2 and SAMPLE3**. Each slot holds a **set of up to 16 samples**; the SAMPLE model's and the LAYER's SET knob picks SAMPLE1 to SAMPLE3, and SLOT picks one of the set's samples in the order the page lists them (`2/5`).
+The Samples tab loads your own sounds into **SAMPLE1, SAMPLE2 and SAMPLE3**. Each SAMPLE holds a **set of up to 16 samples**; the SAMPLE model's and the LAYER's SMPL knob picks SAMPLE1 to SAMPLE3, and CHOP picks one of the set's samples in the order the page lists them (`2/5`).
 
-Each slot's card shows the set's name, how full it is, the room left, and its samples (number, name, length, size) with the buttons **Play** (as the FM-1 plays it), **Edit** (open it again to trim, normalize or resample), the arrows (move), **Name** and **Del**.
+Each SAMPLE's card shows the set's name, how full it is, the room left, and its samples (number, name, length, size) with the buttons **Play** (as the FM-1 plays it), **Edit** (open it again to trim, normalize or resample), the arrows (move), **Name** and **Del**.
 
 ### Load a sound
 
@@ -91,12 +91,12 @@ The cuts show on the waveform: click to add one, drag to move it, double-click t
 ### Writing, sets and limits
 
 - Adding, replacing and chopping write at once. Moving, renaming or deleting samples waits for **Write SAMPLE1** (the card says it has changes; **Undo changes** reads the set back; **Save as file** keeps it). Every write sends **the whole set** with a progress bar and **Cancel**; the FM-1 shows `UPLOAD SAMPLE1` and must be **stopped**.
-- Until an upload is complete the slot reads as empty, so a cancelled upload, a pulled cable or a power cut leaves the slot empty, never half a sample. The page keeps the set so you can write it again or save it as a file.
-- **Back up** saves a slot to a `.fsmp` file; **Restore...** puts one into any slot. **Rename set...** names the set (8 characters, the name the FM-1 shows); **Clear** empties it.
+- Until an upload is complete the SAMPLE reads as empty, so a cancelled upload, a pulled cable or a power cut leaves the SAMPLE empty, never half a sample. The page keeps the set so you can write it again or save it as a file.
+- **Back up** saves a SAMPLE to a `.fsmp` file; **Restore...** puts one into any SAMPLE. **Rename set...** names the set (8 characters, the name the FM-1 shows); **Clear** empties it.
 - A sample never spills past its slot: the projects' variations and lock banks next to SAMPLE2 and SAMPLE3 stay safe, and a firmware update leaves the samples alone.
 - Room: SAMPLE1 holds 80 KiB, SAMPLE2 and SAMPLE3 48 KiB (seconds per rate are in Sounds, Samples). A set of two or more samples uses a little room per sample for its names and start table.
 - A set made elsewhere (for example a multi-zone set from upstream Felucca) is listed by its samples; changing it lays it out again as plain samples, after asking. Sets and single samples from before 1.0.0 load and play as they did.
-- START, END and LOOP work within whichever sample SLOT plays, over that sample's own length.
+- START, END and LOOP work within whichever sample CHOP plays, over that sample's own length.
 
 ## Limits and messages
 

@@ -211,7 +211,7 @@ export function headerProblem(p, max) {
   if (!p.ok) return "not a sample (no FSMP header)";
   if (p.version !== 1) return `header version ${p.version}`;
   if (!p.nz || p.nz > 16) return `${p.nz} zones`;
-  if (p.dataLen > max) return `${p.dataLen} bytes of data, the slot holds ${max}`;
+  if (p.dataLen > max) return `${p.dataLen} bytes of data, the SAMPLE holds ${max}`;
   for (const [i, z] of p.zones.entries()) {
     if (z.off > p.dataLen || z.n > 2 * size || z.off + Math.floor((z.n + 1) / 2) > p.dataLen) return `zone ${i + 1} outside the data`;
     if (z.idx > 88 || !z.rate || z.rate > 4 * 65536 || z.ls > z.le || z.le >= z.n || z.lo > z.hi) return `zone ${i + 1} malformed`;

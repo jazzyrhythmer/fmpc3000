@@ -31,14 +31,24 @@
 - R4. The SLOTS overview (EDIT hold) is a new page of the existing list view. It reuses `graph_slots` / `GR_SLOTS`, the 4-row PROJECTS list. Each row shows the slot number, name, chops, seconds, a small overview waveform, and the tracks using the slot (`T1 T5`). The PRESETS popup (`draw_msg`) shows the same row for one slot.
 - R5. PERFORM ids grow. `midi_learn.c`'s `PF_T1`/`PF_N` static asserts are updated, which is fine because MIDI LEARN maps were already reset by Plan 1.
 - R7. Track nudge (user request 2026-12-08) = one per-track parameter `SHIFT` in the same units as the step NUDGE (MICRO, % of a step). It is added to every step's own nudge when the step fires, and the sum is clamped to the existing nudge range. It lives on an existing TRACK/SEQ settings page next to LEN or swing, so no new page is needed.
-- R8. On-device slice adjust (user requests 2026-12-08: "the chop points per slice matter; the whole sample's start/end hardly"). The model is MPC-style **cut points**: moving the cut between chop i-1 and chop i moves chop i-1's end and chop i's start together. The whole sample's first start and last end are not adjustable.
-  - **How the Chop data is stored:** the web editor's Chop stores each slice as its own ADPCM stream, starting from predictor 0 / index 0, in source order, possibly with a gap byte. Each slice has a 127-entry SEEK decoder-state table.
-  - **Moving a cut earlier** (into chop i-1): chop i starts at a 1/128 position of zone i-1, using zone i-1's SEEK state. It plays to the end of zone i-1, then continues at zone i's `off` with the decoder state reset to 0/0, exactly as the encoder started that stream. So the join is seamless.
-  - **Moving a cut later** (into chop i): chop i starts at a 1/128 position of zone i, using its SEEK state. Chop i-1 continues past its end into zone i, with the same reset at the join, and stops at the new cut.
-  - **Range:** at most one neighbouring chop's length either way, at 1/128 of that chop (about 2 ms for a 4 s loop cut in 16).
-  - **Storage:** 15 cut shifts (int8, -127..127, in 1/128 of the zone the cut moves into), plus a flag byte "sliced from one sound", which the web editor's Chop sets. They go in the slot header's 32 spare bytes (header 480 B, data at +512). 0xFF bytes (older or other headers) read as no shift. Cut moves are offered only when the flag is set (a set of unrelated samples has no cuts to move). The firmware never re-encodes.
+- R8. On-device slicing. User requests 2026-12-08:
+  - "the chop points per slice matter";
+  - "the previous slice's end is the next slice's start";
+  - "the equal-chop count changeable, within 16".
+
+  Model: **the slot's audio is one timeline.** All zones are joined in stored order. At each join the decoder resets to predictor 0 / index 0, exactly as each slice's stream was encoded, so a Chop set plays back as the original contiguous sound. A single uploaded loop is a one-zone timeline.
+  - **Cuts:** the device keeps its own cut list over this timeline: chop count N (1..16) and N-1 cut positions. Chop i plays from cut i to cut i+1, so the previous slice's end is always the next one's start.
+  - **Storage:** the slot header's 32 spare bytes (header 480 B, data at +512) hold byte 0 = N, byte 1 = flags, then 15 × u16 cut positions as a fraction of the timeline (1/65536; about 0.1 ms on a 6 s slot). A spare byte of 0xFF (older or other headers, or a fresh upload) means "no device cuts": chops = the uploaded zones, exactly as today.
+  - **Decoder states:** the firmware works out the state at each cut itself. It decodes the timeline once in the main loop after scan, upload or cut edit (a few ms) and keeps 16 × 3 B per slot in RAM. It does not depend on the web editor's SEEK table and never re-encodes.
+  - **Track START/END inside a device chop:** the existing START mechanism is used, with its 127 states worked out lazily for the chop in use, the same way `usr_seek` does today for a slot's zone.
+  - **Zone parameters:** a device chop takes rate, root and level from the zone it starts in. Chop sets share these.
+  - **On-device operations (CHOP EDIT):**
+    - EQUAL N, 1..16: cuts at i/N.
+    - Move the cut before or after the selected chop. A cut stays between its neighbours with a minimum of 64 samples.
+    - REVERT to the uploaded zones.
   - **Writing:** edits are live in RAM and are written to flash only on an explicit WRITE, while stopped, through `eds_rename`'s sector read-modify-write.
-  - **Web editor:** reads the shifts (shows the moved cuts) and keeps them at 0 on re-upload. Adding or deleting chops stays in the web editor.
+  - **Web editor:** shows device cuts when present. A re-upload clears them (0xFF).
+  - Adding a cut at an arbitrary point is "EQUAL N then move". Deleting a cut is "N-1".
 - R6. Skin = colours + an accent colour + a new thin font drawn inside the old 6×10 cell with the same advance, so no layout moves. Boxed fields and soft-key tab restyling are dropped.
 
 ## Review Focus
@@ -135,40 +145,44 @@
 - [ ] Implement. The knob sits on the existing page. LFO/lock/MIDI LEARN reach it only if that comes free with the param table.
 - [ ] Run focused tests. Commit: `Sequencer: per-track SHIFT nudge`.
 
-### Task 6: Slice cut points on the device
+### Task 6: Slicing on the device (equal N and movable cuts)
 
 **Files:**
-- `firmware/src/eng_sample.c`: header spare bytes after the zones, `smp_user_scan`, the RAM `usr_cut[4][16]` and flag next to `usr_zone`.
-- `dm_sample.c`: voice start/end from the effective span, the zone-crossing continue with state reset, START/END and SEEK lookup over the effective span (~150-200), and the decode loop's end-of-zone.
-- `editor_sample.c`: factor `eds_rename`'s read-modify-write into `eds_hdr_write`.
-- `ui_input.c` / `ui_draw.c`: the CHOP EDIT sub-mode of Task 2's SLOTS view, reusing Task 2's overview waveform widget.
-- `web/editor/sampset.mjs` / `chop.mjs` / `tab_samples.mjs`: set the flag on Chop sets, read the shifts and show them, write zeros on upload.
+- `firmware/src/eng_sample.c`: header spare bytes, `smp_user_scan`, RAM `usr_cuts[4]` = {N, cut[15], state[16]}, and the timeline decode in the main loop.
+- `dm_sample.c`: voice start/end from the device chop, crossing zone joins with the decoder reset, START/END inside a device chop, and `smpl_chop` / zone pick.
+- `editor_sample.c`: factor `eds_rename`'s read-modify-write into `eds_hdr_write`, and make SMP_INFO report N.
+- `ui_input.c` / `ui_draw.c`: the CHOP EDIT sub-mode of Task 2's SLOTS view, reusing the overview waveform widget.
+- Task 2/3 users of the chop count (popup, SLOTS rows, TOOLS CHOPS, the step-chop clamp): switch to `slot_nchops(k)`.
+- `web/editor/sampset.mjs` / `tab_samples.mjs`: show device cuts and clear them on upload.
 
 **Interfaces:**
-- Produces `int8_t usr_cut[4][16]` (index i = the cut before chop i, i ≥ 1) and `uint8_t usr_sliced[4]`.
-- `chop_span(k, i, &z0, &s0, &z1, &e1)` gives the effective start (zone, 1/128 step) and end (zone, sample).
-- `slot_cuts_write(k)`.
+- Produces `slot_nchops(k)`, which is N when device cuts are set, else `usr_nz[k]`.
+- `chop_span(k, i, &start, &end)` returns timeline sample positions.
+- `slot_cuts_equal(k, n)`, `slot_cut_move(k, cut, delta)`, `slot_cuts_revert(k)` and `slot_cuts_write(k)`.
 
 **UI:**
 - In SLOTS, pick a slot, then press EDIT again to enter CHOP EDIT.
 - Black keys or SELECT pick a chop, which auditions.
-- K1 = START (the cut before this chop), K2 = END (the cut after), K3 = AUDITION LOOP.
-- The large overview waveform shows all cuts, with the selected chop highlighted and moved cuts marked.
-- SAVE = WRITE (stopped only; otherwise `STOP FIRST`). EDIT backs out, and the edits stay in RAM until a power cycle or REVERT.
-- On a slot without the flag, START/END show `NOT A CHOP SET`.
+- K1 = START (moves the cut before), K2 = END (moves the cut after; it is the next chop's start), K3 = EQUAL N (1..16), K4 = AUDITION LOOP.
+- The large overview waveform shows all cuts with the selected chop highlighted.
+- SAVE = WRITE (stopped only; otherwise `STOP FIRST`). A long press on EDIT = REVERT. EDIT backs out, and the edits stay in RAM until a power cycle or a revert.
 
-- [ ] Tests (host renders on a fixture set built the web editor's way, with each slice its own stream and SEEK tables; extend `tests/fixture_slots.h` if needed):
-  - With no shifts, renders are identical to before.
-  - Cut 5 moved -32: chop 5 starts 32/128 into zone 4 and plays seamlessly into zone 5. Its samples equal a reference decode of the original contiguous source within the ADPCM error of the encoder, and there is no step larger than the source's own at the join. Chop 4 ends at the new cut.
-  - Cut 5 moved +32: chop 4 crosses into zone 5 seamlessly and stops at the cut. Chop 5 starts 32/128 in.
-  - Track START/END apply inside the effective span.
-  - A shift of ±127 at the ends (chop 1 start, last chop end) is refused, since those are not cuts.
-  - A slot without the flag ignores shifts.
-  - WRITE while playing is refused with flash unchanged. WRITE while stopped changes only the header sector, the data CRC still checks, and the shifts come back after rescan.
-  - A Hortator/0xFF header reads as no shifts.
-- [ ] Web (jsc tests): a Chop set has the flag. An upload writes zeros. Reading a slot with shifts reports the moved cut positions.
+- [ ] Tests (host renders; fixtures built the web editor's way, with each slice its own stream; extend `tests/fixture_slots.h` if needed):
+  - Without device cuts, renders are identical to before.
+  - On a 16-slice Chop set, EQUAL 16 with the cuts at the original boundaries renders chop i bit-identical to zone i.
+  - Joined playback across a zone join equals a reference decode of the joined streams, with no discontinuity beyond the source's own.
+  - EQUAL 8 on a one-zone 4 s loop gives 8 chops of n/8 each (±1 sample). Chop 3's render equals the reference decode from 3n/8.
+  - Moving cut 5 by +500 samples makes chop 4 end and chop 5 start at the same new position, and the two renders together equal the uninterrupted span.
+  - A cut can't pass its neighbour or come within 64 samples of it.
+  - N = 1 is a single chop. N = 17 is refused.
+  - Track START/END inside a device chop work.
+  - Step-chop and TOOLS CHOPS use `slot_nchops`, so a step on chop 12 after N → 8 plays chop 8 (clamped).
+  - WRITE while playing is refused with flash unchanged. WRITE while stopped changes only the header sector, the CRC still checks, and the cuts come back after rescan.
+  - A 0xFF header gives no device cuts.
+  - An upload clears the cuts.
+- [ ] Web (jsc tests): device cuts are read and shown; an upload writes 0xFF.
 - [ ] Implement.
-- [ ] Run focused tests. Commit: `Samples: chop cut points movable on the device`.
+- [ ] Run focused tests. Commit: `Samples: slicing on the device (equal N, movable cuts)`.
 
 ### Task 7: Blue skin and font
 

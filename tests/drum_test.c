@@ -1014,8 +1014,10 @@ static void test_golden(void)
     for (mi = 0; mi < NMODELS; mi++) {           /* the live defaults (drum_set_model), not the old ones: the goldens
                                                   * follow a change of a model's defaults (re-pinned with it) */
         host_init();
-        fx_none();                               /* (SAMPLE: no built-in sound: the empty slot, silence, is its golden) */
+        fx_slots_default();                      /* (SAMPLE: chop 1 of the fixture's USR1, bit-exact through the decoder) */
         drum_set_model(&trk[0], mi);
+        if (mi == DM_SMPL)
+            smpl_on_fixture(&trk[0]);
         drum_hit(&trk[0], 127);
         render_track(&trk[0], wl, SECS(1));
         have[mi] = fnv(wl, SECS(1));
@@ -1128,8 +1130,9 @@ static void test_silent_sample_keeps_voices(void)
     fx_none();
     trk[NTRK - 1].p[P_E4] = 0;               /* USR1, empty */
     drum_hit(&trk[NTRK - 1], 127);
+    fx_slots_default();                              /* a loaded set (CHORDS), a key with no zone */
     trk[NTRK - 1].p[P_E4] = 0;
-    trk[NTRK - 1].p[P_E5] = 0;                       /* PERC, a key with no sample */
+    trk[NTRK - 1].p[P_E5] = 0;
     drum_hit(&trk[NTRK - 1], 127);
     check("SAMPLE with nothing to play does not take a voice from another track",
           before == DRUM_MAXV && voices_sounding() == DRUM_MAXV && !trk[NTRK - 1].v[0].active && !trk[NTRK - 1].v[1].active);

@@ -151,7 +151,7 @@ static void smp_slot_text(uint32_t set, int32_t v, char *val)
 /* the state the decoder has (n * s) >> 7 nibbles into zone z, s 1..127, into p / ix: the main loop's (a user slot) */
 static void smp_seek_fill(const smp_zone_t *z, int16_t *p, uint8_t *ix)
 {
-    const uint8_t *d = (const uint8_t *)((uintptr_t)SMP_DATA + z->off);   /* (a user zone's off: rebased onto SMP_DATA) */
+    const uint8_t *d = smp_zone_data(z);
     uint32_t pos = 0, s;
     int32_t pr = 0, x = 0;
     for (s = 1; s < 128u; s++) {
@@ -443,7 +443,7 @@ static uint32_t smp_edge_at(dvoice_t *v, const smp_zone_t *z)
 {
     smpl_loop_t *l = &v->ms.sl;
     voice_t *s = &v->sv;
-    const uint8_t *d = (const uint8_t *)((uintptr_t)SMP_DATA + z->off);
+    const uint8_t *d = smp_zone_data(z);
     if (!l->mode || l->le > z->n)
         return 0;
     if (l->xf)
@@ -547,7 +547,7 @@ static int smp_render(dvoice_t *v, int32_t *out, uint32_t n, int32_t gain, int32
 {
     voice_t *s = &v->sv;
     const smp_zone_t *z = smp_zone((uint32_t)s->s[4]);
-    const uint8_t *d = (const uint8_t *)((uintptr_t)SMP_DATA + z->off);
+    const uint8_t *d = smp_zone_data(z);
     uint32_t i, frac = s->ph[1], stepq = (uint32_t)s->s[5], end = s->ph[2] < z->n ? s->ph[2] : z->n;   /* (a user
                                                      * slot being written: its zones' n 0, the voice ends) */
     uint32_t k = v->k[0], pos = s->ph[0];

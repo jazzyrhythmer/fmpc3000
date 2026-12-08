@@ -187,7 +187,7 @@ static int16_t ref[0x28000];
 static void ref_decode(uint32_t k)
 {
     const smp_zone_t *z = &usr_zone[k][0];
-    const uint8_t *d = (const uint8_t *)((uintptr_t)SMP_DATA + z->off);
+    const uint8_t *d = smp_zone_data(z);
     uint32_t i;
     int32_t p = 0, x = 0;
     for (i = 0; i < z->n; i++) {
@@ -545,7 +545,7 @@ static uint32_t zlen[3] = {14000, 24000, 9001};
 static void zref(uint32_t z)                         /* ref[] = zone z of USR1 as the firmware decodes it */
 {
     const smp_zone_t *q = &usr_zone[0][z];
-    const uint8_t *d = (const uint8_t *)((uintptr_t)SMP_DATA + q->off);
+    const uint8_t *d = smp_zone_data(q);
     uint32_t i;
     int32_t p = 0, x = 0;
     for (i = 0; i < q->n; i++)

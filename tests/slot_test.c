@@ -109,7 +109,7 @@ static void ref_state(const smp_zone_t *z, uint32_t pos, int32_t *pred, int32_t 
     uint32_t i;
     int32_t p = 0, x = 0;
     for (i = 0; i < pos; i++) {
-        uint32_t b = ((const uint8_t *)((uintptr_t)SMP_DATA + z->off))[i >> 1], c = (i & 1u) ? b >> 4 : b & 15u;
+        uint32_t b = smp_zone_data(z)[i >> 1], c = (i & 1u) ? b >> 4 : b & 15u;
         int32_t st = IMA_STEP[x], vd = st >> 3;
         if (c & 4u)
             vd += st;
@@ -539,7 +539,7 @@ static void t_start_end(void)
     ok = trk[0].v[0].sv.ph[0] == ((z->n * 64u) >> 7) + 1u;
     {
         int32_t q = p, y = x;                           /* the next sample decoded from the state at START */
-        uint32_t pos = (z->n * 64u) >> 7, b = ((const uint8_t *)((uintptr_t)SMP_DATA + z->off))[pos >> 1], c = (pos & 1u) ? b >> 4 : b & 15u;
+        uint32_t pos = (z->n * 64u) >> 7, b = smp_zone_data(z)[pos >> 1], c = (pos & 1u) ? b >> 4 : b & 15u;
         int32_t st = IMA_STEP[y], vd = st >> 3;
         vd += (c & 4u) ? st : 0;
         vd += (c & 2u) ? st >> 1 : 0;
@@ -586,7 +586,7 @@ static void t_user_start(void)
         uint32_t i;
         int32_t q = 0, y = 0;
         for (i = 0; i < pos; i++) {
-            uint32_t b = ((const uint8_t *)((uintptr_t)SMP_DATA + z->off))[i >> 1], c = (i & 1u) ? b >> 4 : b & 15u;
+            uint32_t b = smp_zone_data(z)[i >> 1], c = (i & 1u) ? b >> 4 : b & 15u;
             int32_t st = IMA_STEP[y], vd = st >> 3;
             vd += (c & 4u) ? st : 0;
             vd += (c & 2u) ? st >> 1 : 0;

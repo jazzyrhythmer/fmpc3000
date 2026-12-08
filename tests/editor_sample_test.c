@@ -837,7 +837,7 @@ static void t_sets(void)
     ok &= len == SLOT_MAX[1] && upload(1, len) == 0 && usr_nz[1] == 16u && slot_holds(1, len) && flog_in(1) && sweep_clean();
     for (i = 0, tot = 0; i < 16u; i++) {
         ok &= usr_zone[1][i].n == 2u * lens[i] && usr_zone[1][i].lo == (i ? 36u + i : 0u) &&
-              usr_zone[1][i].off == (uint32_t)(uintptr_t)(SMP_USER_XIP(1) + 512u + tot) - (uint32_t)(uintptr_t)SMP_DATA;
+              usr_zone[1][i].off == tot && smp_zone_data(&usr_zone[1][i]) == SMP_USER_XIP(1) + 512u + tot;
         tot += lens[i];
     }
     ok &= info(1, &o) == 0 && o.valid && o.nz == 16u && o.len == len;
@@ -960,8 +960,8 @@ static void t_clear_rename(void)
     fresh();
     make_sample(20000, 91, "HAT");
     ok &= upload(2, 20000) == 0;
-    memset(&v, 0, sizeof v);                          /* a voice in USR3's sample (its data is read only on the
-                                                       * device: SMP_DATA's index past its bounds reads the slot) */
+    memset(&v, 0, sizeof v);                          /* a voice in USR3's sample (its data is read through the
+                                                       * slot's XIP base) */
     v.sv.s[4] = (int32_t)(0x8000u | 2u << 5);
     v.sv.s[5] = 65536;
     v.sv.ph[0] = 1;

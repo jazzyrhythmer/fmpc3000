@@ -150,7 +150,7 @@ cc -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-re
 "$OUT/editor_sample_test" > "$OUT/editor_sample_test.txt" 2>&1 || { grep -v "^ok" "$OUT/editor_sample_test.txt" | tail -30; exit 1; }
 tail -1 "$OUT/editor_sample_test.txt"
 cc -O2 -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined -Ibuild/gen -Ifirmware/src -o "$OUT/sample_xcheck" \
-    tests/sample_xcheck.c -lm   # (the firmware's sample decoder; no sanitizer: zones index SMP_DATA past its end, as XIP)
+    tests/sample_xcheck.c -lm   # (the firmware's sample decoder; no sanitizer: zones read through the slot XIP base)
 cc -O2 -Wall -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined -Ibuild/gen -Ifirmware/src -o "$OUT/sample_set_xcheck" \
     tests/sample_set_xcheck.c -lm   # (the firmware's SLOT list and decoder on the editor's sets of several samples)
 if command -v node >/dev/null 2>&1; then
@@ -163,7 +163,7 @@ fi
 cc -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base,array-bounds -fno-sanitize-recover=all -Wall \
     -Wno-unused-function -Wno-int-to-pointer-cast -Wno-macro-redefined -Ibuild/gen -Ifirmware/src -o "$OUT/slot_test" \
     tests/slot_test.c -lm   # (the SAMPLE / LAYER sample knobs: SLOT, START, END, old KEY values: ASan + UBSan; a user
-                            # slot's zones read through SMP_DATA rebased, as the firmware does: no array-bounds check)
+                            # slot's zones read through its XIP base)
 "$OUT/slot_test" > "$OUT/slot_test.txt" 2>&1 || { grep -v "^ok" "$OUT/slot_test.txt" | tail -30; exit 1; }
 tail -1 "$OUT/slot_test.txt"
 cc -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base,array-bounds -fno-sanitize-recover=all -Wall \

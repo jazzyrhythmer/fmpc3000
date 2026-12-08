@@ -11,10 +11,6 @@ typedef struct {
     int16_t pred;                /* ADPCM state at the loop start */
     uint8_t idx, lo, hi, looped;
 } smp_zone_t;
-/* zone off is relative to this anchor: a user zone's off is rebased onto it (smp_user_scan), so a decoder reads
- * (uintptr_t)SMP_DATA + z->off, straight in the slot's XIP window. Always through the integer address: indexing the
- * array itself would let the compiler read its (all-zero, one byte) initializer instead */
-static const uint8_t SMP_DATA[1];
 
 static const int16_t IMA_STEP[89] = {
     7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
@@ -55,7 +51,7 @@ typedef struct {
     uint32_t data_len, crc, rsv2[2];
     smp_zone_t zone[16];
 } smp_user_hdr_t;                                   /* 32 + 16 x 28 = 480 B, data at +512 */
-static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy, off rebased onto SMP_DATA */
+static smp_zone_t usr_zone[SMP_USER_SLOTS][16];     /* RAM copy; off stays relative to the slot's data */
 static uint8_t usr_nz[SMP_USER_SLOTS];
 static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3"};
 
@@ -63,6 +59,8 @@ static const char *const SMP_ALL_NAMES[SMP_NALL] = {"USR1", "USR2", "USR3"};
 #define SMP_USER_XIP(k) fm1_xip_ptr(SMP_USER_BASE + (k) * SMP_USER_SIZE)
 #endif
 static const uint8_t *smp_user_xip(uint32_t k) { return SMP_USER_XIP(k); }
+/* slot k's ADPCM data (after the 512-byte header); the one place that maps a slot to its base */
+static const uint8_t *smp_slot_base(uint32_t k) { return smp_user_xip(k) + SMP_USER_DATA; }
 static uint32_t smp_user_size(uint32_t k)          /* slot k's room */
 {
     return k == 2u ? SMP_USR3_SIZE : k == 1u ? SMP_USR2_SIZE : SMP_USER_SIZE;
@@ -80,24 +78,28 @@ static uint32_t smp_user_gen;                       /* + 1 per slot scan (GRAIN:
 __attribute__((noinline)) static void smp_user_scan(uint32_t k)
 {
     const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(k);
-    uint32_t i, base;
+    uint32_t i;
     smp_user_gen++;
     usr_nz[k] = 0;
     slc_user_scan(k, 0);
     if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
         h->data_len > smp_user_size(k) - SMP_USER_DATA)
         return;
-    base = (uint32_t)(uintptr_t)(smp_user_xip(k) + SMP_USER_DATA) - (uint32_t)(uintptr_t)SMP_DATA;
     for (i = 0; i < h->nz; i++) {
         smp_zone_t *z = &usr_zone[k][i];
         *z = h->zone[i];
         if (z->off > h->data_len || z->n > 2u * smp_user_size(k) || z->off + (z->n + 1u) / 2u > h->data_len ||
             z->idx > 88u || !z->rate || z->rate > 4u << 16 || z->ls > z->le || z->le >= z->n || z->lo > z->hi)
             return;                                 /* zone outside the data or malformed: slot unusable */
-        z->off += base;
     }
     usr_nz[k] = h->nz;
     slc_user_scan(k, 1);
+}
+
+/* zone z's ADPCM data: its slot's base + off (z points into usr_zone, whose row is the slot) */
+static inline const uint8_t *smp_zone_data(const smp_zone_t *z)
+{
+    return smp_slot_base((uint32_t)(z - &usr_zone[0][0]) / 16u) + z->off;
 }
 
 /* zone index in a voice: 0x8000 | slot << 5 | zone */
@@ -110,7 +112,7 @@ static inline const smp_zone_t *smp_zone(uint32_t zi)
  * index, s[2] previous sample, s[3] current sample, s[4] zone, s[5] step Q16 */
 static inline int32_t sample_next(const smp_zone_t *z, voice_t *v, int loop)
 {
-    uint32_t pos = v->ph[0], b = ((const uint8_t *)((uintptr_t)SMP_DATA + z->off))[pos >> 1];
+    uint32_t pos = v->ph[0], b = smp_zone_data(z)[pos >> 1];
     uint32_t code = (pos & 1u) ? (b >> 4) : (b & 15u);
     int32_t step = IMA_STEP[(uint32_t)v->s[1] <= 88u ? v->s[1] : 88], vd = step >> 3;
     if (code & 4u)

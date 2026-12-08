@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Drum machine fork: 2026 DEADACTIVE */
+ * Copyright (C) 2026 FMPC-1 contributors */
 /* Host fixture slots: valid user sample slots (eng_sample.c's FSMP layout: 32-byte header, 16 x 28-byte zones, IMA ADPCM
  * data at +512, CRC32) written into the host flash image. The firmware has no built-in samples, so every test that
- * needs a sound loads these. Chop i of a slot is a zone of its own on key 60 + i (one key per chop), a decaying tone
- * of its own pitch (distinct per chop and per slot), encoded by the IMA rule of sample_next.
+ * needs a sound loads these. Chop i of a slot is a zone of its own on key 60 + i (one key per chop), a decaying (to a quarter) triangle
+ * tone of its own pitch (distinct per chop and per slot), made in integer arithmetic only (the same bytes on every host),
+ * encoded by the IMA rule of sample_next.
  * Include after the firmware (smp_user_hdr_t, smp_user_scan, smp_slots_sync) and after SMP_USER_XIP is defined. */
-#include <math.h>
 
 #define FX_RATE_HZ 22050u
 #define FX_CHOP_LEN 4410u
@@ -72,11 +72,12 @@ static void fx_slot_load(uint32_t k, const char *name, uint32_t nchops, uint32_t
     for (i = 0; i < 8u && name[i]; i++)
         h.name[i] = name[i];
     for (i = 0; i < nchops; i++) {
-        double f = 110.0 * pow(2.0, (double)(i + 3u * k) / 6.0);       /* a pitch of its own per chop and slot */
-        uint32_t nb;
-        for (j = 0; j < chop_len; j++)
-            x[j] = (int16_t)(20000.0 * sin(6.283185307 * f * (double)j / (double)rate_hz) *
-                             exp(-4.0 * (double)j / (double)chop_len));
+        uint32_t step = 400u + 37u * (i + 3u * k), nb;     /* phase increment, 1/65536 cycle a sample */
+        for (j = 0; j < chop_len; j++) {
+            int32_t ph = (int32_t)((j * step) & 0xFFFFu), tri = (ph < 0x8000 ? ph : 0xFFFF - ph) * 2 - 0x8000;   /* +-32768 */
+            int64_t left = (int64_t)(chop_len - j);
+            x[j] = (int16_t)((int64_t)tri * 20000 / 32768 * (left * 3 + chop_len) / (4 * (int64_t)chop_len));
+        }
         nb = fx_ima(x, chop_len, s + SMP_USER_DATA + off);
         h.zone[i].off = off;
         h.zone[i].n = chop_len;

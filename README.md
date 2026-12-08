@@ -25,28 +25,19 @@ firmware ([below](#back-to-the-official-firmware)).
 
 ## What it does
 
-- **Eight drum tracks.** Each plays a drum model: 808 and 909 kicks, snares and claps, hats, toms, cowbell, cymbal,
-  rim, clave, conga, ports of Plaits' drum algorithms, and samples. Every model has TUNE, DECAY, TONE and a fourth
-  knob of its own.
+- **Eight tracks.** Each plays SAMPL, your own samples (no built-in sounds). Every track has TUNE, DECAY, TONE and DRIVE.
 - **Step sequencer.** Up to 64 steps per track on the 16 white keys, each track with its own length, division and
   swing. Accents, PROB, RATCH and NUDGE (a hit moved early or late, up to half a step) per step, fills that play
   every other bar, live recording (QUANT: on the steps, on a finer grid, or as played), mutes that wait for the next
   bar (the MUTE screen: hold GLO).
-- **Notes and ACID.** Every step holds a note. Drum tracks play their steps transposed (C4 plays as tuned); ACID, a
-  303-style bass voice (TUNE DECAY CUTOF RESO ENVMD ACCNT WAVE GATE: saw or square into a resonant 24 dB filter, with
-  accent, slide and tie), plays them as a bass line on up to two tracks ("ACID: 2 TRACKS MAX"). SCL turns the keys
+- **Notes.** Every step holds a note; tracks play their steps transposed (C4 plays as tuned). SCL turns the keys
   into a keyboard for the selected track (KEYS): play it, record it live, or enter a line step by step. Live record:
   on TRACKS a REC tap arms / disarms the selected track (`T3 REC ARMED` / `T3 REC OFF`); on every other screen a REC
   tap is REC ALL, to finger-drum a whole kit live: every track armed (`REC ALL`), each white track key plays and records
   its own track wherever the keys play tracks (HOME, SOUND, FX, TRACKS ...), while KEYS, step record and knob motion
   stay the selected track's; a REC tap there again ends it, the tracks armed before it armed again (`T3 REC ARMED`, or
   `REC OFF` when none was). REC never starts the transport: PLAY does, and an armed track records once playing. A key
-  writes the nearest step (GLOBAL 3/7 QUANT: see [Nudge](#nudge-and-quant)), a key held into later steps writes TIEs, a legato overlap writes a SLIDE (TIE and SLIDE on
-  ACID tracks only). An ACID
-  track's STEP page is a piano roll; a step the white keys turn on takes the last KEYS note on an ACID track, C4 on a
-  drum. KEYS notes send no MIDI out, and an ACID note (or a tied chain) longer than 5.5 s
-  is cut (a safety limit). A loaded project keeps ACID on its first two ACID tracks; the others come back as their
-  power-on kit drum.
+  writes the nearest step (GLOBAL 3/7 QUANT: see [Nudge](#nudge-and-quant)), a key held into later steps writes TIEs, KEYS notes send no MIDI out.
 - **MOTION.** Knob turns recorded per step while a track plays, and played back with the pattern: up to 1024 events
   per project (shared by the 8 tracks).
 - **SONG and names.** Chain up to 16 rows of projects with repeats; name projects on the device.
@@ -126,15 +117,7 @@ bank's first step and the top bar shows `STEP REC nn`. KNOB 1 to 4 are STEP, NOT
 
 ALGORITHM picks the track anywhere. SELECT turns the pages of a section and moves the menu's cursor; on HOME's
 TRACKS mode it sets the tempo instead (`CLK USB` / `CLK TRS` when following a clock; GLOBAL 1/7 KNOB 1 sets it on any
-page). KNOB 1 to 4 edit what the screen shows. PRESETS loads the next / previous preset onto the selected track at
-each detent (a popup shows the bank and the presets around it); EDIT held opens the PRESETS list (LOAD, SAVE into the
-USER bank, DELETE). A factory preset is the sound only (MODEL and the 8 SOUND knobs): loading one leaves the track's FX
-as they are. A USER preset (96 slots) keeps the sound and the track's FX: the DIST / CHO / DLY / REV sends, FILTER,
-INSERT, SRR and RESON, not the SLICER (nor LAYER, the LFOs, LEVEL, PAN, NOTE, CHOKE, PRIO or the steps); loading it
-sets them all. The SOUND pages show the track's preset, with `*` once a knob the preset holds moved (a SOUND knob; on a
-USER preset an FX knob too). USER presets saved by an earlier version (the voice only, up to 128) move into slots 1
-to 96 at the first start (those past 96 into the first empty slots; if all are full, the rest are lost and the screen
-says how many) and keep loading as the voice only.
+page). KNOB 1 to 4 edit what the screen shows. 
 
 ### Mutes
 
@@ -288,7 +271,7 @@ step only when none is. **Hold REC** (0.4 s) on any page but SEQ's (STEP, PATTER
 their CLEAR / DELETE ROW as before) to play a fill for as long as you hold it (`FILL` in the top bar). A shorter REC
 press is the tap as before (TRACKS: arm the track; elsewhere REC ALL), on the release. A learned REC and the
 SMC-Mixer's REC are always taps. (An older firmware plays FILL / !FILL steps as 8/8.) A SAVE tap still opens the
-projects page, now on its release; SAVE does nothing in the menu, a dialog, NAME, the PRESETS list or the MUTE
+projects page, now on its release; SAVE does nothing in the menu, a dialog, NAME, or the MUTE
 screen. Unsaved variations of a slot you leave wait in RAM, one slot's at a time: while C's wait there, cueing
 any slot but C says `SAVE C FIRST` (stop, load C or cue it, and SAVE it).
 
@@ -318,13 +301,11 @@ The **SAMPLE** model (SAMPL) plays one sample of a set. SOUND 1: **TUNE**, **DEC
 **SET**, **SLOT**, **START**, **END**; SOUND 4: LVL, PAN, NOTE / CHOKE, PRIO, **PLAY**, **CUT**; SOUND 5 (its own page):
 **ATK**, **SUS**, **REL**, **LOOP**.
 
-- **SET**: PERC (built in) or a user slot USR1–USR3. **SLOT** steps through the set's samples, shown `3/16`: PERC
-  has 16 — 1 kick, 2 rim, 3 snare, 4 clap, 5 low tom, 6 closed hat, 7 open hat, 8 high tom, 9 crash, 10 ride,
-  11 tambourine, 12 cowbell, 13 conga, 14 shaker, 15 claves, 16 wood block; a user slot reads `1/N` for its N samples (the web
+- **SET**: one of the user slots. **SLOT** steps through the set's samples, shown `3/16`: a slot reads `1/N` for its N samples (the web
   editor's order), an empty one `--`. Each sample plays at its own pitch: TUNE (and a step's NOTE) transposes it. Turning SET keeps
   SLOT inside the new set.
 - **START** and **END** cut the sample: 0–127 over its length, START 0 / END 127 the whole of it (as before). END
-  below START plays a sliver from START. Like every SOUND knob they take MOTION, step locks, presets, MIDI LEARN and an
+  below START plays a sliver from START. Like every SOUND knob they take MOTION, step locks, MIDI LEARN and an
   LFO DEST. A sample's own loop points are not played: LOOP loops between START and END instead.
 - **ATK SUS REL** shape the hit's level. **ATK** fades it in: 0 at once (as before), up to 2 s. **SUS** 0 plays the
   sample once, DECAY fading it to silence, exactly as before (REL does nothing then); above 0, DECAY falls only to that
@@ -347,8 +328,7 @@ The **SAMPLE** model (SAMPL) plays one sample of a set. SOUND 1: **TUNE**, **DEC
   **ON** (a new hit cuts the sounding one, with the usual short fade: one at a time, across chops too). A LOOPI voice
   ends at the next hit with CUT OFF too.
 - With ATK 0, SUS 0 and LOOP OFF a hit sounds exactly as it did before these knobs. They take MOTION, step locks and
-  MIDI LEARN (`T1 ATK`, `T1 LOOP`), are saved with projects and in USER presets; a factory SAMPLE preset sets them back
-  to ATK 0, SUS 0, REL 40, LOOP OFF. The LAYER keeps its one-shot DECAY.
+  MIDI LEARN (`T1 ATK`, `T1 LOOP`), are saved with projects. The LAYER keeps its one-shot DECAY.
 - In a user set START, END and LOOP work on whichever sample SLOT plays, over that sample's own length (sets the
   web editor writes carry the decoder's states for it; a set written before that, or restored from such a backup,
   has START only in its first sample until you write it again from the editor).
@@ -359,28 +339,14 @@ The **SAMPLE** model (SAMPL) plays one sample of a set. SOUND 1: **TUNE**, **DEC
   set's samples play nothing; the screen says which one played (`CHOP 5/12`). A key recorded live or with step record
   stores its chop as the step's NOTE (C4 + 0..15), so the pattern plays those chops back; a step's NOTE picks its
   chop, a MIDI note n chop (n − 60) mod 16 + 1 (ROUT SEL and TRACK; ROUT NOTE and the track keys hit at C4: chop 1).
-  SLOT is not used then. PLAY takes step locks, MOTION and MIDI LEARN (`T1 PLAY`), is saved with projects and in USER
-  presets; a factory SAMPLE preset sets it back to KEY. CUT takes MIDI LEARN (`T1 CUT`) and is saved the same way (no
+  SLOT is not used then. PLAY takes step locks, MOTION and MIDI LEARN (`T1 PLAY`), is saved with projects. CUT takes MIDI LEARN (`T1 CUT`) and is saved the same way (no
   step locks).
 
 The **LAYER** (EDIT, then OCT+) puts a sample under any model: **SET**, **SLOT**, **LEVEL**, **TUNE** (1/2) and
 **DECAY** (2/2), SET and SLOT as the SAMPLE model's. MIDI LEARN names them `T3 L.SET`, `T3 L.SLOT`, `T3 L.LEVEL`,
 `T3 L.TUNE`, `T3 L.DECAY` (the SAMPLE model's own: `T3 SLOT`, `T3 START` ...).
 
-Projects and presets from before SLOT (when it was KEY, a MIDI note picking the sample under it) load as SLOT:
 
-- A KEY on a sample's own note (every factory preset, PERC's one-note samples) becomes its SLOT: the same sound.
-- A KEY that played a sample away from its own note (in PERC: 35 the kick; 41, 42, 44, 45 the low tom and 47, 49, 50
-  the high tom — 42, 44 and 49 played the toms, not the hats or the crash, and still do; 62, 64 the conga; 69 the
-  shaker; 77 the wood block; in a user slot, any note but the sample's) becomes its SLOT with TUNE (LAYER: its TUNE)
-  moved by the difference: the same sound. When TUNE has no room for it
-  (past ±24), the KEY stays as it was and plays as before; the SLOT knob shows its sample, and the first turn moves it
-  to SLOT values (the sample at its own pitch). A step lock or MOTION on TUNE keeps its value, so on that step the
-  pitch is off by what TUNE moved.
-- A KEY where the set had no sample (PERC: below 35, 58, 60, 61, 65–68, 71–74, 78–81, above 82; it played nothing)
-  becomes the nearest sample, at its own pitch: those tracks now sound.
-- Step locks and MOTION recorded on KEY keep their note and play as before.
-- A SAMPLE sound's END reads 127 (the whole sample).
 
 ### Step tools
 
@@ -461,8 +427,7 @@ steps) speeds up with how fast it turns. A click at a time, or a turn of up to a
 a click (fine control); faster, the steps grow with the speed, in fractions of a step: about x2 at 20 clicks a
 second, x4 at 40, up to x8 (x4 on a value of 64 steps or less). A 0..127 value takes about 65 clicks at 20 a second,
 34 at 40, 24 at 60 (upstream Felucca's: 127, 65, 64). The first clicks of a turn and the first click back after a
-reversal are one step. Lists of names (MODEL, TYPE, WAVE ..) are one entry a click at any speed; the PRESETS list at
-most x4. ACCEL OFF: one step a click at any speed.
+reversal are one step. Lists of names (TYPE, WAVE ..) are one entry a click at any speed. ACCEL OFF: one step a click at any speed.
 
 ### Key backlight
 
@@ -476,7 +441,7 @@ HI: the same, brighter (about 6 %, the beats about 30 %). INV turns it around as
 LEDs lit, the active ones (steps that are on, the playhead, held keys, the page's button) dark; INV LO / INV HI the
 same with the idle ones at about 10 % / 25 %. In every mode OCT- / OCT+ **breathe** (fade in and out, upstream
 Felucca's) where pressing them would do something: the next / previous bank on the steps, LAYER from SOUND, the LFO pages' RATE MODE (OCT+),
-YES in a dialog, OK in the menu, NAME's RENAME, MIDI LEARN's DONE, the PRESETS list's LOAD (and DELETE on a used user slot); a
+YES in a dialog, OK in the menu, NAME's RENAME, MIDI LEARN's DONE, a
 way back (NO, CANCEL, BACK, LAYER's OCT-) is lit; KEYS' octave shift lit as before. KNOB 1 on the row steps through the
 levels, OCT+ steps on and wraps. A device setting: saved when the menu closes, not part of projects; OFF until it is
 set. A safe start keeps every LED dark, as before.
@@ -571,13 +536,7 @@ From 1.0.0 the [editor](https://deadactive.github.io/hortator/webapp/editor/) wo
 
 - **Sound**: every page of the selected track and the globals, both ways: a knob turned on the FM-1 moves in the
   page, a knob moved in the page plays on the FM-1. Choosing a track in the page selects it on the FM-1.
-- **Presets**: the 151 factory presets, loaded onto a track with a click; the 96 user presets as a list to rename,
-  reorder and delete, backed up to a file and written back (to this FM-1 or another). Each user preset's FX (sends,
-  FILTER, INSERT, SRR, RESON) show under its FX button and can be changed there, or switched off so the preset loads
-  the sound only. The names live in the page and its files; the FM-1 keeps showing "MODEL NN". Files and backups made
-  by the editor before the FX (128 presets, the sound only) still open: their presets move into the 96 slots the way
-  the FM-1 moves its own, and the page says how many did not fit.
-- **Projects**: back up a project (A–D, with its locks and variations), or everything with the user presets, to a
+- **Projects**: back up a project (A–D, with its locks and variations), or everything, to a
   file; restore it into any slot, on this FM-1 or another; copy a project to another slot. A backup holds what is
   saved on the FM-1: SAVE first to include unsaved changes (the page tells you when there are some).
 - **Patterns**: every track's steps in each variation (NUDGE included), and the locks, editable; click a slot or
@@ -760,7 +719,7 @@ The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Onl
 | --- | --- |
 | Fader 1–8 | track 1–8 LEVEL, with pickup (below); recorded as motion for the selected track while it is armed and playing |
 | Master fader | nothing |
-| Knob 1–4 | the selected track's first four knobs (TUNE DECAY TONE and the model's fourth; ACID: TUNE DECAY CUTOF RESO), one step a click; the top bar shows e.g. `T3 DECAY 64`; recorded as motion while the track is armed and playing |
+| Knob 1–4 | the selected track's first four knobs (TUNE DECAY TONE DRIVE), one step a click; the top bar shows e.g. `T3 DECAY 64`; recorded as motion while the track is armed and playing |
 | Knob 5–8 | MIDI LEARN's (CC 20–23): learned to a parameter, a click steps it by one value from where it is; while LEARN waits for a CC, turning one learns it; not learned: nothing |
 | MUTE 1–8 | mute / unmute the track, as its key on the MUTE screen (MUTE: NEXT BAR applies) |
 | SOLO 1–8 | solo / unsolo the track (below) |

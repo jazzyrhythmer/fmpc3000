@@ -77,11 +77,9 @@ For each: what you should see / hear. Note anything different (page, knob, what 
   PROJECT, TOOLS, TRACKS (HOME's first mode), the MUTE screen (GLO held) — each draws like the screenshots in
   `build/ui_shots/` (the engines' SOUND pages in `build/ui_shots/engines/`, the sequencer in `build/ui_shots/seq/`,
   the new screens in `build/ui_shots/fixes/`).
-- Every engine: KNOB 1 (MODEL) on EDIT's first page steps through the 21 engines; each plays on its key.
 - SELECT knob, on any screen but TRACKS: the section's next / previous page (HOME 1/3 <-> COMP 2/3 <-> 3/3, FX <->
   SLICER <-> RESON <-> DLY ..., the SOUND pages, the LAYER pages in the layer); it stops at the first / last page.
   In the menu it moves the cursor. On TRACKS it sets the BPM (the top bar follows; with CLK USB it says `CLK USB`).
-  The PRESETS knob does nothing anywhere; ALGORITHM picks the track.
 - HOME: a HOME tap on TRACKS opens the HOME screen, a HOME tap there TRACKS again; from EDIT, SEQ, GLOBAL ... a HOME
   tap opens the one last shown; on COMP, the HOME screen. Holding HOME still opens the menu.
 - The HOME screen: a white key plays its track and selects it (the knobs and T<n> follow). An LFO on one of the HOME
@@ -598,79 +596,6 @@ Report what you saw first; we'll go through it together.
   knob (`FX FILTER`). OCT+: the pad starts / stops, its drum silent; the buttons arm, step the track, hold REPEAT and
   track 3's REPEAT STEP while held; HOME held (the menu) ends a held REPEAT, which stays off after the menu.
 
-### PRESETS (check on the FM-1)
-
-The factory banks (151 presets); each voice's first preset is its default sound (a fresh track, a MODEL change):
-
-- MACHINEDRUM (55, from the Machinedrum's factory kits; SHTRX and CLTRX have none and keep their sound): BDTRX
-  SUBTHUMP; SDTRX HARDSNAP POPSNARE; TMTRX SWOOPTOM FUZZTOM SHORTTOM BUZZLOW; CGTRX GRITCONG; CPTRX ROOMCLAP WIDECLAP;
-  RSTRX KNOCK GRITRIM; CBTRX PUREBELL LONGBELL; CHTRX NOISEHAT METALHAT THINHAT TINHAT; OHTRX AIROPEN DARKOPEN SIZZLE
-  HALFOPEN; CYTRX WASHCYM PINGBELL THINCRSH LONGRIDE; B2TRX BIGBOOM ZAPKICK TICKKICK SUBDIRT; BDEFM FMSUB NOISEZAP
-  FMBOOM RISEKICK; SDEFM TONESNR; TMEFM LONGTOM DROPTOM RISETOM GRITTOM; CPEFM BUZZCLAP FMZAP DEEPBLIP RATTLE; RSEFM
-  FMRIM RIMSNARE; CBEFM CLANK GONG; HHEFM FMHAT TRASHHAT TREMHAT SPITHAT; CYEFM FMCRASH LOWCHIME FMSPLASH SIZZRIDE.
-  These 19 voices' defaults are now their first preset (a fresh BDTRX is SUBTHUMP, CPEFM is BUZZCLAP at TUNE +24, ...).
-- CLASSIC (56, 4 per voice, the first = the voice's sound so far): K808 ROUNDBD SUBBOOM PUNCHBD DIRTBD; K909 HOUSEBD
-  HARDBD TIGHTBD DEEPBD; S808 WARMSN TONALSN BRITESN SHORTSN; S909 CRISPSN FATSN NOISYSN TIGHTSN; C808 HANDCLAP
-  DARKCLAP DRYCLAP BIGCLAP; C909 SNAPCLAP LOOSECLP TIGHTCLP LOWCLAP; HATC CLOSEDHH TICK DARKHAT LOOSEHAT; HATO OPENHAT
-  HALFHAT WASHHAT DUSTYHAT; CYMB CRASH RIDE DARKCRSH SPLASH; COWB COWBELL CLINK LOWBELL RINGBELL; TOM MIDTOM FLOORTOM
-  HITOM PEWTOM; CONGA CONGA TUMBA SLAPCONG BONGO; RIM RIMSHOT STICK HOTRIM WOODRIM; CLAVE CLAVE WOODBLK PIP BLIP.
-- MODERN (40, 4 per voice, the first = the voice's sound so far): BOOM BOOMBD LONGBOOM PUNCHER OVERDRV; PUNCH SYNTHBD
-  CLEANBD FMKICK SUBKICK; SNAP SHELLSN DRUMSHEL SNAPPY PICCOLO; CRACK CRACKSN METALSN HISSNARE LOWCRACK; METAL
-  SHINYHAT CHIPHAT BRASSHAT GRITHAT; HISS STATIC SPRAY STEAM RINGHAT; SKIN HEADTOM TIMPANI TABLA EDGEHIT; FM FMPERC
-  FMBELL FMNOISE FMTOM; ACID SQUELCH DEEPBASS SCREAMER SQUAREAC; SAMPL SMPKICK TAMBO SHAKER LOFICONG.
-- Check: a fresh BDTRX / SDTRX / CHTRX track sounds as its first preset did in the demos; the power-on kit's BDTRX shows
-  `PRESET SUBTHUMP` (before the TRX classic kit: its K909 `PRESET HOUSEBD`); turning through the banks every name is readable (8 characters) in the popup and the list.
-
-
-- PRESETS (the encoder that did nothing): each detent loads the next / previous preset onto the selected track at once
-  (MODEL and the 8 SOUND knobs; FILTER, LFOs, LEVEL, PAN, NOTE, CHOKE and the steps stay), through every bank in order
-  and round. A popup over the graph (`01_popup.png`, `03_popup_bank_edge.png`, on TRACKS `04_popup_tracks.png`): the
-  bank in amber, the track, the preset large, two before and two after it; it goes ~1.5 s after the last detent. A
-  fresh track, or a track of an older project, starts at its voice's first preset.
-- Turn PRESETS fast while a dense pattern plays: the voice changes every detent, no click beyond a MODEL change's;
-  after STOP nothing keeps sounding.
-- ACID on two tracks: on a third track the popup skips ACID's 4 presets (`05_popup_acid_capped.png`), the list
-  refuses them (`ACID: 2 TRACKS MAX`).
-- EDIT held ~0.4 s: the PRESETS list (`06_list.png`) over the page you were on (an EDIT tap still opens SOUND / its
-  next page; in step record EDIT stays the rest, held too). Seven presets on screen, no `K1 MOVE  K2 BANK` line any
-  more (the knobs still work). KNOB 1 or PRESETS the cursor, KNOB 2 or SELECT the bank (tabs MD MODERN CLASSIC USER),
-  ALGORITHM or a white key the track (the keys play), the track's own preset marked amber.
-- Scrub the list: every cursor move (PRESETS, KNOB 1, a bank jump with KNOB 2 / SELECT) plays the preset under the
-  cursor once on the selected track (`15_list_preview.png`): the track takes its voice and 8 knobs for now (FILTER,
-  LEVEL, CHOKE, ... stay). The track's key plays that sound; with the pattern playing the track plays it. On an empty
-  USER slot (`EMPTY SLOT`) or ACID refused on a third track (`ACID: 2 TRACKS MAX`) nothing plays, the last sound stays.
-- OCT+ LOAD keeps the sound under the cursor (`PRESET` its name, no `*`) and closes the list at once
-  (`16_list_loaded.png`). EDIT or HOME instead: the list closes and the track sounds exactly as before it opened (its
-  preset and `*` too), nothing plays. Another track picked in the list (ALGORITHM, a white key): the one before gets its
-  sound back, the new one plays the preset under the cursor.
-- SAVE stores the track's own sound (as before the list opened, not the one being auditioned): on a factory preset
-  into the first free USER slot (`SAVED K909 01`), on an empty USER slot there, on a used one after a second SAVE
-  (`SAVE AGAIN: OVERWRITE`, `08_list_save_over_armed.png`); the track then sounds as saved. OCT- twice deletes a USER
-  preset (`OCT- AGAIN: DELETE`, `09_list_delete_armed.png`).
-- The SOUND pages show `PRESET HOUSEBD` above the voice, with an amber `*` once a SOUND knob moved
-  (`12_sound_edited.png`); TRACKS' footer `HOUSEBD*` (`13_tracks_preset.png`). A MODEL change: the new voice's first
-  preset, no `*`. A project keeps each track's preset and `*`; an older project loads with `PRESET -`, its sound as
-  before.
-- SAVE while playing: in the list at once (`.. : FLASH AT STOP`), in flash at STOP: STOP, power off and on: it is
-  there. SAVE while playing and power off before STOP: only that preset is gone. SAVE stopped, power cycle: there.
-  MIDI LEARN's CCs still work after preset saves and a power cycle.
-- Delete a USER preset a track was loaded from: the track keeps its sound and shows `PRESET -`. Save another voice over
-  it (e.g. a TOM over a K909's slot): the K909 track also shows `PRESET -`, never the TOM's name; a TOM loaded from it
-  shows `TOM 04`.
-- `*` only when a knob really moved: turning a SOUND knob already at its end (on HOME, a SOUND page or the SMC-Mixer)
-  leaves no `*`.
-- MOTION playing a SOUND knob on the track: SAVE stores the knob as you set it, not the value motion moved it to (load
-  it on another track while stopped: the knob is where you left it).
-- MIDI LEARN on (GLO + G4): EDIT held does nothing more than a tap (no list; LEARN stays on). LEARN off: the hold opens
-  the list again.
-- No default choke: the power-on kit's CHTRX / OHTRX (tracks 4, 5; HATC / HATO before the TRX classic kit) do not
-  cut each other; CHOKE 1 on both (EDIT, the
-  last SOUND page) and they do. A MODEL change or a preset load never changes CHOKE; an older project keeps its stored
-  CHOKE (its hats still choke).
-- A project saved now cannot be loaded by 0.20.0. It stores each track's factory preset by a fixed number of its own
-  (not its place in the banks) and a USER preset by its slot, so a later firmware with more or reordered presets still
-  shows the same names.
-
 ### LFO DEST slots (check on the FM-1)
 
 - LFO: four pages. 1/4 WAVE RATE | WAVE RATE, 2/4 MORPH PHASE | MORPH PHASE, 3/4 TRIG MODE | TRIG MODE: LFO 1 on
@@ -707,8 +632,7 @@ The factory banks (151 presets); each voice's first preset is its default sound 
 - OCT breath (item 5): OCT+ / OCT- fade in and out (~1.1 s, smooth, never a hard blink) where they would act: STEP
   with 2+ banks (OCT+ on bank 1, both in the middle, OCT- on the last), SOUND (OCT+: LAYER), the LFO pages (OCT+: RATE
   MODE; OCT- dark), a CLEAR TRACK dialog
-  (OCT+ YES breathes, OCT- NO lit), the menu (OCT+ breathes, OCT- lit), NAME, MIDI LEARN, the PRESETS list (OCT+;
-  OCT- too on a used USER slot). LAYER: OCT- lit. KEYS: OCT+ lit at octave +1, as before. Look for flicker at the
+  (OCT+ YES breathes, OCT- NO lit), the menu (OCT+ breathes, OCT- lit), NAME, MIDI LEARN. LAYER: OCT- lit. KEYS: OCT+ lit at octave +1, as before. Look for flicker at the
   breath's dark end (a short fade, a few flickers there are the floor of the 1.1 ms scan frames) and with
   BACKLIGHT OFF / DIM LO / INV alike.
 - PERFORM knobs (item 7): on HOME, hold FX and turn KNOB 2 fast back and forth for a few seconds: CRUSH moves, DECAY
@@ -731,19 +655,6 @@ untouched). The tool runs the same cases on the host and writes `build/bench/rep
 instructions per sample next to the FM-1's render time, average / worst CPU % (as SYSTEM CPU) and late halves.
 Voices are never shed during a run (overloaded cases show their true cost; a half above 80 % is followed by a
 silent one so the FM-1 stays responsive). `bench stop` on the console ends a run early.
-
-### Default kit: the TRX classic kit (check on the FM-1)
-
-The screens: `build/ui_shots/fixes/trx_kit_home.png`, `trx_kit_tracks.png`.
-
-- Power on with no project to load (or TOOLS INIT ALL, or START NEW PROJECT? YES): the tracks are 1 BDTRX, 2 SDTRX,
-  3 CPTRX, 4 CHTRX, 5 OHTRX, 6 TMTRX, 7 RSTRX, 8 CYTRX (TRACKS), each on its first preset (`SUBTHUMP`, `HARDSNAP`,
-  `ROOMCLAP`, `NOISEHAT`, `AIROPEN`, `SWOOPTOM`, `KNOCK`, `WASHCYM`), no `*`.
-- The roles and MIDI notes as before: kick 36, snare 38, clap 39, closed hat 42, open hat 46, tom 45, rim 37,
-  cymbal 49 (a MIDI keyboard's GM drum keys play the same tracks).
-- No choke: CHOKE OFF on every track (EDIT, the last SOUND page); a closed hat does not cut the open hat.
-- A saved project loads its own kit, unchanged. BENCH's heavy cases keep the old kit (K909 S808 C808 HATC HATO TOM
-  RIM CYMB), so a run compares with the earlier ones.
 
 ### REC: TRACKS and REC ALL (check on the FM-1)
 
@@ -772,18 +683,6 @@ The screen: `build/ui_shots/fixes/home_bar3.png` (the third bar).
 - PLAY: the solid box moves one box a bar (every 16 steps) with the playhead, 1 2 3 4 1 2 ..., whatever the selected
   track's LEN (16 or 64 alike); STOP: back to the first; PLAY again (also while playing): from the first.
 - Following MIDI clock: the boxes move with the clock's bars.
-
-### MODEL list and preset banks: MD, MODERN, CLASSIC (check on the FM-1)
-
-- The MODEL knob (EDIT, the first SOUND page) runs BDTRX SDTRX TMTRX CGTRX CPTRX RSTRX CBTRX CHTRX OHTRX CYTRX SHTRX
-  CLTRX B2TRX BDEFM SDEFM TMEFM CPEFM RSEFM CBEFM HHEFM CYEFM, then BOOM PUNCH SNAP CRACK METAL HISS SKIN FM ACID
-  SAMPL, then K808 K909 S808 S909 C808 C909 HATC HATO CYMB COWB TOM CONGA RIM CLAVE, and round (CLAVE to BDTRX, both
-  ways). ACID on 2 other tracks: skipped (FM to SAMPL).
-- PRESETS and the list's banks: MACHINEDRUM, then MODERN, then CLASSIC, then USER (MACHINEDRUM's last preset to
-  MODERN's `BOOMBD`; CLASSIC's last `BLIP` to the first USER slot).
-- A project saved on 0.22.0 or earlier loads with the same presets and sound (projects store each model by its
-  number and each preset by its fixed uid, neither of which moved): load one, every track's `PRESET` name and `*` as
-  before. USER presets unchanged.
 
 ### Step keys: tap or hold (check on the FM-1)
 
@@ -1003,18 +902,7 @@ Two FM-1s for the move test, or one FM-1 and two slots. Note the times with a st
 - Live edit, both ways: turn a SOUND knob, FILTER CUT, an LFO RATE, INSERT TYPE, SRR and DLY MODE on the FM-1: each
   moves in the page within a moment, with the FM-1's own text ("1/16.", "1.4k"). Move the same in the page: the
   FM-1's screen and sound follow. Select track 5 on the FM-1: the page shows track 5; click track 2 in the page: the
-  FM-1 selects track 2. Change a track's MODEL in either place: the SOUND page's knobs change with it.
-- Presets: load a factory preset (MD, MODERN, CLASSIC) onto the selected track: the FM-1 plays it and its PRESETS
-  shows it. Read FM-1 lists the user slots; rename two, move one, delete one, Write to FM-1 (stopped): the FM-1's user
-  presets change to match (its list shows "MODEL NN"); Back up downloads the file; open it again: the names are back.
-- Presets with FX: the user list has 96 slots, each marked +FX or SOUND. Save track N here on a track with FILTER LP,
-  an INSERT and DLY up: its FX button shows those values. Change CUT there, Write to FM-1, load that preset onto
-  another track on the FM-1: the voice, CUT as set in the page and the other FX. Untick "Loading it sets these FX",
-  Write, load it again over a track with other FX: the track keeps its own. On a track loaded from a +FX preset,
-  turning CUT in the Sound page marks the preset `*` on the FM-1 (a SLICER knob does not). Back up all, then Restore
-  all on the same FM-1: the presets and their FX as before. Open a presets file and a backup made by the earlier test
-  build of the editor (128 presets): they open, those past 96 in the first empty slots, and the page says how many
-  did not fit; Restore all from that old backup: projects that used a preset past 96 load it from its new slot.
+  FM-1 selects track 2.
 - Back up and move: on FM-1 #1 with projects in A–D (SAVE them first), Projects > Back up all (time it). On FM-1 #2
   (or the same unit, a project into another slot), Restore all from that file (time it), or Restore here… one project
   into another slot. Load each restored project: it plays the same as on #1 (the same sounds, steps, variations 1–8
@@ -1118,31 +1006,6 @@ SAMPL track on SET USR2, SLOT 1, and a second SAMPL track on USR2 too.
 - After all this, the projects using USR2 still load with their variations and locks (USR2's limit kept them), and a
   firmware update leaves the sets alone.
 
-### USER presets with FX, 96 slots (check on the FM-1)
-
-Before installing, on the old firmware: save a few USER presets, among them some in slots 97 to 128 (scroll the list
-past 96), and save a project with a track loaded from one of those (note its slot and sound).
-
-- First start: USER has 96 slots. Slots 1 to 96 hold what they held; the presets from 97 to 128 sit in the first
-  empty slots, named after the new slot (`K909 04`). No message unless all 96 were full: then `N PRESETS LOST`, once
-  (power off and on: not again).
-- LOAD the project: the track loaded from a moved preset shows its new name, the sound as saved. A track whose preset
-  was lost shows `PRESET -`, its sound unchanged.
-- A moved (old) preset loads the sound only: set FILTER LP, CUT low and an INSERT on a track, load it: the FILTER and
-  INSERT stay; turning CUT then leaves no `*`.
-- SAVE a track with FILTER, INSERT (e.g. FOLD), SRR, RESON STRNG and DLY / REV sends up, and a SLICER pattern. On
-  another track with other FX, LOAD it: the voice and every FX as saved (the INSERT fades in, no click), its own
-  SLICER, LEVEL, PAN, NOTE, CHOKE, LFOs untouched. Power off and on, LOAD again: the same.
-- Scrub the list over that USER preset and then a factory one: the FX follow the USER preset, then go back to the
-  track's own for the factory one; EDIT out of the list: the track's own sound and FX, exactly as before.
-- On a track loaded from a USER preset, turning CUT, an INSERT knob, a send or a RESON knob shows `*`; turning a
-  SLICER knob does not. On a factory preset only the SOUND knobs do, as before.
-- RESON on four other tracks: a USER preset with RESON loads with RESON OFF; a third CHORD loads as STRNG.
-- SAVE while playing with MOTION moving CUT: the preset holds CUT as you set it. LOAD while it plays: no click beyond
-  a voice change's; STOP: CUT the preset's.
-- Bluetooth version: the same, and the variations, the INSERTs and the TOOLS' copy still work (they share the memory
-  the USER bank moved into).
-
 ### SAMPLE SLOT, START, END and the LAYER's names (check on the FM-1)
 
 Before installing, on the old firmware: save a project with a SAMPL track on PERC KEY 38 (snare), one on KEY 50 (the
@@ -1162,7 +1025,6 @@ each sounds. If you have a sample in USR1, add a SAMPL track on USR1 KEY 48.
   the KEY 20 track SLOT `1/16` (it now plays the kick), the layer SLOT `1/16`; each sounds as noted (the KEY 20 one
   now sounds). The USR1 track: SLOT `1/1`, the same pitch as before (TUNE moved), unless TUNE had no room (then SLOT
   shows `1/1` and still sounds as before). No `*` on the slot after loading.
-- The factory SAMPL presets (SMPKICK TAMBO SHAKER LOFICONG): as before.
 - A web editor on the SAMPL track: SLOT, START, END with the FM-1's texts (`3/16`).
 
 ### SAMPLE ATK, SUS, REL, LOOP (check on the FM-1)
@@ -1182,8 +1044,7 @@ Use a long sustained sound (a pad or a held note) in a user slot, and a SAMPL tr
   LOOP PING on a short region: back and forth, smooth at both ends; on a region longer than ~0.2 s at 44.1 kHz it plays
   as FWD.
 - Lock ATK and LOOP on one step: only that step's hit changes. MOTION records ATK. MIDI LEARN a CC to ATK: `T1 ATK`.
-- SAVE the project, power off and on, LOAD: ATK SUS REL LOOP as set. Save the track as a USER preset, load it on
-  another track: the same four (and its FX). A factory SAMPL preset: back to 0 / 0 / 40 / OFF.
+- SAVE the project, power off and on, LOAD: ATK SUS REL LOOP as set.
 - 8 SAMPL tracks all looping with SUS on, 3 octaves up: listen for overload (the device sheds voices; it must not
   crash or crackle for long).
 - In a chopped user set (written by this editor): START, END, FWD and PING on SLOT 1, a middle slot and the last one
@@ -1204,9 +1065,6 @@ Use a user set of several samples (a loop chopped into 8 in the web editor) on a
   writes its chop. A controller on ROUT SEL: C4 chop 1, C#4 chop 2, C5 chop 13; on a set of 8, notes past the 8th
   chop: silence.
 - Lock PLAY on a step (CHOP on one step of a KEY track): that step plays the chop of its NOTE. MIDI LEARN: `T1 PLAY`.
-- SAVE, power cycle, LOAD: PLAY kept; a USER preset of the track keeps it (DRIVE unchanged); a factory SAMPL preset
-  sets KEY.
-- The web editor: the SAMPL track's SOUND page 4 shows PLAY; a USER preset's FX panel lists PLAY KEY / CHOP.
 
 ### SAMPLE LOOP LOOPI / ONE, CUT (check on the FM-1)
 
@@ -1217,4 +1075,3 @@ Use a user set of several samples (a loop chopped into 8 in the web editor) on a
 - ONE, SUS 100, REL 0: a short step plays the whole sample to END (OFF with SUS 100: stops at the step's end).
 - CUT ON: fast repeats of a long sample cut each other (one at a time, no click); CUT OFF: they overlap. CHOP + CUT ON:
   each chop cuts the previous one.
-- SAVE / LOAD, a USER preset: LOOP LOOPI / ONE and CUT kept; DECAY, TONE, DRIVE unchanged. MIDI LEARN: `T1 CUT`.

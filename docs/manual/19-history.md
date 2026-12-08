@@ -8,7 +8,7 @@ The full changelog is `CHANGELOG.md` in the repository. This is a feature map by
 FMPC-1 is a fork of Hortator 1.0.1 for sample chopping with your own sounds. This first version strips Hortator down; the sample slots and chop tools follow.
 
 - **Removed**: the built-in samples (the PERC set) and the generated sample tools; every sound model but SAMPL (the drum models, ACID, SLIDE, the MD, MODERN and CLASSIC banks); the factory and USER presets and the PRESETS list, encoder and tab; the power-on drum kit.
-- **Changed**: four user sample slots, loaded from the web editor, are the only sounds. The web editor has four tabs: Sound, Patterns, Projects and Samples. The editor answers commands for removed things (models, presets) with "NOT SUPPORTED".
+- **Changed**: four user sample slots, loaded from the web editor, are the only sounds. The web editor has four tabs: Sound, Patterns, Projects and Samples. NAMES, PRESET_LOAD, backup object 0 and RESTORE kind 0 answer rc 7 "NOT SUPPORTED"; SET MODEL other than 0 is refused as out of range.
 - **New data formats**: projects and settings have new FMPC-1 formats. Hortator's projects, presets and settings are **not carried over**: the first boot re-initialises the data area and shows `FMPC-1 INIT` once. Back up what you want with Hortator's editor before installing.
 - **Redo after installing**: the panel calibration (HARDWARE CALIBRATION) and the MIDI LEARN map saved under Hortator are not read; calibrate and learn again.
 - **Name**: the start screen and ABOUT say FMPC-1 (ABOUT keeps the upstream credits to Hortator and Felucca). The USB name is still Hortator for now.

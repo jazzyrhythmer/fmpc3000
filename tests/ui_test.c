@@ -7273,8 +7273,8 @@ static void test_about_credits_scroll(void)
 {
     static const char *const WHO[] = {"FORK: DEADACTIVE", "HORTATOR BY DEADACTIVE", "LEO KUROSHITA", "HUGELTON INSTRUMENTS",
                                       "GITHUB.COM/HUGELTON/FELUCCA", "MUTABLE", "EMILIE GILLET", "PLAITS", "STMLIB",
-                                      "GRIDS", "STREAMS", "DAISYSP", "ELECTROSMITH", "SKIN", "RESON", "VERSILIAN",
-                                      "VCSL", "CC0", "PIXEL FONT: DEADACTIVE", "LANDERS'", "GEARMULATOR",
+                                      "GRIDS", "STREAMS", "DAISYSP", "ELECTROSMITH", "SKIN", "RESON",
+                                      "PIXEL FONT: DEADACTIVE", "LANDERS'", "GEARMULATOR",
                                       "SUSPECTS", "DSP56300", "ELEKTRON", "NOT AFFILIATED", "JIELI", "APACHE-2.0",
                                       "JL-UBOOT-TOOL", "KAGAIMIQ", "GRIGORYEV", "TERMINUS", "ZHEKOV", "FUKIAI",
                                       "UNIFRAKTUR", "WIEGEL", "GPL-3.0, NO WARRANTY"};
@@ -7285,7 +7285,6 @@ static void test_about_credits_scroll(void)
           about_text_at("FMPC-1", &x, &y) && x == 6u && y == AB_T_Y0 &&
           about_text_at(FELUCCA_VERSION, &x, &y) && y == AB_T_Y0 + 14u &&
           about_text_at("FORK: DEADACTIVE", &x, &y) && y == AB_T_Y0 + 28u);
-    check("ABOUT: FMPC-1 on top (the upstream HORTATOR credit is in the every-credit walk below)", about_text_at("FMPC-1", &x, &y) && y == AB_T_Y0);
     check("ABOUT: the last credit not yet shown", !about_text_at("GPL-3.0, NO WARRANTY", &x, &y));
     check("ABOUT: the scroll bar's thumb at the top", fb_count(232, AB_T_Y0, 3, 6, C_INK) > 0u &&
           fb_count(232, 222, 3, 6, C_INK) == 0u);

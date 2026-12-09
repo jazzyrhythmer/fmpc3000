@@ -1359,6 +1359,12 @@ static int hortator_flash(void)
         fclose(f);
     if (!check("Hortator flash: the fixture read (0x69000 B)", n == 0x100000u - 0x97000u))
         return 0;
+    {                                                /* user 2026-12-09: a sound Hortator left where the SAMPLEs
+                                                      * live (its header's magic in each) */
+        uint32_t k, m = 0x504D5346u;                 /* "FSMP" (eng_sample.c SMP_USER_MAGIC) */
+        for (k = 0; k < SMP_USER_SLOTS; k++)
+            memcpy(hflash + SMP_SLOT[k].base, &m, 4);
+    }
     host_init();
     crc_dc000 = st_crc32(hflash + 0xDC000u, 0x2000u);
     crc_fc000 = st_crc32(hflash + 0xFC000u, 0x2000u);
@@ -1379,6 +1385,13 @@ static int hortator_flash(void)
             n += ml_map[i].code != 0u;
         check("Hortator flash: its MIDI LEARN map kept on flash but not read (nothing learned)", !n &&
               rd32(0xDC000u) == 0x554C4546u);
+    }
+    {
+        uint32_t k, e = 1;
+        for (k = 0; k < SMP_USER_SLOTS; k++)
+            e &= rd32(SMP_SLOT[k].base) == 0xFFFFFFFFu && usr_nz[k] == 0u;
+        check("Hortator flash: the first boot empties SAMPLE1 to SAMPLE4 (their headers erased; no track plays a "
+              "sound Hortator left)", e);
     }
     ok = persist_init == 1u && boot_ink_rows(208, 226) > 0u;   /* (main.c: the start screen after settings_init) */
     hortator_power_on();
@@ -2201,8 +2214,8 @@ int main(void)
                 check(what, boot(k, (uint32_t)s + 1u, seq));
             }
     hortator_flash();
-    check("flash: no erase or program in any test outside the map (projects, SAMPLE2's header, the variations, SAMPLE3's "
-          "header, lock banks, user objects, settings)", host_fl_stray == 0);
+    check("flash: no erase or program in any test outside the map (projects, the SAMPLEs' headers, the variations, "
+          "lock banks, user objects, settings)", host_fl_stray == 0);
     check("flash: nothing in the core writes the Bluetooth store's sectors (0x9F000 / 0xFE000)", host_fl_bt == 0);
     printf(fails ? "boot_test: %d FAILED\n" : "boot_test: all passed\n", fails);
     return fails ? 1 : 0;

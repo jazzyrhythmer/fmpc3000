@@ -1572,6 +1572,11 @@ static int data_area_init(void)
                 st_erase(st_sector(obj, c));         /* (a failed erase: tried again at the next boot) */
                 n = 1;
             }
+    if (n)                                            /* user 2026-12-09: the first boot starts empty, every SAMPLE too
+                                                       * (Hortator's sounds in those sectors no longer show; the
+                                                       * header sector erased: smp_user_scan then finds none) */
+        for (c = 0; c < SMP_USER_SLOTS; c++)
+            st_erase(smp_user_base(c));
     return n;
 }
 #endif

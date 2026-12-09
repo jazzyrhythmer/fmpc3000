@@ -14,6 +14,8 @@ build back.
 - The installer, the web editor and the manual share the site's design and its top bar. When the browser blocks MIDI
   (an in-app browser, or a Block given on this site or the Rhythmer and Jazzy pages, which share its setting), the
   installer and the editor say so at once, with the steps to allow it, instead of failing at Install.
+- The first boot after Hortator (`FMPC3000 INIT`) also empties SAMPLE1 to SAMPLE4: no track starts on a sound Hortator
+  left in their flash.
 - Editor, Samples: a card for each of SAMPLE1 to SAMPLE4 (SAMPLE4 was not shown), with its chops, length and rate,
   and one waveform of the whole sample with its chops numbered (a click plays one) and the cuts made on the FM-1 with
   CHOP EDIT. Adding and chopping a sound work as before. Quality starts on the best rate that fits the sound and can

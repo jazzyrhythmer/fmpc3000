@@ -445,30 +445,89 @@ class Scene:
                 self._text_column({"chips": s["keys"]}, 64, bottom + 6, 952)
             self.dev = (devices(0.95), ((1080 - 825) // 2, dev_top))
 
+    FEATURES = [("4 samples, 16 chops", "cut on the FM-1 or in the editor"),
+                ("A chop on every step", "with velocity, nudge, probability"),
+                ("MPC3000-style swing", "50-75 % per track, 96 PPQN"),
+                ("PERFORM keys", "gate, flanger, throws, repeats")]
+
     def lay_cover(self, s, devices):
-        """the tutorial's cover: the paper page, the title as a masthead, the FM-1 playing"""
+        """the tutorial's cover: the title as a masthead, the yellow rule, "WITH FMPC3000" under it; what the video
+        builds (its chapters) and what the firmware does fill the page around the FM-1 playing"""
         self.panels = [((0, 0, self.W, self.H), BG)]
         yt = self.fmt == "yt"
         w = self.W - (140 if yt else 128)
         x = 70 if yt else 64
         self._folio(x, 46, w, "FMPC3000 · Tutorial", "M-VAVE FM-1 · Version 0.1.0")
-        t = text_img(s["title"].upper(), font("cond", 118 if yt else 132), PAPER, track=-0.01, max_w=(900 if yt else w), leading=0.86)
-        self.layers.append(Layer(t, (x - 4, 120), 0.05, rise=34))
-        y = 120 + t.height + 16
-        rule = Image.new("RGBA", (t.width, 12), YELLOW + (255,))
-        self.layers.append(Layer(rule, (x, y), 0.15, rise=0))
-        y += 34
-        if s.get("kicker"):
-            k = text_img(s["kicker"], font("hbold", 40 if yt else 44), YELLOW, max_w=t.width)
-            self.layers.append(Layer(k, (x, y), 0.25))
-            y += k.height + 22
+        head, _, tail = s["title"].partition(" with ")
+        big = font("cond", 112 if yt else 126)
+        t = text_img(head.upper(), big, PAPER, track=-0.01, max_w=(900 if yt else w), leading=0.86)
+        self.layers.append(Layer(t, (x - 4, 116), 0.05, rise=34))
+        y = 116 + t.height + 18
+        self.layers.append(Layer(Image.new("RGBA", (t.width, 12), YELLOW + (255,)), (x, y), 0.15, rise=0))
+        y += 12 + 22
+        if tail:
+            wt = text_img(("with " + tail).upper(), big, YELLOW, track=-0.01, leading=0.86)
+            self.layers.append(Layer(wt, (x - 4, y), 0.22, rise=20))
+            y += wt.height + 30
         if s.get("caption"):
-            c = text_img(s["caption"], font("hmed", 30 if yt else 36), TEXT, max_w=min(t.width, 760 if yt else w), leading=1.3)
-            self.layers.append(Layer(c, (x, y), 0.35))
+            c = text_img(s["caption"], font("hmed", 30 if yt else 34), TEXT, max_w=(800 if yt else w), leading=1.3)
+            self.layers.append(Layer(c, (x, y), 0.3))
+            y += c.height + (44 if yt else 40)
+        feats = self.FEATURES
+        if yt and feats:                                    # the firmware, under the caption: 2 x 2
+            self.layers.append(Layer(self._label("The firmware", 820), (x, y), 0.4))
+            y += 46
+            cw = 420
+            self._facts(x, y, cw, 0.45)
+        toc = s.get("toc") or []
+        if toc:                                             # the video's chapters
+            if yt:
+                tx, ty, cols, cw, rh = 1010, 128, 2, 430, 64
+            else:
+                tx, ty, cols, cw, rh = x, y + 6, 2, w // 2, 50
+            self.layers.append(Layer(self._label("In this video", cols * cw - 30), (tx, ty), 0.4))
+            ty += 50
+            rows = (len(toc) + cols - 1) // cols
+            for i, (n, name) in enumerate(toc):
+                c_, r_ = divmod(i, rows)
+                self.layers.append(Layer(self._toc_row(n, name, cw - 30, yt), (tx + c_ * cw, ty + r_ * rh), 0.5 + 0.04 * i))
         if yt:
             self.dev = (devices(0.98), (1920 - 851 - 60, 1080 - 520 - 40))
         else:
-            self.dev = (devices(1.1), ((1080 - 955) // 2, 1920 - 583 - 110))
+            self.dev = (devices(1.1), ((1080 - 955) // 2, 1920 - 583 - 90))
+
+    def _label(self, s, w):
+        """a section label: yellow mono caps on a hairline"""
+        f = font("mono", 20)
+        im = Image.new("RGBA", (w, 34), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.text((0, 0), s.upper(), font=f, fill=YELLOW)
+        d.line((0, 32, w, 32), fill=RULE + (255,), width=2)
+        return im
+
+    def _toc_row(self, n, name, w, yt):
+        fn, fb = font("mono", 20 if yt else 22), font("hbold", 27 if yt else 30)
+        im = Image.new("RGBA", (w, 44), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.text((0, 8), n, font=fn, fill=MUTED)
+        while fb.getlength(name) > w - 54 and len(name) > 4:
+            name = name[:-2].rstrip() + "…"
+        d.text((54, 2), name, font=fb, fill=YELLOW if n == "+" else PAPER)
+        return im
+
+    def _facts(self, x, y, cw, delay):
+        for i, (k, v) in enumerate(self.FEATURES):
+            self.layers.append(Layer(self._fact(k, v, cw - 20), (x + (i % 2) * cw, y + (i // 2) * 98), delay + 0.06 * i))
+
+    def _fact(self, k, v, w):
+        """one firmware fact: a yellow square, the fact in bold, a line of detail"""
+        fb, fm = font("hbold", 30), font("hmed", 22)
+        im = Image.new("RGBA", (w, 86), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.rectangle((0, 12, 11, 23), fill=YELLOW)
+        d.text((26, 2), k, font=fb, fill=PAPER)
+        d.text((26, 44), v, font=fm, fill=MUTED)
+        return im
 
     def lay_device(self, s, devices):
         if self.fmt == "yt":
@@ -479,24 +538,51 @@ class Scene:
             self.dev = (devices(1.12), ((1080 - 972) // 2, max(y + 60, 1000)))
 
     def lay_end(self, s, devices):
+        """the back page: FMPC3000 as a masthead, the tagline, the yellow rule, where to get it, then the credits in
+        columns; the FM-1 still playing"""
+        self.panels = [((0, 0, self.W, self.H), BG)]
         yt = self.fmt == "yt"
-        t = text_img("FMPC3000", font("black", 170 if yt else 160), PAPER, track=-0.085, leading=1.0)
-        lines = [("FREE FIRMWARE FOR THE M-VAVE FM-1", "mono", 30, YELLOW),
-                 ("jazzyrhythmer.github.io/fmpc3000", "bold", 44, PAPER),
-                 ("Built on Hortator by DEADACTIVE and Felucca by Leo Kuroshita / Hügelton Instruments", "sans", 24, MUTED),
-                 ("GPL-3.0 · VERSION 0.1.0 · not affiliated with M-VAVE or Akai Professional", "sans", 24, MUTED)]
+        w = self.W - (140 if yt else 128)
+        x = 70 if yt else 64
+        self._folio(x, 46, w, "FMPC3000 · Tutorial", "M-VAVE FM-1 · Version 0.1.0")
+        cw = 860 if yt else w                               # the text column
+        t = text_img("FMPC3000", font("black", 166 if yt else 170), PAPER, track=-0.085, leading=1.0)
         if yt:
-            self.dev = (devices(0.95), (1920 - 825 - 80, (1080 - 504) // 2 + 20))
-            x, y = 100, 300
+            self.dev = (devices(0.95), (1920 - 825 - 70, 1080 - 504 - 120))
+            y = 150
         else:
-            self.dev = (devices(1.1), ((1080 - 955) // 2, 260))
-            x, y = 80, 920
-        self.layers.append(Layer(t, (x, y), 0.1, rise=30))
-        y += t.height + 20
-        for i, (s_, fn, sz, col) in enumerate(lines):
-            im = text_img(s_, font(fn, sz), col, max_w=(860 if yt else 920), leading=1.35)
-            self.layers.append(Layer(im, (x, y), 0.35 + 0.12 * i))
-            y += im.height + (18 if i < 2 else 6)
+            self.dev = (devices(1.1), ((1080 - 955) // 2, 1920 - 583 - 64))
+            y = 130
+        self.layers.append(Layer(t, (x - 8, y), 0.1, rise=30))
+        y += t.height + 6
+        tag = text_img("FOUR SAMPLES. THAT SWING.", font("cond", 66 if yt else 72), YELLOW, leading=0.9)
+        self.layers.append(Layer(tag, (x, y), 0.25))
+        y += tag.height + 26
+        self.layers.append(Layer(Image.new("RGBA", (min(cw, t.width), 12), YELLOW + (255,)), (x, y), 0.3, rise=0))
+        y += 12 + 30
+        self.layers.append(Layer(self._label("Get it · read the manual", min(cw, t.width)), (x, y), 0.4))
+        y += 48
+        u = text_img("jazzyrhythmer.github.io/fmpc3000", font("hbold", 46 if yt else 50), PAPER, max_w=cw)
+        self.layers.append(Layer(u, (x, y), 0.45))
+        y += u.height + 10
+        m = text_img("This beat, step by step: the manual's appendix, Making your first boom bap beat.",
+                     font("hmed", 24 if yt else 28), TEXT, max_w=min(cw, t.width), leading=1.3)
+        self.layers.append(Layer(m, (x, y), 0.5))
+        y += m.height + (54 if yt else 44)
+        cols = [("Built on", ["Hortator by DEADACTIVE", "Felucca by Leo Kuroshita", "/ Hügelton Instruments"]),
+                ("License", ["GPL-3.0 · Version 0.1.0", "Not affiliated with M-VAVE", "or Akai Professional"])]
+        ccw = min(cw, t.width) // 2
+        for i, (h, lines) in enumerate(cols):
+            self.layers.append(Layer(self._label(h, ccw - 30), (x + i * ccw, y), 0.6 + 0.08 * i))
+            im = text_img("\n".join(lines), font("hmed", 22 if yt else 25), MUTED, leading=1.4)
+            self.layers.append(Layer(im, (x + i * ccw, y + 48), 0.65 + 0.08 * i))
+        if yt:                                              # the firmware, above the FM-1
+            self.layers.append(Layer(self._label("The firmware", 800), (1050, 128), 0.5))
+            self._facts(1050, 178, 410, 0.55)
+        else:                                               # under the credits
+            fy = y + 48 + im.height + 40
+            self.layers.append(Layer(self._label("The firmware", w), (x, fy), 0.8))
+            self._facts(x, fy + 50, w // 2, 0.85)
 
     def lay_editor(self, s, devices):
         """the web editor in a browser window (its screenshots panned, one after the other) beside the live FM-1"""

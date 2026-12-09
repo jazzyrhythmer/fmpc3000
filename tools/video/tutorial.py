@@ -441,7 +441,7 @@ def plan():
 def scene(t0, t1, src, ch, layout="mag", **kw):
     """an output range [t0, t1) showing the render from src; the chapter's steps light from their step_t on"""
     d = {"layout": layout, "t0": round(t0, 3), "t1": round(t1, 3), "src": round(src, 3), **kw}
-    for k in ("kicker", "title", "caption", "steps", "page"):
+    for k in ("kicker", "title", "caption", "steps", "page", "toc", "features"):
         if ch.get(k):
             d[k] = ch[k]
     if ch.get("chips"):
@@ -459,7 +459,9 @@ def scenes(fmt):
     by = {c["id"]: c for c in ch}
     full = m["var1_full"]                                # variation 1 from a phrase's downbeat, T8 selected
     cover = {"title": TITLE,
-             "caption": "From an empty kit to a finished 94 BPM beat, key by key, on the real firmware."}
+             "caption": "From an empty kit to a finished 94 BPM beat, key by key, on the real firmware.",
+             "toc": [("+" if c["id"] == "bonus" else f"{i + 1:02d}", c["title"])
+                     for i, c in enumerate(ch) if c["id"] != "end"]}
     end_t = json.loads((RENDER / "info.json").read_text())["seconds"]
     if fmt == "yt":
         c0 = ch[0]["t"]

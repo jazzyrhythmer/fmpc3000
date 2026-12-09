@@ -242,7 +242,7 @@ export async function runSamplesTests(log = console.log) {
       const tl0 = sm2.timeline(2);
       ok(tl0 && !tl0.device && tl0.chops.length === 2 && tl0.chops[0].a === 0 && tl0.chops[0].b === tl0.chops[1].a && tl0.chops[1].b === tl0.n
         && tl0.chops[0].name === "LOW" && /^2 chops · /.test(summaryText(sm2, 2)) && !cardHtml(sm2, 2, false).includes('data-a="tplay"'),
-        "the sample's strip: its chops joined on one timeline, as the FM-1 joins them");
+        "the card's strip: the set's samples joined on one timeline, as the FM-1 joins them");
       m2.smpProg(2, 480, Uint8Array.of(3, 0, 0x55, 0x55, 0xaa, 0xaa));
       await sm2.refresh();
       ok(sm2.slots[2].cuts === 3 && cardHtml(sm2, 2, false).includes("Cut on the FM-1 into 3 chops"), "cuts made on the FM-1: SMP_INFO cuts 3, the card says so");
@@ -292,7 +292,7 @@ export async function runSamplesTests(log = console.log) {
       await sm2.chopAdd();
       const q = T.parseSet(hdr(3), dat(3));
       ok(q.slots.length === 8 && q.slots.map((x) => x.name).join() === "BREAK 1,BREAK 2,BREAK 3,BREAK 4,BREAK 5,BREAK 6,BREAK 7,BREAK 8"
-        && /8 chops/.test(sm2.message) && !sm2.chop && q.slots.every((x, i) => x.n === pl.slices[i].n), "chop: the slices added as slots, named after the file");
+        && /8 slices/.test(sm2.message) && !sm2.chop && q.slots.every((x, i) => x.n === pl.slices[i].n), "chop: the slices added as slots, named after the file");
       // too many for the room: SAMPLE3 (2 slots of 3000 B) gets what fits
       sm2.setSource({ name: "big", rate: 44100, channels: [sine(44100 * 2, 300, 44100)] });   // (SAMPLE3: 16 KiB)
       sm2.setEdit({ slot: 2 });
@@ -307,34 +307,10 @@ export async function runSamplesTests(log = console.log) {
       ok(pl2.fit < 8 && pl2.fit > 0 && pl2.lost === 8 - pl2.fit, `chop plan: ${pl2.fit} of 8 fit SAMPLE3`);
       await sm2.chopAdd();
       ok(T.parseSet(hdr(2), dat(2)).slots.length === 2 + pl2.fit && new RegExp(`${pl2.lost} did not fit`).test(sm2.message), "chop: what fits added, the page says how many did not");
-      /* Load a sound…: the chopped sound becomes the whole sample */
-      const before = T.parseSet(hdr(3), dat(3)).slots.length;
-      sm2.setSource({ name: "loop.wav", rate, channels: [x] });
-      sm2.setEdit({ slot: 3, into: "set" });
-      sm2.chopStart();
-      sm2.chopSet({ mode: "equal", count: 4 });
-      const plw = sm2.chopPlan();
-      ok(plw.fit === 4 && plw.room === T.MAX_SLOTS && sm2.plan().max === S.SLOT_MAX[3] - T.namesBytes(4) - 4, "Load a sound: the whole sample's room offered, not the room left");
-      await sm2.loadWhole();
-      const w = T.parseSet(hdr(3), dat(3));
-      ok(before === 8 && w.slots.length === 4 && w.slots.map((q) => q.name).join() === "LOOP 1,LOOP 2,LOOP 3,LOOP 4" && sm2.slots[3].nz === 4
-        && w.slots.every((q, i) => q.n === plw.slices[i].n) && /SAMPLE4 is now LOOP: 4 chops/.test(sm2.message) && !sm2.chop && !sm2.sets[3].dirty
-        && sm2.timeline(3).chops.length === 4, "Load a sound: the chops replace the whole sample (the 8 old ones gone)");
-      /* Add a chop…: the next chop, the others' bytes kept */
-      sm2.setSource({ name: "clap.wav", rate: 22050, channels: [sine(3000, 900, 22050)] });
-      sm2.setEdit({ slot: 3 });
-      ok(sm2.edit.into === "add", "Add a chop: appended by default");
-      await sm2.addToSet();
-      const a5 = T.parseSet(hdr(3), dat(3));
-      ok(a5.slots.length === 5 && a5.slots[4].name === "CLAP" && w.slots.every((q, i) => eqb(q.data, a5.slots[i].data)) && /as chop 5/.test(sm2.message)
-        && /^5 chops · /.test(summaryText(sm2, 3)), "Add a chop: the sound appended as chop 5, chops 1–4 as they were");
-      /* Load a sound… as one chop: the single sample an upload makes */
-      sm2.setSource({ name: "hit.wav", rate: 22050, channels: [sine(4000, 100, 22050)] });
-      sm2.setEdit({ slot: 3, into: "set" });
-      await sm2.loadWhole();
-      await sm2.info(3);
-      ok(S.parseHeader(hdr(3)).nz === 1 && sm2.slots[3].name === "HIT" && sm2.slots[3].nz === 1 && /^1 chop · /.test(summaryText(sm2, 3)) && summaryText(sm2, 0) === "empty",
-        "Load a sound as one chop: the whole sample one chop; an empty sample says so");
+      /* SAMPLE4 has its card: the summary, the strip, Hortator's Add a sound… and Chop a sound… */
+      const c4 = cardHtml(sm2, 3, false);
+      ok(/^8 chops · /.test(summaryText(sm2, 3)) && c4.includes("SAMPLE4 · BREAK") && c4.includes("smp-strip") && c4.includes('data-a="addto"') && c4.includes('data-a="chopto"')
+        && c4.includes('data-a="sedit"') && sm2.timeline(3).chops.length === 8, "SAMPLE4's card: 8 chops on the strip, Add a sound… and Chop a sound…");
     }
     sm2.destroy();
     s2.close();

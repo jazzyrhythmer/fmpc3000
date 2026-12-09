@@ -66,49 +66,44 @@ The Patterns tab edits the sequence of the **loaded slot**.
 
 ## Samples
 
-The FM-1 has **four samples, SAMPLE1 to SAMPLE4**. Each one is **one sound cut into up to 16 chops**. On the FM-1 these are CHOP 1 to 16: a track's CHOP, the PLAY CHOP keys and a step's chop all pick one of them, and the SAMPLE page's and the LAYER's SMPL knob picks the sample. Load a sound and chop it here, or re-cut a sample on the FM-1 with CHOP EDIT (see Sounds).
+The Samples tab loads your own sounds into **SAMPLE1 to SAMPLE4**. Each SAMPLE holds up to **16 chops**; the SAMPLE page's and the LAYER's SMPL knob picks SAMPLE1 to SAMPLE4, and CHOP picks one of its chops in the order the page lists them (`2/5`).
 
-Each sample has a card:
+Each SAMPLE has a card:
 
 - **The heading**: `SAMPLE1 · NAME` on the left, `8 chops · 1.60 s · 22 kHz` (or `empty`) on the right.
-- **The strip** shows the whole sample as the FM-1 joins it, with a tick at each cut and the chop numbers. Click a chop to hear it as the FM-1 plays it. If the sample was cut on the FM-1, the strip shows those cuts in yellow and the card says **Cut on the FM-1**.
-- **The chop list** shows each chop's number and length, with **Play**, **Replace...** (a sound file in its place), the arrows (move) and **Delete**. Chops can have names (8 characters, shown dimmed; click one to rename it), but the FM-1 shows only the sample's name.
-- **The room** shows the bytes used, the room left and how many of the 16 chops are taken.
-- **Load a sound...** is the main button. A quieter row underneath holds **Add a chop...**, **Write SAMPLE1**, **Back up**, **Restore...**, **Rename...** and **Clear**.
+- **The strip** shows the whole SAMPLE as the FM-1 joins its samples, with a tick at each cut and the chop numbers. Click a chop to hear it as the FM-1 plays it.
+- **The list** shows its samples (number, name, length, size) with the buttons **Play** (as the FM-1 plays it), **Edit** (open it again to trim, normalize or resample), the arrows (move), **Name** and **Del**.
+- **The room**: how full it is and the room left.
+- **Add a sound...** and **Chop a sound...** open a file straight into that SAMPLE (the steps below), next to **Write**, **Back up**, **Restore...**, **Rename set...** and **Clear**.
 
 ### Load a sound
 
-**Load a sound...** makes the whole sample from one sound file. It replaces the sample's chops, after asking.
+1. **Load a sound file...** (or a card's **Add a sound...**) and choose a WAV (or an AIFF your browser can open). It is mixed to mono.
+2. Drag **Start** and **End** to trim it on the waveform.
+3. Choose **Set** (SAMPLE1 to SAMPLE4) and **Into**: add as the set's next sample, put it **in place of** one, or **replace the whole set**. Give it a **Name** (8 characters).
+4. Tick **Normalize** if you like, and choose the **Rate**: the file's own up to 44.1 kHz, or a lower one (32, 22.05, 16 or 11.025 kHz) when the sound is too long for the room. The page shows the length you get.
+5. **Preview** plays exactly what the FM-1 will play (the page encodes it as the FM-1 stores it). Click **Add**.
 
-1. Choose a WAV (or an AIFF your browser can open). It is mixed to mono.
-2. **Trim**: drag **Start** and **End** on the waveform. Tick **Normalize** if you like, and choose the **Rate**: the file's own up to 44.1 kHz, or a lower one (32, 22.05, 16 or 11.025 kHz) when the sound is too long for the room. The page shows the length you get.
-3. **Chop** it:
-   - **One chop** keeps it whole.
-   - **Transients** finds the hits; a **Sensitivity** slider decides how many.
-   - **Beats** cuts every 1/4, 1/8 or 1/16 at a **Tempo** you type (30 to 300) or **Detect**; **÷2** and **×2** fix a half or double guess.
-   - **Equal** makes as many chops as you ask (2 to 64).
+### Chop
 
-   The cuts show on the waveform: click to add one, drag to move it, double-click to remove it. Click a chop's number to hear it.
-4. **Preview** plays exactly what the FM-1 will play (the page encodes it as the FM-1 stores it). Then click **Write 8 chops to SAMPLE1** (or **Write to SAMPLE1 (one chop)**).
+**Chop...** in the same panel (or a card's **Chop a sound...**) cuts a long sound (a drum loop, a phrase) into samples:
 
-The chops are named after the file (`LOOP 1`, `LOOP 2` ...). The page says how many did not fit: no room left, or more than 16 chops.
+- **Auto** finds the hits; a **Sensitivity** slider decides how many.
+- **Beats** cuts every 1/4, 1/8 or 1/16 at a **Tempo** you type (30 to 300) or **Detect**; **÷2** and **×2** fix a half or double guess.
+- **Equal** makes as many slices as you ask (2 to 64).
 
-### Add a chop, replace a chop
+The cuts show on the waveform: click to add one, drag to move it, double-click to remove it; click a slice's number to hear it. The slices that fit go in as samples named after the file (`LOOP 1`, `LOOP 2` ...); the page says how many did not fit (no room, or the set's 16 samples).
 
-- **Add a chop...** adds a sound file as the sample's next chop, for a kit made of separate hits. You can chop that file too: each piece is added as the next chop.
-- **Replace...** on a chop puts a sound file in its place. The other chops stay exactly as they were.
+### Writing, sets and limits
 
-### Writing and limits
-
-- **Load a sound**, **Add a chop** and **Replace** write at once. **Moving**, **renaming** and **deleting** chops wait for **Write SAMPLE1**: the card says it has changes, **Undo changes** reads the sample back, and **Save as file** keeps it.
-- Every write sends **the whole sample** with a progress bar and **Cancel**. The FM-1 shows `UPLOAD SAMPLE1` and must be **stopped**.
-- Until an upload is complete, the sample reads as empty. A cancelled upload, a pulled cable or a power cut leaves the sample empty, never half written. The page keeps the sample so you can write it again or save it as a file.
-- **Back up** saves a sample to a `.fsmp` file, and **Restore...** puts one into any of the four. **Rename...** names the sample (8 characters, the name the FM-1 shows). **Clear** empties it.
-- A sample never spills past its own room. The projects' variations and lock banks next to SAMPLE2 and SAMPLE4 stay safe, and a firmware update leaves the samples alone.
-- Room: SAMPLE1 holds 44 KiB, SAMPLE2 48 KiB, SAMPLE3 16 KiB and SAMPLE4 68 KiB (seconds per rate are in Sounds, Samples). Each chop past the first uses a little room for its name and start table.
-- A sample made elsewhere is listed by its sounds, for example a multi-zone sample from upstream Felucca. Changing it lays it out again as plain chops, after asking. Samples from before 1.0.0 load and play as they did.
+- Adding, replacing and chopping write at once. Moving, renaming or deleting samples waits for **Write SAMPLE1** (the card says it has changes; **Undo changes** reads the set back; **Save as file** keeps it). Every write sends **the whole set** with a progress bar and **Cancel**; the FM-1 shows `UPLOAD SAMPLE1` and must be **stopped**.
+- Until an upload is complete the SAMPLE reads as empty, so a cancelled upload, a pulled cable or a power cut leaves the SAMPLE empty, never half a sample. The page keeps the set so you can write it again or save it as a file.
+- **Back up** saves a SAMPLE to a `.fsmp` file; **Restore...** puts one into any SAMPLE. **Rename set...** names the set (8 characters, the name the FM-1 shows); **Clear** empties it.
+- A sample never spills past its slot: the projects' variations and lock banks next to SAMPLE2 and SAMPLE4 stay safe, and a firmware update leaves the samples alone.
+- Room: SAMPLE1 holds 44 KiB, SAMPLE2 48 KiB, SAMPLE3 16 KiB and SAMPLE4 68 KiB (seconds per rate are in Sounds, Samples). A set of two or more samples uses a little room per sample for its names and start table.
+- A set made elsewhere (for example a multi-zone set from upstream Felucca) is listed by its samples; changing it lays it out again as plain samples, after asking. Sets and single samples from before 1.0.0 load and play as they did.
 - START, END and LOOP work within whichever chop CHOP plays, over that chop's own length.
-- **Cuts made on the FM-1** (CHOP EDIT) are kept in the sample's flash. The strip and the chop list show them, and **Play** plays each chop. **Back up** keeps them and **Restore...** brings them back. Writing that sample from the page clears them, and the chops become the ones you wrote. Restoring a backup that has cuts to older firmware fails (`BAD LENGTH`).
+- **Cuts made on the FM-1** (CHOP EDIT, see Sounds) are kept in the SAMPLE's flash. The card says **Cut on the FM-1**, and the strip (outlined in yellow) and the list show those chops where CHOP EDIT cut them; **Play** plays each one. **Back up** keeps them and **Restore...** brings them back; a new upload of that SAMPLE (writing it from the page) clears them, and the chops are the ones you uploaded. Restoring a backup that has cuts to older firmware fails (`BAD LENGTH`).
 
 ## Limits and messages
 

@@ -4,8 +4,8 @@
 // Piece 4, two LFOs on a track: hats (SAMPL on DRUMS chop 4) on the 16ths, LFO 1 on their TONE, LFO 2 on their
 // DECAY. The firmware renders two bars; the lab's probes give both LFOs' outputs per audio half, drawn over the hats' waveform (whose
 // tails stretch and shrink with the DECAY), and the knob each hit gets, as lfo.c computes it, per step below.
-import { el, knob, scope, INK } from './lab_ui.js?v=76ad138ee1';
-import * as draw from './lab_draw.js?v=76ad138ee1';
+import { el, knob, scope, INK } from './lab_ui.js?v=7770ec45ae';
+import * as draw from './lab_draw.js?v=7770ec45ae';
 
 const HAT = { TONE: 64, DECAY: 40 };                 // SAMPL: the two knobs the LFOs move, set mid-way to swing both ways
 const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: SAMPLE3)

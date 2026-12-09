@@ -739,7 +739,7 @@ function setRows(m, k, lock) {
   if (!set || !set.slots.length) return "";
   const n = set.slots.length, ro = lock || !set.plain;
   return `<table class="smp-list"><tbody>${set.slots.map((x, i) => `<tr data-i="${i}">
-    <td class="n">${i + 1}</td><td class="nm">${esc(x.name)}</td><td class="dim">${secText(x.n / S.hzOfQ16(x.rate))}</td><td class="dim">${sizeText(T.slotBytes(x))}</td>
+    <td class="n">${i + 1}</td><td class="nm">${esc(x.name)}</td><td class="dim">${secText(x.n / S.hzOfQ16(x.rate))}</td><td class="dim" title="its quality: Edit to change it">${khzText(S.hzOfQ16(x.rate))} · ${S.qualityOf(S.hzOfQ16(x.rate))}</td><td class="dim">${sizeText(T.slotBytes(x))}</td>
     <td class="acts"><button type="button" data-a="splay" title="Play (as the FM-1 plays it)"${lock ? " disabled" : ""}>Play</button><button type="button" data-a="sedit" title="Trim, normalize or resample it"${ro ? " disabled" : ""}>Edit</button><button type="button" data-a="sup" title="Move up"${ro || !i ? " disabled" : ""}>↑</button><button type="button" data-a="sdown" title="Move down"${ro || i === n - 1 ? " disabled" : ""}>↓</button><button type="button" data-a="sname" title="Rename"${ro ? " disabled" : ""}>Name</button><button type="button" data-a="sdel" title="Delete"${ro ? " disabled" : ""}>Del</button></td></tr>`).join("")}</tbody></table>`;
 }
 export function cardHtml(m, k, lock) { // (exported for test_tab_samples)
@@ -795,7 +795,7 @@ export function mountSamples(el, ctx) {
         <label>Into <select data-e="into"></select></label>
         <label>Name <input type="text" data-e="name" maxlength="8" spellcheck="false"></label>
         <label><input type="checkbox" data-e="normalize"> Normalize</label>
-        <label>Rate <select data-e="hz"></select></label></div>
+        <label>Quality <select data-e="hz"></select></label></div>
       <div class="smp-row"><span class="smp-plan"></span></div>
       <div class="smp-chop" hidden>
         <div class="smp-row"><label>Chop</label>
@@ -864,7 +864,8 @@ export function mountSamples(el, ctx) {
     if (document.activeElement !== nm) nm.value = e.name;
     ed.querySelector('[data-e="normalize"]').checked = !!e.normalize;
     const hz = ed.querySelector('[data-e="hz"]');
-    hz.innerHTML = m.choices().map((c) => `<option value="${c.hz}"${c.hz === e.hz ? " selected" : ""}>${hzText(c.hz)} · ${c.label} · ${secText(c.seconds)}${c.fits ? "" : " · too long"}</option>`).join("");
+    const ch = m.choices(), best = S.pickRate(ch).hz;   // (FMPC3000: the best that fits, the default, named so; still changeable)
+    hz.innerHTML = ch.map((c) => `<option value="${c.hz}"${c.hz === e.hz ? " selected" : ""}>${c.hz === best ? "Best that fits · " : ""}${hzText(c.hz)} · ${c.label} · ${secText(c.seconds)}${c.fits ? "" : " · too long"}</option>`).join("");
     const pl = chopRender(), name = S.SLOT_NAMES[e.slot], set = m.sets[e.slot];
     const full = e.into === "add" && m.room(e.slot).room <= 0, plain = !set || set.plain || e.into === "set";
     const fits = pl ? pl.fit > 0 : p.fits && !full;

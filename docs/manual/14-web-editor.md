@@ -81,7 +81,7 @@ Each SAMPLE has a card:
 1. **Load a sound file...** (or a card's **Add a sound...**) and choose a WAV (or an AIFF your browser can open). It is mixed to mono.
 2. Drag **Start** and **End** to trim it on the waveform.
 3. Choose **Set** (SAMPLE1 to SAMPLE4) and **Into**: add as the set's next sample, put it **in place of** one, or **replace the whole set**. Give it a **Name** (8 characters).
-4. Tick **Normalize** if you like, and choose the **Rate**: the file's own up to 44.1 kHz, or a lower one (32, 22.05, 16 or 11.025 kHz) when the sound is too long for the room. The page shows the length you get.
+4. Tick **Normalize** if you like. **Quality** (the rate) starts on **Best that fits**: the highest that fits the room for the length you trimmed (the file's own rate, 44.1 kHz at most, or the highest lower one that fits). Pick another to change it: a lower one leaves more room. The page shows the length you get. Each chop in a sample's list shows its quality (`22 kHz · good`); **Edit** on it opens it here again to change it.
 5. **Preview** plays exactly what the FM-1 will play (the page encodes it as the FM-1 stores it). Click **Add**.
 
 ### Chop

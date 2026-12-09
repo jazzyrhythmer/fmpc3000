@@ -126,3 +126,4 @@ kbd{font:10px Mono,monospace;letter-spacing:.5px;border:1px solid #55554c;paddin
 
 /* the intro film (tools/video/intro.py) */
 .fm-film-frame{margin:34px 0 0}.fm-film-frame video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#0c0d0d;border:1px solid #343636}
+.fm-film-next{display:grid;grid-template-columns:1fr auto;gap:6px 24px;margin-top:18px;padding:22px 24px;border:1px solid #343636;color:#ededdf;text-decoration:none}.fm-film-next:hover{border-color:var(--fm-yellow)}.fm-film-next .mono{grid-column:1;color:var(--fm-yellow);font-size:12px;letter-spacing:.12em}.fm-film-next strong{grid-column:1;font-size:clamp(22px,2.4vw,32px);letter-spacing:-.03em}.fm-film-next p{grid-column:1;margin:0;color:#c5c5bc}.fm-film-next>span[aria-hidden]{grid-column:2;grid-row:1/4;align-self:center;font-size:28px}

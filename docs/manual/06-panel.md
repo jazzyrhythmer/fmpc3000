@@ -32,7 +32,7 @@ Pressing a section button opens its first page. Pressing it again (it wraps to t
 | **GLO** | A tap: GLOBAL, SYSTEM, GLOBAL, then DLY, DLY, REVERB and CHORUS (7 pages). **Hold GLO**: the MUTE screen (mutes, solo, MIDI LEARN on G4). |
 | **SAVE** | A tap (on the release): PROJECT, TOOLS and COPY (3 pages). **Hold SAVE**: the cue map. |
 | **PLAY** | Play and stop. On SONG, plays the song. |
-| **REC** | On TRACKS a tap arms the selected track; elsewhere it is REC ALL, or, with the REC LED lit, every track off. Hold 0.4 s off the SEQ pages: a fill. Hold 0.7 s on a SEQ page: CLEAR TRACK. See *Playing and recording*. |
+| **REC** | A tap arms / disarms the selected track, on every page. Hold 0.4 s off the SEQ pages: a fill. Hold 0.7 s on a SEQ page: CLEAR TRACK. See *Playing and recording*. |
 | **OCT- / OCT+** | The previous / next bank of 16 steps; the octave in KEYS; NO / YES, BACK / OK in dialogs. They *breathe* (fade in and out) when pressing them would do something. |
 
 ### HOME in detail
@@ -45,11 +45,11 @@ HOME has two modes. **TRACKS** is the mixer: for each track LEVEL, LEN (length),
 
 ### EDIT, FX, LFO and the selected track
 
-On HOME, EDIT, FX and LFO the white keys are the selected track's **pads**: its chops 1 to 16 on a PLAY CHOP track, else its sample chromatically (see *Playing and recording*). [[ALGORITHM]] selects the track on every page. Only under REC ALL do the white keys F3 to F4 select and play tracks 1 to 8 (the selected one lit). KEYS, COMP, the step pages (SEQ, and TRACKS with no track armed), NAME and the held-button screens keep their own key jobs; everywhere else, GLOBAL, SAVE, GRIDS and the menu included, the white keys are the pads.
+On HOME, EDIT, FX and LFO the white keys are the selected track's **pads**: its chops 1 to 16 on a PLAY CHOP track, else its sample chromatically (see *Playing and recording*). [[ALGORITHM]] selects the track on every page. KEYS, COMP, the step pages (SEQ, and TRACKS with no track armed), NAME and the held-button screens keep their own key jobs; everywhere else, GLOBAL, SAVE, GRIDS and the menu included, the white keys are the pads.
 
 ## The keys
 
-- **16 white keys**: the steps 1 to 16 of the current bank (up to four banks, 64 steps); elsewhere the selected track's pads (chops 1 to 16); under REC ALL the white keys F3 to F4 play tracks 1 to 8; with [[GLO]] held they mute them.
+- **16 white keys**: the steps 1 to 16 of the current bank (up to four banks, 64 steps); elsewhere the selected track's pads (chops 1 to 16); with [[GLO]] held, white keys F3 to F4 mute tracks 1 to 8.
 - **11 top keys**: with [[FX]] held, live effects on the whole mix (see *Playing and recording*, PERFORM). In KEYS, the sharps. On HOME, TRACKS and the SEQ pages the first 8 top keys queue variations (see Sequencer).
 - **Held buttons** change what the keys do: [[GLO]] held: white keys mute, top keys solo; [[FX]] held: top keys are effects, white keys F3 to F4 repeat a track's step (REPEAT STEP), D5 to G5 pick its rate, G4 to C5 are the LPF / HPF sweeps and the reverb / delay throws; [[SEQ]] held: step copy and paste tools; [[SAVE]] held: the cue map; [[OCT+]] held: a step tap sets its accent.
 
@@ -57,7 +57,7 @@ On HOME, EDIT, FX and LFO the white keys are the selected track's **pads**: its 
 
 The default colour is **BLUE**: white text on a blue ground, with the playhead (the step strip, the STEP, PATTERN and TRACKS grids) in yellow. The font is Hortator's (FMPC3000 keeps it). Other colours are in MENU, COLOR.
 
-The screen has an inverted **top bar** (the transport sign, the tempo, a mode such as `LOCK STEP 5`, `STEP REC 03` or `KEYS F3`, the track T1 to T8, the battery), a compact **knob row** with round dials and their values, the **graph area** (scope, sound graph, piano roll...), a **trig strip** of steps and a **breadcrumb** such as `T1>CHORDS>SOUND` (the track, its sample's name, the page). Messages such as `T3 DECAY 64`, `REC ALL`, `LOADED` or `BT CONNECTED` show in a small popup over the graph area, not in the top bar.
+The screen has an inverted **top bar** (the transport sign, the tempo, a mode such as `LOCK STEP 5`, `STEP REC 03` or `KEYS F3`, the track T1 to T8, the battery), a compact **knob row** with round dials and their values, the **graph area** (scope, sound graph, piano roll...), a **trig strip** of steps and a **breadcrumb** such as `T1>CHORDS>SOUND` (the track, its sample's name, the page). Messages such as `T3 DECAY 64`, `T3 REC ARMED`, `LOADED` or `BT CONNECTED` show in a small popup over the graph area, not in the top bar.
 
 | Top-bar sign | Meaning |
 | --- | --- |

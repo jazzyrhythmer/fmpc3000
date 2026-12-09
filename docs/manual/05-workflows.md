@@ -112,17 +112,17 @@ Hold a step (0.3 s) on any step page. While it is held the four knobs edit **tha
 
 ## 7. Record live from the pads
 
-1. **One track:** tap [[HOME]] until TRACKS shows, turn [[ALGORITHM]] to the track and tap [[REC]]: `T1 REC ARMED`.
+1. **One track:** turn [[ALGORITHM]] to the track and tap [[REC]] (on any page): `T1 REC ARMED`.
 2. Go to a pads page ([[HOME]] again for HOME, or [[EDIT]]).
 3. Press [[PLAY]]. (REC never starts the transport.) A click helps: GLOBAL 3/7 [[KNOB 2]] METRO.
 4. Play the pads: each hit is written on the nearest step, with the chop you played. Keep a key down into later steps for TIEs.
-5. Tap [[REC]] again to stop recording (`REC OFF`); the pattern keeps playing.
+5. Tap [[REC]] again to stop recording (`T1 REC OFF`); the pattern keeps playing.
 
-**Finger drumming across the kit (REC ALL):** on any page except TRACKS, tap [[REC]]: `REC ALL`, the REC LED lit. Now white keys 1 to 8 play, record and select **tracks 1 to 8**: lay out the kick on T1, the snare on T2 and so on, and drum them all. Tap [[REC]] again to end it.
+**Another track:** turn [[ALGORITHM]] to it and tap [[REC]] to arm it too; the white keys are always the selected track's pads.
 
 **Where the hits land:** GLOBAL 3/7 [[KNOB 4]] QUANT: 1/16 (the nearest step), 1/8, 1/32, or OFF (keeps how early or late you played as each step's NUDGE).
 
-**On the panel:** TRACKS, REC, pads page, PLAY, play; or REC ALL on any other page.
+**On the panel:** ALGORITHM to the track, REC, PLAY, play the pads.
 
 ## 8. Swing it
 

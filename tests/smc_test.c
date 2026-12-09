@@ -74,7 +74,7 @@ static void link_down(void)
     bt_link(0);
     smc_link(0);
 }
-static void to_tracks(void)                          /* the TRACKS screen (REC: the selected track; elsewhere REC ALL) */
+static void to_tracks(void)                          /* the TRACKS screen */
 {
     ui.home = 0;
     ui.page = (uint8_t)page_first(FAM_MIX);
@@ -320,30 +320,30 @@ static void test_buttons(void)
     check("a note on channel 2: nothing", !trk[3].p[P_MUTE]);
 }
 
-/* REC ALL: REC (0x5F) as the panel's REC, double-tap included; REC n during REC ALL leaves it and toggles track n on
- * what the mixer shows (all armed: n disarmed, the others stay) */
-static void test_rec_all(void)
+/* REC (0x5F) as the panel's REC: the selected track armed / disarmed on every page (no REC ALL, 2026-12-10); REC n
+ * toggles track n, the others stay */
+static void test_rec(void)
 {
-    uint32_t i, ok;
-    fresh();                                         /* HOME */
+    uint32_t ok;
+    fresh();                                         /* HOME, T1 selected */
     in(note(0x5F, 127));
-    check("REC on HOME: REC ALL, every track armed, no play requested, REC ALL said",
-          song.rec == 0xFFu && ui.rec_all && !transport_req && str_eq(ui.msg, "REC ALL"));
+    check("REC on HOME: the selected track (1) armed, T1 REC ARMED, no play requested", song.rec == 1u &&
+          !transport_req && str_eq(ui.msg, "T1 REC ARMED"));
     clear_sent();
     smc_frame();
-    for (ok = was_sent(0x90, 0x5F, 127), i = 0; i < NTRK; i++)
-        ok &= was_sent(0x90, (uint8_t)i, 127);
-    check("REC ALL: REC 1-8 lit, REC lit", ok);
+    ok = was_sent(0x90, 0x5F, 127) && was_sent(0x90, 0x00, 127);
+    check("T1 armed: REC 1 lit, REC lit", ok);
     in(note(0x02, 127));
-    check("REC 3 during REC ALL: REC ALL left, track 3 disarmed, the others still armed", song.rec == 0xFBu &&
-          !ui.rec_all);
+    check("REC 3: track 3 armed too, track 1 stays", song.rec == 5u);
     in(note(0x5F, 127));
-    check("REC on HOME with tracks armed: every track off (REC OFF, user 2026-12-09)", !song.rec && !ui.rec_all &&
-          str_eq(ui.msg, "REC OFF"));
+    check("REC on HOME again: only the selected track (1) disarmed (T1 REC OFF), track 3 stays", song.rec == 4u &&
+          str_eq(ui.msg, "T1 REC OFF"));
+    in(note(0x02, 127));
+    check("REC 3 again: track 3 disarmed, nothing armed", song.rec == 0u);
     song.rec = 0xFBu;
     to_tracks();
     in(note(0x5F, 127));
-    check("REC on TRACKS: the selected track (1) toggled: T1 REC OFF", song.rec == 0xFAu && !ui.rec_all &&
+    check("REC on TRACKS: the selected track (1) toggled: T1 REC OFF", song.rec == 0xFAu &&
           str_eq(ui.msg, "T1 REC OFF"));
     song.rec = 0;
     transport_req = 0;
@@ -612,7 +612,7 @@ int main(void)
     test_midi_mode();
     test_solo_clears();
     test_mode_end();
-    test_rec_all();
+    test_rec();
     test_learnable();
     printf(fails ? "smc_test: %d FAILED\n" : "smc_test: all passed\n", fails);
     return fails ? 1 : 0;

@@ -9,7 +9,7 @@ Each release has a second version, **FMPC3000 + Bluetooth MIDI** (experimental).
 
 | Feature | What you get |
 | --- | --- |
-| **MIDI over Bluetooth** | A BLE-MIDI controller plays and controls the FM-1 as USB MIDI does: notes play the tracks (GLO CH and ROUT), MIDI LEARN learns its CCs and notes, CLK BLE follows its clock. The FM-1's key hits go back to it (under REC ALL; the pads and KEYS send no MIDI), SYNC BLE / BOTH sends it the FM-1's clock, THRU passes notes between it and USB. |
+| **MIDI over Bluetooth** | A BLE-MIDI controller plays and controls the FM-1 as USB MIDI does: notes play the tracks (GLO CH and ROUT), MIDI LEARN learns its CCs and notes, CLK BLE follows its clock. SYNC BLE / BOTH sends it the FM-1's clock (the pads and KEYS send no MIDI), THRU passes notes between it and USB. |
 | **ROLE HOST** | The FM-1 finds and connects devices itself: up to 8 saved, a controller and another FM-1 linked at once, reconnected by themselves. |
 | **ROLE DEVICE** | The FM-1 is itself a Bluetooth MIDI device, **Felucca FM-1**, for a computer, a tablet or another FM-1. |
 | **SMC-Mixer** | The M-VAVE SMC-Mixer becomes the FM-1's mixer. |
@@ -50,7 +50,7 @@ Up to 8, controllers and FM-1s, kept over power-off with their names. The FM-1 h
 
 ## MIDI mode
 
-Notes play the tracks as over USB and TRS (GLO CH and ROUT); MIDI LEARN learns the device's CCs and notes. GLO **CLK BLE** follows the device's MIDI clock (the tempo knobs then say `CLK BLE`). The FM-1's key hits go to the device (under REC ALL; the pads and KEYS send no MIDI). GLO SYNC **BLE** / **BOTH** sends it the MIDI clock. When the link drops, what the device held is released. SYNC BLE loads SYNC OFF and BOTH loads USB in the plain version. In SMC DAW mode nothing but the mixer's LEDs is sent; in FM-LINK mode no MIDI at all.
+Notes play the tracks as over USB and TRS (GLO CH and ROUT); MIDI LEARN learns the device's CCs and notes. GLO **CLK BLE** follows the device's MIDI clock (the tempo knobs then say `CLK BLE`). The pads and KEYS send no MIDI. GLO SYNC **BLE** / **BOTH** sends it the MIDI clock. When the link drops, what the device held is released. SYNC BLE loads SYNC OFF and BOTH loads USB in the plain version. In SMC DAW mode nothing but the mixer's LEDs is sent; in FM-LINK mode no MIDI at all.
 
 ## Connecting, step by step
 
@@ -77,7 +77,7 @@ Notes play the tracks as over USB and TRS (GLO CH and ROUT); MIDI LEARN learns t
    **macOS**: Audio MIDI Setup > Window > Show MIDI Studio > the Bluetooth icon, then **Connect** next to `Felucca FM-1`. **iPad / iPhone**: in the app's Bluetooth MIDI screen (AUM, GarageBand, Logic Remote and others), tap `Felucca FM-1`. **Android / Windows**: an app that connects BLE-MIDI devices.
 3. The page says `CONNECTED` and the host's name. `Felucca FM-1` is now a MIDI port in the DAW or app.
 4. From the DAW: send notes on the drum channel (or use ROUT SEL / TRACK); to have the FM-1 follow the DAW's tempo and transport set GLO CLK **BLE** and turn on the DAW's MIDI clock out to `Felucca FM-1`.
-5. To the DAW: the FM-1's key hits come in as notes under REC ALL (record them); with GLO SYNC **BLE** the DAW can follow the FM-1's clock instead (one clock direction at a time).
+5. To the DAW: with GLO SYNC **BLE** the DAW can follow the FM-1's clock instead (one clock direction at a time).
 
 ### Two FM-1s with FM-Link
 
@@ -103,7 +103,7 @@ The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Onl
 | Knob 5-8 | MIDI LEARN's (CC 20-23): learned to a parameter, a click steps it by one value; while LEARN waits for a CC, turning one learns it; not learned: nothing |
 | MUTE 1-8 | mute / unmute the track, as on the MUTE screen (MUTE: NEXT BAR applies) |
 | SOLO 1-8 | solo / unsolo the track |
-| REC 1-8 | arm / disarm the track (no play started). During REC ALL: REC ALL ends and that track is disarmed, the others stay armed |
+| REC 1-8 | arm / disarm the track (no play started); the others stay as they are |
 | SELECT 1-8 | select the track |
 | PLAY | stopped: play; playing: nothing |
 | STOP | stop |

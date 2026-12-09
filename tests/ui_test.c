@@ -1394,7 +1394,7 @@ static void test_home_modes(void)
 }
 
 /* REC (spec §4): a tap arms / disarms the selected track on every screen (it never starts play: PLAY does); never
- * opens TRACKS; the menu, NAME and a confirm keep it. On TRACKS the selected track, elsewhere REC ALL (test_rec_all) */
+ * opens TRACKS; the menu, NAME and a confirm keep it. The selected track on every page (REC ALL removed, test_rec_selected) */
 static void test_rec_everywhere(void)
 {
     static const struct { const char *what; uint32_t btn, n; } S[] = {
@@ -1413,20 +1413,14 @@ static void test_rec_everywhere(void)
         home = ui.home;
         tap(B_REC);
         ui_frame();
-        if (mix_mode()) {                            /* TRACKS: the selected track */
-            snprintf(what, sizeof what, "%s: a REC tap arms track 2 (T2 REC ARMED), no play, the screen stays, REC lit",
-                     S[i].what);
-            check(what, song.rec == 2u && !ui.rec_all && str_eq(ui.msg, "T2 REC ARMED") && !song.playing &&
-                        !transport_req && ui.page == pg && ui.home == home && led_lit(panel.btn[B_REC]));
-        } else {                                     /* elsewhere: REC ALL */
-            snprintf(what, sizeof what, "%s: a REC tap: REC ALL, no play, the screen stays, REC lit", S[i].what);
-            check(what, song.rec == 0xFFu && ui.rec_all && !song.playing && !transport_req && ui.page == pg &&
-                        ui.home == home && led_lit(panel.btn[B_REC]));
-        }
+        snprintf(what, sizeof what, "%s: a REC tap arms track 2 (T2 REC ARMED), no play, the screen stays, REC lit",
+                 S[i].what);
+        check(what, song.rec == 2u && str_eq(ui.msg, "T2 REC ARMED") && !song.playing && !transport_req &&
+                    ui.page == pg && ui.home == home && led_lit(panel.btn[B_REC]));
         tap(B_REC);
-        snprintf(what, sizeof what, "%s: a REC tap again disarms (still stopped), REC dark", S[i].what);
-        check(what, song.rec == 0u && !ui.rec_all && !song.playing && ui.page == pg && ui.home == home &&
-                    !led_lit(panel.btn[B_REC]));
+        snprintf(what, sizeof what, "%s: a REC tap again disarms it (T2 REC OFF, still stopped), REC dark", S[i].what);
+        check(what, song.rec == 0u && str_eq(ui.msg, "T2 REC OFF") && !song.playing && ui.page == pg &&
+                    ui.home == home && !led_lit(panel.btn[B_REC]));
         transport_req = 2;
         ui_frame();
     }
@@ -1435,7 +1429,7 @@ static void test_rec_everywhere(void)
     pg = ui.page;
     hold(B_REC);
     check("REC held long off the SEQ pages: no dialog; a fill while held, no tap on the release (spec 2026-10-26: was "
-          "REC ALL)", !ui.confirm && song.rec == 0u && !ui.rec_all && !fill_on && ui.page == pg);
+          "REC ALL)", !ui.confirm && song.rec == 0u && !fill_on && ui.page == pg);
     transport_req = 2;
     ui_frame();
     ui_host_init();
@@ -1946,7 +1940,7 @@ static void test_tools_seq_tap(void)
     check("TOOLS: SEQ held 0.1 s alone: a tap (PATTERN 2/2: SWRES)", !ui.tools && str_eq(cur_page()->title, "PATTERN") &&
           page_id(cur_page(), 0) == P_SWRES);
     tap(B_HOME);
-    song.rec = 0xFFu;                                /* REC ALL, playing: the keys would play and record */
+    song.rec = 0xFFu;                                /* every track armed, playing: the keys would play and record */
     transport_req = 1;
     ui_frame();
     a = hit_age(&trk[0]);
@@ -2334,7 +2328,7 @@ static void test_cue_keys_no_notes(void)
 {
     uint32_t a, k, mw, on = 0;
     ui_host_init();
-    song.rec = 0xFFu;                                /* REC ALL: every track armed */
+    song.rec = 0xFFu;                                /* every track armed */
     transport_req = 1;
     ui_frame();
     a = hit_age(&trk[0]);
@@ -2521,9 +2515,8 @@ static void test_tracks_rec_keys(void)
     ui_frame();
 }
 
-/* REC (owner, 2026-10-22): on TRACKS a tap arms / disarms the selected track ("T3 REC ARMED" / "T3 REC OFF"); on every
- * other page a tap turns REC ALL on (every track armed, each white key plays and records its own track wherever the
- * keys play tracks) or off (the arm state from before it back). REC never starts play */
+/* REC (owner, 2026-10-22): a tap arms / disarms the selected track ("T3 REC ARMED" / "T3 REC OFF") on every page (REC
+ * ALL removed, 2026-12-10). REC never starts play */
 static uint32_t steps_on(uint32_t t)
 {
     uint32_t k, n = 0;
@@ -2553,7 +2546,7 @@ static int only_steps(uint32_t mask)                 /* exactly one recorded ste
 }
 
 /* ---- FILL (spec 2026-10-26): REC held 0.4 s off SEQ and SONG plays a fill while held; a shorter press is the tap as
- * before (arm on TRACKS, REC ALL elsewhere, on the release); on SEQ / SONG REC held is the confirm as before */
+ * before (the selected track armed, on the release); on SEQ / SONG REC held is the confirm as before */
 static void rec_hold_ms(uint32_t ms)                 /* REC down for ms (frames of 10 ms), not let go */
 {
     uint32_t t;
@@ -2585,31 +2578,31 @@ static void test_rec_fill_hold(void)
         ok &= fill_on && str_eq(hm, "FILL");
         release_all();
         ui_frame();
-        ok &= !fill_on && song.rec == rec && !ui.rec_all;
+        ok &= !fill_on && song.rec == rec;
         if (!ok) {
             printf("     fill on %s: fill %u rec %u\n", S[i].what, fill_on, song.rec);
             break;
         }
     }
     check("REC held 0.4 s on HOME, SOUND, FX, LFO, TRACKS: FILL while held (top line FILL), off on the release, the "
-          "arm state and REC ALL untouched", (int)ok);
+          "arm state untouched", (int)ok);
 }
-static void test_rec_hold_vs_rec_all(void)       /* Review Focus 3 */
+static void test_rec_hold_vs_tap(void)           /* Review Focus 3 */
 {
     uint32_t ok = 1;
     ui_host_init();
     tap(B_FX);
     rec_hold_ms(300);
-    OK0(!ui.rec_all);
+    OK0(!song.rec);
     release_all();
     ui_frame();
-    OK0(ui.rec_all && song.rec == 0xFFu && !fill_on);  /* a 0.3 s press: REC ALL on the release */
+    OK0(song.rec == 1u && !fill_on);                 /* a 0.3 s press: T1 armed on the release */
     rec_hold_ms(500);
-    OK0(fill_on && ui.rec_all);
+    OK0(fill_on && song.rec == 1u);
     release_all();
     ui_frame();
-    OK0(!fill_on && ui.rec_all && song.rec == 0xFFu);  /* a 0.5 s hold: the fill, REC ALL still on */
-    tap(B_REC);                                      /* (REC ALL off) */
+    OK0(!fill_on && song.rec == 1u);                 /* a 0.5 s hold: the fill, T1 still armed */
+    tap(B_REC);                                      /* (T1 off) */
     open_tracks();
     track_select(2);
     ui_frame();
@@ -2617,8 +2610,8 @@ static void test_rec_hold_vs_rec_all(void)       /* Review Focus 3 */
     release_all();
     ui_frame();
     OK0(song.rec == 4u && !fill_on);                  /* TRACKS: a 0.3 s press arms the selected track */
-    check("REC: a 0.3 s press off SEQ is the tap (REC ALL, TRACKS' arm) on the release; a 0.5 s hold is FILL and "
-          "leaves REC ALL on", (int)ok);
+    check("REC: a 0.3 s press off SEQ is the tap (the selected track armed) on the release; a 0.5 s hold is FILL and "
+          "leaves the arm state", (int)ok);
 }
 static void test_rec_seq_unchanged(void)
 {
@@ -2681,9 +2674,8 @@ static void test_copy_page(void)
     OK0(str_eq(cur_page()->title, "PROJECT"));
     check("SAVE taps: PROJECT, TOOLS, COPY (SLOT, COPY, PASTE), PROJECT again", (int)ok);
 }
-static void test_rec_all(void)
+static void test_rec_selected(void)                  /* REC ALL removed (2026-12-10): REC is the selected track's */
 {
-    uint32_t i, ok;
     ui_host_init();
     settings.mutebar = 0;
     open_tracks();
@@ -2695,96 +2687,45 @@ static void test_rec_all(void)
     release_all();
     ui_input();
     check("TRACKS: a REC tap arms the selected track at once (the release's pass): T3 REC ARMED, no play",
-          song.rec == 4u && !ui.rec_all && str_eq(ui.msg, "T3 REC ARMED") && !transport_req && !song.playing);
+          song.rec == 4u && str_eq(ui.msg, "T3 REC ARMED") && !transport_req && !song.playing);
     snap_page("fixes/rec_tracks_armed");
     tap(B_REC);
-    check("TRACKS: a REC tap again disarms it: T3 REC OFF, REC dark", song.rec == 0u && !ui.rec_all &&
+    check("TRACKS: a REC tap again disarms it: T3 REC OFF, REC dark", song.rec == 0u &&
           str_eq(ui.msg, "T3 REC OFF") && !led_lit(panel.btn[B_REC]));
     tap(B_REC);                                      /* track 3 armed */
-    tap(B_FX);                                       /* FX: the keys play their drums */
+    tap(B_FX);                                       /* FX: the keys are the pads */
     tap(B_REC);
-    check("FX with T3 armed (REC lit): a REC tap disarms every track: REC OFF, REC dark (user 2026-12-09)",
-          song.rec == 0u && !ui.rec_all && str_eq(ui.msg, "REC OFF") && !led_lit(panel.btn[B_REC]));
+    check("FX with T3 armed (REC lit): a REC tap disarms T3 (as on TRACKS): T3 REC OFF, REC dark",
+          song.rec == 0u && str_eq(ui.msg, "T3 REC OFF") && !led_lit(panel.btn[B_REC]));
     tap(B_REC);
-    check("FX: a REC tap: REC ALL, every track armed, REC ALL said, REC lit, no play", song.rec == 0xFFu &&
-          ui.rec_all && str_eq(ui.msg, "REC ALL") && led_lit(panel.btn[B_REC]) && !transport_req && !song.playing);
-    snap_page("fixes/rec_all");
+    check("FX: a REC tap arms the selected track only (no REC ALL): T3 REC ARMED, REC lit, no play",
+          song.rec == 4u && str_eq(ui.msg, "T3 REC ARMED") && led_lit(panel.btn[B_REC]) && !transport_req &&
+          !song.playing);
+    snap_page("fixes/rec_fx_armed");
     tap(B_PLAY);
     steps_clear();
     seq_play_to(0, 3);
     key_hit(0);
     key_hit(3);
     key_hit(7);
-    check("REC ALL on FX: keys 1, 4, 8 each record into their own track", only_steps(1u | 8u | 128u));
-    trk[5].p[P_MUTE] = 1;
-    key_hit(5);
-    check("REC ALL: a muted track's key records too (as an armed muted track)", only_steps(1u | 8u | 32u | 128u));
-    trk[5].p[P_MUTE] = 0;
-    check("REC ALL on FX: a key selects its track, as before (track 6 last)", song.sel == 5u);
-    track_select(2);
-    open_tracks();
-    steps_clear();
-    key_hit(1);
-    key_hit(6);
-    check("REC ALL on TRACKS: keys 2 and 7 record into their tracks, the selection stays",
-          only_steps(2u | 64u) && song.sel == 2u && song.seq_mode == 2u && ui.rec_all);
-    snap_page("fixes/rec_all_tracks");
-    tap(B_HOME);                                     /* the HOME screen */
-    steps_clear();
-    key_hit(4);
-    check("REC ALL on HOME: key 5 records into track 5 (and selects it, as before)", ui.home && only_steps(16u) &&
-          song.sel == 4u);
-    turn(EN_K1, 3);
-    ui_frame();
-    for (ok = motion_count(4) >= 1u, i = 0; i < NTRK; i++)
-        ok &= i == 4u || motion_count(i) == 0u;
-    check("REC ALL: a knob's motion records on the selected track only", ok);
-    tap(B_SCL);                                      /* KEYS: the selected track's keyboard */
-    steps_clear();
-    keys(1u << 0);
-    ui_frame();
-    keys(0);
-    ui_frame();
-    check("REC ALL + KEYS on a CHOP track: the key plays the whole sample and records nothing (pads, user 2026-12-09)",
-          only_steps(0u));
-    TSEL->p[P_SPLAY] = 0;                            /* a plain (non-CHOP) sample track: KEYS records its notes */
-    keys(1u << 0);
-    ui_frame();
-    keys(0);
-    ui_frame();
-    check("REC ALL + KEYS: the key records into the selected (non-CHOP) track only", only_steps(16u));
-    TSEL->p[P_SPLAY] = 1;
-    tap(B_SCL);
-    track_select(2);
-    tap(B_REC);
-    check("HOME: a REC tap leaves REC ALL: every track off, REC dark (REC OFF, user 2026-12-09), still playing",
-          song.rec == 0u && !ui.rec_all && str_eq(ui.msg, "REC OFF") && !led_lit(panel.btn[B_REC]) && song.playing);
-    song.rec = 4u;                                   /* T3 armed (TRACKS) */
-    tap(B_REC);
-    check("HOME with T3 armed: a REC tap: every track off, REC dark (REC OFF)", song.rec == 0u && !ui.rec_all &&
-          str_eq(ui.msg, "REC OFF") && !led_lit(panel.btn[B_REC]));
-    song.rec = 4u;
-    tap(B_REC);
-    tap(B_REC);
-    check("HOME: REC lit, two taps: off, then REC ALL", song.rec == 0xFFu && ui.rec_all);
-    ui.rec_keep = 4u;                                /* (T3 armed before it) */
+    check("FX, T3 armed, playing: the white keys are T3's pads: they record into T3 only, T3 stays selected",
+          steps_on(2) >= 1u && steps_on(0) == 0u && steps_on(3) == 0u && steps_on(7) == 0u && song.sel == 2u &&
+          song.seq_mode == 4u);
+    tap(B_HOME);                                     /* the HOME screen (not its TRACKS mode) */
+    if (mix_mode())
+        tap(B_HOME);
     track_select(1);
-    open_tracks();
+    ui_frame();
     tap(B_REC);
-    check("TRACKS during REC ALL: a REC tap ends it, the tracks from before and the selected one armed (T2 REC ARMED)",
-          song.rec == 6u && !ui.rec_all && str_eq(ui.msg, "T2 REC ARMED"));
+    check("HOME: a REC tap arms the selected track (T2) too, T3 stays armed (T2 REC ARMED), still playing",
+          ui.home && !mix_mode() && song.rec == 6u && str_eq(ui.msg, "T2 REC ARMED") && led_lit(panel.btn[B_REC]) && song.playing);
     tap(B_REC);
+    check("HOME: again: T2 disarmed, T3 still armed (T2 REC OFF), REC lit", song.rec == 4u &&
+          str_eq(ui.msg, "T2 REC OFF") && led_lit(panel.btn[B_REC]));
     track_select(2);
     tap(B_REC);
-    check("TRACKS: T2, then T3 disarmed: nothing armed", song.rec == 0u && str_eq(ui.msg, "T3 REC OFF"));
-    tap(B_HOME);
-    tap(B_REC);
-    tap(B_REC);
-    check("HOME: REC ALL on and off with nothing armed before: REC OFF, REC dark, still playing", song.rec == 0u &&
-          !ui.rec_all && str_eq(ui.msg, "REC OFF") && !led_lit(panel.btn[B_REC]) && song.playing);
-    track_select(1);
-    tap(B_REC);
-    tap(B_REC);
+    check("HOME: T3's tap: nothing armed, REC dark (T3 REC OFF), still playing", song.rec == 0u &&
+          str_eq(ui.msg, "T3 REC OFF") && !led_lit(panel.btn[B_REC]) && song.playing);
     steps_clear();
     key_hit(1);
     check(".. the keys only play again", only_steps(0u));
@@ -2792,34 +2733,33 @@ static void test_rec_all(void)
     ui_frame();
     ui_frame();
     tap(B_REC);
-    check("HOME, stopped: a REC tap: REC ALL, play not started", ui.rec_all && song.rec == 0xFFu && !transport_req &&
+    check("HOME, stopped: a REC tap arms the selected track, play not started", song.rec == 4u && !transport_req &&
           !song.playing);
     ui_frame();
     init_all();
-    check("INIT ALL: REC ALL off, nothing armed", !ui.rec_all && song.rec == 0u);
+    check("INIT ALL: nothing armed", song.rec == 0u);
 
     srec_open();                                     /* STEP, KEYS, stopped: the tap started step record */
-    check("STEP + KEYS, stopped: a REC tap starts step record, no REC ALL", ui.srec && !ui.rec_all && song.rec == 0u);
+    check("STEP + KEYS, stopped: a REC tap starts step record, nothing armed", ui.srec && song.rec == 0u);
     tap(B_REC);
-    check(".. a REC tap ends it, no REC ALL, nothing armed", !ui.srec && !ui.rec_all && song.rec == 0u &&
-          !song.playing);
+    check(".. a REC tap ends it, nothing armed", !ui.srec && song.rec == 0u && !song.playing);
 
     ui_host_init();
     trk[0].step[0].on = 1;
     seq_open("STEP");
     tap(B_REC);
-    check("STEP, KEYS off: a REC tap: REC ALL (no play)", ui.rec_all && song.rec == 0xFFu && !song.playing);
+    check("STEP, KEYS off: a REC tap arms the selected track (T1 REC ARMED, no play)", song.rec == 1u &&
+          str_eq(ui.msg, "T1 REC ARMED") && !song.playing);
     hold(B_REC);
-    check("STEP: REC held: CLEAR TRACK? (REC ALL as it was)", ui.confirm == 1u && song.rec == 0xFFu && ui.rec_all);
+    check("STEP: REC held: CLEAR TRACK? (the arm state as it was)", ui.confirm == 1u && song.rec == 1u);
     tap(B_OCTDN);
     tap(B_REC);
-    check(".. a tap after: REC ALL off", song.rec == 0u && !ui.rec_all);
+    check(".. a tap after: T1 disarmed", song.rec == 0u);
 
     ui_host_init();
     chain.armed = 1;                                 /* a song armed: REC says STOP TO EDIT */
     tap(B_REC);
-    check("a song armed: REC: STOP TO EDIT, nothing armed, no REC ALL", str_eq(ui.msg, "STOP TO EDIT") &&
-          song.rec == 0u && !ui.rec_all);
+    check("a song armed: REC: STOP TO EDIT, nothing armed", str_eq(ui.msg, "STOP TO EDIT") && song.rec == 0u);
     open_tracks();
     tap(B_REC);
     check("a song armed, TRACKS: REC: STOP TO EDIT, nothing armed", str_eq(ui.msg, "STOP TO EDIT") && song.rec == 0u);
@@ -2915,20 +2855,10 @@ static void test_reson_pages(void)
     memset(&proj_slot[0], 0, sizeof proj_slot[0]);  /* the slot empty again for the project tests */
 }
 
-/* HOME: a white key plays the selected track (pads, user 2026-12-09), REC ALL: selects its track and plays it; an LFO on a HOME knob shows its live value on the gauge */
+/* HOME: a white key plays the selected track (pads, user 2026-12-09); an LFO on a HOME knob shows its live value on the gauge */
 static void test_home_keys_and_lfo(void)
 {
     uint32_t a, x, y, amb;
-    ui_host_init();
-    ui.rec_all = 1;                                  /* REC ALL: the old behaviour */
-    song.rec = 0xFFu;
-    song.seq_mode = 0u;
-    a = hit_age(&trk[3]);
-    keys(1u << KEY_TRK_KEY[3]);
-    ui_frame();
-    keys(0);
-    ui_frame();
-    check("HOME, REC ALL: white key 4 selects track 4 and plays it", ui.home && song.sel == 3 && hit_age(&trk[3]) != a);
     ui_host_init();
     a = hit_age(&trk[0]);
     amb = hit_age(&trk[3]);
@@ -5193,9 +5123,9 @@ static void test_ui_frame_cost(void)
 
 /* a white key on a per-track page (SOUND, TRACK, MIDI, LAYER, FX, SLICER) and on the global pages is a pad (pads, user
  * 2026-12-09): it plays the SELECTED track (T1 here) and selects nothing; the STEP grid and PATTERN keep the keys (no
- * note). Under REC ALL (rec_all) the key is track 3's again: it selects it and plays it (PATTERN: still the grid's).
+ * note). With every track armed (armed) the same: no REC ALL (removed 2026-12-10) gives the keys back to the tracks.
  * returns 1: T1 played, selection kept; 2: T3 selected and played; 0: nothing played, selection kept; -1: other */
-static int key_selects(const char *title, uint32_t fam_btn, uint32_t presses, int rec_all)
+static int key_selects(const char *title, uint32_t fam_btn, uint32_t presses, int armed)
 {
     uint32_t a, b, i;
     ui_host_init();
@@ -5209,8 +5139,7 @@ static int key_selects(const char *title, uint32_t fam_btn, uint32_t presses, in
         printf("     (could not open %s, on %s)\n", title, cur_page()->title);
         return -1;
     }
-    if (rec_all) {
-        ui.rec_all = 1;
+    if (armed) {
         song.rec = 0xFFu;
         song.seq_mode = seq_mode_now();
     }
@@ -5225,18 +5154,18 @@ static int key_selects(const char *title, uint32_t fam_btn, uint32_t presses, in
     if (song.sel == 0 && hit_age(&trk[0]) != b && hit_age(&trk[2]) == a)
         return 1;
     if (song.sel == 0 && hit_age(&trk[2]) != a)
-        return 3;                                    /* (REC ALL on a global page: track 3 plays, the selection stays) */
+        return 3;                                    /* (track 3 plays, the selection stays) */
     return song.sel == 0 && hit_age(&trk[0]) == b && hit_age(&trk[2]) == a ? 0 : -1;
 }
 
 static void test_key_selects_track(void)
 {
-    static const struct { const char *title; uint32_t btn, presses; int want, want_all; } C[] = {
-        {"SOUND", B_EDIT, 1, 1, 2},
-        {"FILTER", B_FX, 1, 1, 2}, {"FX", B_FX, 3, 1, 2}, {"INSERT", B_FX, 4, 1, 2}, {"SLICER", B_FX, 6, 1, 2},
-        {"RESON", B_FX, 7, 1, 2},
-        {"DLY", B_GLO, 4, 1, 3}, {"CHORUS", B_GLO, 7, 1, 3},
-        {"PATTERN", B_SEQ, 2, 0, 0},
+    static const struct { const char *title; uint32_t btn, presses; int want; } C[] = {
+        {"SOUND", B_EDIT, 1, 1},
+        {"FILTER", B_FX, 1, 1}, {"FX", B_FX, 3, 1}, {"INSERT", B_FX, 4, 1}, {"SLICER", B_FX, 6, 1},
+        {"RESON", B_FX, 7, 1},
+        {"DLY", B_GLO, 4, 1}, {"CHORUS", B_GLO, 7, 1},
+        {"PATTERN", B_SEQ, 2, 0},
     };
     uint32_t i, ok = 1, ok2 = 1;
     for (i = 0; i < sizeof C / sizeof C[0]; i++) {
@@ -5246,13 +5175,13 @@ static void test_key_selects_track(void)
             ok = 0;
         }
         got = key_selects(C[i].title, C[i].btn, C[i].presses, 1);
-        if (got != C[i].want_all) {
-            printf("     %s (REC ALL): key 3 gave %d\n", C[i].title, got);
+        if (got != C[i].want) {
+            printf("     %s (every track armed): key 3 gave %d\n", C[i].title, got);
             ok2 = 0;
         }
     }
     check("a white key on a per-track / global page plays the SELECTED track, selects nothing; the grid / PATTERN keep it (pads, user 2026-12-09)", ok);
-    check("REC ALL: a white key selects its track and plays it, as before the pads (user 2026-12-09)", ok2);
+    check("every track armed (no REC ALL): the same, a white key plays the selected track, selects nothing", ok2);
     ui_host_init();                                  /* HOME: the pads too */
     keys(1u << KEY_TRK_KEY[2]);
     ui_frame();
@@ -6861,16 +6790,16 @@ static void test_keys_map_oct(void)
     check("KEYS off: the LED dark, no KEYS in the top bar, the keys are the pads again: the selected track plays, no select (pads, user 2026-12-09)",
           !ui.keys && !led_on(panel.btn[B_SCL]) && !head_mode(b) && song.sel == 0 && song.seq_mode == 4u &&
               hit_age(&trk[0]) != a && hit_age(&trk[3]) == k);
-    ui.rec_all = 1;                                  /* REC ALL: the keys hit tracks again, as before the pads */
-    song.rec = 0xFFu;
+    song.rec = 0xFFu;                                /* every track armed: still the pads (no REC ALL, 2026-12-10) */
     song.seq_mode = seq_mode_now();
-    a = hit_age(&trk[3]);
+    a = hit_age(&trk[0]);
+    k = hit_age(&trk[3]);
     keys(1u << KEY_TRK_KEY[3]);
     ui_frame();
     keys(0);
     ui_frame();
-    check("KEYS off, REC ALL: the keys select and hit tracks (seq_mode 0)", song.sel == 3 && song.seq_mode == 0u &&
-          hit_age(&trk[3]) != a);
+    check("KEYS off, every track armed: still the pads, the selected track plays, no select (seq_mode 4)",
+          song.sel == 0 && song.seq_mode == 4u && hit_age(&trk[0]) != a && hit_age(&trk[3]) == k);
 }
 
 /* Review Focus 3: with KEYS on, FX held (PERFORM), TRACKS, COMP, the menu and NAME keep their keys */
@@ -7229,7 +7158,7 @@ static void test_srec_exits(void)
     seq_open("STEP");
     tap(B_REC);
     ui_frame();
-    check("KEYS off: a REC tap on STEP: REC ALL, no play (STEP stays)", !ui.srec && song.rec == 0xFFu && ui.rec_all &&
+    check("KEYS off: a REC tap on STEP: T1 armed, no play (STEP stays)", !ui.srec && song.rec == 1u &&
           !song.playing && cur_page()->scope == SC_GRID);
     transport_req = 2;
     ui_frame();
@@ -7239,8 +7168,8 @@ static void test_srec_exits(void)
     transport_req = 1;
     ui_frame();
     tap(B_REC);
-    check("KEYS on, playing: a REC tap on STEP: REC ALL, no step record (STEP stays)", !ui.srec && song.rec == 0xFFu &&
-          ui.rec_all && cur_page()->scope == SC_GRID);
+    check("KEYS on, playing: a REC tap on STEP: T1 armed, no step record (STEP stays)", !ui.srec && song.rec == 1u &&
+          cur_page()->scope == SC_GRID);
     transport_req = 2;
     ui_frame();
 }
@@ -8990,7 +8919,7 @@ static void test_fk_perform_preset_algo(void)
 
 /* item 2 (pads, user 2026-12-09): the HOME screen and the EDIT (SOUND, LAYER), FX and LFO pages light, on a CHOP track,
  * the key of its current chop (STEP_KEY[key_nt & 15]); any other track: the held keys only (no "selected track's
- * key"); under REC ALL the selected track's key (KEY_TRK_KEY) as before; it follows ALGORITHM and a pad's chop; KEYS
+ * key"); it follows ALGORITHM and a pad's chop; KEYS
  * (the keyboard), COMP (DUCK), the step pages and GLOBAL / SAVE / GRIDS keep their own; the menu none */
 static int fk_keys_show_only(uint32_t mask)          /* the 27 key LEDs: lit exactly where mask says */
 {
@@ -9035,10 +8964,6 @@ static void test_fk_track_keys(void)
     ui_frame();
     check("item 2: FX, ALGORITHM to track 2: its current chop's key (D3, chop 4) lit, F3 dark", song.sel == 1u &&
           fk_keys_show_only(1u << STEP_KEY[3]));
-    ui.rec_all = 1;                                  /* REC ALL: the selected track's key as before the pads */
-    ui_frame();
-    check("item 2: REC ALL: FX, track 2's key (G3) lit, F3 dark", fk_keys_show_only(1u << KEY_TRK_KEY[1]));
-    ui.rec_all = 0;
     tap(B_EDIT);
     trk[4].p[P_SPLAY] = 1;
     track_select(4);
@@ -9353,8 +9278,8 @@ static void test_env_home_and_tracks(void)
     tap(B_EDIT);
     transport_req = 1;
     ui_frame();
-    tap(B_REC);                                      /* off TRACKS: REC ALL */
-    ok = ui.rec_all && song.playing;
+    tap(B_REC);                                      /* off TRACKS: the selected track (2) armed */
+    ok = song.rec == 2u && song.playing;
     key_tap(WHITE[9]);
     key_tap(WHITE[10]);
     for (k = 0; k < NTRK; k++)
@@ -9363,8 +9288,7 @@ static void test_env_home_and_tracks(void)
     ok &= trk[1].step[9].on && trk[1].step[10].on;
     transport_req = 2;
     ui_frame();
-    check("STEPS + REC ALL playing: the keys toggle steps, record no hits", ok);
-    rec_all_drop();
+    check("STEPS + an armed track playing: the keys toggle steps, record no hits", ok);
     song.rec = 0;
 }
 /* Review Focus 5: ENV while a step key is held: the hold drops, its release toggles nothing, no lock after */
@@ -10361,7 +10285,7 @@ static void test_flow_boot(void)
             ui_frame();
             snprintf(w, sizeof w, "flow: %s %s to skip the start screen: skipped, nothing else while held or after "
                      "(page, HOME, REC, no screen)", B[i].what, j ? "held 0.9 s" : "tapped");
-            check(w, ok && fa_clean() && ui.page == pg && ui.home == home && ui.hmode == hm && !ui.rec_all &&
+            check(w, ok && fa_clean() && ui.page == pg && ui.home == home && ui.hmode == hm &&
                          !song.rec && !song.playing);
         }
     fa_boot();
@@ -10621,7 +10545,7 @@ static void test_flow_chops_edges(void)
     ui_frame();
     check("flow: step CHOP on an empty slot (N = 0): the step on at chop 0, no page turn, no tap after",
           ok && TSEL->step[2].on && TSEL->step[2].nt == 0 && ui.page == pg);
-    slot_preset_ready(2);                              /* recording: REC ALL, playing, CHOP EDIT's keys */
+    slot_preset_ready(2);                              /* recording: the track armed, playing, CHOP EDIT's keys */
     ui_frame();
     memset(TSEL->step, 0, sizeof TSEL->step);
     tap(B_REC);
@@ -10642,7 +10566,7 @@ static void test_flow_chops_edges(void)
     tap(B_EDIT);
     ui_frame();
     tap(B_PLAY);
-    check("flow: CHOP EDIT while playing with REC ALL: its keys record nothing; out: clean", ok && fa_clean());
+    check("flow: CHOP EDIT while playing with the track armed: its keys record nothing; out: clean", ok && fa_clean());
     slot_preset_ready(2);                              /* the track's slot changed under it (a CC, the editor) */
     ui_frame();
     ced_enter((uint32_t)TSEL->p[P_E4]);
@@ -10832,9 +10756,9 @@ int main(void)
     test_knob_accel();
     test_home_keys_and_lfo();
     test_tracks_rec_keys();
-    test_rec_all();
+    test_rec_selected();
     test_rec_fill_hold();
-    test_rec_hold_vs_rec_all();
+    test_rec_hold_vs_tap();
     test_rec_seq_unchanged();
     test_rec_learned_short();
     test_copy_page();

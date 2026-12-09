@@ -12,7 +12,7 @@ First FMPC3000 release. The update loader is unchanged, so the installer can alw
 build back.
 
 - Pads: on every page where the white keys are not steps, they play the selected track: chops 1 to 16 on a PLAY CHOP
-  track, else its sample chromatically from C4. ALGORITHM picks the track; only REC ALL keeps one white key per track.
+  track, else its sample chromatically from C4. ALGORITHM picks the track.
   KEYS on a PLAY CHOP track plays the whole sample chromatically and records nothing.
 - Step edit: a held step's knobs are now CHOP (NOTE), VELO, NUDGE, PROB; SELECT with a step held sets RATCH. VELO has
   16 levels (8 to 127) and replaces ACC: older steps keep their sound (plain 96, accented 127), and OCT+ with a step key
@@ -20,8 +20,9 @@ build back.
 - Pages: turning past a section's last page comes round to its first (and back). On EDIT, CHOP EDIT is the page after
   the last SOUND page when the track's sample has chops.
 
-- REC: off TRACKS, a tap while the REC LED is lit disarms every track (`REC OFF`); before, it only switched REC ALL and
-  could bring back earlier arms, so the LED could not be put out there.
+- REC ALL removed; REC arms the selected track on every page: a tap arms / disarms it (`T3 REC ARMED` /
+  `T3 REC OFF`) as on TRACKS, the other tracks untouched. The white keys stay the selected track's pads while tracks
+  are armed (no more one key per track), and the SMC-Mixer's REC 1-8 just toggle their tracks. (Hotfix.)
 - PERFORM: FILTER, CRUSH, THROW and DEPTH go back to off when FX is released (with PAGE, when its screen closes).
 - PERFORM VINYL: less noise, more like a record: a gentler wow (+-0.2 %), a ~6 kHz top, narrower stereo, and quieter,
   rounded crackle (about 11 ticks a second, most faint).

@@ -270,11 +270,9 @@ static void ui_leds(void)
     } else if (comp_mode()) {                         /* COMP: the ducked tracks' keys */
         for (k = 0; k < NTRK; k++)
             led_put(nl, 14u + KEY_TRK_KEY[k], trk[k].p[P_DUCK] && k != comp_src());
-    } else if (track_keys()) {                        /* HOME, EDIT, FX, LFO: REC ALL: the selected track's key (item
-                                                       * 2); the pads: a CHOP track's current chop (user 2026-12-09) */
-        if (ui.rec_all)
-            led_put(nl, 14u + KEY_TRK_KEY[song.sel % NTRK], 1);
-        else if (chop_track(TSEL))
+    } else if (track_keys()) {                        /* HOME, EDIT, FX, LFO: the pads: a CHOP track's current chop
+                                                       * (user 2026-12-09) */
+        if (chop_track(TSEL))
             led_put(nl, 14u + STEP_KEY[(uint32_t)TSEL->key_nt & 15u], 1);
         for (k = 0; k < 27u; k++)
             led_put(nl, 14u + k, (int)(((fm1_in.notes & ~bk) >> k) & 1u));
@@ -412,13 +410,8 @@ static void track_rec_toggle(uint32_t k)               /* arm / disarm track k (
     song.rec ^= (uint8_t)(1u << k);
 }
 
-/* REC (owner, 2026-10-22): on TRACKS a tap arms / disarms the selected track ("T3 REC ARMED" / "T3 REC OFF"); on every
- * other page (user 2026-12-09) a tap with the REC LED lit (REC ALL, or any track armed) disarms every track ("REC OFF"),
- * with it dark turns REC ALL on: every track armed, so each white key that plays its track records it (seq.c
- * input_hit: HOME, the SOUND / FX pages, TRACKS ...; KEYS, step record and motion stay the selected track's). On TRACKS
- * during REC ALL: it ends, the arm state from before it plus the selected track. REC never starts play. Never stored */
-#define REC_ALL_MASK ((uint8_t)((1u << NTRK) - 1u))
-static void rec_all_drop(void) { ui.rec_all = 0; }    /* REC ALL off, the arm state as it is (SMC REC n) */
+/* REC (owner, 2026-10-22): a tap arms / disarms the selected track ("T3 REC ARMED" / "T3 REC OFF"), on every page
+ * (REC ALL removed, 2026-12-10). REC never starts play. Never stored */
 static void rec_say(uint32_t k, const char *what)      /* "T3 REC ARMED" */
 {
     char m[4] = "T1 ";
@@ -429,27 +422,8 @@ static void rec_tap(void)                              /* a REC tap (the button,
                                                         * and step record already passed */
 {
     uint32_t k = song.sel, bit = 1u << k;
-    if (mix_mode()) {                                  /* TRACKS: the selected track */
-        if (ui.rec_all) {
-            ui.rec_all = 0;
-            song.rec = (uint8_t)(ui.rec_keep | bit);
-        } else {
-            track_rec_toggle(k);
-        }
-        rec_say(k, (song.rec & bit) ? "REC ARMED" : "REC OFF");
-        return;
-    }
-    if (ui.rec_all || song.rec) {                      /* the LED lit: off, every track (user 2026-12-09: a tap off
-                                                        * TRACKS always puts the LED out) */
-        ui.rec_all = 0;
-        song.rec = 0;
-        ui_message("REC OFF");
-        return;
-    }
-    ui.rec_keep = song.rec;
-    ui.rec_all = 1;
-    song.rec = REC_ALL_MASK;                           /* (no play started) */
-    ui_message("REC ALL");
+    track_rec_toggle(k);
+    rec_say(k, (song.rec & bit) ? "REC ARMED" : "REC OFF");
 }
 
 /* MOTION page: KNOB 1 PLAY (right ON, left OFF), KNOB 4 CLEAR (a turn right asks: "CLEAR MOTION T<n>?") */
@@ -1702,7 +1676,7 @@ static void ui_input(void)
             ui.menu_sel = 0;
             ui.confirm = 0;
             ui.force = 1;
-            song.seq_mode = ui.rec_all ? 0u : 4u;          /* (the keys play on: the pads, REC ALL its tracks) */
+            song.seq_mode = 4u;                         /* (the keys play on: the pads) */
         }
     }
     if (ui.menu) {
@@ -1726,7 +1700,7 @@ static void ui_input(void)
         } else if (srec_ok()) {
             srec_start();                               /* KEYS, STEP, stopped: step record */
         } else if (!song_lock()) {
-            rec_tap();                                  /* TRACKS: the selected track armed / disarmed; else REC ALL */
+            rec_tap();                                  /* the selected track armed / disarmed */
         }
     }
     if (ui.confirm) {                                   /* OCT- cancels (NO), OCT+ clears (YES); nothing else reacts */
@@ -1888,11 +1862,6 @@ static void ui_input(void)
         for (k = 0; k < NTRK; k++)                      /* COMP: a white key ducks / unducks its track */
             if ((notes >> KEY_TRK_KEY[k]) & 1u)
                 track_duck_toggle(k);
-    } else if (ui.rec_all && !keys_mode() && (ui.home || (!ui.menu && cur_page()->scope == SC_TRACK && cur_fam() != FAM_SEQ))) {
-        for (k = 0; k < NTRK; k++)                      /* REC ALL on HOME, a per-track page: a white key selects its
-                                                         * track (the pads: ALGORITHM picks it) */
-            if ((notes >> KEY_TRK_KEY[k]) & 1u)         /* (it plays it too: seq.c reads the keys itself) */
-                track_select(k);
     }
     if (cue_bk_page())                                  /* the black keys: variations 1..8 (2026-10-27) */
         for (k = 0; k < 8u; k++)

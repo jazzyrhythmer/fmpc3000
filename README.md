@@ -32,11 +32,8 @@ firmware ([below](#back-to-the-official-firmware)).
   bar (the MUTE screen: hold GLO).
 - **Notes.** Every step holds a note; tracks play their steps transposed (C4 plays as tuned). SCL turns the keys
   into a keyboard for the selected track (KEYS): play it, record it live, or enter a line step by step. Live record:
-  on TRACKS a REC tap arms / disarms the selected track (`T3 REC ARMED` / `T3 REC OFF`); on every other screen a REC
-  tap is REC ALL, to finger-drum a whole kit live: every track armed (`REC ALL`), each white track key plays and records
-  its own track wherever the keys play tracks (HOME, SOUND, FX, TRACKS ...), while KEYS, step record and knob motion
-  stay the selected track's; a REC tap there again ends it, the tracks armed before it armed again (`T3 REC ARMED`, or
-  `REC OFF` when none was). REC never starts the transport: PLAY does, and an armed track records once playing. A key
+  a REC tap arms / disarms the selected track on every screen (`T3 REC ARMED` / `T3 REC OFF`); the other tracks
+  stay as they are. REC never starts the transport: PLAY does, and an armed track records once playing. A key
   writes the nearest step (GLOBAL 3/7 QUANT: see [Nudge](#nudge-and-quant)), a key held into later steps writes TIEs, KEYS notes send no MIDI out.
 - **MOTION.** Knob turns recorded per step while a track plays, and played back with the pattern: up to 1024 events
   per project (shared by the 8 tracks).
@@ -101,7 +98,7 @@ firmware ([below](#back-to-the-official-firmware)).
 | **FX** | FILTER, FX (the sends), INSERT (and SRR), SLICER and RESON; hold it for PERFORM |
 | **ARP** | Grids |
 | **LFO** | the track's two LFOs, side by side on every page (LFO 1 on KNOB 1-2, LFO 2 on KNOB 3-4), then DEST: 4 slots, each a source (LFO 1 / LFO 2), a destination knob (the engine's knobs, LVL, PAN, the RESON and FILTER knobs, SRR, DST, the CHO / DLY / REV sends, the INSERT's MIX and its A B C) and its own depth |
-| **REC** | on TRACKS: arms / disarms the selected track for recording (`T3 REC ARMED` / `T3 REC OFF`; during REC ALL: REC ALL ends, the selected track armed). On every other screen: REC ALL on / off (every track armed, each white key records its own track; off: the arm state from before back). It never starts play: PLAY does. On STEP with KEYS on and stopped: step record. Held on a SEQ page: CLEAR TRACK; on SONG: DELETE ROW / CLEAR SONG |
+| **REC** | arms / disarms the selected track for recording, on every screen (`T3 REC ARMED` / `T3 REC OFF`). It never starts play: PLAY does. On STEP with KEYS on and stopped: step record. Held on a SEQ page: CLEAR TRACK; on SONG: DELETE ROW / CLEAR SONG |
 | **GLO** | a tap: global and system settings, then the delay, the reverb and the chorus; held: the MUTE screen ([mutes](#mutes); G4: [MIDI LEARN](#midi-learn)) |
 | **SAVE** | tap (on the release): projects (save, load, name) and tools; held: the cue map (live cue) |
 | **SCL** (labelled SEL in the web simulator) | KEYS: the keys play the selected track; OCT- / OCT+ set the octave (-2 to +2); on STEP, stopped, REC starts step record |
@@ -144,7 +141,7 @@ A controller's knobs, faders, buttons and pads can each be learned: up to 32 of 
 | --- | --- | --- | --- |
 | a knob of a track | turn the knob (it edits as usual) | a CC | moves that knob of that track, 0..127 over its range |
 | PLAY | press PLAY (nothing plays) | a CC or a note | a press = a PLAY tap: play / stop (on SONG: the song) |
-| REC | press REC (nothing arms) | a CC or a note | a press = a REC tap, as the button: TRACKS the selected track, elsewhere REC ALL (step record as the button) |
+| REC | press REC (nothing arms) | a CC or a note | a press = a REC tap, as the button: the selected track (step record as the button) |
 | NEXT TRACK / PREV TRACK | turn ALGORITHM right / left (the track stays) | a CC or a note | a press selects the next / previous track |
 | a PERFORM effect | hold FX, press its top key (nothing plays) | a CC or a note | held while the controller's button is held, as the key (FX need not be held) |
 | a track's REPEAT STEP | hold FX, press its white key F3..F4 | a CC or a note | the track repeats its step while held, as the key (a control learned to a PERFORM mute before now does this) |
@@ -272,7 +269,7 @@ key 2, then top key 3) queues both. The top line reads `CUE A3` (`CUE A3*` with 
 **FILL.** A step's PROB goes on past 8/8 to `FILL` and `!FILL`: a FILL step plays only while a fill is held, a !FILL
 step only when none is. **Hold REC** (0.4 s) on any page but SEQ's (STEP, PATTERN, MOTION, SONG: there REC held is
 their CLEAR / DELETE ROW as before) to play a fill for as long as you hold it (`FILL` in the top bar). A shorter REC
-press is the tap as before (TRACKS: arm the track; elsewhere REC ALL), on the release. A learned REC and the
+press is the tap as before (the selected track armed / disarmed), on the release. A learned REC and the
 SMC-Mixer's REC are always taps. (An older firmware plays FILL / !FILL steps as 8/8.) A SAVE tap still opens the
 projects page, now on its release; SAVE does nothing in the menu, a dialog, NAME, or the MUTE
 screen. Unsaved variations of a slot you leave wait in RAM, one slot's at a time: while C's wait there, cueing
@@ -732,11 +729,11 @@ The M-VAVE SMC-Mixer in its DAW (Mackie Control) mode, MODE AUTO or SMC DAW. Onl
 | Knob 5–8 | MIDI LEARN's (CC 20–23): learned to a parameter, a click steps it by one value from where it is; while LEARN waits for a CC, turning one learns it; not learned: nothing |
 | MUTE 1–8 | mute / unmute the track, as its key on the MUTE screen (MUTE: NEXT BAR applies) |
 | SOLO 1–8 | solo / unsolo the track (below) |
-| REC 1–8 | arm / disarm the track for recording (as a REC tap: no play started). During REC ALL: REC ALL ends and that track is disarmed, the others stay armed |
+| REC 1–8 | arm / disarm the track for recording (as a REC tap: no play started); the others stay as they are |
 | SELECT 1–8 | select the track |
 | PLAY | stopped: play; playing: nothing |
 | STOP | stop |
-| REC | as the FM-1's REC tap: on TRACKS arm / disarm the selected track, elsewhere REC ALL on / off |
+| REC | as the FM-1's REC tap: arm / disarm the selected track |
 | BANK ◀ / CHANNEL ◀, BANK ▶ / CHANNEL ▶ | the previous / next track (stops at 1 and 8) |
 | REW, FF, the arrows | nothing |
 

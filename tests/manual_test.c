@@ -723,11 +723,10 @@ static void ch05(void)
     check("MAN 08:20 .. again: T1 REC OFF", msg_is("T1 REC OFF") && !song.rec);
     tap(B_EDIT);
     tap(B_REC);
-    check("MAN 08:21 another page: a REC tap is REC ALL (every track armed)", msg_is("REC ALL") && ui.rec_all &&
-          song.rec == REC_ALL_MASK);
+    check("MAN 08:21 another page: a REC tap arms the selected track too (T1 REC ARMED)", msg_is("T1 REC ARMED") &&
+          song.rec == 1u);
     tap(B_REC);
-    check("MAN 08:22 .. a REC tap off TRACKS with REC lit: every track off (REC OFF)", msg_is("REC OFF") &&
-          !ui.rec_all && !song.rec);
+    check("MAN 08:22 .. again: T1 REC OFF", msg_is("T1 REC OFF") && !song.rec);
     check("MAN 08:23 REC never starts the transport", !song.playing);
     hold_ms(B_REC, 500);
     frames(2);

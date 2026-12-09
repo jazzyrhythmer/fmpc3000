@@ -924,7 +924,7 @@ static void test_act_learn(void)
     frames(1);
     tap(B_REC);
     frames(1);
-    check(".. REC arms again (HOME: REC ALL)", song.rec == 0xFFu && ui.rec_all);
+    check(".. REC arms again (HOME: the selected track)", song.rec == (1u << song.sel));
     tap(B_REC);
     song.rec = 0;
     transport_req = 2;
@@ -1023,17 +1023,17 @@ static void test_act_trigger(void)
     check("64 again: PLAY (stops)", !song.playing);
     send_cc(25, 0);
     send_cc(20, 127);
-    check("CC20 (REC) on HOME: REC ALL, as REC's tap there (every track armed, no play)", song.rec == 0xFFu &&
-          ui.rec_all && same(ui.msg, "REC ALL") && !song.playing);
+    check("CC20 (REC) on HOME: as REC's tap there, the selected track armed (T1 REC ARMED, no play)", song.rec == 1u &&
+          same(ui.msg, "T1 REC ARMED") && !song.playing);
     send_cc(20, 0);
     send_cc(20, 127);
-    check("again: REC ALL off, nothing armed (as before it)", !song.rec && !ui.rec_all);
+    check("again: T1 disarmed, nothing armed", !song.rec && same(ui.msg, "T1 REC OFF"));
     send_cc(20, 0);
     ui.home = 0;                                     /* TRACKS */
     ui.page = (uint8_t)page_first(FAM_MIX);
     page_entered();
     send_cc(20, 127);
-    check("CC20 on TRACKS: the selected track armed (T1 REC ARMED)", song.rec == 1u && !ui.rec_all &&
+    check("CC20 on TRACKS: the selected track armed (T1 REC ARMED)", song.rec == 1u &&
           same(ui.msg, "T1 REC ARMED"));
     send_cc(20, 0);
     send_cc(20, 127);
@@ -1089,11 +1089,10 @@ static void test_act_trigger(void)
     ml_bind(ML_NOTE << 8 | (uint32_t)trk[0].p[P_NOTE], 0, ML_A_REC);
     usb_note(9, (uint32_t)trk[0].p[P_NOTE], 100);
     frames(2);
-    check("a learned note on the drum channel: its action (HOME: REC ALL), its drum does not play",
-          hit_age(&trk[0]) == a && song.rec == 0xFFu);
+    check("a learned note on the drum channel: its action (HOME: the selected track armed), its drum does not play",
+          hit_age(&trk[0]) == a && song.rec == 1u);
     usb_noff(9, (uint32_t)trk[0].p[P_NOTE]);
     song.rec = 0;
-    ui.rec_all = 0;
     transport_req = 2;
     frames(1);
     usb_note(9, (uint32_t)trk[1].p[P_NOTE], 100);

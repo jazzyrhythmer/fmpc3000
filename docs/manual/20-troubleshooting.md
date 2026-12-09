@@ -27,7 +27,7 @@
 
 | Message | Meaning |
 | --- | --- |
-| `T3 REC ARMED` / `T3 REC OFF` / `REC ALL` / `REC OFF` | recording state |
+| `T3 REC ARMED` / `T3 REC OFF` | recording state (the selected track armed / disarmed) |
 | `STEP REC nn` | step record at step nn |
 | `LOCK STEP n`, `STEP n LOCKS CLEARED`, `STEP n ALL CLEARED`, `LOCKS FULL`, `MOTION FULL`, `LOCKS LOST`, `VARIATIONS LOST` | parameter locks and motion |
 | `MIDI LEARN ON`, `LEARN: TURN OR PRESS`, `LEARN DONE`, `LEARN FULL`, `CC NOT LEARNABLE`, `NOT LEARNABLE`, `CLEAR ALL LEARNED?` | MIDI LEARN |

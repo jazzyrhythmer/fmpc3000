@@ -61,11 +61,16 @@ static void test_boot_and_input(void)
     run(2048);
     check("an encoder turn (KNOB 1) changes the screen", fb_hash() != h);
     h = fb_hash();
-    sim_key(2, 1);                                   /* the second white key: track 2 */
+    sim_key(2, 1);                                   /* the second white key: a pad (user 2026-12-09: the selected
+                                                      * track's chop 2 / a semitone up, no track change) */
     run(2048);
     sim_key(2, 0);
     run(2048);
-    check("a note key (track 2's white key) selects track 2 and changes the screen", song.sel == 1u && fb_hash() != h);
+    check("a note key (the second white key) plays the selected track's pad, the track stays", song.sel == 0u);
+    h = fb_hash();
+    sim_enc(EN_ALGO, 1);                             /* ALGORITHM: the next track */
+    run(2048);
+    check("ALGORITHM selects track 2 and changes the screen", song.sel == 1u && fb_hash() != h);
 }
 
 static float peak(uint32_t frames)                  /* the loudest sample over the next frames */
@@ -151,20 +156,21 @@ static void test_leds(void)
           mix_mode() && ((sim_leds() >> B_HOME) & 1u) && sim_key_leds() == (steps_lit(&trk[0]) | var_lit()));
     tap(B_HOME);                                     /* HOME's second mode: the keys play */
     run(4096);
-    check("HOME (mode 2): its button LED lit, only the selected track's key lit (track 1) and the playing variation's",
-          ui.home && ((sim_leds() >> B_HOME) & 1u) && sim_key_leds() == (1u << KEY_TRK_KEY[song.sel] | var_lit()));
+    check("HOME (mode 2): its button LED lit, the selected track's (a CHOP track) current chop's pad lit and the playing "
+          "variation's", chop_track(TSEL) && ui.home && ((sim_leds() >> B_HOME) & 1u) &&
+          sim_key_leds() == (1u << STEP_KEY[(uint32_t)TSEL->key_nt & 15u] | var_lit()));
     sim_key(20, 1);                                  /* (C#5: the first 8 black keys are the variations) */
     run(2048);
     check("a held note key lights its LED", (sim_key_leds() >> 20) & 1u);
     sim_key(20, 0);
     sim_key(24, 1);
     run(2048);
-    check("a held high key (F5) lights its own LED, besides the selected track's",
-          sim_key_leds() == (1u << 24 | 1u << KEY_TRK_KEY[song.sel] | var_lit()));
+    check("a held pad (F5: chop 15) lights its LED, the track's chop now",
+          TSEL->key_nt == 14 && sim_key_leds() == (1u << 24 | var_lit()));
     sim_key(24, 0);
     run(2048);
-    check("released: only the selected track's key stays lit (and the playing variation's)",
-          sim_key_leds() == (1u << KEY_TRK_KEY[song.sel] | var_lit()));
+    check("released: the chop played last stays lit (and the playing variation's)",
+          sim_key_leds() == (1u << STEP_KEY[(uint32_t)TSEL->key_nt & 15u] | var_lit()));
 }
 
 /* owner 2026-10-23: through the page's key calls too, a step key toggles its step on a short press's release; a

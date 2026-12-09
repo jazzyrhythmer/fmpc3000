@@ -452,7 +452,7 @@ class Scene:
         w = self.W - (140 if yt else 128)
         x = 70 if yt else 64
         self._folio(x, 46, w, "FMPC3000 · Tutorial", "M-VAVE FM-1 · Version 0.1.0")
-        t = text_img(s["title"].upper(), font("cond", 150), PAPER, track=-0.01, max_w=(1000 if yt else w), leading=0.86)
+        t = text_img(s["title"].upper(), font("cond", 132 if yt else 150), PAPER, track=-0.01, max_w=(900 if yt else w), leading=0.86)
         self.layers.append(Layer(t, (x - 4, 120), 0.05, rise=34))
         y = 120 + t.height + 16
         rule = Image.new("RGBA", (t.width, 12), YELLOW + (255,))

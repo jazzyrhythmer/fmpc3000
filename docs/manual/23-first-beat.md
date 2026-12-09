@@ -1,9 +1,9 @@
-# Appendix: Making your first boom bap beat
+# Appendix: Making your first boom bap beat on FM-1
 <!--blurb: A boom bap beat built from an empty kit, key by key, with the video: chops, ghost notes, swing, horns, a variation and the FX.-->
 
 This appendix builds a whole beat on the FM-1, from an empty kit to a finished 94 BPM boom bap pattern with a second variation. The video shows every key press on the real firmware; the steps below are the same, in the same order.
 
-!video[Making your first boom bap beat on the FM-1 with FMPC3000: the whole build, 4:14](../assets/video/fmpc3000-first-beat.mp4)
+!video[Making your first boom bap beat on FM-1 with FMPC3000: the whole build, 4:55](../assets/video/fmpc3000-first-beat.mp4)
 
 ## What you need
 
@@ -31,7 +31,7 @@ With your own samples the chop numbers will differ: play the white keys on a PLA
 
 ## 2. The chops come first (T8)
 
-Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase.
+Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase: bars 1 to 3 play the same chops, bar 4 is a variation on other chops that turns the loop around. So bar 1 is entered by hand, copied into all four bars, and then only bar 4 is changed.
 
 1. Press [[SEQ]] for STEP 1/5 and turn [[ALGORITHM]] to **T8**.
 2. Press [[SEQ]] again for PATTERN 2/5 and turn [[KNOB 1]] right to **LEN 64**. Press [[SEQ]] three more times to come round to STEP 1/5.
@@ -51,7 +51,7 @@ Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase.
 
 ![STEP TOOLS: COPY PAGE, then FILL over LEN 64](img/23-t8-tools.png)
 
-5. Press [[OCT+]] three times for bank 4/4. Hold steps 1, 4, 7, 11 and 13 in turn and turn [[KNOB 1]] to chop **3** on each; hold step 16 and turn it to chop **1**. Press [[OCT-]] three times to go back to bank 1.
+5. The variation: press [[OCT+]] three times. The step keys now show page 4 of 4, bar 4 (steps 49 to 64; `BANK 4/4`). Hold steps 1, 4, 7, 11 and 13 in turn and turn [[KNOB 1]] to chop **3** on each; hold step 16 and turn it to chop **1**. Press [[OCT-]] three times to go back to bank 1.
 6. Press [[PLAY]]. Everything from here on can be done while it plays.
 
 ![Bank 4 of T8: chop 3 five times, then chop 1](img/23-t8-bar4.png)
@@ -131,7 +131,7 @@ That is variation 1, the main beat.
 1. On TRACKS press black key **4** (C#4): variation 4 is queued (its key blinks) and comes in, as a copy of the one playing, when the 4-bar loop comes round. Wait for its key to stay lit: edits made before that still change variation 1.
 2. [[SEQ]], [[ALGORITHM]] to **T1**. Tap steps 4, 8, 11, 14 and 16 (off) and 5, 9 and 13 (on): four on the floor.
 3. [[ALGORITHM]] to **T5**, [[EDIT]], [[KNOB 1]] left 3 (**SAMPLE1**), [[SEQ]]. Enter a percussion line: chop 1 on steps 1, 9 and 11, chop 16 on step 2, chop 12 on steps 4, 6, 8, 10, 12, 14 and 16.
-4. Hold [[FX]] for PERFORM and hold white keys: each plays its effect over the whole beat while held (repeat, vinyl, reverse, tape stop, flanger ...; see *Playing and recording*, PERFORM). In time is what makes it: press a key on beat 3 and let go on the next downbeat, and the bar comes back clean.
+4. Hold [[FX]] for PERFORM and play the effects in time (see *Playing and recording*, PERFORM): black key **G#4** (`GATE`) on beat 3, let go on the next downbeat; **C#5** (`FLNGR`) the same in the next bar; then the throws on beat 4, their tails ringing over the downbeat: white key **B4** (`T.RVB`, the reverb throw) and **C5** (`T.DLY`, the delay throw).
 
 ![Variation 4, T5's percussion](img/23-var4.png)
 

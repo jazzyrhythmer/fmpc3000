@@ -1,0 +1,236 @@
+# tools/video/tutorial.py writes this file: the FM-1's hand in the tutorial
+0.50 load C
+4.00 btn SAVE
+4.60 turn SELECT 1
+5.40 turn K4 2
+6.80 turn K3 2
+8.40 btn HOME
+9.10 turn SELECT -26
+14.70 btn SEQ
+15.20 turn ALGO 7
+16.25 btn SEQ
+16.65 sweep K1 3 24
+17.75 btn SEQ
+18.05 btn SEQ
+18.35 btn SEQ
+18.65 btn SEQ
+19.15 step 1
+19.60 stepdown 4
+19.85 turn K1 5
+20.50 stepup 4
+20.95 stepdown 7
+21.20 turn K1 -1
+21.45 stepup 7
+21.90 stepdown 11
+22.15 turn K1 -1
+22.40 stepup 11
+22.85 step 13
+23.30 btndown SEQ
+23.90 keydown 5
+24.05 keyup 5
+24.45 keydown 13
+24.60 keyup 13
+25.20 btnup SEQ
+25.70 btn OCTUP
+26.05 btn OCTUP
+26.40 btn OCTUP
+26.75 stepdown 1
+27.00 turn K1 2
+27.35 stepup 1
+27.80 stepdown 4
+28.05 turn K1 -3
+28.50 stepup 4
+28.95 stepdown 7
+29.20 turn K1 -2
+29.55 stepup 7
+30.00 stepdown 11
+30.25 turn K1 -1
+30.50 stepup 11
+30.95 stepdown 13
+31.20 turn K1 -1
+31.45 stepup 13
+31.90 stepdown 16
+32.15 turn K1 -2
+32.50 stepup 16
+32.95 btn OCTDN
+33.30 btn OCTDN
+33.65 btn OCTDN
+34.00 btn PLAY
+39.00 turn ALGO -7
+40.05 step 1
+40.50 step 4
+40.95 step 8
+41.40 step 11
+41.85 step 14
+42.30 step 16
+42.75 stepdown 4
+43.00 turn K2 -4
+43.55 turn K4 -8
+44.50 stepup 4
+44.95 stepdown 11
+45.20 turn K2 -6
+45.95 turn K4 -6
+46.70 stepup 11
+47.15 stepdown 16
+47.40 turn K2 -5
+48.05 turn K3 1
+48.30 turn K4 10
+49.45 stepup 16
+53.10 turn ALGO 1
+53.55 btn EDIT
+54.05 turn K1 -1
+54.95 btn SEQ
+55.45 stepdown 5
+55.70 turn K1 2
+56.05 stepup 5
+56.50 step 13
+56.95 stepdown 16
+57.20 turn K1 4
+57.75 turn K2 -5
+58.40 turn K3 1
+58.65 turn K4 -14
+60.20 stepup 16
+64.65 turn ALGO 2
+65.20 btn EDIT
+65.70 turn K1 -3
+66.80 btn SEQ
+67.30 stepdown 1
+67.55 turn K1 3
+68.00 stepup 1
+68.45 step 3
+68.90 step 5
+69.35 stepdown 7
+69.60 turn K1 6
+70.35 stepup 7
+70.80 stepdown 9
+71.05 turn K1 -6
+71.80 stepup 9
+72.25 stepdown 11
+72.50 turn K1 6
+73.25 stepup 11
+73.70 stepdown 13
+73.95 turn K1 -6
+74.70 stepup 13
+75.15 stepdown 15
+75.40 turn K1 6
+76.15 stepup 15
+76.60 btn SEQ
+77.20 turn K4 2
+80.90 turn K3 8
+82.50 turn ALGO -3
+83.15 turn K3 8
+84.75 turn ALGO 1
+85.20 turn K3 12
+86.80 turn K4 -1
+87.70 turn ALGO 1
+88.15 turn K3 8
+90.15 btn SEQ
+90.45 btn SEQ
+90.75 btn SEQ
+91.05 btn SEQ
+95.05 turn ALGO 3
+95.70 btn EDIT
+96.20 turn K1 -2
+96.80 turn K3 -1
+97.70 btn SEQ
+98.10 btn SEQ
+98.50 turn K1 16
+100.70 btn SEQ
+101.00 btn SEQ
+101.30 btn SEQ
+101.60 btn SEQ
+101.90 step 1
+102.35 btn OCTUP
+102.70 stepdown 11
+102.95 turn K2 -2
+103.30 stepup 11
+103.75 stepdown 13
+104.00 turn K2 -6
+104.75 stepup 13
+105.20 stepdown 15
+105.45 turn K2 -9
+106.50 stepup 15
+106.95 btn OCTDN
+110.80 turn ALGO -3
+111.45 btn SEQ
+111.85 turn K1 16
+114.05 btn SEQ
+114.35 btn SEQ
+114.65 btn SEQ
+114.95 btn SEQ
+115.25 step 1
+116.05 btn HOME
+116.65 turn K1 -2
+117.05 turn K2 4
+117.75 turn K1 1
+118.05 turn K2 2
+118.55 turn K1 1
+118.85 turn K2 20
+121.15 turn K1 1
+121.45 turn K2 4
+122.15 turn K1 2
+122.55 turn K2 -8
+123.65 turn K1 2
+124.05 turn K2 4
+124.75 dump
+130.75 keydown 8
+130.90 keyup 8
+132.10 btn SEQ
+132.60 turn ALGO -7
+133.65 step 4
+134.10 step 8
+134.55 step 11
+135.00 step 14
+135.45 step 16
+135.90 step 5
+136.35 step 9
+136.80 step 13
+137.25 turn ALGO 4
+138.00 btn EDIT
+138.50 turn K1 -3
+139.40 btn SEQ
+139.90 step 1
+140.35 stepdown 2
+140.60 turn K1 15
+142.25 stepup 2
+142.70 stepdown 4
+142.95 turn K1 -4
+143.50 stepup 4
+143.95 step 6
+144.40 step 8
+144.85 stepdown 9
+145.10 turn K1 -11
+146.35 stepup 9
+146.80 stepdown 10
+147.05 turn K1 11
+148.30 stepup 10
+148.75 stepdown 11
+149.00 turn K1 -11
+150.25 stepup 11
+150.70 stepdown 12
+150.95 turn K1 11
+152.20 stepup 12
+152.65 step 14
+153.10 step 16
+153.55 dump
+153.55 btn HOME
+155.05 btndown FX
+155.85 keydown 0
+157.45 keyup 0
+157.95 keydown 13
+159.55 keyup 13
+160.05 keydown 8
+161.45 keyup 8
+161.95 keydown 20
+163.55 keyup 20
+164.05 keydown 10
+165.65 keyup 10
+166.15 btnup FX
+168.75 keydown 1
+168.90 keyup 1
+180.90 keydown 8
+181.05 keyup 8
+195.05 btn PLAY
+195.45 load A
+196.25 btn PLAY
+220.25 end

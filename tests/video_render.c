@@ -13,9 +13,12 @@
  *   step N | stepdown N | stepup N          the white keys 1 .. 16
  *   enc ROLE N                              SELECT ALGO PRESET K1 K2 K3 K4, N detents (+ clockwise)
  *   sweep ROLE N FRAMES                     N detents every frame for FRAMES frames
+ *   turn ROLE N                             |N| single detents, one every 0.1 s (slower than the knob's acceleration,
+ *                                           ui_input.c ACC_GAP: one detent, one unit), its sign the direction
  *   load S                                  LOAD of slot A .. D (project.c project_load, as the SAVE page's LOAD)
  *   master V                                MASTER 0 .. 1023
  *   bpm N                                   the tempo (song.g[G_BPM], as the BPM knob sets it)
+ *   dump                                    the live tracks as text on stdout (video_show.h), "@ <seconds>" first
  *   end                                     the last frame
  * A tap holds for 4 frames (0.13 s), as a finger. */
 #include "sim_core.c"
@@ -88,6 +91,7 @@ static void read_script(const char *path)
 }
 
 #include "video_load.h"
+#include "video_show.h"
 
 static void put16(FILE *f, uint32_t v) { fputc((int)(v & 255u), f); fputc((int)(v >> 8), f); }
 static void put32(FILE *f, uint32_t v) { put16(f, v & 0xFFFFu); put16(f, v >> 16); }
@@ -98,7 +102,8 @@ int main(int argc, char **argv)
     char p[1024];
     uint32_t frame, next = 0, i, k;
     uint32_t btn_up[NB] = {0}, key_up[27] = {0}, sweep_left[NE] = {0};
-    int32_t sweep_val[NE] = {0};
+    int32_t sweep_val[NE] = {0}, turn_left[NE] = {0};
+    uint32_t turn_at[NE] = {0};
     uint64_t peak = 0;
     if (argc != 4) {
         fprintf(stderr, "usage: video_render DATA_DIR|- SCRIPT OUTDIR\n");
@@ -164,13 +169,20 @@ int main(int argc, char **argv)
                 k = (uint32_t)find(EN, NE, a->a);
                 sweep_val[k] = a->n;
                 sweep_left[k] = (uint32_t)a->m;
+            } else if (!strcmp(v, "turn")) {
+                k = (uint32_t)find(EN, NE, a->a);
+                turn_left[k] = a->n;
+                turn_at[k] = frame;
             } else if (!strcmp(v, "load")) {
                 if (a->a[0] < 'A' || a->a[0] > 'D')
                     return 2;
                 project_load((uint32_t)(a->a[0] - 'A'));
             } else if (!strcmp(v, "bpm"))                /* the tempo, as turning BPM to it would set */
                 song.g[G_BPM] = (int16_t)atoi(a->a);
-            else if (!strcmp(v, "master"))
+            else if (!strcmp(v, "dump")) {
+                printf("@ %.2f  BPM %d, variation %u\n", (double)frame / FPS, song.g[G_BPM], (unsigned)var_cur + 1u);
+                dump_tracks();
+            } else if (!strcmp(v, "master"))
                 sim_master((uint32_t)atoi(a->a));
             else {
                 fprintf(stderr, "video_render: unknown verb %s\n", v);
@@ -181,6 +193,12 @@ int main(int argc, char **argv)
             if (sweep_left[k]) {
                 sim_enc(k, sweep_val[k]);
                 sweep_left[k]--;
+            }
+        for (k = 0; k < NE; k++)
+            if (turn_left[k] && frame >= turn_at[k]) {
+                sim_enc(k, turn_left[k] > 0 ? 1 : -1);
+                turn_left[k] += turn_left[k] > 0 ? -1 : 1;
+                turn_at[k] = frame + 3u;
             }
         for (k = 0; k < NB; k++)
             if (btn_up[k] == frame && frame) {

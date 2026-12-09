@@ -9,6 +9,7 @@ Each docs/manual/NN-slug.md is a section: its `# Title` line, then `##` subsecti
 at a time (#slug, #slug/sub), has the site's top bar and footer (web/brand.py), a contents column, previous / next links
 and a search over every paragraph, table row and heading (all in the page: no server). Markdown subset: # ## ### headings, paragraphs, - lists, 1. lists, > notes,
 | tables |, ``` code ```, **bold**, *italic*, `code`, [text](url), [[KEY]] for a key / knob chip, and
+!video[caption](../assets/video/NAME.mp4) on a line of its own: a film from the site (its poster NAME-poster.jpg), and
 ![alt](img/NN-name.png) on a line of its own: a screen (docs/manual/img, made by tests/run_drum_tests.sh from
 tests/manual_test.c), embedded in the page as a data URI with its alt text as the caption.
 """
@@ -105,6 +106,14 @@ def render(md):
             out.append(f"<{tag}>" + "".join(f"<li>{inline(x)}</li>" for x in items) + f"</{tag}>")
             for x in items:
                 rec(x)
+        elif re.match(r"!video\[[^\]]*\]\([^)]+\.mp4\)\s*$", ln):
+            m = re.match(r"!video\[([^\]]*)\]\(([^)]+)\.mp4\)", ln)
+            cap, src = html.escape(m.group(1)), html.escape(m.group(2))
+            out.append(f'<figure class="jr-video"><video controls preload="none" playsinline width="1920" height="1080" '
+                       f'poster="{src}-poster.jpg"><source src="{src}.mp4" type="video/mp4"><a href="{src}.mp4">{cap}</a>'
+                       f"</video><figcaption>{cap}</figcaption></figure>")
+            rec(m.group(1))
+            i += 1
         elif re.match(r"!\[[^\]]*\]\([^)]+\)\s*$", ln):
             m = re.match(r"!\[([^\]]*)\]\(([^)]+)\)", ln)
             img = SRC / m.group(2)
@@ -125,7 +134,7 @@ def render(md):
             rec(p)
         else:
             buf = []
-            while i < len(lines) and lines[i].strip() and not re.match(r"(#|\||```|- |\d+\. |>|!\[)", lines[i]):
+            while i < len(lines) and lines[i].strip() and not re.match(r"(#|\||```|- |\d+\. |>|!\[|!video\[)", lines[i]):
                 buf.append(lines[i].strip())
                 i += 1
             p = " ".join(buf)
@@ -185,6 +194,7 @@ main a:hover { text-decoration-color:currentColor; }
 main kbd { vertical-align:1px; margin:0 1px; }
 pre { background:#141412; border:1px solid var(--jr-soft); color:#eeeee2; padding:16px 18px; overflow:auto; font:13px/1.65 var(--jr-mono); max-width:80ch; margin:0 0 20px; }
 main figure.jr-screen { margin:24px 0 32px; }
+main figure.jr-video { margin:24px 0 32px; } main figure.jr-video video { display:block; width:100%; max-width:960px; height:auto; aspect-ratio:16/9; background:#0c0d0d; border:1px solid #343636; }
 .note { border:1px solid var(--jr-line); border-left:3px solid var(--fm-yellow); background:var(--jr-panel); padding:14px 18px !important; }
 .tw { overflow-x:auto; margin:20px 0 30px; border-top:1px solid var(--jr-line); }
 table { border-collapse:collapse; min-width:100%; }

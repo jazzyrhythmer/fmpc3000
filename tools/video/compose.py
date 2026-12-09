@@ -328,13 +328,14 @@ class Scene:
 
     def lay_build(self, s, devices):
         if self.fmt == "yt":
-            self._text_column({k: s.get(k) for k in ("kicker", "title", "caption")}, 90, 140, 1000, big=72)
-            self.dev = (devices(1.02), (60, 1080 - 541 - 40))
-            self.big = (600, (1920 - 654 - 70, 1080 - 654 - 50))
+            y = self._text_column({k: s.get(k) for k in ("kicker", "title", "caption", "steps")}, 90, 110, 930, big=72)
+            sc = round(min(0.72, (1080 - 40 - (y + 64)) / 530), 2)   # the FM-1 in what is left, 64 px under the steps
+            self.dev = (devices(sc), (90, 1080 - 40 - round(530 * sc)))
+            self.big = (730, (1920 - 794 - 60, 1080 - 794 - 40))  # the live screen, filling the right column
             if s.get("keys"):
-                self._text_column({"chips": s["keys"]}, 1920 - 654 - 70, 150, 654)
+                self._text_column({"chips": s["keys"]}, 1920 - 794 - 60, 150, 794)
         else:
-            y = self._text_column({k: s.get(k) for k in ("kicker", "title", "caption")}, 80, 150, 920, big=78)
+            y = self._text_column({k: s.get(k) for k in ("kicker", "title", "caption", "steps")}, 80, 150, 920, big=78)
             dev_top = 1920 - 504 - 50
             ch = self._chips_h(s.get("keys"), 920)
             bottom = self._fit_screen(y, dev_top - ch - 10, 700)

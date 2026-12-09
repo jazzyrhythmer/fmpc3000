@@ -209,13 +209,17 @@ static int seq_keys(void)
  * TRACKS armed, SOUND, FX, LFO, COMP ...); not in the menu or NAME */
 static int env_steps(void) { return ui.env && !ui.menu && !name_on(); }
 static int step_keys(void) { return seq_keys() || env_steps(); }
-/* seq.c keyboard_block: whose the keys' presses are: 0 the drum keys (hits, MIDI), 1 the UI's (the STEP grid, COMP,
- * TRACKS, NAME), 2 TRACKS armed (hits and recording, as 0), 3 KEYS */
+/* seq.c keyboard_block: whose the keys' presses are: 0 the drum keys (track n's key plays track n, MIDI out: REC ALL
+ * only), 1 the UI's (the STEP grid, COMP, TRACKS unarmed, NAME), 2 TRACKS armed under REC ALL (as 0), 3 KEYS
+ * (chromatic), 4 the pads (user 2026-12-09: on every other page the 16 white keys play the selected track: a CHOP
+ * track's chops 1..16, another track 16 semitones), 5 step record (KEYS: a CHOP track's keys its chops) */
 static uint8_t seq_mode_now(void)
 {
     if (keys_mode())
-        return 3u;
-    return (uint8_t)(step_keys() || comp_mode() ? 1u : mix_mode() ? (song.rec ? 2u : 1u) : 0u);
+        return ui.srec ? 5u : 3u;
+    if (step_keys() || comp_mode() || (mix_mode() && !song.rec))
+        return 1u;
+    return (uint8_t)(ui.rec_all ? (mix_mode() ? 2u : 0u) : 4u);
 }
 
 /* a held grid key lets go of its step (another track or page): keys still held edit nothing */

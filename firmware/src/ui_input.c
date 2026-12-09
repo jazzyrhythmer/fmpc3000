@@ -269,8 +269,12 @@ static void ui_leds(void)
     } else if (comp_mode()) {                         /* COMP: the ducked tracks' keys */
         for (k = 0; k < NTRK; k++)
             led_put(nl, 14u + KEY_TRK_KEY[k], trk[k].p[P_DUCK] && k != comp_src());
-    } else if (track_keys()) {                        /* HOME, EDIT, FX, LFO: the selected track's key (item 2) */
-        led_put(nl, 14u + KEY_TRK_KEY[song.sel % NTRK], 1);
+    } else if (track_keys()) {                        /* HOME, EDIT, FX, LFO: REC ALL: the selected track's key (item
+                                                       * 2); the pads: a CHOP track's current chop (user 2026-12-09) */
+        if (ui.rec_all)
+            led_put(nl, 14u + KEY_TRK_KEY[song.sel % NTRK], 1);
+        else if (chop_track(TSEL))
+            led_put(nl, 14u + STEP_KEY[(uint32_t)TSEL->key_nt & 15u], 1);
         for (k = 0; k < 27u; k++)
             led_put(nl, 14u + k, (int)(((fm1_in.notes & ~bk) >> k) & 1u));
     } else if (keys_mode()) {                         /* KEYS: the keys held lit (OCT- / OCT+: oct_leds) */
@@ -1650,7 +1654,7 @@ static void ui_input(void)
             ui.menu_sel = 0;
             ui.confirm = 0;
             ui.force = 1;
-            song.seq_mode = 0;
+            song.seq_mode = ui.rec_all ? 0u : 4u;          /* (the keys play on: the pads, REC ALL its tracks) */
         }
     }
     if (ui.menu) {
@@ -1836,8 +1840,9 @@ static void ui_input(void)
         for (k = 0; k < NTRK; k++)                      /* COMP: a white key ducks / unducks its track */
             if ((notes >> KEY_TRK_KEY[k]) & 1u)
                 track_duck_toggle(k);
-    } else if (!keys_mode() && (ui.home || (!ui.menu && cur_page()->scope == SC_TRACK && cur_fam() != FAM_SEQ))) {
-        for (k = 0; k < NTRK; k++)                      /* HOME, a per-track page: a white key selects its track */
+    } else if (ui.rec_all && !keys_mode() && (ui.home || (!ui.menu && cur_page()->scope == SC_TRACK && cur_fam() != FAM_SEQ))) {
+        for (k = 0; k < NTRK; k++)                      /* REC ALL on HOME, a per-track page: a white key selects its
+                                                         * track (the pads: ALGORITHM picks it) */
             if ((notes >> KEY_TRK_KEY[k]) & 1u)         /* (it plays it too: seq.c reads the keys itself) */
                 track_select(k);
     }

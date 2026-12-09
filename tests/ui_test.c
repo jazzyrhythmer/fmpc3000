@@ -877,11 +877,12 @@ static void test_comp_keys(void)
     seq_play_to(0, 5);
     snap_page("comp/04_limiter");
     tap(B_HOME);                                     /* a HOME tap on COMP: the HOME screen */
+    track_select(2);                                 /* (pads, user 2026-12-09: the keys play the SELECTED track) */
     a = hit_age(&trk[2]);
     keys(1u << KEY_TRK_KEY[2]);
     ui_frame();
     keys(0);
-    check("leaving COMP: the keys play again", hit_age(&trk[2]) != a);
+    check("leaving COMP: the keys play again (the selected track, pads)", hit_age(&trk[2]) != a);
 }
 
 /* TOOLS: CLR* clears every pattern and its settings (sounds untouched); INIT* puts everything at power-on;
@@ -957,7 +958,7 @@ static void open_snd_page(uint32_t n)
 
 static void test_layer_in_edit(void)
 {
-    uint32_t k, on = 0, off = 0;
+    uint32_t k, on = 0, off = 0, a, b;
     ui_host_init();
     tap(B_EDIT);
     tap(B_EDIT);                                     /* SOUND 2/3 */
@@ -984,11 +985,15 @@ static void test_layer_in_edit(void)
     ui_frame();
     check("SOUND: the EDIT LED is steady again", led_lit(panel.btn[B_EDIT]));
     tap(B_OCTUP);
+    a = hit_age(&trk[0]);
+    b = hit_age(&trk[2]);
     keys(1u << KEY_TRK_KEY[2]);
     ui_frame();
     keys(0);
     ui_frame();
-    check("LAYER: a white key selects its track (as on SOUND)", song.sel == 2 && str_eq(cur_page()->title, "LAYER"));
+    check("LAYER: a white key plays the selected track, no selection change (pads, user 2026-12-09)",
+          song.sel == 0 && hit_age(&trk[0]) != a && hit_age(&trk[2]) == b &&
+              str_eq(cur_page()->title, "LAYER"));
     tap(B_FX);
     tap(B_EDIT);
     check("EDIT from another section opens SOUND, not the layer", str_eq(cur_page()->title, "SOUND"));
@@ -1083,12 +1088,15 @@ static void test_lfo_pages(void)
     ui_frame();
     render_mix(0, 0, CTL * 20);
     snap_page("lfo/dest_page");
-    keys(1u << KEY_TRK_KEY[3]);
-    ui_frame();
-    keys(0);
-    ui_frame();
-    check("DEST: a white key selects its track (the slot stays)", song.sel == 3 && song.lslot == 2u &&
-                                                                   str_eq(cur_page()->title, "DEST"));
+    {
+        uint32_t s0 = song.sel, h0 = hit_age(&trk[s0]);
+        keys(1u << KEY_TRK_KEY[3]);
+        ui_frame();
+        keys(0);
+        ui_frame();
+        check("DEST: a white key plays the selected track, no selection change (the slot stays) (pads, user 2026-12-09)",
+              song.sel == s0 && hit_age(&trk[s0]) != h0 && song.lslot == 2u && str_eq(cur_page()->title, "DEST"));
+    }
     tap(B_LFO);
     check("LFO on DEST: back to 1/4", ui.page == page_first(FAM_LFO));
     for (w = 0; w < LW_COUNT; w++) {                 /* every waveform's page: LFO 1 this wave on TONE, LFO 2 the
@@ -1173,9 +1181,8 @@ static void test_lfo_trail(void)
     TSEL->p[P_LFO1 + LF_WAVE] = LW_WANDER;
     ui_frame();
     check("LFO trail: LFO 1's wave changed starts its trail over, LFO 2's goes on", ui.tr_n[0] <= 1u && ui.tr_n[1] >= n2);
-    keys(1u << KEY_TRK_KEY[2]);
+    track_select(2);                                 /* (pads, user 2026-12-09: the keys no longer select a track) */
     ui_frame();
-    keys(0);
     check("LFO trail: another track starts both over", ui.tr_n[0] <= 1u && ui.tr_n[1] <= 1u);
 }
 
@@ -1294,8 +1301,8 @@ static void test_home_modes(void)
     turn(EN_K1, -1);
     ui_frame();
     tap(B_HOME);
-    check("a HOME tap on TRACKS: HOME's second mode (the HOME screen), HOME lit", ui.home && !mix_mode() &&
-          led_lit(panel.btn[B_HOME]) && song.seq_mode == 0u);
+    check("a HOME tap on TRACKS: HOME's second mode (the HOME screen), HOME lit, the pads (seq_mode 4)", ui.home &&
+          !mix_mode() && led_lit(panel.btn[B_HOME]) && song.seq_mode == 4u);
     snap_page("fixes/home_mode2");
     tap(B_HOME);
     check("a HOME tap on the HOME screen: TRACKS again", mix_mode());
@@ -2436,23 +2443,25 @@ static void test_tracks_rec_keys(void)
     for (k = 0; k < 16u; k++)
         n += trk[1].step[k].on;
     check("TRACKS, armed: key 2 plays track 2 and records it", (song.rec & 2u) && hit_age(&trk[1]) != a && n == 1u);
-    a = hit_age(&trk[3]);
+    a = hit_age(&trk[1]);
+    n = hit_age(&trk[3]);
     keys(1u << KEY_TRK_KEY[3]);
     ui_frame();
     keys(0);
     ui_frame();
-    check("TRACKS, armed: key 4 plays track 4, the selection stays", song.sel == 1 && hit_age(&trk[3]) != a);
+    check("TRACKS, armed: key 4 plays the selected track 2's pad, not track 4; the selection stays (pads, user 2026-12-09)",
+          song.sel == 1 && hit_age(&trk[1]) != a && hit_age(&trk[3]) == n);
     press(B_REC);                                    /* REC held: no longer the mute key */
     ui_frame();
-    a = hit_age(&trk[3]);
+    a = hit_age(&trk[1]);
     keys(1u << KEY_TRK_KEY[3]);
     press(B_REC);
     ui_frame();
     keys(0);
     press(B_REC);
     ui_frame();
-    check("TRACKS, armed, REC held: key 4 plays track 4 (no mute)", trk[3].p[P_MUTE] == 0 && hit_age(&trk[3]) != a &&
-          (song.rec & 2u));
+    check("TRACKS, armed, REC held: key 4 plays the selected track's pad (no mute) (pads, user 2026-12-09)",
+          trk[3].p[P_MUTE] == 0 && trk[1].p[P_MUTE] == 0 && hit_age(&trk[1]) != a && (song.rec & 2u));
     release_all();                                   /* REC let go: a tap, track 2 disarmed */
     ui_frame();
     a = hit_age(&trk[5]);
@@ -2690,7 +2699,15 @@ static void test_rec_all(void)
     ui_frame();
     keys(0);
     ui_frame();
-    check("REC ALL + KEYS: the key records into the selected track only", only_steps(16u));
+    check("REC ALL + KEYS on a CHOP track: the key plays the whole sample and records nothing (pads, user 2026-12-09)",
+          only_steps(0u));
+    TSEL->p[P_SPLAY] = 0;                            /* a plain (non-CHOP) sample track: KEYS records its notes */
+    keys(1u << 0);
+    ui_frame();
+    keys(0);
+    ui_frame();
+    check("REC ALL + KEYS: the key records into the selected (non-CHOP) track only", only_steps(16u));
+    TSEL->p[P_SPLAY] = 1;
     tap(B_SCL);
     track_select(2);
     tap(B_REC);
@@ -2814,9 +2831,7 @@ static void test_reson_pages(void)
     trk[2].p[P_RMODEL] = RS_PIPE;
     for (k = 0; k < NPAGES && (ui.home || page_id(cur_page(), 0) != P_RMODEL); k++)
         tap(B_FX);                                   /* round the FX pages back to RESON 1/2 */
-    keys(1u << KEY_TRK_KEY[2]);
-    ui_frame();
-    keys(0);
+    track_select(2);                                 /* (pads, user 2026-12-09: the keys no longer select) */
     ui_frame();
     turn(EN_K1, 1);
     ui_frame();
@@ -2832,9 +2847,7 @@ static void test_reson_pages(void)
     check("RESON CHORD cap: once a place frees, the 3rd track gets CHORD", trk[2].p[P_RMODEL] == RS_CHORD);
     for (k = 0; k < NTRK; k++)                       /* RESON on 4 tracks at most: a 5th track's knob stays OFF */
         trk[k].p[P_RMODEL] = (int16_t)(k < 4u ? RS_STRNG : RS_OFF);
-    keys(1u << KEY_TRK_KEY[4]);
-    ui_frame();
-    keys(0);
+    track_select(4);
     ui_frame();
     turn(EN_K1, 1);
     ui_frame();
@@ -2856,17 +2869,29 @@ static void test_reson_pages(void)
     memset(&proj_slot[0], 0, sizeof proj_slot[0]);  /* the slot empty again for the project tests */
 }
 
-/* HOME: a white key selects its track and plays it; an LFO on a HOME knob shows its live value on the gauge */
+/* HOME: a white key plays the selected track (pads, user 2026-12-09), REC ALL: selects its track and plays it; an LFO on a HOME knob shows its live value on the gauge */
 static void test_home_keys_and_lfo(void)
 {
     uint32_t a, x, y, amb;
     ui_host_init();
+    ui.rec_all = 1;                                  /* REC ALL: the old behaviour */
+    song.rec = 0xFFu;
+    song.seq_mode = 0u;
     a = hit_age(&trk[3]);
     keys(1u << KEY_TRK_KEY[3]);
     ui_frame();
     keys(0);
     ui_frame();
-    check("HOME: white key 4 selects track 4 and plays it", ui.home && song.sel == 3 && hit_age(&trk[3]) != a);
+    check("HOME, REC ALL: white key 4 selects track 4 and plays it", ui.home && song.sel == 3 && hit_age(&trk[3]) != a);
+    ui_host_init();
+    a = hit_age(&trk[0]);
+    amb = hit_age(&trk[3]);
+    keys(1u << KEY_TRK_KEY[3]);
+    ui_frame();
+    keys(0);
+    ui_frame();
+    check("HOME: white key 4 plays the selected track 1, no selection (pads, user 2026-12-09)",
+          ui.home && song.sel == 0 && hit_age(&trk[0]) != a && hit_age(&trk[3]) == amb);
     for (y = 17u, amb = 0; y < 68u; y++)
         for (x = 126; x < 163u; x++)  /* the strip's cell 2: its knob */
             amb += fb[y * 240u + x] == C_INK;
@@ -5111,11 +5136,13 @@ static void test_ui_frame_cost(void)
     check("ui frame cost: under 4,000,000 host instructions (8 s watchdog, 100x margin)", !i0 || worst < 4000000u);
 }
 
-/* a white key on a per-track page (SOUND, TRACK, MIDI, LAYER, FX, SLICER) selects its track and still plays it;
- * HOME, the STEP grid, PATTERN and the global pages keep the selection */
-static int key_selects(const char *title, uint32_t fam_btn, uint32_t presses)
+/* a white key on a per-track page (SOUND, TRACK, MIDI, LAYER, FX, SLICER) and on the global pages is a pad (pads, user
+ * 2026-12-09): it plays the SELECTED track (T1 here) and selects nothing; the STEP grid and PATTERN keep the keys (no
+ * note). Under REC ALL (rec_all) the key is track 3's again: it selects it and plays it (PATTERN: still the grid's).
+ * returns 1: T1 played, selection kept; 2: T3 selected and played; 0: nothing played, selection kept; -1: other */
+static int key_selects(const char *title, uint32_t fam_btn, uint32_t presses, int rec_all)
 {
-    uint32_t a, i;
+    uint32_t a, b, i;
     ui_host_init();
     for (i = 0; i < presses; i++) {
         press(fam_btn);
@@ -5127,36 +5154,55 @@ static int key_selects(const char *title, uint32_t fam_btn, uint32_t presses)
         printf("     (could not open %s, on %s)\n", title, cur_page()->title);
         return -1;
     }
+    if (rec_all) {
+        ui.rec_all = 1;
+        song.rec = 0xFFu;
+        song.seq_mode = seq_mode_now();
+    }
     a = hit_age(&trk[2]);
-    keys(1u << KEY_TRK_KEY[2]);                      /* the third white key: track 3 */
+    b = hit_age(&trk[0]);
+    keys(1u << KEY_TRK_KEY[2]);                      /* the third white key */
     ui_frame();
     keys(0);
     ui_frame();
-    return song.sel == 2 && hit_age(&trk[2]) != a ? 1 : song.sel == 0 ? 0 : -1;
+    if (song.sel == 2 && hit_age(&trk[2]) != a)
+        return 2;
+    if (song.sel == 0 && hit_age(&trk[0]) != b && hit_age(&trk[2]) == a)
+        return 1;
+    if (song.sel == 0 && hit_age(&trk[2]) != a)
+        return 3;                                    /* (REC ALL on a global page: track 3 plays, the selection stays) */
+    return song.sel == 0 && hit_age(&trk[0]) == b && hit_age(&trk[2]) == a ? 0 : -1;
 }
 
 static void test_key_selects_track(void)
 {
-    static const struct { const char *title; uint32_t btn, presses; int want; } C[] = {
-        {"SOUND", B_EDIT, 1, 1},
-        {"FILTER", B_FX, 1, 1}, {"FX", B_FX, 3, 1}, {"INSERT", B_FX, 4, 1}, {"SLICER", B_FX, 6, 1}, {"RESON", B_FX, 7, 1},
-        {"DLY", B_GLO, 4, 0}, {"CHORUS", B_GLO, 7, 0},
-        {"PATTERN", B_SEQ, 2, 0},
+    static const struct { const char *title; uint32_t btn, presses; int want, want_all; } C[] = {
+        {"SOUND", B_EDIT, 1, 1, 2},
+        {"FILTER", B_FX, 1, 1, 2}, {"FX", B_FX, 3, 1, 2}, {"INSERT", B_FX, 4, 1, 2}, {"SLICER", B_FX, 6, 1, 2},
+        {"RESON", B_FX, 7, 1, 2},
+        {"DLY", B_GLO, 4, 1, 3}, {"CHORUS", B_GLO, 7, 1, 3},
+        {"PATTERN", B_SEQ, 2, 0, 0},
     };
-    uint32_t i, ok = 1;
+    uint32_t i, ok = 1, ok2 = 1;
     for (i = 0; i < sizeof C / sizeof C[0]; i++) {
-        int got = key_selects(C[i].title, C[i].btn, C[i].presses);
+        int got = key_selects(C[i].title, C[i].btn, C[i].presses, 0);
         if (got != C[i].want) {
-            printf("     %s: key 3 %s\n", C[i].title, got == 1 ? "selected T3" : got == 0 ? "kept T1" : "unexpected");
+            printf("     %s: key 3 gave %d (want %d)\n", C[i].title, got, C[i].want);
             ok = 0;
         }
+        got = key_selects(C[i].title, C[i].btn, C[i].presses, 1);
+        if (got != C[i].want_all) {
+            printf("     %s (REC ALL): key 3 gave %d\n", C[i].title, got);
+            ok2 = 0;
+        }
     }
-    check("a white key on a per-track page selects its track (and plays it); global / sequencer pages keep it", ok);
-    ui_host_init();                                  /* HOME: keys select (and play), as SOUND / FX */
+    check("a white key on a per-track / global page plays the SELECTED track, selects nothing; the grid / PATTERN keep it (pads, user 2026-12-09)", ok);
+    check("REC ALL: a white key selects its track and plays it, as before the pads (user 2026-12-09)", ok2);
+    ui_host_init();                                  /* HOME: the pads too */
     keys(1u << KEY_TRK_KEY[2]);
     ui_frame();
     keys(0);
-    check("HOME: a white key selects its track", song.sel == 2);
+    check("HOME: a white key does not select its track (pads, user 2026-12-09)", song.sel == 0);
 }
 
 /* MENU > SPEAKER EQ (sound pack): KNOB 1 steps FLAT LOWCUT BASS+ and stops at the ends, OCT+ steps and wraps;
@@ -6751,12 +6797,25 @@ static void test_keys_map_oct(void)
     check("KEYS: OCT- five times: -2 octaves at most (F1, nt -31), KEYS F1",
           song.octave == -2 && trk[0].nt == -31 && head_mode(b) && str_eq(b, "KEYS F1"));
     tap(B_SCL);
+    a = hit_age(&trk[0]);
+    k = hit_age(&trk[3]);
     keys(1u << KEY_TRK_KEY[3]);
     ui_frame();
     keys(0);
     ui_frame();
-    check("KEYS off: the LED dark, no KEYS in the top bar, the keys select and hit tracks again",
-          !ui.keys && !led_on(panel.btn[B_SCL]) && !head_mode(b) && song.sel == 3 && song.seq_mode == 0u);
+    check("KEYS off: the LED dark, no KEYS in the top bar, the keys are the pads again: the selected track plays, no select (pads, user 2026-12-09)",
+          !ui.keys && !led_on(panel.btn[B_SCL]) && !head_mode(b) && song.sel == 0 && song.seq_mode == 4u &&
+              hit_age(&trk[0]) != a && hit_age(&trk[3]) == k);
+    ui.rec_all = 1;                                  /* REC ALL: the keys hit tracks again, as before the pads */
+    song.rec = 0xFFu;
+    song.seq_mode = seq_mode_now();
+    a = hit_age(&trk[3]);
+    keys(1u << KEY_TRK_KEY[3]);
+    ui_frame();
+    keys(0);
+    ui_frame();
+    check("KEYS off, REC ALL: the keys select and hit tracks (seq_mode 0)", song.sel == 3 && song.seq_mode == 0u &&
+          hit_age(&trk[3]) != a);
 }
 
 /* Review Focus 3: with KEYS on, FX held (PERFORM), TRACKS, COMP, the menu and NAME keep their keys */
@@ -6793,7 +6852,7 @@ static void test_keys_owners(void)
     check("KEYS + COMP: a white key ducks its track, no note", comp_mode() && trk[3].p[P_DUCK] != duck &&
           !trk[0].v[0].active);
     hold(B_HOME);                                    /* the menu */
-    check("KEYS + the menu: the keys are not KEYS' (as without it)", ui.menu && !keys_mode() && song.seq_mode == 0u);
+    check("KEYS + the menu: the keys are not KEYS' (as without it)", ui.menu && !keys_mode() && song.seq_mode == 4u);
     hold(B_HOME);
     project_page();
     project_save(0);
@@ -8856,9 +8915,10 @@ static void test_fk_perform_preset_algo(void)
     ui_frame();
 }
 
-/* item 2: the HOME screen and the EDIT (SOUND, LAYER), FX and LFO pages show the selected track on the keys: its
- * white key (KEY_TRK_KEY) lit, the other keys dark unless held; it follows ALGORITHM and a key's select; KEYS (the
- * keyboard), COMP (DUCK), the step pages and GLOBAL / SAVE / GRIDS keep their own; the menu none */
+/* item 2 (pads, user 2026-12-09): the HOME screen and the EDIT (SOUND, LAYER), FX and LFO pages light, on a CHOP track,
+ * the key of its current chop (STEP_KEY[key_nt & 15]); any other track: the held keys only (no "selected track's
+ * key"); under REC ALL the selected track's key (KEY_TRK_KEY) as before; it follows ALGORITHM and a pad's chop; KEYS
+ * (the keyboard), COMP (DUCK), the step pages and GLOBAL / SAVE / GRIDS keep their own; the menu none */
 static int fk_keys_show_only(uint32_t mask)          /* the 27 key LEDs: lit exactly where mask says */
 {
     uint32_t k, ok = 1;
@@ -8878,41 +8938,52 @@ static void test_fk_track_keys(void)
             ui.page = (uint8_t)i;
         page_entered();
         song.sel = (uint8_t)(i % NTRK);
+        TSEL->p[P_SPLAY] = (int16_t)(i & 1u);        /* odd i: a PLAY KEY track (no key lit), even: a CHOP one */
+        TSEL->key_nt = (int8_t)(i % 16u);
         ui_frame();
         fam = cur_fam();
         if (ui.home || fam == FAM_SND || fam == FAM_LAY || fam == FAM_FX || fam == FAM_LFO) {
-            ok &= fk_keys_show_only(1u << KEY_TRK_KEY[song.sel]);
+            ok &= fk_keys_show_only(chop_track(TSEL) ? 1u << STEP_KEY[TSEL->key_nt & 15] : 0u);
             fams |= 1u << fam;
             n++;
         } else if (!step_keys() && !comp_mode()) {
             other &= fk_keys_show_only(0);           /* GLOBAL SAVE GRIDS: as before, the keys held only */
         }
     }
-    check("item 2: HOME, EDIT (SOUND, LAYER), FX, LFO: the selected track's key lit, every other key dark",
+    check("item 2: HOME, EDIT (SOUND, LAYER), FX, LFO: a CHOP track's current chop key lit, otherwise none (pads, user 2026-12-09)",
           ok && n > 10u && fams == (1u << FAM_HOME | 1u << FAM_SND | 1u << FAM_LAY | 1u << FAM_FX | 1u << FAM_LFO));
     check("item 2: GLOBAL, SAVE, GRIDS: no track key (the keys held only, as before)", other);
     tap(B_FX);
     song.sel = 0;
+    trk[1].p[P_SPLAY] = 1;                           /* (CHOP tracks, their current chops 3 and 0) */
+    trk[1].key_nt = 3;
+    trk[0].key_nt = 0;
     turn(EN_ALGO, 2);
     ui_frame();
-    check("item 2: FX, ALGORITHM to track 2: its key (G3) lit, F3 dark", song.sel == 1u &&
-          fk_keys_show_only(1u << KEY_TRK_KEY[1]));
-    tap(B_EDIT);
-    keys(1u << KEY_TRK_KEY[4]);                      /* C4: track 5, selected by its key */
+    check("item 2: FX, ALGORITHM to track 2: its current chop's key (D3, chop 4) lit, F3 dark", song.sel == 1u &&
+          fk_keys_show_only(1u << STEP_KEY[3]));
+    ui.rec_all = 1;                                  /* REC ALL: the selected track's key as before the pads */
     ui_frame();
-    check("item 2: EDIT, track 5's key pressed: selected, lit (held)", song.sel == 4u &&
-          fk_keys_show_only(1u << KEY_TRK_KEY[4]));
+    check("item 2: REC ALL: FX, track 2's key (G3) lit, F3 dark", fk_keys_show_only(1u << KEY_TRK_KEY[1]));
+    ui.rec_all = 0;
+    tap(B_EDIT);
+    trk[4].p[P_SPLAY] = 1;
+    track_select(4);
+    keys(1u << KEY_TRK_KEY[4]);                      /* C4: pad 5 of the selected track 5 (chop 5) */
+    ui_frame();
+    check("item 2: EDIT, track 5's pad pressed: no select (T5 was), its chop 5 key lit (held)", song.sel == 4u &&
+          TSEL->key_nt == 4 && fk_keys_show_only(1u << KEY_TRK_KEY[4]));
     keys(1u << KEY_TRK_KEY[4] | 1u << 1);            /* a black key held too: lit while held */
     ui_frame();
-    check("item 2: a key held is lit beside the track's", fk_keys_show_only(1u << KEY_TRK_KEY[4] | 1u << 1));
+    check("item 2: a key held is lit beside the chop's", fk_keys_show_only(1u << KEY_TRK_KEY[4] | 1u << 1));
     keys(0);
     ui_frame();
-    check("item 2: let go: track 5's key stays lit", fk_keys_show_only(1u << KEY_TRK_KEY[4]));
+    check("item 2: let go: track 5's chop key stays lit", fk_keys_show_only(1u << KEY_TRK_KEY[4]));
     tap(B_SCL);                                      /* KEYS: the keyboard's picture (held keys only) */
     check("item 2: KEYS on: no track key (the keyboard)", fk_keys_show_only(0));
     tap(B_SCL);
     tap(B_LFO);
-    check("item 2: LFO: track 5's key", fk_keys_show_only(1u << KEY_TRK_KEY[4]));
+    check("item 2: LFO: track 5's chop key", fk_keys_show_only(1u << KEY_TRK_KEY[4]));
     ui.menu = 1;
     ui.force = 1;
     ui_frame();
@@ -9070,14 +9141,15 @@ static void test_env_toggle(void)
     check("ENV: STEPS mode (LED lit): on SOUND a white key toggles the selected track's step, selects no track, plays "
           "nothing", ok);
     env_tap();
-    ok = ui.env == 0u && !led_lit(panel.btn[B_ENV]) && song.seq_mode == 0u;
+    ok = ui.env == 0u && !led_lit(panel.btn[B_ENV]) && song.seq_mode == 4u;
     key_tap(WHITE[2]);
-    check("ENV again: TRACKS mode: the key selects its track as before", ok && song.sel == 2u && trk[0].step[2].on);
+    check("ENV again: TRACKS mode: the key is a pad as before ENV (the selected track plays, no select) (pads, user 2026-12-09)",
+          ok && song.sel == 0u && trk[0].step[2].on);
 }
 static void test_env_tracks_unchanged(void)
 {
     static const uint32_t FAMS[5] = {FAM_SND, FAM_FX, FAM_LFO, FAM_SEQ, FAM_MIX};
-    uint32_t f, ok = 1, seqm, sel;
+    uint32_t f, ok = 1, seqm, sel, a;
     for (f = 0; f < 5u; f++) {
         uint32_t lv[2];
         ui_host_init();
@@ -9090,8 +9162,9 @@ static void test_env_tracks_unchanged(void)
         lv[1] = led_lit(panel.btn[B_OCTUP]) | led_lit(14u + WHITE[0]) << 1 | led_lit(14u + WHITE[3]) << 2;
         ok &= ui.env == 0u && song.seq_mode == seqm && lv[0] == lv[1];
         sel = song.sel;
+        a = hit_age(&trk[sel]);
         key_tap(WHITE[3]);
-        ok &= FAMS[f] == FAM_SEQ || FAMS[f] == FAM_MIX ? trk[sel].step[3].on : song.sel == 3u;
+        ok &= FAMS[f] == FAM_SEQ || FAMS[f] == FAM_MIX ? trk[sel].step[3].on : song.sel == sel && hit_age(&trk[sel]) != a;
     }
     check("ENV toggled twice: every family's keys, LEDs and key mode as before", ok);
 }
@@ -9832,17 +9905,19 @@ static void test_chop_paint(void)
     char fn[16];
     uint32_t i;
     chop_ready(2);
-    tap(B_SCL);                                       /* KEYS: chop 6 played (white key 6) */
+    tap(B_EDIT);                                      /* the pads (SOUND): chop 6 played (white key 6); KEYS no longer
+                                                       * sets the current chop (pads, user 2026-12-09) */
     keys(1u << WHITE[5]);
     ui_frame();
     keys(0);
     ui_frame();
-    tap(B_SCL);
-    check("paint: KEYS played chop 6: the current chop 5", TSEL->key_nt == 5);
+    check("paint: a pad played chop 6: the current chop 5", TSEL->key_nt == 5);
     check("paint: the footer says CHOP:06 after it was played", foot_note(fn) && str_eq(fn, "CHOP:06"));
     for (i = 0; i < 200u; i++)
         ui_frame();
     check("paint: .. not for ever (the page number back)", !foot_note(fn));
+    open_step_page();
+    check("paint: back on STEP, the current chop kept (5)", TSEL->key_nt == 5);
     grid_down(WHITE[9]);
     grid_up(WHITE[9]);
     check("paint: an off step tapped: on with the current chop (5)", TSEL->step[9].on && TSEL->step[9].nt == 5);

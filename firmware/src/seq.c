@@ -409,26 +409,50 @@ static __attribute__((noinline)) void keys_rec(track_t *t, int32_t nt)
 }
 
 /* key pressed: the selected track plays its note at 100 (as the drum keys), no MIDI out: a hit transposed by the note
- * (drum_play, as a step's; a CHOP track: the key's chop), held while the key is (a SAMPL note with SUS) */
-static __attribute__((noinline)) void keys_on(uint32_t key)
+ * (drum_play, as a step's), held while the key is (a SAMPL note with SUS). how (user 2026-12-09):
+ *   KO_STEP  step record (seq_mode 5): keys_note's, a CHOP track's key its chop (what is written is what is heard);
+ *   KO_KEYS  KEYS (seq_mode 3): chromatic on every track; a CHOP track plays its whole sample at the key's pitch (PLAY
+ *            KEY for the hit: its chops' order is no pitch), and records nothing (a CHOP step's note is a chop);
+ *   KO_PAD   the pads (seq_mode 4, every other page): white key i (STEP_KEY) note i: a CHOP track's chop i + 1, another
+ *            track i semitones over C4; the black keys stay the page's (variations) */
+enum { KO_STEP, KO_KEYS, KO_PAD };
+static __attribute__((noinline)) void keys_on(uint32_t key, uint32_t how)
 {
     track_t *t = TSEL;
     int32_t nt;
-    uint32_t a;
-    if (!keys_note(t, key, &nt))
+    uint32_t a, chop = t->p[P_SPLAY] == 1 && (uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL, i;
+    if (how == KO_PAD) {
+        for (i = 0; i < 16u && STEP_KEY[i] != key; i++)
+            ;
+        if (i >= 16u)
+            return;                                    /* (a black key: the page's) */
+        nt = (int32_t)i;
+    } else if (how == KO_KEYS) {
+        nt = clamp(keys_nt(key), NT_MIN, NT_MAX);
+    } else if (!keys_note(t, key, &nt)) {
         return;                                        /* (a black key on a CHOP track: nothing) */
-    if (t->p[P_SPLAY] == 1 && (uint32_t)t->p[P_MODEL] % NMODELS == DM_SMPL) {
-        keys_chop = (uint8_t)(nt + 1);
+    }
+    if (chop && how == KO_STEP) {
+        keys_chop = (uint8_t)(nt + 1);                 /* (the UI says CHOP 5/12) */
         keys_chop_n++;
     }
     if (kz.key && kz.trk != song.sel)
         keys_off();                                    /* mono over the keys: another track's held note ends */
-    if (((song.rec >> song.sel) & 1u) && song.playing && !t->p[P_SRC] && !REC_LOCKED())
+    if (((song.rec >> song.sel) & 1u) && song.playing && !t->p[P_SRC] && !REC_LOCKED() && !(chop && how == KO_KEYS))
         keys_rec(t, nt);                               /* live record (spec §6) */
     a = dvage;
-    drum_play(t, 100u, nt);
+    if (chop && how == KO_KEYS) {
+        int8_t tn = t->nt;
+        t->p[P_SPLAY] = 0;                             /* (as CHOP EDIT's audition: PLAY back at once, the voice keeps
+                                                        * what it was given) */
+        drum_play(t, 100u, nt);
+        t->p[P_SPLAY] = 1;
+        t->nt = tn;                                    /* (the track's note: its chop, as it was) */
+    } else {
+        drum_play(t, 100u, nt);
+        t->key_nt = (int8_t)nt;
+    }
     smpl_hold(t, SH_KEYS, a);                          /* a SAMPLE note with SUS: held while the key is */
-    t->key_nt = (int8_t)nt;
     kz.key = (uint8_t)(key + 1u);
     kz.trk = song.sel;
 }
@@ -490,10 +514,12 @@ static void keyboard_block(void)
     }
     if (kz.key && ((ch >> (kz.key - 1u)) & 1u) && !((cur >> (kz.key - 1u)) & 1u))
         keys_off();                                 /* KEYS: the sounding key let go, whoever has the keys now */
-    if (song.seq_mode == 3u) {                      /* KEYS: the presses play the selected track */
+    if (song.seq_mode == 3u || song.seq_mode >= 4u) {   /* KEYS, the pads, step record: the presses play the selected
+                                                     * track (keys_on) */
+        uint32_t how = song.seq_mode == 3u ? KO_KEYS : song.seq_mode == 4u ? KO_PAD : KO_STEP;
         for (key = 0; key < 27u; key++)
             if (((ch & cur) >> key) & 1u)
-                keys_on(key);
+                keys_on(key, how);
         ch &= ~cur;                                 /* (releases still send their note-off, as on the grid) */
     } else if (song.seq_mode == 1u) {
         ch &= ~cur;                                 /* the STEP grid / TRACKS / COMP ducks (ui_input.c) own presses; releases

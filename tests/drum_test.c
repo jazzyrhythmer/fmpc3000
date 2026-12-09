@@ -3039,7 +3039,7 @@ static void test_reson_keyfollow(void)
     trk[0].p[P_RKEY] = 127;
     song.sel = 0;
     song.octave = -1;                                 /* key 7 (F3 + 2 = C4 at octave 0): C3 */
-    keys_on(7u);
+    keys_on(7u, KO_KEYS);
     keys_off();
     song.octave = 0;
     render_mix(wl, 0, SECS(0.6));

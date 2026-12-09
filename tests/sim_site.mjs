@@ -18,34 +18,33 @@ const script = html => html.match(/<script type="module">([\s\S]*?)<\/script>/)[
 const TEXT_RE = /const TEXT = (\{[\s\S]*?\n\});\n/;
 const masked = s => s.replace(TEXT_RE, 'const TEXT = /*TEXT*/;\n');
 const table = html => Function(`return ${script(html).match(TEXT_RE)[1]}`)();
-// the only script changes allowed (spec): English only, and the status label's name
+// the only script changes allowed: English only, the status label's look, the version shown, MIDI before the browser's
+// question (midi_access.mjs), the install count, two versions in one release (the package loader runs again for the
+// chosen variant), the editor step after Install. From the end of the script back (each replace leaves the earlier
+// text where it was); a change to the install logic itself must be added here on purpose
 const CHANGES = [
-  ['let lang = (navigator.language || "en").toLowerCase().startsWith("ja") ? "ja" : "en";', 'const lang = "en";'],
-  ['  $("lang").textContent = t("other");\n', ''],
-  ['$("lang").addEventListener("click", () => { lang = lang === "ja" ? "en" : "ja"; applyLang(); });\n', ''],
-  ['say(`Felucca ${meta.version}`);', 'say(`FMPC3000 ${meta.version}`);'],
-  // the install count (2026-10-22): one GoatCounter event after Done, never awaited (web/sim/counter.js)
-  ['if (k === "done") { $("bar").value = 100; sayK("done"); }',
-    'if (k === "done") { $("bar").value = 100; sayK("done"); countInstall(meta.version); }'],
-  // two versions in one release (2026-10-09): the package loader runs again for the chosen version
-  ['(async () => {', 'const load = async () => {'],
-  ['})();\n', `};
-load();
-loadPageCounter();
-if (counterOn()) $("counted").hidden = false;
-if ((meta.variants || []).length > 1) $("variants").hidden = false;
-document.querySelectorAll('input[name="variant"]').forEach((r) => r.addEventListener("change", () => {
-  const v = meta.variants.find((x) => x.id === r.value);
-  if (!v || writing) return;
-  meta.pkg = v.pkg;
-  meta.version = v.version;
-  image = null;
-  $("go").disabled = true;
-  const radios = document.querySelectorAll('input[name="variant"]');   // one download at a time: no stale image
-  radios.forEach((x) => { x.disabled = true; });
-  load().finally(() => radios.forEach((x) => { x.disabled = false; }));
-}));
-`],
+  ["  writing = false;\n  $(\"go\").disabled = false;\n",
+   "  writing = false;\n  $(\"go\").disabled = false;\n  editorStep(ok ? \"done\" : \"idle\");\n  if (ok) $(\"to-editor\").scrollIntoView({ behavior: \"smooth\", block: \"center\" });\n"],
+  ["      sayK((await up.resume(image, step, meta.product)) ? \"done\" : \"stopped\");   // waits for the reboot, checks the identity\n",
+   "      ok = await up.resume(image, step, meta.product);   // waits for the reboot, checks the identity\n      sayK(ok ? \"done\" : \"stopped\");\n"],
+  ["      if (k === \"done\") { $(\"bar\").value = 100; sayK(\"done\"); }\n",
+   "      if (k === \"done\") { $(\"bar\").value = 100; sayK(\"done\"); countInstall(meta.version); ok = true; }\n"],
+  ["  catch (e) { sayK(\"denied\"); $(\"go\").disabled = false; return; }\n  writing = true;\n",
+   "  catch (e) {   // why, by the error and the permission after it: blocked, dismissed, insecure, no MIDI, other\n    const code = await midiFailure(e, navigator);\n    log(`MIDI: ${e && e.name}: ${e && e.message} (${code})`);\n    sayK(code);\n    showMidi(code, e && e.name);\n    $(\"go\").disabled = false;\n    return;\n  }\n  writing = true;\n  let ok = false;\n  editorStep(\"busy\");\n"],
+  ["})();\n\n",
+   "};\nload();\nloadPageCounter();\nif (counterOn()) $(\"counted\").hidden = false;\nif ((meta.variants || []).length > 1) $(\"variants\").hidden = false;\ndocument.querySelectorAll('input[name=\"variant\"]').forEach((r) => r.addEventListener(\"change\", () => {\n  const v = meta.variants.find((x) => x.id === r.value);\n  if (!v || writing) return;\n  meta.pkg = v.pkg;\n  meta.version = v.version;\n  showVersion();\n  image = null;\n  $(\"go\").disabled = true;\n  const radios = document.querySelectorAll('input[name=\"variant\"]');   // one download at a time: no stale image\n  radios.forEach((x) => { x.disabled = true; });\n  load().finally(() => radios.forEach((x) => { x.disabled = false; }));\n}));\n\n/** the editor step: off while installing (the FM-1 must not be talked to mid-install), highlighted once Done */\nfunction editorStep(state) {\n  const a = $(\"to-editor\");\n  a.setAttribute(\"aria-disabled\", state === \"busy\" ? \"true\" : \"false\");\n  if (state === \"busy\") a.removeAttribute(\"href\"); else a.setAttribute(\"href\", \"../editor/\");\n  a.classList.toggle(\"ready\", state === \"done\");\n  $(\"ed-note\").textContent = state === \"busy\" ? \"Installing: wait for Done before opening the editor.\"\n    : state === \"done\" ? \"Done: the FM-1 has restarted with FMPC3000. Open the web editor to load your sounds into SAMPLE1 to SAMPLE4.\"\n    : \"Once it says Done and the FM-1 has restarted, open the web editor to load your sounds into SAMPLE1 to SAMPLE4.\";\n}\n$(\"to-editor\").addEventListener(\"click\", (ev) => { if ($(\"to-editor\").getAttribute(\"aria-disabled\") === \"true\") ev.preventDefault(); });\n"],
+  ["    say(`Felucca ${meta.version}`);\n",
+   "    say(`FMPC3000 ${meta.version}`);\n"],
+  ["(async () => {\n",
+   "const load = async () => {\n"],
+  ["const meta = /*META*/;\n\nlet writing = false;\n",
+   "let writing = false;\nconst meta = /*META*/;\nconst showVersion = () => { $(\"ver\").textContent = $(\"ver-top\").textContent = meta.version; $(\"ver-go\").textContent = `FMPC3000 ${meta.version}`; };\nshowVersion();\n\n// MIDI before the browser's question (midi_access.mjs): the browser, the site permission, followed while the page is open\nconst PAGE_URL = location.href.split(\"#\")[0];\nconst browser = midiBrowser(navigator);\nlet midiState = \"unknown\";\nconst showMidi = (code, error = \"\") => {\n  const el = $(\"midi-check\"), help = midiHelp(code, { action: \"Install\", url: PAGE_URL, browser, state: midiState, error });\n  el.hidden = !help;\n  if (!help) return;\n  el.className = `jr-notice is-${help.tone}`;\n  el.innerHTML = help.html;\n};\nmidiWireCopy($(\"midi-check\"));\nmidiWatch((st) => { midiState = st; if (!writing) showMidi(midiPreflight(browser, st)); });\n\n"],
+  ["$(\"lang\").addEventListener(\"click\", () => { lang = lang === \"ja\" ? \"en\" : \"ja\"; applyLang(); });\napplyLang();\nconst sayK = (k, arg = \"\") => { lastKey = k; lastArg = arg; $(\"status\").textContent = t(k) + arg; };\nconst say = (txt) => { lastKey = null; $(\"status\").textContent = txt; };\n",
+   "applyLang();\nconst STATE = { start: \"busy\", verify: \"busy\", loader: \"busy\", write: \"busy\", reboot: \"busy\", done: \"ok\" };   // #status's look\nconst sayK = (k, arg = \"\") => { lastKey = k; lastArg = arg; $(\"status\").textContent = t(k) + arg; $(\"status\").dataset.state = STATE[k] || \"err\"; };\nconst say = (txt) => { lastKey = null; $(\"status\").textContent = txt; $(\"status\").dataset.state = \"ready\"; };\n"],
+  ["  $(\"lang\").textContent = t(\"other\");\n",
+   ""],
+  ["let lang = (navigator.language || \"en\").toLowerCase().startsWith(\"ja\") ? \"ja\" : \"en\";\n",
+   "const lang = \"en\";\n"],
 ];
 
 test('installer: the script is main\'s, changed only in its text table, the language lines and the label', { skip: !ORIG && 'no git history' }, () => {

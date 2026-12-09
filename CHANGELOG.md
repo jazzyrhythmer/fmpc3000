@@ -26,6 +26,11 @@ build back.
 - REC ALL removed; REC arms the selected track on every page: a tap arms / disarms it (`T3 REC ARMED` /
   `T3 REC OFF`) as on TRACKS, the other tracks untouched. The white keys stay the selected track's pads while tracks
   are armed (no more one key per track), and the SMC-Mixer's REC 1-8 just toggle their tracks. (Hotfix.)
+- Bluetooth version: USB AUDIO 10 CH MIX and 10 CH FX are back, alternating with Bluetooth (they share memory: the
+  10 CH stream's buffer is the Bluetooth stack's). 10 CH works until Bluetooth is turned on; BLUETOOTH ON (or AUTOSTART)
+  first switches USB to 2 CH (`USB RECONNECT: 2 CH`, `10 CH OFF WHILE BT ON` on the page), then starts Bluetooth. Until
+  power-off, choosing 10 CH then says `POWER OFF FOR 10 CH` and 2 CH stays (the setting is saved for the next
+  power-on). With AUTOSTART ON USB starts as 2 CH. The plain version is unchanged. (Hotfix.)
 - PERFORM: FILTER, CRUSH, THROW and DEPTH go back to off when FX is released (with PAGE, when its screen closes).
 - PERFORM VINYL: less noise, more like a record: a gentler wow (+-0.2 %), a ~6 kHz top, narrower stereo, and quieter,
   rounded crackle (about 11 ticks a second, most faint).

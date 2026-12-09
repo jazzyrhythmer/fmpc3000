@@ -236,8 +236,9 @@ store's record leaves each sector's last 256 bytes erased, so the loader's updat
 it; the variations' payloads (≤ 3584 B) leave them erased too. The storage object table is unchanged by Bluetooth
 (frozen-base-11 stays the baseline).
 
-Settings: the record's palette word holds bit 8 AUTOSTART, 9..11 BACKLIGHT, 12..13 USB AUDIO (standard build only), 14
-MIDI THRU; MODE / the remembered device in the zoom / lowcut words' spare bits, as before. ROLE, RECONNECT and MODE
+Settings: the record's palette word holds bit 8 AUTOSTART, 9..11 BACKLIGHT, 12..13 USB AUDIO (both builds; the
+Bluetooth build: 10 CH till Bluetooth starts, 2026-12-10), 14 MIDI THRU; MODE / the remembered device in the zoom /
+lowcut words' spare bits, as before. ROLE, RECONNECT and MODE
 FM-LINK live in the Bluetooth store's own byte, so the merge adds no settings bit.
 
 One Bluetooth clock sender: GLO SYNC (midi_out.c) is the FM-1's only MIDI clock; with SYNC BLE / BOTH its Start /

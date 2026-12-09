@@ -105,10 +105,10 @@ static struct {
 } uac;
 #endif
 /* USB8 { */
-#ifndef USB10_BUILD                                     /* (fx.c: 0 in the Bluetooth build) */
+#ifndef USB10_BUILD                                     /* (fx.c: both builds) */
 #define USB10_BUILD 1
 #endif
-#if FELUCCA_UAC && FELUCCA_CDC && USB10_BUILD          /* 10 CH: the default layout of the standard build only */
+#if FELUCCA_UAC && FELUCCA_CDC && USB10_BUILD          /* 10 CH: the default layout only */
 #define USB8_OK 1
 #else
 #define USB8_OK 0
@@ -125,8 +125,15 @@ static void usb8_quiesce(void);                         /* the mode switch (ui_m
 #define UAC8_POLL_HZ 10000u                             /* uac8_service: every TIMER5 tick */
 #define UAC8_STALL_POLLS 200u                           /* 20 ms of polls */
 _Static_assert(UAC8_MAXP <= 1023u, "a full-speed isochronous packet is 1023 B at most");
-#if FELUCCA_BLE                                         /* the Bluetooth build's pool keeps its 8 KiB headroom only */
-static uint32_t ua8_ring[UA_N * UA8_W];                 /* without it: 10 KiB of .bss there */
+#if FELUCCA_BLE
+/* the Bluetooth build (user 2026-12-10): no RAM of its own (its .bss and pool are full), the BT libraries' heap instead
+ * (ble.c ble_heap, 23552 B, .pool, zeroed at boot), 10 CH and Bluetooth alternately in a power session: until
+ * Bluetooth starts the ring is in it; BLUETOOTH ON (ui_menu.c usb_bt_2ch, before ble_user_start; ble_start again,
+ * core_ble_heap_take) first ends 10 CH, usb10 0, so no ISR reaches the ring again (audio.c, felucca.c: all behind
+ * usb10), and the USB reconnects as 2 CH; then ble_start clears the heap and hands it to the libraries. 10 CH is
+ * refused from then on till the power is cycled (usb_mode_service). tools/build.py checks the overlay */
+extern uint8_t ble_heap[];
+#define ua8_ring ((uint32_t *)(void *)ble_heap)         /* UA_N * UA8_W words, 10 KiB */
 #else
 static uint32_t ua8_ring[UA_N * UA8_W] __attribute__((section(".pool")));   /* 10 KiB, zeroed at boot */
 #endif

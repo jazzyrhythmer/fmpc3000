@@ -20,6 +20,12 @@ void core_ble_stack_window(void)                /* the BLE tasks' stacks are in 
 {
     fm1_guard_stack_window((uint32_t)(uintptr_t)_pool_start, (uint32_t)(uintptr_t)_sstack_top);
 }
+void core_ble_heap_take(void)                   /* ble_start, before ble_os_init: 10 CH out of the heap, for good */
+{
+#if USB8_OK
+    (void)usb_bt_2ch();                         /* (ui_menu.c; already done when BLUETOOTH ON started it: bt_page_on) */
+#endif
+}
 void core_irq_mask(uint32_t n) { fm1_irq_mask(n); }
 void core_irq_unmask(uint32_t n) { fm1_irq_unmask(n); }
 uint32_t core_irq_is_masked(uint32_t n) { return fm1_irq_is_masked(n); }

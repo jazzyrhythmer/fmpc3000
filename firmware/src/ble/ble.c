@@ -38,9 +38,11 @@ static __attribute__((unused)) void ble_stage(uint32_t s)
  * FM-1 started, connected to the SMC-Mixer and receiving (docs/ble/DEVICE_STEPS.md), so 13530, rounded up to 512 B;
  * with two links at once (ROLE HOST + LINK) 17920 B ran out (measured on the FM-1 2026-10-22: 17880 B high with the
  * controller and an FM-1 linked; a link lost, then the whole heap in use and a library assert, `fatal 1`): 23552 B,
- * what the pool keeps (8 KB spare) with the BT task table one slot smaller (ble_os.c NTASK) */
-#define BLE_HEAP_BYTES 23552u
-static uint8_t ble_heap[BLE_HEAP_BYTES] __attribute__((section(".pool")));
+ * what the pool keeps (8 KB spare) with the BT task table one slot smaller (ble_os.c NTASK)
+ * (BLE_HEAP_BYTES: ble_core.h). Global, not static (user 2026-12-10): MENU > USB AUDIO 10 CH's ring
+ * (usb_app8.c ua8_ring) is in it until Bluetooth starts; ble_start takes it back (core_ble_heap_take) */
+uint8_t ble_heap[BLE_HEAP_BYTES] __attribute__((section(".pool"), aligned(4)));
+_Static_assert(BLE_HEAP_BYTES >= 512u * 5u * 4u, "10 CH's ring (usb_app8.c: UA_N frames of UA8_W words) fits");
 static uint8_t ble_on;
 int ble_started(void) { return ble_on; }
 /* how far the last run got, kept over a crash reboot (.noinit) for the console's `ble`: stage 1 OS ready, 2 stack

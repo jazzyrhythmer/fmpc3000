@@ -185,7 +185,8 @@ static void bt_add_close(void) { btp.add = 0; }
 
 /* BLUETOOTH ON: links wanted, the role handed over, the stack started if it is not (the user's trigger: the only
  * call of ble_user_start in the core, gate 3; from the page's input and bt_autostart only); the saved devices are the
- * targets (bt_devs_frame) */
+ * targets (bt_devs_frame). MENU > USB AUDIO 10 CH ends first, for this power session (user 2026-12-10: its ring is
+ * the BT heap; ui_menu.c usb_bt_2ch: USB RECONNECT: 2 CH in the top bar, the page says why) */
 __attribute__((noinline)) static void bt_page_on(void)
 {
     if (safe_start) {
@@ -198,6 +199,10 @@ __attribute__((noinline)) static void bt_page_on(void)
     }
     if (btp.on)
         return;
+#if USB8_OK
+    if (usb_bt_2ch() && ui.menu == 3u)
+        bt_say("10 CH OFF WHILE BT ON");
+#endif
     btp.on = 1;
     ble_ui_role((int)bt_role());                    /* (applied once the stack is up and idle) */
     ble_ui_want(1);
@@ -225,6 +230,11 @@ __attribute__((noinline)) static void bt_autostart(void)
     if (bt_auto_done || fm1_ms < 5000u)
         return;
     bt_auto_done = 1;
+#if USB8_OK
+    if (usb_bt == 1u)                               /* (USB 2 CH for it since power-on: if it is skipped now,
+                                                     * usb_mode_service goes to a saved 10 CH) */
+        usb_bt = 0;
+#endif
     bt_set_get(&s);
     if (!s.autostart || safe_start || btp.on || ble_ui_state() != BLE_ST_OFF || (fm1_in.buttons & both) == both)
         return;
@@ -234,6 +244,15 @@ __attribute__((noinline)) static void bt_autostart(void)
     }
     bt_page_on();
 }
+#if USB8_OK
+/* power-on (ui.c drum_boot_init, before USB starts): AUTOSTART will turn Bluetooth on at 5 s (as bt_autostart decides
+ * it then; OCT- + OCT+ are read then), so USB starts 2 CH, not 10 CH for 5 s and a reconnect (panel.c usb_bt) */
+static uint32_t bt_autostart_due(void)
+{
+    return (btset.bt_auto & 1u) && !safe_start && BT_BOOT_CLEAN();   /* (bt_set_get's AUTOSTART: the settings
+                                                                       * record, persist_boot) */
+}
+#endif
 
 static void bt_page_open(void)                      /* MENU > BLUETOOTH, OCT+ */
 {

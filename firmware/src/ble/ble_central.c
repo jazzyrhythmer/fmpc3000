@@ -652,6 +652,9 @@ void ble_start(void)
     }
     core_ble_mac(ble_mac);                         /* this FM-1's own address, the same at every start (saved devices
                                                     * find it again: bt_devs.c bt_mac) */
+    core_ble_heap_take();                          /* MENU > USB AUDIO 10 CH's ring leaves the heap first: 10 CH
+                                                    * ended, no ISR writes it any more (usb_app8.c ua8_ring) */
+    memset(ble_heap, 0, sizeof ble_heap);          /* then as at power-on (the ring's audio may be in it) */
     ble_os_init(ble_heap, sizeof ble_heap);
     ble_delay_calibrate();                         /* (counted-loop delays for the radio calibration) */
     ble_os_trace = &ble_diag.task;

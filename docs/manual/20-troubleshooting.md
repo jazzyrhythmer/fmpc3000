@@ -34,6 +34,7 @@
 | `CUE>B3`, `VARIATIONS FULL`, `STOP SONG TO CUE`, `SAVE C FIRST` | live cue |
 | `DISCARD EDITS?`, `OVERWRITE B*?`, `RENAMED (SAVE TO KEEP)`, `AGAIN: <action>` | projects and tools |
 | `USB RECONNECT: 10 CH`, `CLK USB PAUSED` | USB audio mode switch |
+| `10 CH OFF WHILE BT ON`, `POWER OFF FOR 10 CH` | the Bluetooth version: USB audio is 2 CH once Bluetooth is on, until power-off |
 | `BT CONNECTED`, `BT LOST`, `BT AUTOSTART SKIPPED`, `WAITING FOR A HOST`, `NOTHING FOUND` | Bluetooth |
 | `FM-LINK: LEADING` / `FM-LINK: FOLLOWING`, `FOLLOWING LINK` | FM-Link |
 | `NO RF TRIM IN FLASH`, `BT START TIMEOUT` | Bluetooth cannot start: this FM-1 lacks RF data, or switch off and on |

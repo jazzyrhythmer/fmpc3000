@@ -523,8 +523,11 @@ cable (`CLK USB PAUSED`): the steps wait up to 2 s after the reconnect for the c
 the cable is pulled. A device setting: saved, not part of projects. A **safe start** (SEQ held at power-on) is always
 2 CH, and the installers and the editor find the FM-1 under both names.
 
-**10 CH needs the standard, non-Bluetooth build**: the Bluetooth version has no USB AUDIO row and is always 2 CH (its
-memory is full; a 10 CH setting saved by the standard build is not read there, and a settings save there clears it).
+**The Bluetooth version: 10 CH or Bluetooth, one per power-on.** The two share memory. Until Bluetooth is turned on, 10
+CH works as here. BLUETOOTH ON (or AUTOSTART) first switches USB to 2 CH (`USB RECONNECT: 2 CH`; the Bluetooth page
+says `10 CH OFF WHILE BT ON`), then starts Bluetooth; from then until the FM-1 is switched off, choosing 10 CH says
+`POWER OFF FOR 10 CH` when the menu closes and 2 CH stays (the setting is saved for the next power-on). With AUTOSTART
+ON, USB starts as 2 CH.
 
 Computers: macOS and iPadOS take the 10 channels (class-compliant USB audio 1.0). Linux takes them. **Windows may not
 accept 10 CH** (its USB audio 1.0 driver and the channel layout): use 2 CH there. 10 CH uses about 920 bytes of every
@@ -600,8 +603,10 @@ Please credit me if you using bluetooth code in your firmware🙏🏻
 
 The Bluetooth stack needs memory and CPU of its own, so the Bluetooth version has less than the plain one:
 
-- **USB AUDIO 10 CH MIX and 10 CH FX** are not in it: USB audio is always 2 CH (the stereo master), and the menu has no
-  USB AUDIO row. For 10 channels into a DAW use the plain version.
+- **USB AUDIO 10 CH MIX and 10 CH FX alternate with Bluetooth**: they share memory, so it is one or the other until the
+  FM-1 is switched off. 10 CH works until Bluetooth is turned on; BLUETOOTH ON (or AUTOSTART) switches USB to 2 CH
+  first, and 10 CH is refused (`POWER OFF FOR 10 CH`) until a power cycle without Bluetooth
+  ([above](#usb-audio-2-or-10-channels)).
 - **The simulator** on the website runs the plain version: it has no Bluetooth page.
 - It is **experimental**: the audio has less headroom while Bluetooth is on (see the known issue below).
 

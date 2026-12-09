@@ -10,6 +10,7 @@ void ble_console(const char *args) { (void)args; }
 void ble_user_start(void) {}
 void ble_status(void) {}
 int ble_started(void) { return 0; }
+uint8_t ble_heap[BLE_HEAP_BYTES] __attribute__((section(".pool"), aligned(4)));   /* (10 CH's ring: usb_app8.c) */
 int ble_midi_send(const uint8_t *m, uint32_t n) { (void)m; (void)n; return 0; }
 uint32_t ble_midi_room(void) { return 0; }
 int ble_fml_send(const uint8_t *p, uint32_t len) { (void)p; (void)len; return 0; }

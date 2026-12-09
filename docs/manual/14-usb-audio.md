@@ -13,7 +13,7 @@ The FM-1 is a USB audio input as well as a MIDI port: a DAW, AUM or Audio MIDI S
 
 ![MENU: USB AUDIO set to 10 CH MIX](img/11-usb-audio.png)
 
-Hosts that read channel names list T1..T8, Main L, Main R. 2 CH and the Bluetooth version are unchanged.
+Hosts that read channel names list T1..T8, Main L, Main R. 2 CH is unchanged.
 
 ## What the track channels carry
 
@@ -39,4 +39,4 @@ COMP's ducking is a gain on each ducked track, so the T channels and their sends
 - **macOS and iPadOS** take 10 channels (class-compliant USB audio 1.0). **Linux** takes them too.
 - **Windows may not accept 10 CH** (its USB audio 1.0 driver and the channel layout): use 2 CH there.
 - 10 CH uses about 920 bytes of every 1 ms USB frame (2 CH: 184): plug the FM-1 straight into the computer or a hub with little else on it.
-- **10 CH needs the standard, non-Bluetooth build.** The Bluetooth version has no USB AUDIO row and is always 2 CH (a 10 CH setting saved by the standard build is not read there, and a settings save there clears it).
+- **The Bluetooth version: 10 CH or Bluetooth, one at a time.** Until Bluetooth is turned on, 10 CH works as in the plain version. BLUETOOTH ON (or AUTOSTART) switches USB to 2 CH first (`USB RECONNECT: 2 CH`; the Bluetooth page says `10 CH OFF WHILE BT ON`): the two share memory. From then until the FM-1 is switched off, choosing 10 CH says `POWER OFF FOR 10 CH` when the menu closes and 2 CH stays; the setting is still saved. Switch off and on (without AUTOSTART) for 10 CH again. With AUTOSTART ON, USB starts as 2 CH.

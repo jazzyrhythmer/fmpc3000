@@ -666,12 +666,21 @@ static void safe_start_check(void)
             usr_nz[k] = 0;
 }
 
+#if FELUCCA_BLE && USB8_OK
+static uint32_t bt_autostart_due(void);             /* bt_page.c: AUTOSTART will turn Bluetooth on 5 s from now */
+#endif
 /* felucca_init (main.c): everything the drum firmware sets up before audio and USB start */
 static void drum_boot_init(void)
 {
     safe_start_check();
 #if USB8_OK
+#if FELUCCA_BLE                                        /* AUTOSTART due: 2 CH from the start, not 10 CH and a reconnect
+                                                        * 5 s on (usb_bt, panel.c) */
+    usb_bt = (uint8_t)bt_autostart_due();
+    usb10 = (uint8_t)(usbaud != UA_2CH && !safe_start && !usb_bt);
+#else
     usb10 = (uint8_t)(usbaud != UA_2CH && !safe_start);   /* MENU > USB AUDIO (usb_start follows; SAFE START: 2 CH) */
+#endif
     usb_fxpair = (uint8_t)(usbaud == UA_10FX);
 #endif
     drum_tracks_init();

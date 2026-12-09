@@ -22,14 +22,16 @@ jobs:
           tools/get_toolchain.sh
           git clone -q --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
               https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
-      - name: BT libraries of this SDK (their hashes, against tools/ble_libs.py's pins)
-        run: AC79_BT_SDK=$HOME/fw-AC79_AIoT_SDK python3 tools/ble_libs.py pin || true
+      - name: AC79 SDK V1.2.0 (the Bluetooth build's BT libraries, pinned in tools/ble_libs.py)
+        run: |
+          git clone -q --depth 1 --branch release/AC79NN_SDK_V1.2.0 \
+              https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_BT_SDK
       - name: Simulator (emscripten in Docker)
         run: tools/build_sim.sh
       - name: Firmware packages (standard and Bluetooth) and site
         # the Bluetooth build runs the toolchain in Docker with the SDK mounted (tools/build.py tc); its BT libraries
         # are checked against tools/ble_libs.py's pins
-        run: JIELI_DOCKER=1 AC79_BT_SDK=$HOME/fw-AC79_AIoT_SDK DRUM_PACKAGE=1 DRUM_BUNDLE=1 ./build.sh
+        run: JIELI_DOCKER=1 AC79_BT_SDK=$HOME/fw-AC79_BT_SDK DRUM_PACKAGE=1 DRUM_BUNDLE=1 ./build.sh
       - name: Sizes
         run: ls -l build/*.bin build/*.fwsc build/site/firmware/ || true
       - uses: actions/upload-artifact@v4

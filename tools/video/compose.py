@@ -593,11 +593,18 @@ class Scene:
             sc = 1.18
             dxy = (1920 - round(868 * sc) + 70, 1080 - round(530 * sc) + 90)
             self.big = (480, (1920 - 540 - 230, 120), -6)
+            if s.get("card"):
+                self.big = (400, (1000, 330), -6)
         else:
             sc = 1.3
             dxy = ((1080 - round(868 * sc)) // 2 + 40, 1920 - round(530 * sc) + 80)
             self.big = (500, (1080 - 580 - 70, max(y + 50, dxy[1] - 560)), -6)
+            if s.get("card"):
+                self.big = (440, (1080 - 500 - 40, max(y + 140, dxy[1] - 440)), -6)
         self.dev = (devices(sc), dxy)
+        if s.get("card") and Path(s["card"]).exists():      # the MPC3000 as a tilted photo card with its caption
+            self.cards = [self._card(s["card"], 580 if yt else 560, s.get("card_cap", ""),
+                                     (1250, 92) if yt else (36, max(y + 40, dxy[1] - 520)), 4, right=yt)]
         if s.get("badge"):                                  # a yellow disc on the screen's corner
             r = 120 if yt else 112
             bimg = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
@@ -614,7 +621,30 @@ class Scene:
             bx, by = self.big[1]
             bi = bimg.rotate(8, resample=Image.BICUBIC, expand=True)
             px = min(bx + self.big[0] + 2 * (self.big[0] // 22) - r, self.W - bi.width - 24)
-            self.layers.append(Layer(bi, (px, by - 50), 0.0, rise=0))
+            py = by - 50
+            if yt and getattr(self, "cards", None):         # on the card's top-left corner, clear of the photo
+                px, py = 1170, 70
+            self.layers.append(Layer(bi, (px, py), 0.0, rise=0))
+
+    def _card(self, path, w, cap, xy, ang, right=False):
+        ph = Image.open(path).convert("RGB")
+        ph = ph.crop((150, 115, 750, 565))                  # the unit, not the empty white around it
+        ph = ph.resize((w, round(w * ph.height / ph.width)), Image.LANCZOS)
+        pad, capf = 18, font("mono", 22)
+        ch = capf.getbbox("Ag")[3] + 22 if cap else 0
+        cd = Image.new("RGBA", (w + 2 * pad, ph.height + 2 * pad + ch), (246, 244, 238, 255))
+        cd.paste(ph, (pad, pad))
+        if cap:
+            cx = w + pad - int(capf.getlength(cap.upper())) if right else pad
+            ImageDraw.Draw(cd).text((cx, ph.height + pad + 12), cap.upper(), font=capf, fill=INK)
+        cd = cd.rotate(ang, resample=Image.BICUBIC, expand=True)
+        out = Image.new("RGBA", (cd.width + 60, cd.height + 60), (0, 0, 0, 0))
+        sh = Image.new("RGBA", cd.size, (0, 0, 0, 0))
+        sh.putalpha(cd.getchannel("A").point(lambda v: v * 0.65))
+        out.alpha_composite(sh, (24, 34))
+        out = out.filter(ImageFilter.GaussianBlur(16))
+        out.alpha_composite(cd, (0, 0))
+        return out, xy
 
     def lay_device(self, s, devices):
         if self.fmt == "yt":
@@ -714,6 +744,8 @@ class Scene:
         if self.dev:
             dv, xy = self.dev
             im.alpha_composite(dv.frame(scr, btn, keys), xy)
+        for cd, xy in getattr(self, "cards", []):           # a photo card: over the FM-1, under the big screen
+            im.alpha_composite(cd, xy)
         if self.big:
             size, xy = self.big[:2]
             fr = framed_screen(scr, size)

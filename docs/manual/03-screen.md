@@ -15,7 +15,7 @@ Every page is built the same way, top to bottom. Learn the five regions once and
 | **4 Trig strip** | a row of 16 boxes | the selected track's 16 steps of the bank shown, on every page: **solid** = an accented step (VELO over 96), **dithered** = a step that is on, **empty** = off; the playhead an outline around its step (yellow in BLUE); a dot under steps 1, 5, 9 and 13 (the beats); in STEPS a line under each locked step |
 | **5 Breadcrumb** | the bottom line | where you are: `T1>CHORDS>STEP` (the track, its sample's name, the page) and the page count `1/5` on the right. A knob being turned shows its whole value here (`CUT 16.0 KHZ`); a held step its note or chop |
 
-Messages (`T3 DECAY 64`, `SAVED`, `REC ALL`, `LOADED`) show for a moment in a small popup over the graph area, never in the top bar. Questions (`CLEAR TRACK 1?`) show in a box with `OCT- NO` and `OCT+ YES`.
+Messages (`T3 DECAY 64`, `SAVED`, `T3 REC ARMED`, `LOADED`) show for a moment in a small popup over the graph area, never in the top bar. Questions (`CLEAR TRACK 1?`) show in a box with `OCT- NO` and `OCT+ YES`.
 
 ## The top bar
 

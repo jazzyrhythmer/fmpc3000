@@ -17,6 +17,7 @@ FMPC3000 (called FMPC-1 during development) is a fork of Hortator 1.0.1 for samp
 - **SHIFT**: a per-track nudge of the whole pattern (-50 to +50), on PATTERN and INSERT 5/8.
 - **PERFORM**: new VINYL, GATE, DUB, FLANGER (from Skiff) and PHASER; LPF and HPF moved to G4 and A4, with a THROW REVERB (B4) and THROW DELAY (C5).
 - **Look**: a blue ground with white text and a yellow playhead, in Hortator's font.
+- **REC**: REC ALL is removed; a REC tap arms / disarms the selected track on every page, as on TRACKS.
 - **Redo after installing**: the panel calibration (HARDWARE CALIBRATION) and the MIDI LEARN map saved under Hortator are not read; calibrate and learn again.
 - **Name**: the start screen and ABOUT say FMPC3000 (ABOUT keeps the upstream credits to Hortator and Felucca). The USB name is FMPC3000 (FMPC3000 8ch in 10 CH USB audio; the update loader stays Felucca Update); macOS may keep an older cached name such as Hortator.
 

@@ -171,11 +171,8 @@ static void smc_button(uint32_t n)
     uint32_t k = n & 7u;
     if (n < 0x20u) {
         if (n < 0x08u) {
-            if (!song_lock()) {                       /* as a REC tap; during REC ALL: it ends, track k toggled on
-                                                       * what the mixer shows (all armed: k disarmed, the rest stay) */
-                rec_all_drop();
+            if (!song_lock())                         /* as a REC tap, on track k */
                 track_rec_toggle(k);
-            }
         } else if (n < 0x10u) {
             track_solo_toggle(k);
         } else if (n < 0x18u) {
@@ -196,8 +193,8 @@ static void smc_button(uint32_t n)
         if (song.playing || chain_busy())
             transport_req = 2;
         break;
-    case 0x5Fu:                                       /* REC: as the FM-1's REC tap (TRACKS: the selected track;
-                                                       * elsewhere REC ALL, ui_input.c rec_tap) */
+    case 0x5Fu:                                       /* REC: as the FM-1's REC tap (the selected track, ui_input.c
+                                                       * rec_tap) */
         if (!song_lock())
             rec_tap();
         break;

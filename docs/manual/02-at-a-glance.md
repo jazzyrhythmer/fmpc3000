@@ -64,7 +64,7 @@ The buttons sit in two rows of six: FX SEL ENV LFO EDIT GLO over HOME SAVE ARP S
 | **GLO** | GLOBAL 1/7 (BPM, SWG, CLK, CH), SYSTEM 2/7, GLOBAL 3/7, DLY, DLY, REVERB, CHORUS | the **MUTE** screen: white keys mute, top keys solo |
 | **SAVE** | PROJECT 1/3 (slots A to D, NAME, LOAD, SAVE), TOOLS 2/3, COPY 3/3 | the **cue map**: queue slots A to D and variations 1 to 8 |
 | **PLAY** | play / stop. On SONG, play the song | |
-| **REC** | on TRACKS: arm the selected track. Elsewhere: **REC ALL** (every track armed), or, with the REC LED lit, every track off | 0.4 s off the SEQ pages: a **fill** while held. 0.7 s on a SEQ page: `CLEAR TRACK n?` |
+| **REC** | arm / disarm the selected track, on every page | 0.4 s off the SEQ pages: a **fill** while held. 0.7 s on a SEQ page: `CLEAR TRACK n?` |
 
 The section you are in has its button lit. [[ENV]] is lit in STEPS, [[REC]] while any track is armed.
 
@@ -76,7 +76,6 @@ The 27 keys sit in two rows and run from F3 to G5 like a keyboard. The **16 long
 | --- | --- | --- |
 | **SEQ pages**, TRACKS (no track armed), or anywhere in **STEPS** | the selected track's **steps** (a tap toggles, a hold edits) | first 8 (F#3 to A#4): queue variations 1 to 8 (HOME and SEQ) |
 | **Every other page** (HOME, EDIT, FX, LFO ...) | the selected track's **pads**: chops 1 to 16 on a PLAY CHOP track, else its sample chromatically up from C4 | the page's job (variations on HOME) |
-| **REC ALL** on | white keys 1 to 8 (F3 to F4) play, record and select **tracks 1 to 8** | as the page |
 | **KEYS** on ([[SCL]]) | all 27 keys are a keyboard for the selected track | |
 | **GLO held** | mute tracks 1 to 8 | solo tracks 1 to 8; G4 MIDI LEARN |
 | **FX held** | 1 to 8: REPEAT STEP of tracks 1 to 8; G4 to C5 sweeps and throws; D5 to G5 the repeat rate | live effects (repeat, reverse, tape, vinyl, gate, dub, flanger, phaser, freeze) |

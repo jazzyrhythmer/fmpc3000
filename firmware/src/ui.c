@@ -80,8 +80,6 @@ static struct {
     uint8_t chop_t;              /* the footer's CHOP:05 after the current chop moved (ui_input.c chop_seen), frames */
     uint8_t arm, arm_t;          /* destructive action armed: param id, frames left to confirm */
     uint32_t rec_t0;             /* REC press time (btn_hold) */
-    uint8_t rec_all, rec_keep;   /* REC ALL (a REC tap off TRACKS, ui_input.c rec_tap): on; the arm mask before it (back
-                                  * when it is left). Never stored, as the arm state */
     uint32_t step_t0[16];        /* STEP grid: a white key's press time | 1; bit 1: no tap on its release (held
                                   * STEP_HOLD_MS, edited, accented or let go of: grid_drop_holds), bit 2: edited */
     uint16_t step_si[16];        /* the step it pressed, 0xFFFF none */
@@ -210,8 +208,7 @@ static int seq_keys(void)
  * TRACKS armed, SOUND, FX, LFO, COMP ...); not in the menu or NAME */
 static int env_steps(void) { return ui.env && !ui.menu && !name_on(); }
 static int step_keys(void) { return seq_keys() || env_steps(); }
-/* seq.c keyboard_block: whose the keys' presses are: 0 the drum keys (track n's key plays track n, MIDI out: REC ALL
- * only), 1 the UI's (the STEP grid, COMP, TRACKS unarmed, NAME), 2 TRACKS armed under REC ALL (as 0), 3 KEYS
+/* seq.c keyboard_block: whose the keys' presses are: 1 the UI's (the STEP grid, COMP, TRACKS unarmed, NAME), 3 KEYS
  * (chromatic), 4 the pads (user 2026-12-09: on every other page the 16 white keys play the selected track: a CHOP
  * track's chops 1..16, another track 16 semitones), 5 step record (KEYS: a CHOP track's keys its chops) */
 static uint8_t seq_mode_now(void)
@@ -220,7 +217,7 @@ static uint8_t seq_mode_now(void)
         return ui.srec ? 5u : 3u;
     if (step_keys() || comp_mode() || (mix_mode() && !song.rec))
         return 1u;
-    return (uint8_t)(ui.rec_all ? (mix_mode() ? 2u : 0u) : 4u);
+    return 4u;
 }
 
 /* a held grid key lets go of its step (another track or page): keys still held edit nothing */
@@ -588,7 +585,6 @@ static void init_all(void)
     song.master_q12 = master;
     song.playing = 0;
     song.rec = 0;
-    ui.rec_all = 0;                                     /* (no REC ALL: nothing armed) */
     song.solo = 0;
     memset(&mo, 0, sizeof mo);                     /* no motion */
     memset(&chain, 0, sizeof chain);               /* no song, no name */

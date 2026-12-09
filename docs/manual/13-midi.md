@@ -32,7 +32,7 @@ Applies to notes from USB, the TRS jack and, in MIDI mode, Bluetooth.
 | **SEL** | On the drum channel, every note plays the selected track, pitched: C4 (note 60) is its tuning, a semitone per note. |
 | **TRACK** | MIDI channels 1 to 8 play tracks 1 to 8, pitched from C4 as SEL (CH plays no part; channels 9 to 16 do nothing). |
 
-Note-offs are ignored (a hit is a hit). A note into an armed track while playing is recorded, with its pitch on SEL and TRACK. Under REC ALL the white keys F3 to F4 send their tracks' notes to USB: on the drum channel with the track's NOTE, and with ROUT TRACK on the track's own channel at C4 (so a recording in a DAW plays back the same tracks). The pads and KEYS send no MIDI.
+Note-offs are ignored (a hit is a hit). A note into an armed track while playing is recorded, with its pitch on SEL and TRACK. The pads and KEYS send no MIDI.
 
 The power-on kit's NOTEs are T1 36, T2 38, T3 39, T4 42, T5 46, T6 45, T7 37 and T8 49 (General MIDI's kick, snare, clap, closed hat, open hat, tom, rim and cymbal).
 
@@ -61,7 +61,7 @@ Up to **32** controls of any controller. A learned CC moves one knob of one trac
 | --- | --- | --- | --- |
 | a knob of a track | turn the knob (it edits as usual) | a CC | moves that knob of that track, 0..127 over its range |
 | PLAY | press PLAY (nothing plays) | a CC or a note | a press = a PLAY tap: play / stop (on SONG: the song) |
-| REC | press REC (nothing arms) | a CC or a note | a press = a REC tap: TRACKS arms the selected track, elsewhere REC ALL |
+| REC | press REC (nothing arms) | a CC or a note | a press = a REC tap: arms / disarms the selected track |
 | NEXT TRACK / PREV TRACK | turn ALGORITHM right / left | a CC or a note | selects the next / previous track |
 | a PERFORM effect | hold FX, press its top key | a CC or a note | held while the controller's button is held (FX need not be held) |
 | a track's REPEAT STEP | hold FX, press its white key F3..F4 | a CC or a note | the track repeats its step while held, as the key (a control learned to a PERFORM mute in an older version does this now) |

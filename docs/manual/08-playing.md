@@ -1,11 +1,9 @@
 # Playing and recording
-<!--blurb: KEYS, live record, step record, REC ALL, mutes, PERFORM and parameter locks.-->
+<!--blurb: KEYS, live record, step record, mutes, PERFORM and parameter locks.-->
 
 ## The pads: the selected track
 
-Wherever the white keys are not the steps (HOME, EDIT, FX, LFO and the other pages, with KEYS, STEPS and REC ALL off), the 16 white keys are **pads for the selected track**: on a PLAY CHOP track white key 1 to 16 plays chop 1 to 16; on any other track they play its sample chromatically up from C4. Turn [[ALGORITHM]] to pick the track. The top keys keep their page's job (variations on HOME). With the track armed and playing, the pads record. Pads send no MIDI out.
-
-The one exception is **REC ALL** (below): there each white key F3 to F4 plays and records its own track, for finger drumming across the kit.
+Wherever the white keys are not the steps (HOME, EDIT, FX, LFO and the other pages, with KEYS and STEPS off), the 16 white keys are **pads for the selected track**: on a PLAY CHOP track white key 1 to 16 plays chop 1 to 16; on any other track they play its sample chromatically up from C4. Turn [[ALGORITHM]] to pick the track. The top keys keep their page's job (variations on HOME). With the track armed and playing, the pads record. Pads send no MIDI out.
 
 ## KEYS: the keys as a keyboard
 
@@ -23,14 +21,12 @@ Every step holds a note. A PLAY KEY track plays its steps transposed from C4 (C4
 
 ## Live recording
 
-- **Arm one track.** On TRACKS, a [[REC]] tap arms or disarms the selected track (`T3 REC ARMED` / `T3 REC OFF`).
-- **REC ALL.** On every other page a [[REC]] tap is REC ALL: every track armed (`REC ALL`, the REC LED lit). Each white key F3 to F4 then plays and records its own track (track 1 to 8) on every page where the keys are pads (HOME, SOUND, FX, TRACKS...), and selects it. KEYS, step record and knob motion stay the selected track's.
-- **Turning REC off.** Off TRACKS, a [[REC]] tap while the REC LED is lit (REC ALL, or any track armed) disarms every track (`REC OFF`, the LED goes out). On TRACKS a tap during REC ALL ends it: the tracks armed before it, plus the selected track, stay armed.
+- **Arm a track.** On every page a [[REC]] tap arms or disarms the selected track (`T3 REC ARMED` / `T3 REC OFF`); the other tracks stay as they are. Several tracks can be armed (select each and tap [[REC]], or use REC 1-8 on an SMC-Mixer). The REC LED is lit while any track is armed.
 - **REC never starts the transport.** [[PLAY]] does; an armed track records once playing.
 - **What gets written.** A key writes a step as QUANT says (the nearest step by default; see Sequencer). A key held into later steps writes TIEs.
 - **MIDI notes** into an armed track while playing are recorded, with their pitch on ROUT SEL and TRACK.
 - **Motion.** Knob turns on an armed, playing track are recorded as MOTION (see below).
-- While a song plays or is armed, REC says `STOP TO EDIT`. REC ALL is not saved in projects.
+- While a song plays or is armed, REC says `STOP TO EDIT`. The arm state is not saved in projects.
 
 ## Step record
 

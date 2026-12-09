@@ -175,8 +175,9 @@ def main(pkg, version, out, ble_pkg=None):
         (ed / f).unlink(missing_ok=True)
     manual(out)
     sim = sim_page(out)
-    landing(out, f'<a class="btn" href="webapp/installer/">INSTALL FMPC3000 {escape(version)} <span>→</span></a>', version,
-            bool(sim))
+    rel = re.sub(r"^drum-|\+.*$", "", version)          # drum-0.1.0+8eb1506 -> 0.1.0
+    landing(out, f'<a class="btn fm-install" href="webapp/installer/"><b>INSTALL FMPC3000</b><small>VERSION '
+                 f'{escape(rel)} · CHROME / EDGE · USB</small><span aria-hidden="true">→</span></a>', version, bool(sim))
     print(f"site: {out}: index.html (landing page{', ' + sim if sim else ''}), webapp/installer ({len(html)} B), "
           f"webapp/editor, firmware/{name} ({len(raw)} B, {product})" + (f" + {ble_name}" if ble_pkg is not None else ""))
 

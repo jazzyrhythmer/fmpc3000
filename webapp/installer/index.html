@@ -206,15 +206,15 @@ footer a:hover{text-decoration:underline;text-underline-offset:4px}
   #go { flex: 1 1 100%; width: 100%; min-height: 88px; padding: 22px 28px; justify-content: center; gap: 16px;
         font: 600 26px/1.1 var(--jr-sans); letter-spacing: -.3px; text-transform: none; border-width: 2px; }
   #go::after { content: "\2192"; font: 400 28px/1 var(--jr-sans); }
-  #go:not(:disabled) { background: var(--fm-yellow); border-color: var(--fm-yellow); color: var(--jr-ink);
-        box-shadow: 0 0 0 4px rgba(255, 216, 74, .18), 0 12px 32px rgba(255, 216, 74, .16); }
-  #go:not(:disabled):hover { background: #ffe57f; border-color: #ffe57f; transform: translateY(-1px); }
-  #go:not(:disabled):focus-visible { outline: 3px solid var(--jr-paper); outline-offset: 4px; }
+  #go:not(:disabled) { background: var(--jr-paper); border-color: var(--jr-paper); color: var(--jr-ink);
+        box-shadow: 0 0 0 4px rgba(237, 237, 223, .14), 0 12px 32px rgba(237, 237, 223, .12); }
+  #go:not(:disabled):hover { background: #ffffff; border-color: #ffffff; transform: translateY(-1px); }
+  #go:not(:disabled):focus-visible { outline: 3px solid var(--fm-yellow); outline-offset: 4px; }
   #go:disabled::after { content: none; }
   .ed-btn { min-height: 64px; padding: 18px 26px; justify-content: center; gap: 14px; font: 500 19px/1.1 var(--jr-sans);
             letter-spacing: -.2px; text-transform: none; }
   .ed-btn::after { content: "\2192"; font: 400 22px/1 var(--jr-sans); }
-  .ed-btn.ready { background: var(--fm-yellow); border-color: var(--fm-yellow); color: var(--jr-ink); }
+  .ed-btn.ready { background: var(--jr-paper); border-color: var(--jr-paper); color: var(--jr-ink); }
   .ed-btn.ready:hover { background: #ffe57f; border-color: #ffe57f; color: var(--jr-ink); }
   .ed-btn[aria-disabled=true] { pointer-events: none; }
   .ed-btn[aria-disabled=true]::after { content: none; }
@@ -853,7 +853,7 @@ const say = (txt) => { lastKey = null; $("status").textContent = txt; $("status"
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
 let writing = false;
-const meta = {"version": "drum-0.1.0+d4f7618", "product": "FM-1_900", "pkg": "../../firmware/felucca-drum-0.1.0-d4f7618.fwsc"};
+const meta = {"version": "drum-0.1.0+7153a0d", "product": "FM-1_900", "pkg": "../../firmware/felucca-drum-0.1.0-7153a0d.fwsc"};
 const showVersion = () => { $("ver").textContent = $("ver-top").textContent = meta.version; $("ver-go").textContent = `FMPC3000 ${meta.version}`; };
 showVersion();
 

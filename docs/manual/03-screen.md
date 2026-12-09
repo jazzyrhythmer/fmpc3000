@@ -65,7 +65,7 @@ These replace the page only while their button is down (or until you leave them)
 | Hold | Screen | Keys while it is up |
 | --- | --- | --- |
 | [[HOME]] 0.7 s | **MENU**: COLOR, SPEAKER EQ, USB, BACKLIGHT, ACCEL, ABOUT ... | [[SELECT]] the row, [[KNOB 1]] the value, [[OCT+]] OK, [[OCT-]] back |
-| [[EDIT]] | **SAMPLES**: the four samples, their chops, length, waveform and the tracks on each | white 1 to 4 pick the sample, top keys preview chops, the selected one's key again opens CHOP EDIT |
+| [[EDIT]] | **SAMPLES**: the four samples, their chops, length, waveform and the tracks on each | top keys 1 to 4 pick the sample, white keys 1 to 16 preview its chops, the selected one's top key again opens CHOP EDIT |
 | [[SEQ]] | **TOOLS**: the step tools | white keys the steps, top keys the tools |
 | [[FX]] | **PERFORM**: the effects, T1 to T8, the repeat rates | top keys effects, white keys REPEAT STEP / sweeps / throws / rates, knobs the macros |
 | [[GLO]] | **MUTE**: eight boxes, filled = heard, outline = muted, half = hushed by a solo, `S` = soloed | white mute, top solo |

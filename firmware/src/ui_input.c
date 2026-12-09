@@ -802,8 +802,8 @@ static void mute_ups(void)                             /* SOLO MOMENTARY: a solo
 }
 /* ---- the slot (Plan 2 R2 R3 R4): PRESETS steps the selected track's SET (P_E4) through SAMPLE1..4 (no wrap, an empty slot
  * too) and says it (a popup: draw_msg's slot row); EDIT held TL_HOLD_MS (the SEQ hold's timing), or EDIT + a key: the
- * SLOTS list in the graph band while held (ui_draw.c graph_slots): white keys 1..4 the slot, a black key previews chop
- * 1..11 (F#3 up); the keys pressed with EDIT are the list's until let go (seq.c keyboard_block, mute_mask), as SEQ's.
+ * SLOTS list in the graph band while held (ui_draw.c graph_slots): the top keys F#3 G#3 A#3 C#4 (CUE_BK 1..4) the
+ * slot, white key n previews chop n (1..16; user 2026-12-10, all 16 reachable); the keys pressed with EDIT are the list's until let go (seq.c keyboard_block, mute_mask), as SEQ's.
  * An EDIT tap opens SOUND on its release; in MIDI LEARN, step record, the PERFORM layer or the cue map EDIT is the
  * plain button it was (SOUND on the press). A slot picked previews the track's current chop (seq.c prev_req) */
 static void slot_preview(int32_t nt)
@@ -928,12 +928,12 @@ static int slots_owns_keys(void)                       /* EDIT held (GLO not): t
            !(ui.edit_t0 & (TL_DEAD | TL_PLAIN)) && !slots_dead() && !slots_plain();
 }
 static void ced_open(uint32_t now);
-static void slots_keys(uint32_t hits, uint32_t now)    /* white key n: slot n (1..4), the track's own again: CHOP
-                                                         * EDIT; the j-th black key: chop j */
+static void slots_keys(uint32_t hits, uint32_t now)    /* top key n: slot n (1..4), the track's own again: CHOP
+                                                         * EDIT; white key n: chop n */
 {
-    uint32_t key, n, j = 0;
+    uint32_t n;
     for (n = 0; n < SMP_USER_SLOTS; n++)
-        if ((hits >> STEP_KEY[n]) & 1u) {
+        if ((hits >> CUE_BK[n]) & 1u) {
             if ((uint32_t)TSEL->p[P_E4] == n) {
                 ced_open(now);                          /* (an empty one: EMPTY, as before) */
                 if (ui.ced)
@@ -942,19 +942,13 @@ static void slots_keys(uint32_t hits, uint32_t now)    /* white key n: slot n (1
                 slot_set(n);
             }
         }
-    for (key = 0; key < 27u; key++) {
-        for (n = 0; n < 16u && STEP_KEY[n] != key; n++)
-            ;
-        if (n < 16u)
-            continue;
-        if ((hits >> key) & 1u)
-            slot_preview((int32_t)j);
-        j++;
-    }
+    for (n = 0; n < 16u; n++)
+        if ((hits >> STEP_KEY[n]) & 1u)
+            slot_preview((int32_t)n);
 }
-/* ---- CHOP EDIT (Plan 2 R8): in the SLOTS list (EDIT held), the white key of the slot the track is on (again): that
+/* ---- CHOP EDIT (Plan 2 R8): in the SLOTS list (EDIT held), the top key of the slot the track is on (again): that
  * slot's chops on the whole graph band (ui_draw.c graph_ced) at once, the panel the screen's until EDIT is tapped (out: the edits stay in RAM) or held CE_HOLD_MS (REVERT: the cuts as written). Every key is the screen's
- * (seq.c MUTE_LATCH): a black key picks chop 1..11, SELECT any, each auditioned on the selected track (seq.c prev_req
+ * (seq.c MUTE_LATCH): white key n picks chop n (1..16; user 2026-12-10), SELECT too, each auditioned on the selected track (seq.c prev_req
  * 2: PLAY CHOP's chop, its knobs as they are). K1 START moves the chop's start (the cut before it), K2 END its end
  * (the cut after it), a click 1/1024 of the timeline; K3 EQUAL N 1..16 (below 1: OFF, the uploaded samples' chops
  * again); K4 the audition LOOP (again each time it ends). SAVE writes the cuts into the slot's header (stopped only:
@@ -1054,7 +1048,7 @@ static void ced_close(void)
 }
 static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the panel */
 {
-    uint32_t k = ui.ced - 1u, bit = 1u << panel.btn[B_EDIT], hits = 0, n, key, i, j, tl;
+    uint32_t k = ui.ced - 1u, bit = 1u << panel.btn[B_EDIT], hits = 0, n, i, j, tl;
     int32_t s, v;
     if (!ui.ced)
         return 0;
@@ -1089,17 +1083,11 @@ static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the 
     n = slot_nchops(k);
     if (ui.ce_sel >= n)
         ui.ce_sel = (uint8_t)(n - 1u);
-    for (key = 0, j = 0; key < 27u; key++) {            /* the j-th black key: chop j */
-        for (i = 0; i < 16u && STEP_KEY[i] != key; i++)
-            ;
-        if (i < 16u)
-            continue;
-        if (((hits >> key) & 1u) && j < n) {
-            ui.ce_sel = (uint8_t)j;
+    for (i = 0; i < 16u; i++)                           /* white key i: chop i */
+        if (((hits >> STEP_KEY[i]) & 1u) && i < n) {
+            ui.ce_sel = (uint8_t)i;
             ced_audition();
         }
-        j++;
-    }
     if ((s = panel_enc(EN_SELECT)) != 0 && ui.ce_pg && ((s < 0 && !ui.ce_sel) || (s > 0 && ui.ce_sel + 1u >= n))) {
         if (s < 0) {                                    /* past the first chop: SOUND's last page */
             for (i = 0, j = NPAGES; i < NPAGES; i++)

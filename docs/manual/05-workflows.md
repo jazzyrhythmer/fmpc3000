@@ -43,7 +43,7 @@ On the FM-1, hold [[EDIT]]: the **SAMPLES** list shows the four samples with the
 CHOP EDIT moves a sample's cuts on the device, without a computer.
 
 1. Turn [[ALGORITHM]] to a track that plays the sample (or turn [[PRESETS]] to give the track that sample).
-2. Hold [[EDIT]] for the SAMPLES list. Keep holding and press the white key (1 to 4) of the sample the track plays: CHOP EDIT opens (`3 DRUMS  CHOP 01/08`). (A key of another sample first gives the track that sample; press it again to open CHOP EDIT.) You can let go of EDIT.
+2. Hold [[EDIT]] for the SAMPLES list. Keep holding and press the top key (1 to 4: F#3, G#3, A#3, C#4) of the sample the track plays: CHOP EDIT opens (`3 DRUMS  CHOP 01/08`). (A key of another sample first gives the track that sample; press it again to open CHOP EDIT.) You can let go of EDIT.
 3. **Equal chops:** turn [[KNOB 3]] (EQUAL) to cut the whole sample into 1 to 16 equal chops.
 4. **Pick a chop:** press a top key (chops 1 to 11) or turn [[SELECT]]; the chop plays on the selected track. [[KNOB 4]] LOOP ON repeats it while you adjust.
 5. **Move its cuts:** [[KNOB 1]] (START) moves the cut before the chop, [[KNOB 2]] (END) the cut after it. The next chop's start moves with it.

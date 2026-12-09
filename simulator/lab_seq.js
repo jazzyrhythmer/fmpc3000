@@ -6,7 +6,7 @@
 // view shows what each bar played: the same 8 bars after every PLAY, as on the FM-1 (seq.c seeds the dice at PLAY).
 // Playing: the steps light as they fire; the hats mute at once or on the next bar (waiting shown); TONE turns record
 // into the pattern (MOTION) and play back.
-import { el, knob, chips, scope, INK } from './lab_ui.js?v=6fcd0ea6a1';
+import { el, knob, chips, scope, INK } from './lab_ui.js?v=76ad138ee1';
 
 const BARS = 8;
 const PATTERN = ['100%', '30%', '100%', '60%', '100%', '30%', '1/2', '60%',   // the hats' PROB per step

@@ -781,7 +781,8 @@ export function mountSamples(el, ctx) {
   el.innerHTML = `<div class="snd-head"><h2>Samples</h2><span class="snd-sub">SAMPLE1–SAMPLE4: the SAMPLE model's and the LAYER's own sets</span>
     <span class="snd-load" hidden>Reading the FM-1…</span></div>
     <div class="smp-acts"><button type="button" class="smp-btn main" data-a="open">Load a sound file…</button>
-      <button type="button" class="smp-btn" data-a="reload">Read again</button></div>
+      <button type="button" class="smp-btn" data-a="reload">Read again</button>
+      <button type="button" class="smp-btn" data-a="backupall">Back up all</button></div>
     <p class="smp-note smp-lead">Each set holds up to 16 samples: CHOP 1, 2, 3 … on the FM-1 play them in this order (TUNE sets the pitch;
       a MIDI note plays the selected one transposed). ${slotSizesText()}, half that at 44.1 kHz.
       Adding a sample, replacing one or chopping writes the whole set; moving, renaming
@@ -978,6 +979,12 @@ export function mountSamples(el, ctx) {
       } else if (a === "sdel") {
         if (await ctx.confirm(`Delete sample ${i + 1} (${m.sets[k].slots[i].name}) from ${S.SLOT_NAMES[k]}? (Write sends it.)`)) await changing(k, () => m.deleteSlot(k, i));
       } else if (a === "backup") { const r = await m.backup(k); download(r.bytes, r.name); }
+      else if (a === "backupall") { // every sample that holds a set, one .fsmp each (as its card's Back up)
+        const ks = [0, 1, 2, 3].filter((j) => m.slots[j]?.valid);
+        if (!ks.length) { m.say("No samples to back up.", true); return; }
+        for (const j of ks) { const r = await m.backup(j); download(r.bytes, r.name); await new Promise((ok) => setTimeout(ok, 400)); }
+        m.say(`${ks.map((j) => S.SLOT_NAMES[j]).join(", ")} backed up: ${ks.length} file${ks.length > 1 ? "s" : ""}.`);
+      }
       else if (a === "restore") {
         const f = await pickFile(".fsmp,application/octet-stream");
         if (!f) return;

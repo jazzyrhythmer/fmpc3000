@@ -8,5 +8,6 @@
   "editor": "https://jazzyrhythmer.github.io/fmpc3000/webapp/editor/",
   "cheat": "https://jazzyrhythmer.github.io/fmpc3000/manual/",
   "image": "docs/hub-card.png",
-  "color": "#FFD84A"
+  "color": "#FFD84A",
+  "verify": "hub-466b4f49"
 }

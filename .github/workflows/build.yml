@@ -22,7 +22,7 @@ jobs:
           tools/get_toolchain.sh
           git clone -q --depth 1 --branch AC79NN_SDK_V1.2.1_2023-12-13 \
               https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_AIoT_SDK
-      - name: AC79 SDK V1.2.13 (the Bluetooth build's BT libraries and config sources: every pin in tools/ble_libs.py matches this tag)
+      - name: AC79 SDK V1.2.13, the Bluetooth build's BT libraries (every tools/ble_libs.py pin matches this tag)
         run: |
           git clone -q --depth 1 --branch AC79NN_SDK_V1.2.13_2026-04-20 \
               https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK.git ~/fw-AC79_BT_SDK

@@ -294,6 +294,28 @@ static struct {
 /* the start screen with n letters of the title, the playhead's sweep bar px wide, by: BOOT_BY shown; whole (two bands
  * of 120 rows: the canvas holds 124), or only the part that moves (part: x 40..199, rows 152..223, ~11,500 px; the LCD
  * transfer is the cost) */
+/* s at MD_F3 2x spread to exactly w px from x (user 2026-12-09: BOOT_BY as wide as the title): its letters as they
+ * are, the gaps between them shared out (the spare pixels to the first ones); wider than w by itself: drawn plain */
+static void boot_fit(int32_t x, int32_t y, int32_t w, const char *s)
+{
+    int32_t g = 0, n = 0, gap, extra, i;
+    char c[2] = {0, 0};
+    for (i = 0; s[i]; i++, n++) {
+        c[0] = s[i];
+        g += md_text_w(&MD_F3, 2, c);
+    }
+    if (n < 2 || g + n - 1 > w) {
+        md_text(x + w / 2 - md_text_w(&MD_F3, 2, s) / 2, y, &MD_F3, 2, s, C_INK);
+        return;
+    }
+    gap = (w - g) / (n - 1);
+    extra = (w - g) % (n - 1);
+    for (i = 0; s[i]; i++) {
+        c[0] = s[i];
+        md_text(x, y, &MD_F3, 2, c, C_INK);
+        x += md_text_w(&MD_F3, 2, c) + gap + (i < extra);
+    }
+}
 static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
 {
     uint32_t pass, tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE), tx = 120u - tw / 2u, i;
@@ -313,7 +335,7 @@ static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
         if (bar)
             cv_rect((int32_t)tx, 180, (int32_t)(bar < tw ? bar : tw), 3, C_ACC);
         if (by)
-            md_text(120 - md_text_w(&MD_F3, 2, BOOT_BY) / 2, 189, &MD_F3, 2, BOOT_BY, C_INK);
+            boot_fit((int32_t)tx, 189, (int32_t)tw, BOOT_BY);
         if (persist_init)
             md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000 INIT") / 2, 212, &MD_F3, 2, "FMPC3000 INIT", C_INK);
         if (!part)

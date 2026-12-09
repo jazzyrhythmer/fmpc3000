@@ -4,8 +4,8 @@
 // Piece 6, Grids: the X / Y pad over Mutable Instruments' map and the three densities; the firmware's lanes (Kick,
 // Snare, Hats: one bar of 32nds, grids_preview) redraw as the point moves. Playing, three tracks follow the channels;
 // the cells light as they fire, amber where CHAOS added a hit the map did not have.
-import { el, knob, scope, INK } from './lab_ui.js?v=6bb09c7218';
-import { ditherPattern } from './dither.js?v=6bb09c7218';
+import { el, knob, scope, INK } from './lab_ui.js?v=525c6a034c';
+import { ditherPattern } from './dither.js?v=525c6a034c';
 
 const LANES = ['Kick', 'Snare', 'Hats'];
 

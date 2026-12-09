@@ -29,8 +29,8 @@
  * frames at 22.05 kHz (743 ms). While borrowed, STUT tracks play live; their recordings are dropped afterwards. A
  * REPEAT 1/8 or REVERSE longer than the loop at the tempo (40 BPM) does nothing (the map shows it dimmed).
  * KNOB 1..4 with FX: the macros FILTER (the LPF / HPF), CRUSH, THROW (the dry mix into the delay and reverb
- * sends), DEPTH (the buffer effects' level; GATE: how far it shuts). They stay on after the PERFORM screen closes,
- * until turned back to 0 on it (ui_input.c fx_layer); perf_kill (the menu, a dialog) stops only the buffer effects.
+ * sends), DEPTH (the buffer effects' level; GATE: how far it shuts). They go back to 0 (off) when the PERFORM screen
+ * goes (user 2026-12-09: ui_input.c fx_layer); perf_kill (the menu, a dialog) stops the buffer effects.
  * Chain: [REPEAT / REVERSE / TAPE / FREEZE / VINYL / FLANGER / PHASER] -> LPF -> HPF -> CRUSH -> GATE, after the
  * master level and before master_out (the limiter); THROW, DUB and the throws act before the buses (fx.c mix_block).
  * Idle (no key, no knob, no ramp left) every stage is skipped: the output is bit-identical. */
@@ -112,7 +112,7 @@ static struct {
     uint32_t gph, gp0;                 /* GATE: samples since the 1/16 began (the Grids clock's), this block's first */
     int32_t gc;                        /* .. how far it shuts now, Q15 (0 = open) */
     int32_t dd, dfb, trv, tdl;         /* DUB: the share sent, the delay's feedback (0: the song's); THROW REVERB, DELAY */
-    int32_t vl[2], ck;                 /* VINYL: the low-pass, the crackle's pop */
+    int32_t vl[2], ck, cf;             /* VINYL: the low-pass, the crackle's pop and its low-pass */
     uint32_t seed;                     /* .. its random */
     int32_t ps[2][4], py[2], pa;       /* PHASER: the allpasses' states, the fed back, the coefficient (Q15) */
 } pf = {.src = PF_N, .next = PF_N, .lc = PF_TOP};
@@ -231,7 +231,7 @@ static void perf_buf_start(uint32_t e)
         pf.len = 0;
         pf.hph = 0;
         pf.hinc = e == PF_FLG ? 0xFFFFFFFFu / (8u * beat_samples()) : 54052u;   /* a bar each way; 0.555 Hz */
-        pf.vl[0] = pf.vl[1] = pf.ck = 0;
+        pf.vl[0] = pf.vl[1] = pf.ck = pf.cf = 0;
     } else if (e == PF_PHS) {
         pf.mode = BM_PHS;
         pf.hph = 0;
@@ -492,8 +492,10 @@ static inline int32_t phs_ch(int32_t x, int32_t *s, int32_t *y)
 
 /* (Skiff phase 9) FLANGE / VINYL on one sample: the mix into the buffer at 44.1 kHz and back from a delay that
  * moves. FLANGE: 0.3 .. 6 ms, a triangle from the press, a bar each way, fed back (MD_FB), out with the mix (a comb
- * that sweeps: the jet). VINYL: 0.3 .. 2.6 ms on a sine at 0.555 Hz (a record's turn at 33: a wow of +-0.4 %),
- * through a low-pass at ~4.5 kHz, with crackle (~21 pops a second, a few samples each). PHASER: the mix and its
+ * that sweeps: the jet). VINYL (user 2026-12-09: less noise, more a record): 0.3 .. 1.45 ms on a sine at 0.555 Hz (a
+ * record's turn at 33: a wow of +-0.2 %), through a low-pass at ~6 kHz, the sides narrowed (70 %: a stylus' crosstalk),
+ * with soft crackle (~11 ticks a second, most faint, now and then a louder pop; rounded by a low-pass, gone in a few
+ * samples). PHASER: the mix and its
  * allpassed self, a half each (the notches). noinline: perf_block's loop keeps its code layout */
 static __attribute__((noinline)) void perf_mdl(int32_t l, int32_t r, int32_t *yl, int32_t *yr)
 {
@@ -506,7 +508,7 @@ static __attribute__((noinline)) void perf_mdl(int32_t l, int32_t r, int32_t *yl
     }
     l >>= 1;                                        /* (stored at half: headroom) */
     r >>= 1;
-    pb_dtap(flg ? (13u << 16) + (t >> 15) * 252u : (14u << 16) + (uint32_t)(osc_sine(pf.hph) + 32768) * 100u, &al, &ar);
+    pb_dtap(flg ? (13u << 16) + (t >> 15) * 252u : (14u << 16) + (uint32_t)(osc_sine(pf.hph) + 32768) * 50u, &al, &ar);
     xl = flg ? l + mulq15(al, MD_FB) : l;
     xr = flg ? r + mulq15(ar, MD_FB) : r;
     if (pf.len < (uint32_t)SL_RAMP) {               /* the recording fades in (2.9 ms): no step where it begins, for
@@ -524,14 +526,19 @@ static __attribute__((noinline)) void perf_mdl(int32_t l, int32_t r, int32_t *yl
         *yr = r + ar;
         return;
     }
-    pf.vl[0] += mulq15(al - pf.vl[0], 15500);       /* VINYL: the low-pass, */
-    pf.vl[1] += mulq15(ar - pf.vl[1], 15500);
-    pf.seed = pf.seed * 1664525u + 1013904223u;     /* the crackle: a pop now and then, */
-    if (!(pf.seed >> 21))
-        pf.ck = (int32_t)(pf.seed << 11) >> 20;
-    *yl = (pf.vl[0] + pf.ck) << 1;
-    *yr = (pf.vl[1] + pf.ck) << 1;
-    pf.ck = pf.ck * 3 / 4;                          /* .. dying in a few samples */
+    pf.vl[0] += mulq15(al - pf.vl[0], 18850);       /* VINYL: the low-pass (~6 kHz), */
+    pf.vl[1] += mulq15(ar - pf.vl[1], 18850);
+    al = mulq15(pf.vl[0] - pf.vl[1], 4915);         /* .. the sides at 70 % (each takes 15 % of the other) */
+    pf.seed = pf.seed * 1664525u + 1013904223u;     /* the crackle: a tick now and then (1 in 4096 samples), */
+    if (!(pf.seed >> 20)) {
+        int32_t u = (int32_t)((pf.seed >> 8) & 1023u), a = (((u * u) >> 10) * u) >> 10;   /* .. its size cubed:
+                                                     * most faint, a few loud (at most ~-27 dB) */
+        pf.ck = (pf.seed >> 18) & 1u ? a * 3 / 4 : -(a * 3 / 4);
+    }
+    pf.cf += mulq15(pf.ck - pf.cf, 14000);          /* .. rounded (no sharp click), */
+    *yl = (pf.vl[0] - al + pf.cf) << 1;
+    *yr = (pf.vl[1] + al + pf.cf) << 1;
+    pf.ck /= 2;                                     /* .. dying in a few samples (to 0, either sign) */
 }
 
 /* (Skiff phase 9) GATE (G#4): the mix chopped on the Grids clock's 1/16s, open their first half, shut the second

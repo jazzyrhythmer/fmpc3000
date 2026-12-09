@@ -19,7 +19,7 @@ Every step holds a note. A PLAY KEY track plays its steps transposed from C4 (C4
 
 - **Arm one track.** On TRACKS, a [[REC]] tap arms or disarms the selected track (`T3 REC ARMED` / `T3 REC OFF`).
 - **REC ALL.** On every other page a [[REC]] tap is REC ALL: every track armed (`REC ALL`, the REC LED lit). Each white track key then plays and records its own track wherever the keys play tracks (HOME, SOUND, FX, TRACKS...). KEYS, step record and knob motion stay the selected track's.
-- **Ending REC ALL.** A [[REC]] tap off TRACKS ends it and arms again the tracks armed before (`T3 REC ARMED`, or `REC OFF` if none). On TRACKS it ends it with the selected track armed.
+- **Turning REC off.** Off TRACKS, a [[REC]] tap while the REC LED is lit (REC ALL, or any track armed) disarms every track (`REC OFF`, the LED goes out). On TRACKS a tap during REC ALL ends it with the selected track armed.
 - **REC never starts the transport.** [[PLAY]] does; an armed track records once playing.
 - **What gets written.** A key writes a step as QUANT says (the nearest step by default; see Sequencer). A key held into later steps writes TIEs.
 - **MIDI notes** into an armed track while playing are recorded, with their pitch on ROUT SEL and TRACK.
@@ -83,7 +83,7 @@ Hold [[FX]] for the PERFORM screen (it shows the effects, T1 to T8 and the four 
 
 ![FX held: the PERFORM screen while playing](img/05-perform.png)
 
-The buffer effects (repeat, reverse, tape, vinyl, flanger, phaser, freeze) are the last pressed one playing; letting it go returns to the one held before. Repeat and reverse start on the next 1/16. A repeat or reverse longer than the loop at the tempo does nothing (shown dimmed). **VINYL** runs the mix through a moving short delay with a low-pass and crackle, **GATE** chops the mix on the 1/16s, **DUB** sends the dry mix into the delay with its feedback raised, **FLANGER** and **PHASER** sweep the whole mix (the PHASER's settings are fixed, with a two-bar sweep). VINYL, GATE, DUB and FLANGER come from Skiff (GPL), a sibling Felucca fork.
+The buffer effects (repeat, reverse, tape, vinyl, flanger, phaser, freeze) are the last pressed one playing; letting it go returns to the one held before. Repeat and reverse start on the next 1/16. A repeat or reverse longer than the loop at the tempo does nothing (shown dimmed). **VINYL** makes the mix sound like a record: a gentle wow, a soft top end, narrower stereo and quiet, occasional crackle, **GATE** chops the mix on the 1/16s, **DUB** sends the dry mix into the delay with its feedback raised, **FLANGER** and **PHASER** sweep the whole mix (the PHASER's settings are fixed, with a two-bar sweep). VINYL, GATE, DUB and FLANGER come from Skiff (GPL), a sibling Felucca fork.
 
 ![D#5 held: PHASR lit](img/05-perform-phaser.png)
 
@@ -96,7 +96,7 @@ The four knobs become the macros:
 | **KNOB 3** | THROW (sends the dry mix into the delay and reverb) |
 | **KNOB 4** | DEPTH (buffer-effect level) |
 
-While the PERFORM screen is up the knobs are only these, and [[SELECT]] turns no page under it. **The knob effects stay on** after FX is released and on every page; the top bar shows an inverted `FX` after the tempo while any is on. Turn them back to 0 on the PERFORM screen to switch off; TOOLS `INIT*` switches them all off. They are never saved. The buffer effects stop when their key is released. MENU PERFORM HOLD / PAGE: PAGE keeps the screen up after FX is released.
+While the PERFORM screen is up the knobs are only these, and [[SELECT]] turns no page under it. **The knob effects switch off when FX is released**: FILTER, CRUSH, THROW and DEPTH go back to their off values (with PAGE, when its screen closes; also when the menu or a dialog takes over). A knob effect set by a learned MIDI CC stays on until the CC turns it back; the top bar shows an inverted `FX` after the tempo while any is on. They are never saved. The buffer effects stop when their key is released. MENU PERFORM HOLD / PAGE: PAGE keeps the screen up after FX is released.
 
 ### REPEAT STEP
 

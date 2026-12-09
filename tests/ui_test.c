@@ -2648,6 +2648,9 @@ static void test_rec_all(void)
     tap(B_REC);                                      /* track 3 armed */
     tap(B_FX);                                       /* FX: the keys play their drums */
     tap(B_REC);
+    check("FX with T3 armed (REC lit): a REC tap disarms every track: REC OFF, REC dark (user 2026-12-09)",
+          song.rec == 0u && !ui.rec_all && str_eq(ui.msg, "REC OFF") && !led_lit(panel.btn[B_REC]));
+    tap(B_REC);
     check("FX: a REC tap: REC ALL, every track armed, REC ALL said, REC lit, no play", song.rec == 0xFFu &&
           ui.rec_all && str_eq(ui.msg, "REC ALL") && led_lit(panel.btn[B_REC]) && !transport_req && !song.playing);
     snap_page("fixes/rec_all");
@@ -2691,10 +2694,17 @@ static void test_rec_all(void)
     tap(B_SCL);
     track_select(2);
     tap(B_REC);
-    check("HOME: a REC tap leaves REC ALL: track 3 armed again, as before it (T3 REC ARMED), still playing",
-          song.rec == 4u && !ui.rec_all && str_eq(ui.msg, "T3 REC ARMED") && led_lit(panel.btn[B_REC]) && song.playing);
+    check("HOME: a REC tap leaves REC ALL: every track off, REC dark (REC OFF, user 2026-12-09), still playing",
+          song.rec == 0u && !ui.rec_all && str_eq(ui.msg, "REC OFF") && !led_lit(panel.btn[B_REC]) && song.playing);
+    song.rec = 4u;                                   /* T3 armed (TRACKS) */
     tap(B_REC);
-    check("HOME: a REC tap again: REC ALL", song.rec == 0xFFu && ui.rec_all);
+    check("HOME with T3 armed: a REC tap: every track off, REC dark (REC OFF)", song.rec == 0u && !ui.rec_all &&
+          str_eq(ui.msg, "REC OFF") && !led_lit(panel.btn[B_REC]));
+    song.rec = 4u;
+    tap(B_REC);
+    tap(B_REC);
+    check("HOME: REC lit, two taps: off, then REC ALL", song.rec == 0xFFu && ui.rec_all);
+    ui.rec_keep = 4u;                                /* (T3 armed before it) */
     track_select(1);
     open_tracks();
     tap(B_REC);
@@ -5541,7 +5551,8 @@ static void test_perform_gesture(void)
     check("FX + KNOB 2: CRUSH, the layer open at once", perf_k[1] > 0 && ui.layer == 1u);
     release_all();
     ui_frame();
-    check("FX let go (HOLD): CRUSH stays on, no page change", perf_k[1] > 0 && (uint32_t)(cur_page() - PAGES) == fam);
+    check("FX let go (HOLD): CRUSH back off (0, user 2026-12-09), no page change", perf_k[1] == 0 &&
+          (uint32_t)(cur_page() - PAGES) == fam);
 }
 
 static void test_perform_keys(void)
@@ -5655,7 +5666,7 @@ static void test_perform_page(void)
     ui_frame();
     check("PAGE: PLAY and OCT+ leave it open", ui.pg_open && perf_k[1] > 0);
     tap(B_GLO);
-    check("PAGE: another page button closes it, the macros stay on", !ui.pg_open && !ui.layer && perf_k[1] > 0 &&
+    check("PAGE: another page button closes it, the macros off (0)", !ui.pg_open && !ui.layer && perf_k[1] == 0 &&
           cur_fam() == FAM_GLO);
     press(B_FX);
     fx_hold_frames(500);
@@ -5728,9 +5739,9 @@ static int head_fx_lit(void)                         /* the top bar's FX tag: a 
         n += fb[1u * 240u + x] == C_BG;
     return n > 10u;
 }
-static void test_perform_knobs_stay(void)
+static void test_perform_knobs_stay(void)            /* (user 2026-12-09: the macros go off with the screen) */
 {
-    uint32_t mode;
+    uint32_t mode, i;
     int16_t e1;
     ui_host_init();
     ui_frame();
@@ -5738,12 +5749,21 @@ static void test_perform_knobs_stay(void)
     press(B_FX);
     turn(EN_K1, -40);                                 /* FILTER: LPF */
     fx_hold_frames(2);
+    render_mix(0, 0, CTL);
+    check("HOLD: FX held, FILTER on and working", perf_k[0] < 0 && ui.layer && pf.busy && pf.lc < PF_TOP);
     release_all();
     ui_frame();
-    render_mix(0, 0, CTL);
-    check("HOLD: FX let go, FILTER stays on and keeps working", perf_k[0] < 0 && !ui.layer && pf.busy && pf.lc < PF_TOP);
+    check("HOLD: FX let go: FILTER back off (0), the screen gone", !perf_k[0] && !perf_k[1] && !perf_k[2] &&
+          !perf_k[3] && !ui.layer);
+    for (i = 0; i < 64u; i++)
+        render_mix(0, 0, CTL);
+    check("..its sweep back open (ramped), nothing left running", pf.lc == PF_TOP && !pf.la);
     ui_frame();
-    check("..the top bar shows FX", head_fx_lit());
+    check("..no FX mark in the top bar", !head_fx_lit());
+    perf_k[0] = -40;                                  /* (a learned CC's FILTER: on with no screen) */
+    ui.force = 1;
+    ui_frame();
+    check("a macro on with no screen (a learned CC): the top bar shows FX", head_fx_lit());
     snap_page("fixes/head_fx");
     ui.keys = 1;                                     /* (the top bar at its fullest: armed, KEYS, a song's row) */
     song.rec = 1u;
@@ -5751,16 +5771,18 @@ static void test_perform_knobs_stay(void)
     snap_page("fixes/head_fx_keys");
     ui.keys = 0;
     song.rec = 0;
+    perf_k[0] = 0;
     ui.force = 1;
     ui_frame();
     e1 = trk[0].p[P_E1];
     turn(EN_K1 + 1, -3);                             /* (SAMPL's DECAY starts at its top, 127) */
     ui_frame();
     check("the screen gone: the knobs edit the page again (HOME: DECAY), the macros untouched",
-          trk[0].p[P_E1] != e1 && perf_k[1] == 0 && perf_k[0] < 0);
-    for (mode = 0; mode < 3u; mode++) {               /* the menu, a confirm, NAME: the macros stay; effects stop */
+          trk[0].p[P_E1] != e1 && perf_k[1] == 0 && perf_k[0] == 0);
+    for (mode = 0; mode < 3u; mode++) {               /* the menu, a confirm, NAME: the screen goes, the macros off */
         press(B_FX);
         keys(1u << 3);                                /* G#3: REPEAT 1/16 */
+        turn(EN_K1, -40);                             /* FILTER */
         turn(EN_K2, 10);                              /* CRUSH */
         fx_hold_frames(2);
         release_all();
@@ -5777,10 +5799,10 @@ static void test_perform_knobs_stay(void)
         fm1_in.buttons = 0;
         ui_frame();
         render_mix(0, 0, CTL);
-        check(mode == 0u ? "the menu: CRUSH and FILTER stay on, the held REPEAT stops"
-              : mode == 1u ? "a confirm: CRUSH and FILTER stay on, the held REPEAT stops"
-                           : "NAME: CRUSH and FILTER stay on, the held REPEAT stops",
-              perf_k[1] > 0 && perf_k[0] < 0 && perf_kill && !perf_act && pf.busy);
+        check(mode == 0u ? "the menu: CRUSH and FILTER off, the held REPEAT stops"
+              : mode == 1u ? "a confirm: CRUSH and FILTER off, the held REPEAT stops"
+                           : "NAME: CRUSH and FILTER off, the held REPEAT stops",
+              !perf_k[1] && !perf_k[0] && perf_kill && !perf_act);
         keys(0);
         ui_frame();
         if (mode == 0u)
@@ -5791,29 +5813,25 @@ static void test_perform_knobs_stay(void)
             name_close();
         ui.force = 1;
         ui_frame();
-        perf_k[1] = 0;
     }
-    settings.perfpage = 1;                            /* PAGE: closed by another page */
+    settings.perfpage = 1;                            /* PAGE: off when its screen closes */
     press(B_FX);
     turn(EN_K3, 20);                                  /* THROW */
     fx_hold_frames(2);
     release_all();
     ui_frame();
-    check("PAGE: the screen stays after FX", ui.pg_open && perf_k[2] > 0);
+    check("PAGE: the screen stays after FX, THROW still on", ui.pg_open && perf_k[2] > 0);
     tap(B_EDIT);
-    check("PAGE closed by another page: THROW stays on", !ui.pg_open && !ui.layer && perf_k[2] > 0);
+    check("PAGE closed by another page: THROW off", !ui.pg_open && !ui.layer && !perf_k[2]);
     settings.perfpage = 0;
+    mode = settings.accel;
+    settings.accel = 0;                               /* (detents as turned: no acceleration) */
     press(B_FX);
-    turn(EN_K1, 60);                                  /* FILTER past 0 (-40 + 60): it stops at 0, the off point */
-    turn(EN_K3, -40);                                 /* THROW back to 0 */
+    turn(EN_K1, -40);                                 /* FILTER: LPF */
+    fx_hold_frames(2);
+    turn(EN_K1, 60);                                  /* .. past 0 (-40 + 60): it stops at 0, the off point */
     fx_hold_frames(2);
     check("FILTER turned across 0 stops at 0 (off), not at the far side", perf_k[0] == 0);
-    release_all();
-    ui_frame();
-    ui_frame();
-    check("on the PERFORM screen, turned back to 0: FILTER and THROW off, no FX mark", !perf_k[0] && !perf_k[2] &&
-          !head_fx_lit());
-    press(B_FX);
     turn(EN_K1, 10);                                  /* from 0 a turn goes on as before */
     fx_hold_frames(2);
     check("FILTER from 0: a turn moves it (HPF side)", perf_k[0] > 0);
@@ -5822,10 +5840,12 @@ static void test_perform_knobs_stay(void)
     check("FILTER back across 0: stops at 0 again", perf_k[0] == 0);
     turn(EN_K4, 20);                                  /* DEPTH alone: nothing sounds without a black key */
     fx_hold_frames(2);
+    check("DEPTH alone: turned while held", perf_k[3] > 0);
+    settings.accel = mode;
     release_all();
     ui_frame();
     ui_frame();
-    check("DEPTH alone: no FX mark (it acts only with a held black key)", perf_k[3] > 0 && !head_fx_lit());
+    check("DEPTH: FX let go, back to 0 (100 %), no FX mark", !perf_k[3] && !head_fx_lit());
     perf_k[1] = 30;
     perf_k[3] = 20;
     init_all();
@@ -5870,8 +5890,8 @@ static void test_perform_dead_hold(void)
         }
         fm1_in.buttons &= ~(1u << panel.btn[B_HOME]);
         fx_hold_frames(2);
-        check(p ? "PAGE: FX held into the menu: the CRUSH macro stays on there" : "HOLD: FX held into the menu: the CRUSH macro stays on there",
-              ui.menu && perf_k[1] > 0);
+        check(p ? "PAGE: FX held into the menu: the screen gone, the CRUSH macro off" : "HOLD: FX held into the menu: the screen gone, the CRUSH macro off",
+              ui.menu && perf_k[1] == 0);
         menu_close();
         fx_hold_frames(3);                            /* FX still held, the menu gone */
         check(p ? "PAGE: FX held out of the menu: dead (no PERFORM page, keys not the layer's)"
@@ -6519,10 +6539,11 @@ static void test_perform_knobs_follow_screen(void)
         ui_frame();
         for (i = 0; i < P_COUNT; i++)
             ch |= TSEL->p[i] != tb[i] && ui.layer;
-        keys(0);                                     /* the key let go: the screen goes, the macros stay on */
+        ch |= ui.layer && (!perf_k[0] || !perf_k[2]);  /* (while it shows: the turns are the macros') */
+        keys(0);                                     /* the key let go: the screen goes, the macros off */
         ui_frame();
         ui_frame();
-        ch |= ui.layer || !perf_k[0] || !perf_k[2];
+        ch |= ui.layer || perf_k[0] || perf_k[2];
     }
     check("PERFORM shown (FX or a layer key held, or PAGE): the knobs are its macros, not the page under it", !ch);
 }

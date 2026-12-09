@@ -691,7 +691,7 @@ static void ch05(void)
     check("MAN 05:21 another page: a REC tap is REC ALL (every track armed)", msg_is("REC ALL") && ui.rec_all &&
           song.rec == REC_ALL_MASK);
     tap(B_REC);
-    check("MAN 05:22 .. a REC tap off TRACKS ends it, the arm state before back (REC OFF)", msg_is("REC OFF") &&
+    check("MAN 05:22 .. a REC tap off TRACKS with REC lit: every track off (REC OFF)", msg_is("REC OFF") &&
           !ui.rec_all && !song.rec);
     check("MAN 05:23 REC never starts the transport", !song.playing);
     hold_ms(B_REC, 500);

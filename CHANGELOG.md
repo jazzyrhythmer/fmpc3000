@@ -11,6 +11,11 @@ released yet are listed under Unreleased.
 First FMPC3000 release. The update loader is unchanged, so the installer can always put Hortator or an earlier
 build back.
 
+- REC: off TRACKS, a tap while the REC LED is lit disarms every track (`REC OFF`); before, it only switched REC ALL and
+  could bring back earlier arms, so the LED could not be put out there.
+- PERFORM: FILTER, CRUSH, THROW and DEPTH go back to off when FX is released (with PAGE, when its screen closes).
+- PERFORM VINYL: less noise, more like a record: a gentler wow (+-0.2 %), a ~6 kHz top, narrower stereo, and quieter,
+  rounded crackle (about 11 ticks a second, most faint).
 - The installer, the web editor and the manual share the site's design and its top bar. When the browser blocks MIDI
   (an in-app browser, or a Block given on this site or the Rhythmer and Jazzy pages, which share its setting), the
   installer and the editor say so at once, with the steps to allow it, instead of failing at Install.

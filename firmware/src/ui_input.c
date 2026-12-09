@@ -410,10 +410,10 @@ static void track_rec_toggle(uint32_t k)               /* arm / disarm track k (
 }
 
 /* REC (owner, 2026-10-22): on TRACKS a tap arms / disarms the selected track ("T3 REC ARMED" / "T3 REC OFF"); on every
- * other page it turns REC ALL on or off. REC ALL: every track armed, so each white key that plays its track records it
- * (seq.c input_hit: HOME, the SOUND / FX pages, TRACKS ...; KEYS, step record and motion stay the selected track's);
- * off: the arm state from before it back. On TRACKS during REC ALL: it ends, the arm state from before it plus the
- * selected track. REC never starts play. Never stored */
+ * other page (user 2026-12-09) a tap with the REC LED lit (REC ALL, or any track armed) disarms every track ("REC OFF"),
+ * with it dark turns REC ALL on: every track armed, so each white key that plays its track records it (seq.c
+ * input_hit: HOME, the SOUND / FX pages, TRACKS ...; KEYS, step record and motion stay the selected track's). On TRACKS
+ * during REC ALL: it ends, the arm state from before it plus the selected track. REC never starts play. Never stored */
 #define REC_ALL_MASK ((uint8_t)((1u << NTRK) - 1u))
 static void rec_all_drop(void) { ui.rec_all = 0; }    /* REC ALL off, the arm state as it is (SMC REC n) */
 static void rec_say(uint32_t k, const char *what)      /* "T3 REC ARMED" */
@@ -436,17 +436,11 @@ static void rec_tap(void)                              /* a REC tap (the button,
         rec_say(k, (song.rec & bit) ? "REC ARMED" : "REC OFF");
         return;
     }
-    if (ui.rec_all) {                                  /* off: the arm state from before REC ALL */
+    if (ui.rec_all || song.rec) {                      /* the LED lit: off, every track (user 2026-12-09: a tap off
+                                                        * TRACKS always puts the LED out) */
         ui.rec_all = 0;
-        song.rec = ui.rec_keep;
-        for (k = 0; k + 1u < NTRK && !((song.rec >> k) & 1u); k++)
-            ;
-        if (!song.rec)
-            ui_message("REC OFF");
-        else if (song.rec & (song.rec - 1u))
-            ui_message("REC TRACKS");
-        else
-            rec_say(k, "REC ARMED");                   /* (one armed: its name) */
+        song.rec = 0;
+        ui_message("REC OFF");
         return;
     }
     ui.rec_keep = song.rec;
@@ -702,7 +696,8 @@ static uint32_t btn_hold(uint32_t *t0, uint32_t label, uint32_t now, int hold_ok
 
 /* PERFORM (perform.c): FX tapped = its pages, on the release (nothing else touched); FX held = the layer: keys
  * pressed with it are its own (seq.c keyboard_block), KNOB 1..4 its macros FILTER CRUSH THROW DEPTH (never saved;
- * spec §7: they stay on when the screen goes, until turned back to 0 on it, INIT ALL or BENCH). It opens at once
+ * user 2026-12-09: back to their off values, 0, when the screen goes: FX let go, or with PAGE its screen closed, the
+ * menu, a dialog; a learned CC's turn with no screen stays until it is turned back). It opens at once
  * with a key or a knob, else after FX_HOLD_MS (then the release does nothing). No layer in the menu, a dialog or the
  * MUTE screen: a press there stays dead until let go, and every key effect is off until its keys are let go */
 #define FX_HOLD_MS 400u
@@ -715,8 +710,8 @@ static int fx_allowed(void) { return !ui.menu && !ui.confirm && !name_on() && !u
  * 1 PERFORM's; 2 the pass it stops being (FX let go): the detents read then are still the macros', the page's loop
  * still leaves them (a knob turning while FX is let go moves nothing under it); 0 the page's */
 static uint8_t fx_knobs;
-/* PERFORM PAGE: the screen closed (the screen under it changed, HOME, the menu, a dialog): the macros stay on; keys
- * still held stay the layer's until let go */
+/* PERFORM PAGE: the screen closed (the screen under it changed, HOME, the menu, a dialog): the macros off (fx_layer,
+ * as the screen goes); keys still held stay the layer's until let go */
 static void perf_page_close(void)
 {
     ui.pg_open = 0;
@@ -727,7 +722,7 @@ static void fx_layer(uint32_t now, int home_tap)
     uint32_t bit = 1u << panel.btn[B_FX], *t0 = &ui.fx_t0, k, show, down = (fm1_in.buttons & bit) != 0u;
     int32_t s;
     if (!fx_allowed()) {
-        perf_kill = 1;                                  /* the buffer effects off (the macros stay on: spec §7) */
+        perf_kill = 1;                                  /* the buffer effects off (the macros: as the screen goes) */
     } else if (!kb_layer) {
         perf_kill = 0;
     }
@@ -770,6 +765,9 @@ static void fx_layer(uint32_t now, int home_tap)
     if (show != ui.layer) {
         ui.layer = (uint8_t)show;
         ui.force = 1;
+        if (!show)                                      /* the screen gone: FILTER CRUSH THROW DEPTH off (user
+                                                         * 2026-12-09; perform.c ramps them out, no click) */
+            perf_k[0] = perf_k[1] = perf_k[2] = perf_k[3] = 0;
     }
 }
 

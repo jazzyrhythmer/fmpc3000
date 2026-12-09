@@ -338,8 +338,9 @@ static void test_rec_all(void)
     check("REC 3 during REC ALL: REC ALL left, track 3 disarmed, the others still armed", song.rec == 0xFBu &&
           !ui.rec_all);
     in(note(0x5F, 127));
-    in(note(0x5F, 127));
-    check("REC, REC on HOME: REC ALL on and off, the arm state from before back", song.rec == 0xFBu && !ui.rec_all);
+    check("REC on HOME with tracks armed: every track off (REC OFF, user 2026-12-09)", !song.rec && !ui.rec_all &&
+          str_eq(ui.msg, "REC OFF"));
+    song.rec = 0xFBu;
     to_tracks();
     in(note(0x5F, 127));
     check("REC on TRACKS: the selected track (1) toggled: T1 REC OFF", song.rec == 0xFAu && !ui.rec_all &&

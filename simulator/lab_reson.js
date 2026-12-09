@@ -4,9 +4,9 @@
 // Piece 2, the resonators: an exciter (a short hit: a chop of the demo's DRUMS slot) through RESON. The firmware renders the hit twice, dry and
 // through its inserts (lab_voice), and both are drawn on one scale: the dry hit dim, the ring bright, in time and as
 // spectra, where the string's or the chord's partials stand up as a comb. Play loops a figure; the pad hits it.
-import { el, knob, chips, scope, INK, hitPad } from './lab_ui.js?v=7250133f95';
-import { tailLength, spectrum } from './lab_dsp.js?v=7250133f95';
-import * as draw from './lab_draw.js?v=7250133f95';
+import { el, knob, chips, scope, INK, hitPad } from './lab_ui.js?v=81e89f02f4';
+import { tailLength, spectrum } from './lab_dsp.js?v=81e89f02f4';
+import * as draw from './lab_draw.js?v=81e89f02f4';
 
 const EXCITERS = [5, 6, 1, 3, 7];                    // DRUMS chops (0-based), shown 1-based
 const DRUMS = 2;                                     // the demo's DRUMS slot (ids.slots: SAMPLE3)

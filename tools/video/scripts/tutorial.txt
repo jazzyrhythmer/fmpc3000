@@ -151,78 +151,33 @@
 137.82 btn OCTDN
 139.17 btn HOME
 139.77 dump
-147.60 keydown 8
-147.75 keyup 8
-151.31 btn SEQ
-151.81 turn ALGO -5
-152.66 step 4
-153.11 step 8
-153.56 step 11
-154.01 step 14
-154.46 step 16
-154.91 step 5
-155.36 step 9
-155.81 step 13
-156.26 turn ALGO 4
-157.01 btn EDIT
-157.51 turn K1 -3
-158.41 btn SEQ
-158.91 step 1
-159.36 stepdown 2
-159.61 turn K1 15
-161.26 stepup 2
-161.71 stepdown 4
-161.96 turn K1 -4
-162.51 stepup 4
-162.96 step 6
-163.41 step 8
-163.86 stepdown 9
-164.11 turn K1 -11
-165.36 stepup 9
-165.81 stepdown 10
-166.06 turn K1 11
-167.31 stepup 10
-167.76 stepdown 11
-168.01 turn K1 -11
-169.26 stepup 11
-169.71 stepdown 12
-169.96 turn K1 11
-171.21 stepup 12
-171.66 step 14
-172.11 step 16
-172.56 dump
-172.56 btn HOME
-173.69 btndown FX
-174.96 keydown 15
-176.17 keyup 15
-177.52 keydown 20
-178.73 keyup 20
-180.71 keydown 18
-181.28 keyup 18
-182.62 keydown 3
-183.83 keyup 3
-184.40 btnup FX
-193.56 turn ALGO 3
-194.46 keydown 1
-194.61 keyup 1
-202.07 dump
-209.43 keydown 8
-209.58 keyup 8
-222.60 btndown SAVE
-223.10 keydown 0
-223.25 keyup 0
-223.65 btnup SAVE
-234.96 turn SELECT 2
-235.36 turn SELECT 2
-235.76 turn SELECT 2
-236.16 turn SELECT 2
-236.56 turn SELECT 2
-236.96 turn SELECT 2
-237.36 turn SELECT 2
-237.76 turn SELECT 2
-238.16 turn SELECT 2
-238.56 turn SELECT 2
-238.96 turn SELECT 2
-239.36 turn SELECT 2
-239.76 turn SELECT 2
-257.73 end
+139.77 turn ALGO 2
+151.01 dump
+158.97 btndown FX
+159.64 keydown 15
+160.85 keyup 15
+162.20 keydown 20
+163.41 keyup 20
+165.39 keydown 18
+165.96 keyup 18
+167.30 keydown 3
+168.51 keyup 3
+169.08 btnup FX
+176.64 btndown SAVE
+177.14 keydown 0
+177.29 keyup 0
+177.69 btnup SAVE
+183.90 turn SELECT 2
+184.30 turn SELECT 2
+184.70 turn SELECT 2
+185.10 turn SELECT 2
+185.50 turn SELECT 2
+185.90 turn SELECT 2
+186.30 turn SELECT 2
+186.70 turn SELECT 2
+187.10 turn SELECT 2
+187.50 turn SELECT 2
+187.90 turn SELECT 2
+188.30 turn SELECT 2
+188.70 turn SELECT 2
+208.66 end

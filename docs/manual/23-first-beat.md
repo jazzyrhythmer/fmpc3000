@@ -1,9 +1,9 @@
 # Appendix: Making your first boom bap beat on FM-1 with FMPC3000
-<!--blurb: A boom bap beat built from an empty kit, key by key, with the video: chops, ghost notes, swing, horns, a variation and the FX.-->
+<!--blurb: A boom bap beat built from an empty kit, key by key, with the video: chops, ghost notes, swing, horns and the FX, then a house project.-->
 
-This appendix builds a whole beat on the FM-1, from an empty kit to a finished 94 BPM boom bap pattern with a second variation. The video shows every key press on the real firmware; the steps below are the same, in the same order.
+This appendix builds a whole beat on the FM-1, from an empty kit to a finished 94 BPM boom bap pattern, played with the PERFORM effects, then on to a house project. The video shows every key press on the real firmware; the steps below are the same, in the same order.
 
-!video[Making your first boom bap beat on FM-1 with FMPC3000: the whole build, 4:24](../assets/video/fmpc3000-first-beat.mp4)
+!video[Making your first boom bap beat on FM-1 with FMPC3000: the whole build, 3:34](../assets/video/fmpc3000-first-beat.mp4)
 
 ## What you need
 
@@ -107,24 +107,21 @@ Turn [[ALGORITHM]] for each track. Then press [[SEQ]] four times to come round t
 
 ![SOUND 1/5 on T6: SAMPLE2, PLAY KEY](img/23-horns.png)
 
-That is variation 1, the main beat.
+That is the whole beat.
 
-## 8. Variation 4 and the FX
+## 8. The FX, in time
 
-1. Press [[HOME]] for TRACKS and press black key **4** (C#4): variation 4 is queued (its key blinks) and comes in, as a copy of the one playing, when the 4-bar loop comes round. Wait for its key to stay lit: edits made before that still change variation 1.
-2. [[SEQ]], [[ALGORITHM]] to **T1**. Tap steps 4, 8, 11, 14 and 16 (off) and 5, 9 and 13 (on): four on the floor.
-3. [[ALGORITHM]] to **T5**, [[EDIT]], [[KNOB 1]] left 3 (**SAMPLE1**), [[SEQ]]. Enter a percussion line: chop 1 on steps 1, 9 and 11, chop 16 on step 2, chop 12 on steps 4, 6, 8, 10, 12, 14 and 16.
-4. Hold [[FX]] for PERFORM and play the effects in time (see *Playing and recording*, PERFORM): black key **G#4** (`GATE`) on beat 3, let go on the next downbeat; **C#5** (`FLNGR`) the same in the next bar; then white key **B4** (`T.RVB`, the reverb throw) on beat 4, its tail ringing over the downbeat; and black key **G#3** (`R1/16`, a 1/16 repeat) on beats 3 and 4.
+Hold [[FX]] for PERFORM (see *Playing and recording*, PERFORM). Each key plays its effect while it is held; play them on the beat and let go on the next downbeat:
 
-![Variation 4, T5's percussion](img/23-var4.png)
+1. Black key **G#4** (`GATE`) on beat 3.
+2. Black key **C#5** (`FLNGR`) on beat 3 of the next bar.
+3. White key **B4** (`T.RVB`, the reverb throw) on beat 4: its tail rings over the downbeat.
+4. Black key **G#3** (`R1/16`, a 1/16 repeat) on beats 3 and 4.
 
 ![FX held: the PERFORM keys](img/23-perform.png)
 
-## 9. Play it, save it
+Save your beat: [[SAVE]], [[KNOB 1]] to a free SLOT, [[KNOB 4]] right twice (SAVE). See *Projects*.
 
-- On HOME, TRACKS or a SEQ page, black key **1** queues variation 1 and black key **4** variation 4; each starts when the playing one comes round.
-- Save: [[SAVE]], [[KNOB 1]] to a free SLOT, [[KNOB 4]] right twice (SAVE). See *Projects*.
+## 9. Next project: house
 
-## Bonus: the same kit as house
-
-The video ends on project A, which uses the same four samples as a four-on-the-floor house beat. Save your beat first, then hold [[SAVE]] and press white key **1**: slot A comes in where the 4 bars end, at your tempo (a slot switch keeps it). On TRACKS turn [[SELECT]] up to **120** BPM.
+The video ends on project A, which uses the same four samples as a four-on-the-floor house beat. Hold [[SAVE]] and press white key **1**: slot A comes in where the 4 bars end, at your tempo (a slot switch keeps it). On TRACKS turn [[SELECT]] up to **120** BPM.

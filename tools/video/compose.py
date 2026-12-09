@@ -282,7 +282,7 @@ class Scene:
         im.alpha_composite(badge, (self.W - m - badge.width, m - 8))
         return im
 
-    def _text_column(self, s, x, y, w, big=104, delay=0.15):
+    def _text_column(self, s, x, y, w, big=104, delay=0.15, center=False):
         """kicker, title, caption, steps, chips stacked from (x, y); returns the y after them"""
         if s.get("kicker"):
             k = text_img(s["kicker"].upper(), font("mono", 26 if self.fmt == "yt" else 30), YELLOW)
@@ -300,16 +300,26 @@ class Scene:
             r = step_row(i + 1, st, font("bold", 30 if self.fmt == "yt" else 36), w)
             self.layers.append(Layer(r, (x, y), delay + 0.35 + 0.15 * i))
             y += r.height + 16
-        if s.get("chips"):
+        if s.get("chips"):                                  # in rows; centred in w when center
             y += 10
-            cx = x
-            for i, c in enumerate(s["chips"]):
-                ch = chip(c, font("mono", 22 if self.fmt == "yt" else 26))
-                if cx + ch.width > x + w:
-                    cx, y = x, y + ch.height + 12
-                self.layers.append(Layer(ch, (cx, y), delay + 0.5 + 0.06 * i))
-                cx += ch.width + 12
-            y += ch.height
+            ims = [chip(c, font("mono", 22 if self.fmt == "yt" else 26)) for c in s["chips"]]
+            rows, cur, cw = [], [], 0
+            for ch in ims:
+                if cur and cw + ch.width > w:
+                    rows.append(cur)
+                    cur, cw = [], 0
+                cur.append(ch)
+                cw += ch.width + 12
+            rows.append(cur)
+            i = 0
+            for r, row in enumerate(rows):
+                rw = sum(c.width for c in row) + 12 * (len(row) - 1)
+                cx = x + ((w - rw) // 2 if center else 0)
+                for ch in row:
+                    self.layers.append(Layer(ch, (cx, y), delay + 0.5 + 0.06 * i))
+                    cx += ch.width + 12
+                    i += 1
+                y += ch.height + (12 if r < len(rows) - 1 else 0)
         return y
 
     def _bezel(self, size):
@@ -433,7 +443,7 @@ class Scene:
             b = self._bezel(size)
             self.big = (size, (PW + (1920 - PW - b) // 2, 1080 - b - 44))
             if s.get("keys"):
-                self._text_column({"chips": s["keys"]}, PW + (1920 - PW - b) // 2, 70, b)
+                self._text_column({"chips": s["keys"]}, PW + (1920 - PW - b) // 2, 70, b, center=True)
         else:
             y = self._mag_text(s, 64, 120, 952, head=92, numsz=200)
             self.panels = [((0, 0, 1080, y + 24), PAGE), ((0, y + 24, 1080, y + 25), RULE)]
@@ -442,7 +452,7 @@ class Scene:
             ch = self._chips_h(s.get("keys"), 952)
             bottom = self._fit_screen(y + 50, dev_top - ch - 10, 680)
             if s.get("keys"):
-                self._text_column({"chips": s["keys"]}, 64, bottom + 6, 952)
+                self._text_column({"chips": s["keys"]}, 64, bottom + 6, 952, center=True)
             self.dev = (devices(0.95), ((1080 - 825) // 2, dev_top))
 
     FEATURES = [("4 samples, 16 chops", "cut on the FM-1 or in the editor"),

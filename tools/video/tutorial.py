@@ -4,7 +4,7 @@
 """The tutorial "Making your first boom bap beat" on the FM-1 with FMPC3000 (docs/superpowers/plans/2026-12-09-fmpc3000-videos.md
 Task 7; the manual's appendix docs/manual/23-first-beat.md walks the same steps). Project C (the user's backup) is
 built from an empty kit, key by key, on the real firmware (tests/video_render.c); its variation 1 must come out as C's
-(check: tools/video/tutorial.py check). Then variation 4, the PERFORM keys and, as a bonus, project A.
+(check: tools/video/tutorial.py check). Then the PERFORM keys in time and project A, house, to end.
   tools/video/tutorial.py script            writes tools/video/scripts/tutorial.txt (the FM-1's hand) and its chapters
   tools/video/tutorial.py render            the renderer on it -> build/video/tutorial
   tools/video/tutorial.py check             the built variation 1 against project C (video_dump)
@@ -299,38 +299,24 @@ def build():
     h.btn("HOME", 0.6)                                   # TRACKS: the whole beat
     h.at("dump")
     h.mark("mix")
-    h.chapter("var4", "Variation 4 and the FX", kicker="08 / Variation 4 · PERFORM",
-              caption="Black key 4: a copy to change, from the next 4 bars. Four on the floor, percussion, then hold FX.",
-              steps=["Black key 4: variation 4", "T1 four on the floor", "T5 percussion",
-                     "Hold FX: GATE, FLNGR, T.RVB, then R1/16"],
-              chips=["VAR 4", "GATE", "FLNGR", "T.RVB", "R1/16"])
-    h.step(1)
-    h.keytap(BLACK[3])                                   # variation 4 (a copy of 1): queued, in at the phrase's end
-    h.bar(4)                                             # (edits before that would land in 1)
-    h.mark("var4")
-    h.wait(0.6)
-    h.step(2)
-    h.btn("SEQ", 0.5)
-    h.turn("ALGO", 0 - h.trk, 0.35)
-    h.trk = 0
-    for n in (4, 8, 11, 14, 16, 5, 9, 13):
-        h.tap(n)
-    h.step(3)
-    h.track(4)
-    h.btn("EDIT", 0.5)
-    h.turn("K1", -3, 0.6)
-    h.btn("SEQ", 0.5)
-    h.key[4] = 0
-    h.chops("1G.C.C.C1C1C.C.C")
-    h.mark("t5_done")
+    h.turn("ALGO", 7 - h.trk, 0.6)                       # T8, the chops, in focus for the beat (and the hook)
+    h.trk = 7
+    h.bar(4)
+    h.mark("var1_full")                                  # variation 1 from a phrase's downbeat
+    h.wait(0.3)
     h.at("dump")
-    h.btn("HOME", 0.5)
-    h.step(4)
-    h.bar()
-    h.at("btndown FX", 0.0)                              # PERFORM: each key on beats 3 and 4, off on the downbeat
+
+    h.chapter("fx", "The FX, in time", kicker="08 / PERFORM",
+              caption="Hold FX for PERFORM: each key plays its effect while it is held. Let go on the downbeat.",
+              steps=["Hold FX: the PERFORM page", "G#4 GATE on beat 3", "C#5 FLNGR on beat 3",
+                     "B4 T.RVB on beat 4", "G#3 R1/16 on beats 3 and 4"],
+              chips=["GATE", "FLNGR", "T.RVB", "R1/16"], pause=0.6)
+    h.step(1)
+    h.at("btndown FX", 0.0)                              # PERFORM: each key on beat 3 or 4, off on the downbeat
     h.mark("fx_on")
-    for k, beat in ((15, 2), (20, 2), (18, 3), (3, 2)):    # G#4 GATE, C#5 FLANGER on beats 3-4; B4 THROW REVERB on
-        h.bar(beat=beat)                                 # beat 4, its tail over the downbeat; G#3 REPEAT 1/16, 3-4
+    for i, (k, beat) in enumerate(((15, 2), (20, 2), (18, 3), (3, 2))):  # G#4 GATE, C#5 FLANGER, B4 THROW
+        h.bar(beat=beat)                                 # REVERB (its tail over the downbeat), G#3 REPEAT 1/16
+        h.step(i + 2)
         h.at(f"keydown {k}")
         h.bar()
         h.t -= 2 * FRAME
@@ -339,45 +325,25 @@ def build():
     h.wait(0.5)
     h.at("btnup FX", 0.0)
 
-    h.chapter("full", "The whole beat", kicker="09 / The beat",
-              caption="Variation 1 and variation 4: each comes in where the 4 bars end. SAVE keeps it in a slot.",
-              steps=["Black key 1: variation 1", "Black key 4: variation 4", "SAVE: SLOT, then SAVE twice"],
-              chips=["VAR 1", "VAR 4", "SAVE"])
-    h.turn("ALGO", 7 - h.trk, 0.6)                     # T8, the chops, in focus for the beat (and the hook)
-    h.trk = 7
-    h.step(1)
-    h.keytap(BLACK[0])                                   # variation 1 (T5 empty) where the phrase ends
-    h.bar(4)
-    h.mark("var1_full")
-    h.wait(0.3)
-    h.at("dump")
-    h.bar(4)                                             # variation 1, the whole phrase
-    h.wait(-BAR)
-    h.step(2)
-    h.keytap(BLACK[3])
-    h.bar(4)
-    h.mark("var4_full")
-    h.wait(2 * BAR)
-    h.step(3)
-
-    h.chapter("bonus", "Bonus: the kit as house", kicker="Bonus / Project A",
+    h.chapter("bonus", "Next project: house", kicker="09 / Project A",
               caption="Hold SAVE and press white key 1: slot A comes in where the 4 bars end. Then the tempo up to 120.",
-              steps=["Hold SAVE, white key 1: slot A", "TRACKS, SELECT: up to 120 BPM"],
+              steps=["Hold SAVE, white key 1: slot A", "In where the 4 bars end", "TRACKS, SELECT: up to 120 BPM"],
               chips=["CUE A", "120 BPM", "HOUSE"], pause=0.4)
     h.step(1)
     h.at("btndown SAVE", 0.5)                            # the cue map
     h.keytap(0, gap=0.4)                                 # white key 1: slot A, queued
     h.at("btnup SAVE", 0.0)
     h.bar(4)
+    h.step(2)
     h.mark("slot_a")
     h.wait(BAR)
-    h.step(2)
+    h.step(3)
     for _ in range(13):                                  # 94 -> 120 BPM over about 5 s, 2 at a time
         h.at("turn SELECT 2", 0.4)
     h.mark("bpm120")
     h.wait(1.0)
     h.chapter("end", "", kicker="")
-    h.wait(8.0)
+    h.wait(10.0)
     h.at("end")
     return h
 
@@ -460,12 +426,12 @@ def scenes(fmt):
     full = m["var1_full"]                                # variation 1 from a phrase's downbeat, T8 selected
     cover = {"title": TITLE,
              "caption": "From an empty kit to a finished 94 BPM beat, key by key, on the real firmware.",
-             "toc": [("+" if c["id"] == "bonus" else f"{i + 1:02d}", c["title"])
+             "toc": [(f"{i + 1:02d}", c["title"])
                      for i, c in enumerate(ch) if c["id"] != "end"]}
     end_t = json.loads((RENDER / "info.json").read_text())["seconds"]
     if fmt == "yt":
         c0 = ch[0]["t"]
-        out = [scene(0, HOOK, full, cover, "cover", fade_out=0.5)]
+        out = [scene(0, HOOK, full, cover, "cover", fade_out=2.0)]
         for i, c in enumerate(ch):
             a = HOOK + c["t"] - c0
             b = HOOK + ((ch[i + 1]["t"] if i + 1 < len(ch) else end_t) - c0)
@@ -476,8 +442,8 @@ def scenes(fmt):
            (3, by["kick"]["t"], by["kick"], "mag"),
            (2, by["swing"]["t"], by["swing"], "mag"),
            (2, by["horns"]["t"], by["horns"], "mag"),
-           (5, m["fx_on"], by["var4"], "mag"),
-           (3, m["var1_full"] + 4 * BAR, {}, "end")]
+           (5, m["fx_on"], by["fx"], "mag"),
+           (3, m["slot_a"], {}, "end")]
     out, t = [], 0.0
     for bars, src, c, lay in cut:
         out.append(scene(t, t + bars * BAR, src, c, lay))
@@ -549,7 +515,7 @@ def video(fmt):
 SHOTS = [("clean", "empty", -0.3), ("t8-chops", "t8_bar1", -0.1), ("t8-tools", "t8_fill", -0.1),
          ("t8-bar4", "t8_bar4", -0.1), ("kick-ghost", "t1_ghost", -0.55), ("snare", "t2_done", -0.55),
          ("hats-shift", "t4_shift", -0.3), ("swing", "t2_swing", -0.3), ("horns", "t6_sound", -0.1),
-         ("var4", "t5_done", -0.1), ("perform", "perform", -1.0)]
+         ("perform", "perform", -1.0)]
 
 
 def shots():

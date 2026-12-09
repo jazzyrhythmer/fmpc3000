@@ -452,16 +452,19 @@ class Scene:
         w = self.W - (140 if yt else 128)
         x = 70 if yt else 64
         self._folio(x, 46, w, "FMPC3000 · Tutorial", "M-VAVE FM-1 · Version 0.1.0")
-        t = text_img(s["title"].upper(), font("cond", 132 if yt else 150), PAPER, track=-0.01, max_w=(900 if yt else w), leading=0.86)
+        t = text_img(s["title"].upper(), font("cond", 118 if yt else 132), PAPER, track=-0.01, max_w=(900 if yt else w), leading=0.86)
         self.layers.append(Layer(t, (x - 4, 120), 0.05, rise=34))
         y = 120 + t.height + 16
         rule = Image.new("RGBA", (t.width, 12), YELLOW + (255,))
         self.layers.append(Layer(rule, (x, y), 0.15, rise=0))
-        k = text_img(s.get("kicker", ""), font("hbold", 40 if yt else 44), YELLOW, max_w=t.width)
-        self.layers.append(Layer(k, (x, y + 34), 0.25))
+        y += 34
+        if s.get("kicker"):
+            k = text_img(s["kicker"], font("hbold", 40 if yt else 44), YELLOW, max_w=t.width)
+            self.layers.append(Layer(k, (x, y), 0.25))
+            y += k.height + 22
         if s.get("caption"):
             c = text_img(s["caption"], font("hmed", 30 if yt else 36), TEXT, max_w=min(t.width, 760 if yt else w), leading=1.3)
-            self.layers.append(Layer(c, (x, y + 34 + k.height + 22), 0.35))
+            self.layers.append(Layer(c, (x, y), 0.35))
         if yt:
             self.dev = (devices(0.98), (1920 - 851 - 60, 1080 - 520 - 40))
         else:

@@ -11,6 +11,7 @@ built from an empty kit, key by key, on the real firmware (tests/video_render.c)
   tools/video/tutorial.py yt|short          the MP4s
   tools/video/tutorial.py shots             the manual's screens (docs/manual/img/23-*.png)"""
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -245,7 +246,7 @@ def build():
 
     h.chapter("swing", "The MPC swing", kicker="06 / SWG",
               caption="SWG per track on PATTERN 2/5: 58 % on the kick and the hats, 62 % and SHIFT -1 on the snare.",
-              steps=["PATTERN 2/5, KNOB 3: SWG", "T1, T3, T4: 58 %", "T2: 62 %, SHIFT -1"],
+              steps=["PATTERN 2/5, KNOB 3: SWG", "T1, T4: 58 %", "T2: 62 %, SHIFT -1"],
               chips=["SWG 58 %", "SWG 62 %", "96 PPQN"])
     h.step(1)
     h.turn("K3", 8, 0.8)                                 # T4
@@ -258,9 +259,7 @@ def build():
     h.turn("K3", 12, 0.4)
     h.turn("K4", -1, 0.8)
     h.mark("t2_swing")
-    h.step(2)
-    h.track(2)
-    h.turn("K3", 8, 1.2)
+    h.wait(0.8)
     h.btn("SEQ", 0.3)                                    # 3/5
     h.btn("SEQ", 0.3)
     h.btn("SEQ", 0.3)
@@ -297,33 +296,14 @@ def build():
     h.bank_to(0)
     h.wait(1.0)
 
-    h.chapter("sfx", "Effects every two bars", kicker="08 / T3 · SFX",
-              caption="T3 plays SAMPLE3 once every 32 steps. Then the mix on TRACKS: LEVEL on KNOB 2.",
-              steps=["T3: LEN 32, step 1", "HOME: TRACKS", "KNOB 2: each track's LEVEL"],
-              chips=["LEN 32", "LEVEL"])
-    h.step(1)
-    h.track(2)
-    h.btn("SEQ", 0.4)
-    h.turn("K1", 16, 0.6)
-    for _ in range(4):
-        h.btn("SEQ", 0.3)
-    h.tap(1, 0.8)
-    h.step(2)
-    h.btn("HOME", 0.6)                                   # TRACKS: the levels (KNOB 1 the track)
-    h.step(3)
-    for k, lv in ((0, 4), (1, 2), (2, 20), (3, 4), (5, -8), (7, 4)):
-        h.turn("K1", k - h.trk, 0.2)
-        h.trk = k
-        h.turn("K2", lv, 0.3)
-    h.mark("mix")
+    h.btn("HOME", 0.6)                                   # TRACKS: the whole beat
     h.at("dump")
-    h.wait(2.0)
-
-    h.chapter("var4", "Variation 4 and the FX", kicker="09 / Variation 4 · PERFORM",
+    h.mark("mix")
+    h.chapter("var4", "Variation 4 and the FX", kicker="08 / Variation 4 · PERFORM",
               caption="Black key 4: a copy to change, from the next 4 bars. Four on the floor, percussion, then hold FX.",
               steps=["Black key 4: variation 4", "T1 four on the floor", "T5 percussion",
-                     "Hold FX: GATE, FLNGR, then the throws T.RVB, T.DLY"],
-              chips=["VAR 4", "GATE", "FLNGR", "T.RVB", "T.DLY"])
+                     "Hold FX: GATE, FLNGR, T.RVB, then R1/16"],
+              chips=["VAR 4", "GATE", "FLNGR", "T.RVB", "R1/16"])
     h.step(1)
     h.keytap(BLACK[3])                                   # variation 4 (a copy of 1): queued, in at the phrase's end
     h.bar(4)                                             # (edits before that would land in 1)
@@ -349,8 +329,8 @@ def build():
     h.bar()
     h.at("btndown FX", 0.0)                              # PERFORM: each key on beats 3 and 4, off on the downbeat
     h.mark("fx_on")
-    for k, beat in ((15, 2), (20, 2), (18, 3), (19, 3)):   # G#4 GATE, C#5 FLANGER on beats 3-4; B4 THROW REVERB,
-        h.bar(beat=beat)                                 # C5 THROW DELAY on beat 4, their tails over the downbeat
+    for k, beat in ((15, 2), (20, 2), (18, 3), (3, 2)):    # G#4 GATE, C#5 FLANGER on beats 3-4; B4 THROW REVERB on
+        h.bar(beat=beat)                                 # beat 4, its tail over the downbeat; G#3 REPEAT 1/16, 3-4
         h.at(f"keydown {k}")
         h.bar()
         h.t -= 2 * FRAME
@@ -359,7 +339,7 @@ def build():
     h.wait(0.5)
     h.at("btnup FX", 0.0)
 
-    h.chapter("full", "The whole beat", kicker="10 / The beat",
+    h.chapter("full", "The whole beat", kicker="09 / The beat",
               caption="Variation 1 and variation 4: each comes in where the 4 bars end. SAVE keeps it in a slot.",
               steps=["Black key 1: variation 1", "Black key 4: variation 4", "SAVE: SLOT, then SAVE twice"],
               chips=["VAR 1", "VAR 4", "SAVE"])
@@ -437,7 +417,8 @@ def check_one(d):
     want = c.split("== VARIATION 1 ==")[1].split("== VARIATION")[0].strip().splitlines()
     norm = lambda ls: [" ".join(w if "(no hits)" not in l or not w.startswith("SAMPLE") else "-" for w in l.split())
                        for l in ls if l.strip() and not l.startswith("video_render")]   # (an empty track's sample: unheard)
-    a, b = norm(built), norm(want)
+    nomix = lambda ls: [re.sub(r" LEV \d+", "", l) for l in ls if not l.startswith("T3 ")]   # (no SFX, no mix)
+    a, b = nomix(norm(built)), nomix(norm(want))
     if "BPM 94," not in head:
         a.insert(0, head)
         b.insert(0, "BPM 94")
@@ -448,7 +429,7 @@ def check_one(d):
     return not bad
 
 
-TITLE = "Making your first boom bap beat on FM-1"
+TITLE = "Making your first boom bap beat on FM-1 with FMPC3000"
 HOOK = 3 * BAR + 0.5                                     # the YouTube cut opens on the finished beat: 3 bars, the
                                                          # 4th downbeat ringing out
 
@@ -477,7 +458,7 @@ def scenes(fmt):
         c["page"] = f"{i + 1:02d}"
     by = {c["id"]: c for c in ch}
     full = m["var1_full"]                                # variation 1 from a phrase's downbeat, T8 selected
-    cover = {"kicker": "With FMPC3000, free firmware", "title": TITLE,
+    cover = {"title": TITLE,
              "caption": "From an empty kit to a finished 94 BPM beat, key by key, on the real firmware."}
     end_t = json.loads((RENDER / "info.json").read_text())["seconds"]
     if fmt == "yt":
@@ -566,7 +547,7 @@ def video(fmt):
 SHOTS = [("clean", "empty", -0.3), ("t8-chops", "t8_bar1", -0.1), ("t8-tools", "t8_fill", -0.1),
          ("t8-bar4", "t8_bar4", -0.1), ("kick-ghost", "t1_ghost", -0.55), ("snare", "t2_done", -0.55),
          ("hats-shift", "t4_shift", -0.3), ("swing", "t2_swing", -0.3), ("horns", "t6_sound", -0.1),
-         ("mix", "mix", -0.1), ("var4", "t5_done", -0.1), ("perform", "perform", -1.0)]
+         ("var4", "t5_done", -0.1), ("perform", "perform", -1.0)]
 
 
 def shots():

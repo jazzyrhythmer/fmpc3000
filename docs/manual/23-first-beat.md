@@ -1,9 +1,9 @@
-# Appendix: Making your first boom bap beat on FM-1
+# Appendix: Making your first boom bap beat on FM-1 with FMPC3000
 <!--blurb: A boom bap beat built from an empty kit, key by key, with the video: chops, ghost notes, swing, horns, a variation and the FX.-->
 
 This appendix builds a whole beat on the FM-1, from an empty kit to a finished 94 BPM boom bap pattern with a second variation. The video shows every key press on the real firmware; the steps below are the same, in the same order.
 
-!video[Making your first boom bap beat on FM-1 with FMPC3000: the whole build, 4:55](../assets/video/fmpc3000-first-beat.mp4)
+!video[Making your first boom bap beat on FM-1 with FMPC3000: the whole build, 4:24](../assets/video/fmpc3000-first-beat.mp4)
 
 ## What you need
 
@@ -13,7 +13,7 @@ Four samples in SAMPLE1 to SAMPLE4 (see *Web editor*, Samples). The video uses:
 | --- | --- | --- |
 | SAMPLE1 | BREAK | a drum break cut into 16 chops: chop 1 kick, 3 and 7 snares, 4 and 10 hats |
 | SAMPLE2 | HORNS | one horn stab |
-| SAMPLE3 | SFX | one sound effect |
+| SAMPLE3 | SFX | one sound effect (not used in this beat) |
 | SAMPLE4 | SAMPLECH | a melodic loop cut into 16 chops |
 
 With your own samples the chop numbers will differ: play the white keys on a PLAY CHOP track to hear which chop is which, and use those.
@@ -94,7 +94,6 @@ Still on PATTERN 2/5, [[KNOB 3]] is the track's **SWG**. One detent is 1 %. In e
 | T4 | right 8: **58 %** | |
 | T1 | right 8: **58 %** | |
 | T2 | right 12: **62 %** | [[KNOB 4]] left 1: SHIFT **-1** |
-| T3 | right 8: **58 %** | |
 
 Turn [[ALGORITHM]] for each track. Then press [[SEQ]] four times to come round to STEP.
 
@@ -108,36 +107,20 @@ Turn [[ALGORITHM]] for each track. Then press [[SEQ]] four times to come round t
 
 ![SOUND 1/5 on T6: SAMPLE2, PLAY KEY](img/23-horns.png)
 
-## 8. Effects every two bars, and the mix (T3)
-
-1. Turn [[ALGORITHM]] to **T3** (SAMPLE3 already). PATTERN 2/5: **LEN 32**. Back to STEP and tap step **1**.
-2. Press [[HOME]] for TRACKS. [[KNOB 1]] picks the track, [[KNOB 2]] its LEVEL:
-
-| Track | [[KNOB 2]] |
-| --- | --- |
-| T1 kick | right 4 |
-| T2 snare | right 2 |
-| T3 effect | right 20 |
-| T4 hats | right 4 |
-| T6 horns | left 8 |
-| T8 chops | right 4 |
-
-![TRACKS: the whole beat and the levels](img/23-mix.png)
-
 That is variation 1, the main beat.
 
-## 9. Variation 4 and the FX
+## 8. Variation 4 and the FX
 
-1. On TRACKS press black key **4** (C#4): variation 4 is queued (its key blinks) and comes in, as a copy of the one playing, when the 4-bar loop comes round. Wait for its key to stay lit: edits made before that still change variation 1.
+1. Press [[HOME]] for TRACKS and press black key **4** (C#4): variation 4 is queued (its key blinks) and comes in, as a copy of the one playing, when the 4-bar loop comes round. Wait for its key to stay lit: edits made before that still change variation 1.
 2. [[SEQ]], [[ALGORITHM]] to **T1**. Tap steps 4, 8, 11, 14 and 16 (off) and 5, 9 and 13 (on): four on the floor.
 3. [[ALGORITHM]] to **T5**, [[EDIT]], [[KNOB 1]] left 3 (**SAMPLE1**), [[SEQ]]. Enter a percussion line: chop 1 on steps 1, 9 and 11, chop 16 on step 2, chop 12 on steps 4, 6, 8, 10, 12, 14 and 16.
-4. Hold [[FX]] for PERFORM and play the effects in time (see *Playing and recording*, PERFORM): black key **G#4** (`GATE`) on beat 3, let go on the next downbeat; **C#5** (`FLNGR`) the same in the next bar; then the throws on beat 4, their tails ringing over the downbeat: white key **B4** (`T.RVB`, the reverb throw) and **C5** (`T.DLY`, the delay throw).
+4. Hold [[FX]] for PERFORM and play the effects in time (see *Playing and recording*, PERFORM): black key **G#4** (`GATE`) on beat 3, let go on the next downbeat; **C#5** (`FLNGR`) the same in the next bar; then white key **B4** (`T.RVB`, the reverb throw) on beat 4, its tail ringing over the downbeat; and black key **G#3** (`R1/16`, a 1/16 repeat) on beats 3 and 4.
 
 ![Variation 4, T5's percussion](img/23-var4.png)
 
 ![FX held: the PERFORM keys](img/23-perform.png)
 
-## 10. Play it, save it
+## 9. Play it, save it
 
 - On HOME, TRACKS or a SEQ page, black key **1** queues variation 1 and black key **4** variation 4; each starts when the playing one comes round.
 - Save: [[SAVE]], [[KNOB 1]] to a free SLOT, [[KNOB 4]] right twice (SAVE). See *Projects*.

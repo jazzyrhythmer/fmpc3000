@@ -3,8 +3,8 @@
 // The manual's panel map: a small FM-1 (mini.js) beside the list of its controls. Pointing at a control, or at its
 // line in the list (hover, tap, focus), lights both and shows the line under the FM-1. The list is the content; the
 // drawing is a picture of it (aria-hidden).
-import { KEYS } from './controls.js?v=b8984b4c3f';
-import { buildMini } from './mini.js?v=b8984b4c3f';
+import { KEYS } from './controls.js?v=feebf9e933';
+import { buildMini } from './mini.js?v=feebf9e933';
 
 const GROUPS = {                                   // data-ctl names for several parts at once
   white: KEYS.filter(k => !k.black).map(k => `key:${k.n}`),

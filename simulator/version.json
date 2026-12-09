@@ -1,6 +1,6 @@
 {
  "version": "0.1.0",
- "commit": "77da49e",
+ "commit": "ac9c89b",
  "date": "2026-12-10",
  "since": [],
  "release": {
@@ -9,7 +9,7 @@
   "notes": [
    {
     "title": "Pads",
-    "text": "Pads: on every page where the white keys are not steps, they play the selected track: chops 1 to 16 on a PLAY CHOP track, else its sample chromatically from C4. ALGORITHM picks the track; only REC ALL keeps one white key per track. KEYS on a PLAY CHOP track plays the whole sample chromatically and records nothing."
+    "text": "Pads: on every page where the white keys are not steps, they play the selected track: chops 1 to 16 on a PLAY CHOP track, else its sample chromatically from C4. ALGORITHM picks the track. KEYS on a PLAY CHOP track plays the whole sample chromatically and records nothing."
    },
    {
     "title": "Step edit",
@@ -20,8 +20,16 @@
     "text": "Pages: turning past a section's last page comes round to its first (and back). On EDIT, CHOP EDIT is the page after the last SOUND page when the track's sample has chops."
    },
    {
-    "title": "REC",
-    "text": "REC: off TRACKS, a tap while the REC LED is lit disarms every track (REC OFF); before, it only switched REC ALL and could bring back earlier arms, so the LED could not be put out there."
+    "title": "All 16 chops on the white keys",
+    "text": "All 16 chops on the white keys: in CHOP EDIT white keys 1 to 16 pick and play chops 1 to 16 (the 11 top keys reached only chop 11). In the SAMPLES list (EDIT held) the top keys 1 to 4 pick the sample and the white keys 1 to 16 preview its chops; the selected sample's top key again opens CHOP EDIT."
+   },
+   {
+    "title": "REC ALL removed; REC arms",
+    "text": "REC ALL removed; REC arms the selected track on every page: a tap arms / disarms it (T3 REC ARMED / T3 REC OFF) as on TRACKS, the other tracks untouched. The white keys stay the selected track's pads while tracks are armed (no more one key per track), and the SMC-Mixer's REC 1-8 just toggle their tracks. (Hotfix.)"
+   },
+   {
+    "title": "Bluetooth version",
+    "text": "Bluetooth version: USB AUDIO 10 CH MIX and 10 CH FX are back, alternating with Bluetooth (they share memory: the 10 CH stream's buffer is the Bluetooth stack's). 10 CH works until Bluetooth is turned on; BLUETOOTH ON (or AUTOSTART) first switches USB to 2 CH (USB RECONNECT: 2 CH, 10 CH OFF WHILE BT ON on the page), then starts Bluetooth. Until power-off, choosing 10 CH then says POWER OFF FOR 10 CH and 2 CH stays (the setting is saved for the next power-on). With AUTOSTART ON USB starts as 2 CH. The plain version is unchanged. (Hotfix.)"
    },
    {
     "title": "PERFORM",
@@ -89,7 +97,7 @@
    },
    {
     "title": "Flow fixes",
-    "text": "Flow fixes: a button pressed to skip the start screen does nothing else when let go or held (HOME no longer opens the menu, REC no longer arms, GLO / EDIT / FX / SEQ / SAVE open nothing), and a knob turned during it moves nothing. While the SAMPLES list shows, GLO, SAVE, SEQ and FX do nothing (a white key there is always the list's, never the cue map's), and REC does not start step record behind it. Leaving ABOUT after its logo moved no longer leaves the top bar blank."
+    "text": "Flow fixes: a button pressed to skip the start screen does nothing else when let go or held (HOME no longer opens the menu, REC no longer arms, GLO / EDIT / FX / SEQ / SAVE open nothing), and a knob turned during it moves nothing. While the SAMPLES list shows, GLO, SAVE, SEQ and FX do nothing (a key there is always the list's, never the cue map's), and REC does not start step record behind it. Leaving ABOUT after its logo moved no longer leaves the top bar blank."
    },
    {
     "title": "After installing, recalibrate the panel",

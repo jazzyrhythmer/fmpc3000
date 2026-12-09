@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link rel="preload" href="terminus.woff?v=b8984b4c3f" as="font" type="font/woff" crossorigin>
-<link rel="stylesheet" href="sim.css?v=b8984b4c3f">
+<link rel="preload" href="terminus.woff?v=feebf9e933" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="sim.css?v=feebf9e933">
 </head>
 <body>
 <section id="hero" class="hero" aria-label="FMPC3000">
@@ -139,7 +139,7 @@
       <ul>
         <li data-ctl="white">The 16 white keys: the steps, 1 to 16. On HOME, F3 to F4 play tracks 1 to 8; with GLO held
           they mute them.</li>
-        <li data-ctl="black">The 11 black keys: with FX held, live effects on the whole mix. In KEYS, the sharps.</li>
+        <li data-ctl="black">The 11 top keys (the short top row): with FX held, live effects on the whole mix. In KEYS, the sharps.</li>
       </ul>
     </div>
   </div>
@@ -163,11 +163,11 @@
     <li class="guide" id="m-copy">
       <h3>Copy and paste steps</h3>
       <p>Hold SEQ: the TOOLS screen, for the selected track. The white keys are the 16 steps shown, OCT- and OCT+ the
-        others; the black keys copy and paste. Hold F#3 and tap a step to copy it, hold G#3 and tap steps to paste it;
+        others; the top keys copy and paste. Hold F#3 and tap a step to copy it, hold G#3 and tap steps to paste it;
         A#3 copies the 16 steps, C#4 pastes them over others, D#4 adds their hits, F#4 fills the whole pattern. G#4
         picks a stretch with KNOB1 and KNOB2 (G#4 again copies it) and A#4 then a step pastes it there. C#5 doubles
         every track's pattern. Steps keep their accent, chance, ratchet, note and locks.</p>
-      <p class="where">Hold <b>SEQ</b>: the black keys; <b>OCT-</b> <b>OCT+</b> the steps; <b>KNOB1</b> <b>KNOB2</b> a
+      <p class="where">Hold <b>SEQ</b>: the top keys; <b>OCT-</b> <b>OCT+</b> the steps; <b>KNOB1</b> <b>KNOB2</b> a
         stretch.</p>
     </li>
     <li class="guide" id="m-sound">
@@ -179,9 +179,8 @@
     </li>
     <li class="guide" id="m-live">
       <h3>Play and record live</h3>
-      <p>SEL turns the keys into a keyboard for the track (KEYS), OCT- and OCT+ its octave. REC arms the track on
-        TRACKS; on any other page it is REC ALL, each white track key playing and recording its own track, to
-        finger-drum a kit. REC never starts the transport: PLAY does. An armed track records knob turns too, as
+      <p>SEL turns the keys into a keyboard for the track (KEYS), OCT- and OCT+ its octave. REC arms or disarms the
+        selected track, on every page. REC never starts the transport: PLAY does. An armed track records knob turns too, as
         MOTION. On the STEP page, stopped and in KEYS, REC starts step record, a note at a time.</p>
       <p class="where"><b>SEL</b> KEYS, <b>REC</b> to arm, <b>PLAY</b> to go.</p>
     </li>
@@ -189,19 +188,19 @@
       <h3>Mute tracks</h3>
       <p>Hold GLO: the MUTE screen. The white keys F3 to F4 mute and unmute tracks 1 to 8 (a filled box is heard, an
         outline muted). The top C# makes a mute land at once, the top D# on the next bar: made while playing, it blinks
-        until the downbeat. The black keys F#3 to A#4 solo tracks 1 to 8; the top F# switches solo between toggle and
+        until the downbeat. The top keys F#3 to A#4 solo tracks 1 to 8; the top F# switches solo between toggle and
         momentary (held). Let go of GLO to go back.</p>
-      <p class="where">Hold <b>GLO</b>, press the white keys (mute) or the black keys (solo).</p>
+      <p class="where">Hold <b>GLO</b>, press the white keys (mute) or the top keys (solo).</p>
     </li>
     <li class="guide" id="m-perform">
       <h3>Perform</h3>
-      <p>Hold FX: the black keys play effects on the whole mix while held: repeat 1/8, 1/16 and 1/32, reverse, tape
+      <p>Hold FX: the top keys play effects on the whole mix while held: repeat 1/8, 1/16 and 1/32, reverse, tape
         stop, filter sweeps, freeze, an octave up or down. The white keys F3 to F4 are REPEAT STEP for tracks 1 to 8:
         while held, the track plays the step it was on again and again on the beat grid, its own steps paused, and
         carries on in time when let go (stopped: at once, at the tempo). D5, E5, F5 and G5 pick its rate: 1/4, 1/8,
         1/16 (at first) or 1/32. The knobs become FILTER, CRUSH, THROW and DEPTH, which stay on when you let go, an FX
         in the top bar, until turned back to 0.</p>
-      <p class="where">Hold <b>FX</b>: the black keys, the white keys (D5 to G5 the rate), <b>KNOB1</b> to
+      <p class="where">Hold <b>FX</b>: the top keys, the white keys (D5 to G5 the rate), <b>KNOB1</b> to
         <b>KNOB4</b>.</p>
     </li>
     <li class="guide" id="m-locks">
@@ -227,8 +226,8 @@
         PLAY, REC or PERFORM: hold GLO and press G4, turn a knob (or press PLAY), then move the controller's knob.</p>
       <p>Over USB the FM&#8209;1 is also an audio interface, FMPC3000, that records into a computer. USB AUDIO in the
         menu sends 2 CH, the stereo master; 10 CH MIX, the eight tracks each on its own and the master; or 10 CH FX, the
-        eight tracks dry and the send effects, to mix in your DAW. 10 CH needs the standard version, not Bluetooth;
-        macOS and iPadOS take it, Windows may not.</p>
+        eight tracks dry and the send effects, to mix in your DAW. In the Bluetooth version 10 CH works until Bluetooth
+        is turned on (then 2 CH until power-off); macOS and iPadOS take it, Windows may not.</p>
       <p class="where">Tap <b>GLO</b> for CH and CLK. Hold <b>GLO</b> + G4 to learn, <b>OCT+</b> when done. Hold
         <b>HOME</b> for USB AUDIO.</p>
     </li>
@@ -240,7 +239,7 @@
         Bluetooth, Connect), an iPad app or another FM&#8209;1. Notes, MIDI LEARN, CLK BLE and SYNC BLE work as over
         USB. FM&#8209;Link keeps two FM&#8209;1s in time: the leader on CLK INT (or following a DAW's clock), the
         follower on CLK LINK; PLAY on the leader starts both.</p>
-      <p>It leaves out USB AUDIO 10 CH (USB audio is 2 CH there). Known issue: a saved device that is not connected can
+      <p>USB AUDIO 10 CH alternates with Bluetooth: BLUETOOTH ON switches USB audio to 2 CH until power-off. Known issue: a saved device that is not connected can
         make the sound stutter now and then; FORGET the ones you don't use (KNOB 1 left on its line, OCT+).</p>
       <p class="where">Hold <b>HOME</b>, <b>SELECT</b> to BLUETOOTH, <b>OCT+</b>. Step by step: the <a href="https://github.com/DeadActive/hortator#connecting-step-by-step" target="_blank" rel="noopener">README</a>.</p>
     </li>
@@ -320,7 +319,7 @@
         comes in at the pattern's end. Steps set to FILL play only while you hold a fill. COPY and PASTE a whole slot.</p>
       <p class="where"><b>SEQ</b>: hold a step, <b>KNOB1</b> chance, <b>KNOB2</b> ratchet. Hold <b>GLO</b> for mutes; <b>REC</b> records knob moves.
         <b>ENV</b>: the keys are the steps on every page; hold one and turn a knob to lock it, <b>OCT-</b> clears.
-        The black keys queue a variation on HOME and SEQ; hold <b>SAVE</b>: white keys 1–4 queue a slot. Hold <b>REC</b> off SEQ: FILL. SAVE's third page:
+        The top keys queue a variation on HOME and SEQ; hold <b>SAVE</b>: white keys 1–4 queue a slot. Hold <b>REC</b> off SEQ: FILL. SAVE's third page:
         COPY / PASTE.</p>
       <figure class="device-screen">
         <canvas width="240" height="240" role="img" aria-label="The FM-1's screen"></canvas>
@@ -346,8 +345,8 @@
     <div class="ch-text">
       <h3 id="f-fx-title">Effects, per track and live</h3>
       <p>Each track has a filter, resonator, distortion and slicer, then delay, reverb and chorus. Hold FX
-        and the black keys repeat, reverse, filter, stop or freeze the mix.</p>
-      <p class="where"><b>FX</b> for the pages; hold <b>FX</b> and play the black keys.</p>
+        and the top keys repeat, reverse, filter, stop or freeze the mix.</p>
+      <p class="where"><b>FX</b> for the pages; hold <b>FX</b> and play the top keys.</p>
       <figure class="device-screen">
         <canvas width="240" height="240" role="img" aria-label="The FM-1's screen"></canvas>
         <figcaption>The FM-1’s own screen.</figcaption>
@@ -429,7 +428,7 @@
     <a href="../webapp/installer/">Install on your FM-1</a>
     <a href="../webapp/editor/">Edit it from the browser</a>
     <a href="#install">What's new</a>
-    <a href="source.tar.gz?v=b8984b4c3f">Source code (GPL-3.0)</a>
+    <a href="source.tar.gz?v=feebf9e933">Source code (GPL-3.0)</a>
   </nav>
   <div class="foot-credits">
     <p>By DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic),
@@ -439,7 +438,7 @@
       <a href="https://github.com/pichenettes/eurorack" target="_blank" rel="noopener">Mutable Instruments</a>. SKIN
       and RESON: <a href="https://github.com/electro-smith/DaisySP" target="_blank" rel="noopener">DaisySP</a>
       (Electrosmith, Emilie Gillet). Samples: Versilian Studios VSCO-2 CE and VCSL (CC0 1.0). Font: Terminus (Dimitar
-      Toshkov Zhekov, <a href="terminus-license.txt?v=b8984b4c3f">SIL OFL 1.1</a>). Recovery: jl-uboot-tool (Andrey Grigoryev).
+      Toshkov Zhekov, <a href="terminus-license.txt?v=feebf9e933">SIL OFL 1.1</a>). Recovery: jl-uboot-tool (Andrey Grigoryev).
       Icons: Fukiai (Hügelton Instruments). Pixel font: DEADACTIVE.</p>
     <p>MD voices measured from Joe Landers' Machinedrum emulator, a fork of
       <a href="https://github.com/dsp56300/gearmulator" target="_blank" rel="noopener">Gearmulator</a> by The Usual
@@ -447,6 +446,6 @@
       affiliated. M-VAVE and FM-1 are trademarks of their owners; not affiliated with M-VAVE.</p>
   </div>
 </footer>
-<script type="module" src="app.js?v=b8984b4c3f"></script>
+<script type="module" src="app.js?v=feebf9e933"></script>
 </body>
 </html>

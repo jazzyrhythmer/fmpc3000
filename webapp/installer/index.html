@@ -835,7 +835,7 @@ const TEXT = {
     which: "Version",
     v_std: "FMPC3000",
     v_ble: "FMPC3000 + Bluetooth MIDI (experimental)",
-    v_ble_note: "The same FMPC3000 with Bluetooth MIDI added: MENU (hold HOME) > BLUETOOTH connects a BLE-MIDI keyboard or the M-VAVE SMC-Mixer (DAW mode: faders, knobs, mute, solo, record, transport). Bluetooth is off at every power-on until you turn it on there.",
+    v_ble_note: "The same FMPC3000 with Bluetooth MIDI added: MENU (hold HOME) > BLUETOOTH connects a BLE-MIDI keyboard or the M-VAVE SMC-Mixer (DAW mode: faders, knobs, mute, solo, record, transport). Bluetooth is off at every power-on until you turn it on there. USB audio 10 CH alternates with Bluetooth: turning Bluetooth on switches USB audio to 2 CH; power off and on to switch back to 10 CH.",
   },
 };
 const lang = "en";
@@ -853,7 +853,7 @@ const say = (txt) => { lastKey = null; $("status").textContent = txt; $("status"
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
 let writing = false;
-const meta = {"version": "drum-0.1.0+77da49e", "product": "FM-1_900", "pkg": "../../firmware/felucca-drum-0.1.0-77da49e.fwsc"};
+const meta = {"version": "drum-0.1.0+ac9c89b", "product": "FM-1_3000", "pkg": "../../firmware/felucca-drum-0.1.0-ac9c89b.fwsc", "variants": [{"id": "std", "version": "drum-0.1.0+ac9c89b", "pkg": "../../firmware/felucca-drum-0.1.0-ac9c89b.fwsc"}, {"id": "ble", "version": "drum-0.1.0+ac9c89b+ble", "pkg": "../../firmware/felucca-drum-0.1.0-ac9c89b-ble.fwsc"}]};
 const showVersion = () => { $("ver").textContent = $("ver-top").textContent = meta.version; $("ver-go").textContent = `FMPC3000 ${meta.version}`; };
 showVersion();
 

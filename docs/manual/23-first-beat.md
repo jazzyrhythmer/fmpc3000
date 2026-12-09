@@ -1,9 +1,9 @@
-# Appendix: My first boom bap beat
+# Appendix: Making your first boom bap beat
 <!--blurb: A boom bap beat built from an empty kit, key by key, with the video: chops, ghost notes, swing, horns, a variation and the FX.-->
 
 This appendix builds a whole beat on the FM-1, from an empty kit to a finished 94 BPM boom bap pattern with a second variation. The video shows every key press on the real firmware; the steps below are the same, in the same order.
 
-!video[My first boom bap beat on the FMPC3000: the whole build on the FM-1, about 3:40](../assets/video/fmpc3000-first-beat.mp4)
+!video[Making your first boom bap beat on the FM-1 with FMPC3000: the whole build, 4:14](../assets/video/fmpc3000-first-beat.mp4)
 
 ## What you need
 
@@ -128,10 +128,10 @@ That is variation 1, the main beat.
 
 ## 9. Variation 4 and the FX
 
-1. On TRACKS press black key **4** (C#4): variation 4 starts as a copy of the one playing.
+1. On TRACKS press black key **4** (C#4): variation 4 is queued (its key blinks) and comes in, as a copy of the one playing, when the 4-bar loop comes round. Wait for its key to stay lit: edits made before that still change variation 1.
 2. [[SEQ]], [[ALGORITHM]] to **T1**. Tap steps 4, 8, 11, 14 and 16 (off) and 5, 9 and 13 (on): four on the floor.
 3. [[ALGORITHM]] to **T5**, [[EDIT]], [[KNOB 1]] left 3 (**SAMPLE1**), [[SEQ]]. Enter a percussion line: chop 1 on steps 1, 9 and 11, chop 16 on step 2, chop 12 on steps 4, 6, 8, 10, 12, 14 and 16.
-4. Hold [[FX]] for PERFORM and hold white keys: each plays its effect over the whole beat while held (repeat, vinyl, reverse, tape stop, flanger ...; see *Playing and recording*, PERFORM).
+4. Hold [[FX]] for PERFORM and hold white keys: each plays its effect over the whole beat while held (repeat, vinyl, reverse, tape stop, flanger ...; see *Playing and recording*, PERFORM). In time is what makes it: press a key on beat 3 and let go on the next downbeat, and the bar comes back clean.
 
 ![Variation 4, T5's percussion](img/23-var4.png)
 
@@ -144,4 +144,4 @@ That is variation 1, the main beat.
 
 ## Bonus: the same kit as house
 
-The video ends on a second project that uses the same four samples at **120 BPM**: four-on-the-floor kick, the hats on the off-beats and busy 16ths on T5. To try it on your beat, save it first, then turn the tempo up on TRACKS and work from variation 4.
+The video ends on project A, which uses the same four samples as a four-on-the-floor house beat. Save your beat first, then hold [[SAVE]] and press white key **1**: slot A comes in where the 4 bars end, at your tempo (a slot switch keeps it). On TRACKS turn [[SELECT]] up to **120** BPM.

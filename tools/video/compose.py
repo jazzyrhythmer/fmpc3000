@@ -30,7 +30,14 @@ YELLOW = (255, 216, 74)
 SUP = "/System/Library/Fonts/Supplemental/"
 
 
+HN = "/System/Library/Fonts/HelveticaNeue.ttc"
+MAG = {"cond": (HN, 9), "hbold": (HN, 1), "hmed": (HN, 10)}   # the magazine pages: Condensed Black, Bold, Medium
+GREY = (150, 148, 138)
+
+
 def font(name, size):
+    if name in MAG:
+        return ImageFont.truetype(MAG[name][0], size, index=MAG[name][1])
     return ImageFont.truetype({"black": SUP + "Arial Black.ttf", "bold": SUP + "Arial Bold.ttf",
                                "sans": SUP + "Arial.ttf", "mono": "/System/Library/Fonts/Menlo.ttc"}[name], size)
 
@@ -117,6 +124,23 @@ def step_row(n, s, f, w):
     im = Image.new("RGBA", (w, max(num.height, t.height)))
     im.alpha_composite(num, (0, 0))
     im.alpha_composite(t, (num.width + 22, max(0, (num.height - t.height) // 2)))
+    return im
+
+
+def mag_step(n, s, f, w, on):
+    """a numbered step on the paper page: the one being done in ink on yellow, the others grey"""
+    sz = int(f.size * 1.55)
+    num = Image.new("RGBA", (sz, sz), (INK if on else (0, 0, 0, 0)) + ((255,) if on else ()))
+    nd = ImageDraw.Draw(num)
+    if not on:
+        nd.rectangle([0, 0, sz - 1, sz - 1], outline=GREY, width=3)
+    nd.text((sz / 2, sz / 2 + 1), str(n), font=font("cond", int(f.size * 1.05)), fill=YELLOW if on else GREY, anchor="mm")
+    t = text_img(s, f, INK if on else GREY, max_w=w - sz - 40)
+    im = Image.new("RGBA", (w, max(sz, t.height)))
+    if on:
+        ImageDraw.Draw(im).rectangle([sz + 8, 0, min(w - 1, sz + 34 + t.width), im.height - 1], fill=YELLOW)
+    im.alpha_composite(num, (0, 0))
+    im.alpha_composite(t, (sz + 22, max(0, (sz - t.height) // 2 + 2)))
     return im
 
 
@@ -238,11 +262,18 @@ class Scene:
         self.layers = []
         self.dev = None
         self.big = None
+        self.steps = []                                     # (on, off, xy): the step being done shows "on"
+        self.step_box = []                                  # each step's (top, bottom, right edge of its ink)
+        self.panels = []                                    # (box, colour): the pages under everything
         getattr(self, "lay_" + spec["layout"])(spec, devices)
 
     def bg(self):
         im = Image.new("RGBA", (self.W, self.H), BG + (255,))
         d = ImageDraw.Draw(im)
+        for box, col in self.panels:
+            d.rectangle(box, fill=col)
+        if self.panels:
+            return im
         m = 70 if self.fmt == "yt" else 60
         d.text((m, m - 18), "FMPC3000", font=font("black", 30), fill=PAPER)
         d.text((m + font("black", 30).getlength("FMPC3000") + 16, m - 8), "FOR M-VAVE FM-1", font=font("mono", 18), fill=MUTED)
@@ -343,6 +374,98 @@ class Scene:
                 self._text_column({"chips": s["keys"]}, 80, bottom + 6, 920)
             self.dev = (devices(0.95), ((1080 - 825) // 2, dev_top))
 
+    # ---- the tutorial's magazine pages: a paper page of ink type beside the dark page of the live screen
+    def _mag_text(self, s, x, y, w, head=104, numsz=230):
+        """the big chapter number and the headline beside it, a heavy rule, the deck, the steps; returns the y after"""
+        num, _, tag = (s.get("kicker") or "").partition(" / ")
+        nf = font("cond", numsz if len(num) <= 2 else int(numsz * 0.42))
+        n = text_img(num.upper(), nf, BLUE, track=-0.02, leading=0.86)
+        self.layers.append(Layer(n, (x - 6, y - 8), 0.05, rise=30))
+        hx = x + n.width + 28
+        tg = chip(tag.upper(), font("mono", 20), fg=INK, line=INK, fill=YELLOW, pad=(12, 6)) if tag else None
+        yy = y + 6
+        if tg:
+            self.layers.append(Layer(tg, (hx, yy), 0.1))
+            yy += tg.height + 14
+        t = text_img(s["title"].upper(), font("cond", head), INK, track=-0.005, max_w=x + w - hx, leading=0.9)
+        self.layers.append(Layer(t, (hx, yy), 0.15, rise=24))
+        y = max(y + n.height - 10, yy + t.height) + 18
+        rule = Image.new("RGBA", (w, 10), INK + (255,))
+        self.layers.append(Layer(rule, (x, y), 0.2, rise=0))
+        y += 10 + 22
+        if s.get("caption"):
+            c = text_img(s["caption"], font("hmed", 30 if self.fmt == "yt" else 36), (52, 52, 50), max_w=w, leading=1.28)
+            self.layers.append(Layer(c, (x, y), 0.28))
+            y += c.height + 26
+        f = font("hbold", 28 if self.fmt == "yt" else 34)
+        for i, st in enumerate(s.get("steps", [])):
+            a, b = mag_step(i + 1, st, f, w, True), mag_step(i + 1, st, f, w, False)
+            self.steps.append((a, b, (x, y)))
+            self.step_box.append((y, y + a.height, x + a.getbbox()[2]))
+            y += a.height + 12
+        return y
+
+    def _folio(self, x, y, w, left, right, col=INK, delay=0.0):
+        f = font("mono", 17)
+        a, b = text_img(left.upper(), f, col), text_img(right.upper(), f, col)
+        self.layers.append(Layer(a, (x, y), delay, rise=0))
+        self.layers.append(Layer(b, (x + w - b.width, y), delay, rise=0))
+        line = Image.new("RGBA", (w, 2), col + (255,))
+        self.layers.append(Layer(line, (x, y + a.height + 8), delay, rise=0))
+
+    def lay_mag(self, s, devices):
+        page = s.get("page", "")
+        if self.fmt == "yt":
+            PW = 1010
+            self.panels = [((0, 0, PW, 1080), PAPER)]
+            self._folio(70, 46, PW - 140, "FMPC3000 · Making your first boom bap beat", f"p. {page}")
+            y = self._mag_text(s, 70, 118, PW - 140)
+            sc = 0.66                                       # the FM-1 bottom right, beside the steps it would cover
+            while sc > 0.3:
+                top, left = 1080 - 34 - 530 * sc, PW - 70 - 868 * sc
+                if top >= y + 20 or all(b < top - 6 or r < left - 30 for a, b, r in self.step_box) and \
+                        top >= (self.step_box[0][0] if self.step_box else y) - 6:
+                    break
+                sc = round(sc - 0.02, 2)
+            self.dev = (devices(sc), (PW - 70 - round(868 * sc), 1080 - 34 - round(530 * sc)))
+            size = 730
+            b = self._bezel(size)
+            self.big = (size, (PW + (1920 - PW - b) // 2, 1080 - b - 44))
+            if s.get("keys"):
+                self._text_column({"chips": s["keys"]}, PW + (1920 - PW - b) // 2, 70, b)
+        else:
+            y = self._mag_text(s, 64, 120, 952, head=92, numsz=200)
+            self.panels = [((0, 0, 1080, y + 24), PAPER)]
+            self._folio(64, 44, 952, "FMPC3000 · Your first boom bap beat", f"p. {page}")
+            dev_top = 1920 - 504 - 40
+            ch = self._chips_h(s.get("keys"), 952)
+            bottom = self._fit_screen(y + 50, dev_top - ch - 10, 680)
+            if s.get("keys"):
+                self._text_column({"chips": s["keys"]}, 64, bottom + 6, 952)
+            self.dev = (devices(0.95), ((1080 - 825) // 2, dev_top))
+
+    def lay_cover(self, s, devices):
+        """the tutorial's cover: the paper page, the title as a masthead, the FM-1 playing"""
+        self.panels = [((0, 0, self.W, self.H), PAPER)]
+        yt = self.fmt == "yt"
+        w = self.W - (140 if yt else 128)
+        x = 70 if yt else 64
+        self._folio(x, 46, w, "FMPC3000 · Tutorial", "M-VAVE FM-1 · Version 0.1.0")
+        t = text_img(s["title"].upper(), font("cond", 150), INK, track=-0.01, max_w=(1000 if yt else w), leading=0.86)
+        self.layers.append(Layer(t, (x - 4, 120), 0.05, rise=34))
+        y = 120 + t.height + 16
+        rule = Image.new("RGBA", (t.width, 12), INK + (255,))
+        self.layers.append(Layer(rule, (x, y), 0.15, rise=0))
+        k = text_img(s.get("kicker", ""), font("hbold", 40 if yt else 44), BLUE, max_w=t.width)
+        self.layers.append(Layer(k, (x, y + 34), 0.25))
+        if s.get("caption"):
+            c = text_img(s["caption"], font("hmed", 30 if yt else 36), (52, 52, 50), max_w=min(t.width, 760 if yt else w), leading=1.3)
+            self.layers.append(Layer(c, (x, y + 34 + k.height + 22), 0.35))
+        if yt:
+            self.dev = (devices(0.98), (1920 - 851 - 60, 1080 - 520 - 40))
+        else:
+            self.dev = (devices(1.1), ((1080 - 955) // 2, 1920 - 583 - 110))
+
     def lay_device(self, s, devices):
         if self.fmt == "yt":
             self.dev = (devices(1.45), ((1920 - 1259) // 2, 1080 - 769 - 36))
@@ -419,6 +542,11 @@ class Scene:
             im.alpha_composite(framed_screen(scr, size), xy)
         for l in self.layers:
             l.draw(im, t)
+        if self.steps:
+            st = self.spec.get("step_t")
+            on = max([i for i, x in enumerate(st) if x <= t] or [-1]) if st else None
+            for i, (a, b, xy) in enumerate(self.steps):
+                Layer(a if on is None or i == on else b, xy, 0.35 + 0.1 * i, rise=10).draw(im, t)
         if t < 0.2:                                         # a short fade in from black at each cut
             im = Image.blend(Image.new("RGBA", im.size, BG + (255,)), im, t / 0.2)
         return im

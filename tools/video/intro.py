@@ -119,7 +119,9 @@ def thumbs():
     """the thumbnails: YouTube 1280 x 720, the Instagram Reels cover 1080 x 1920"""
     from PIL import Image
     spec = {"layout": "thumb", "t0": 0, "t1": 3, "src": 8.0, "title": "Four samples. That swing.",
-            "kicker": "FMPC3000 for the M-VAVE FM-1", "badge": "MPC\nSWING"}
+            "kicker": "FMPC3000 for the M-VAVE FM-1", "badge": "MPC\nSWING", "ghost": "Swing",
+            "folio_l": "FMPC3000 · Film", "folio_r": "M-VAVE FM-1 · Version 0.1.0",
+            "tags": ["4 SAMPLES", "CHOP EDIT", "MPC SWING", "WEB EDITOR", "PERFORM FX"]}
     tmp = ROOT / "build/video/test"
     for fmt, name, size in (("yt", "youtube", (1280, 720)), ("short", "instagram", (1080, 1920))):
         compose.run([spec], ROOT / "build/video/intro", fmt, out=str(tmp), only=[60])

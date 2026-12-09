@@ -273,6 +273,8 @@ class Scene:
         d = ImageDraw.Draw(im)
         for box, col in self.panels:
             d.rectangle(box, fill=col)
+        for g, xy in getattr(self, "under", []):
+            im.alpha_composite(g, (max(0, xy[0]), max(0, xy[1])))
         if self.panels:
             return im
         m = 70 if self.fmt == "yt" else 60
@@ -547,46 +549,72 @@ class Scene:
         return im
 
     def lay_thumb(self, s, devices):
-        """a thumbnail: the few words big, the yellow rule, the FM-1 playing, a yellow badge"""
+        """a thumbnail as a poster: a giant ghost word behind, the folio, the title as big as fits, the yellow rule,
+        the line under it, feature chips; the live screen big and tilted over the FM-1, which runs off the page; a
+        yellow badge"""
         self.panels = [((0, 0, self.W, self.H), BG)]
         yt = self.fmt == "yt"
-        x = 70 if yt else 64
-        fs = 196 if yt else 214                             # the title as big as fits its block
+        x, w = (70, 1780) if yt else (64, 952)
+        if s.get("ghost") and yt:                           # the texture: one huge word in a shade above the page
+            g = text_img(s["ghost"].upper(), font("cond", 420 if yt else 400), (30, 32, 31), track=-0.02, leading=0.8)
+            gy = (self.H - g.height + 40) if yt else 1120
+            self.under = [(g, (x - 20, gy))]
+        self._folio(x, 46, w, s.get("folio_l", ""), s.get("folio_r", ""))
+        tw = 980 if yt else 952
+        fs = 220 if yt else 214
         while True:
-            t = text_img(s["title"].upper(), font("cond", fs), PAPER, track=-0.01, max_w=(900 if yt else 960), leading=0.84)
-            if t.height <= (560 if yt else 640) or fs < 90:
+            t = text_img(s["title"].upper(), font("cond", fs), PAPER, track=-0.01, max_w=tw, leading=0.84)
+            if t.height <= (560 if yt else 600) or fs < 90:
                 break
             fs -= 8
-        y = 96 if yt else 250
+        y = 122 if yt else 130
         self.layers.append(Layer(t, (x - 6, y), 0.0, rise=0))
         y += t.height + 22
         self.layers.append(Layer(Image.new("RGBA", (t.width, 16), YELLOW + (255,)), (x, y), 0.0, rise=0))
-        y += 16 + 26
-        k = text_img(s["kicker"].upper(), font("cond", 96 if yt else 92), YELLOW, leading=0.9, max_w=(940 if yt else 960))
+        y += 16 + 24
+        k = text_img(s["kicker"].upper(), font("cond", 92 if yt else 88), YELLOW, leading=0.9, max_w=tw)
         self.layers.append(Layer(k, (x - 3, y), 0.0, rise=0))
-        y += k.height
-        if yt:
-            sc = 1.0
-            dxy = (1920 - round(868 * sc) - 60, 1080 - round(530 * sc) - 96)
+        y += k.height + 34
+        if s.get("tags"):                                   # the chips, in a row (wrapping) under the kicker
+            f = font("mono", 30 if yt else 30)
+            cx, cy = x, y
+            for tg in s["tags"]:
+                c = chip(tg, f, fg=PAPER, line=(90, 92, 88), pad=(20, 10))
+                if cx + c.width > x + tw:
+                    if yt:                                  # one row on the landscape poster: drop what won't fit
+                        break
+                    cx, cy = x, cy + c.height + 12
+                self.layers.append(Layer(c, (cx, cy), 0.0, rise=0))
+                cx += c.width + 12
+            y = cy + c.height
+        if yt and y > self.H - 300:                         # no room left under the text for the ghost word
+            self.under = []
+        if yt:                                              # the FM-1 runs off the bottom right; the screen over it
+            sc = 1.18
+            dxy = (1920 - round(868 * sc) + 70, 1080 - round(530 * sc) + 90)
+            self.big = (480, (1920 - 540 - 230, 120), -6)
         else:
-            sc = 1.12
-            dxy = ((1080 - round(868 * sc)) // 2, max(y + 120, 1060))
+            sc = 1.3
+            dxy = ((1080 - round(868 * sc)) // 2 + 40, 1920 - round(530 * sc) + 80)
+            self.big = (500, (1080 - 580 - 70, max(y + 50, dxy[1] - 560)), -6)
         self.dev = (devices(sc), dxy)
-        if s.get("badge"):                                  # a yellow disc on the FM-1's top corner
-            r = 118 if yt else 112
-            b = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
-            d = ImageDraw.Draw(b)
+        if s.get("badge"):                                  # a yellow disc on the screen's corner
+            r = 120 if yt else 112
+            bimg = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
+            d = ImageDraw.Draw(bimg)
             d.ellipse([0, 0, 2 * r - 1, 2 * r - 1], fill=YELLOW + (255,))
             lines = s["badge"].split("\n")
-            fs = [font("cond", 96 if i == 0 else 40) for i in range(len(lines))]
-            hs = [f.getbbox(l)[3] - f.getbbox(l)[1] for f, l in zip(fs, lines)]
+            fs_ = [font("cond", 96 if i == 0 else 40) for i in range(len(lines))]
+            hs = [f.getbbox(l)[3] - f.getbbox(l)[1] for f, l in zip(fs_, lines)]
             ty = r - (sum(hs) + 10 * (len(lines) - 1)) // 2
-            for f, l, h in zip(fs, lines, hs):
+            for f, l, h in zip(fs_, lines, hs):
                 bb = f.getbbox(l)
                 d.text((r - (bb[2] - bb[0]) // 2 - bb[0], ty - bb[1]), l, font=f, fill=INK)
                 ty += h + 10
-            bx = dxy[0] + round(868 * sc) - 2 * r + 24
-            self.layers.append(Layer(b, (bx, dxy[1] - r - 20), 0.0, rise=0))
+            bx, by = self.big[1]
+            bi = bimg.rotate(8, resample=Image.BICUBIC, expand=True)
+            px = min(bx + self.big[0] + 2 * (self.big[0] // 22) - r, self.W - bi.width - 24)
+            self.layers.append(Layer(bi, (px, by - 50), 0.0, rise=0))
 
     def lay_device(self, s, devices):
         if self.fmt == "yt":
@@ -687,8 +715,15 @@ class Scene:
             dv, xy = self.dev
             im.alpha_composite(dv.frame(scr, btn, keys), xy)
         if self.big:
-            size, xy = self.big
-            im.alpha_composite(framed_screen(scr, size), xy)
+            size, xy = self.big[:2]
+            fr = framed_screen(scr, size)
+            if len(self.big) > 2:                           # tilted, with a soft shadow under it
+                fr = fr.rotate(self.big[2], resample=Image.BICUBIC, expand=True)
+                sh = Image.new("RGBA", fr.size, (0, 0, 0, 0))
+                sh.putalpha(fr.getchannel("A").point(lambda v: v * 0.7))
+                sh = sh.filter(ImageFilter.GaussianBlur(24))
+                im.alpha_composite(sh, (xy[0] + 18, xy[1] + 30))
+            im.alpha_composite(fr, xy)
         for l in self.layers:
             l.draw(im, t)
         if self.steps:

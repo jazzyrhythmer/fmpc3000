@@ -547,7 +547,9 @@ def thumbs():
     from PIL import Image
     src = plan()["marks"]["var1_full"] + 1.0
     spec = {"layout": "thumb", "t0": 0, "t1": 3, "src": src, "title": "First boom bap beat",
-            "kicker": "on FM-1 with FMPC3000", "badge": "94\nBPM"}
+            "kicker": "on FM-1 with FMPC3000", "badge": "94\nBPM", "ghost": "Boom bap",
+            "folio_l": "FMPC3000 · Tutorial", "folio_r": "M-VAVE FM-1 · Version 0.1.0",
+            "tags": ["CHOPS", "GHOST NOTES", "MPC SWING", "HORNS", "FX"]}
     tmp = ROOT / "build/video/test"
     for fmt, name, size in (("yt", "youtube", (1280, 720)), ("short", "instagram", (1080, 1920))):
         compose.run([spec], RENDER, fmt, out=str(tmp), only=[60])

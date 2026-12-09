@@ -16,7 +16,7 @@ You do not need to remember button names yet: every section of the screen is rea
 3. Press [[PLAY]]. The sequencer runs; the playhead moves along the keys.
 4. Turn [[ALGORITHM]] to pick another track (T2, T3, ...) and tap in its steps.
 5. Press [[EDIT]]: SOUND page 1 is the SAMPLE page, where [[KNOB 1]] to [[KNOB 4]] pick the track's sample (SMPL), its chop (CHOP), PLAY and CUT. Turn [[SELECT]] for TUNE, DECAY, TONE and DRIVE. Turn [[PRESETS]] to give the track another sample.
-6. Hold a step and turn [[KNOB 1]] (PROB, chance), [[KNOB 2]] (RATCH, ratchet), [[KNOB 3]] (ACCENT) or [[KNOB 4]] (NUDGE, early or late) to give that step character.
+6. Hold a step and turn [[KNOB 1]] (CHOP, or NOTE), [[KNOB 2]] (VELO, how loud), [[KNOB 3]] (NUDGE, early or late) or [[KNOB 4]] (PROB, chance); [[SELECT]] sets RATCH to give that step character.
 7. Press [[SAVE]] and save the project into slot A to D. The last project saved loads at power-on.
 
 ## Ten things worth knowing in the first hour

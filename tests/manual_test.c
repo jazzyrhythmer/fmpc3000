@@ -310,6 +310,11 @@ static void fam_open(uint32_t b, const char *title, uint32_t nth)   /* button b 
     uint32_t k, seen = 0;
     for (k = 0; k < 20u; k++) {
         tap(b);
+        if (ui.ced) {                                  /* (EDIT's last page, CHOP EDIT: the next tap leaves it) */
+            seen = 0;
+            ui_frame();
+            continue;
+        }
         if (!ui.home && str_eq(cur_page()->title, title) && ++seen == nth)
             return;
         if (!ui.home && str_eq(cur_page()->title, title))
@@ -388,16 +393,37 @@ static void ch02_03(void)
     check("MAN 03:17 .. and at SAMPLE1", TSEL->p[P_E4] == 0);
     tap(B_EDIT);
     check("MAN 03:8 the section's button again: its next page (SOUND 2/5)", page_is("SOUND", 2, 5));
+    {
+    uint32_t ci, hi;
     tap(B_EDIT), tap(B_EDIT), tap(B_EDIT);
+    check("MAN 03:8 .. SOUND 5/5, the last page", page_is("SOUND", 5, 5));
     tap(B_EDIT);
-    check("MAN 03:8 .. it wraps to the first page", page_is("SOUND", 1, 5));
+    check("MAN 07:64 EDIT again on the last page: CHOP EDIT (the sample has chops)", ui.ced && ui.ce_pg);
+    ui_frame();
+    tap(B_EDIT);
+    check("MAN 07:64 .. an EDIT tap leaves it: round to the first page (SOUND 1/5)", !ui.ced && page_is("SOUND", 1, 5));
     rot(EN_SELECT, -1);
-    check("MAN 03:8 SELECT stops at the ends (first page)", page_is("SOUND", 1, 5));
+    check("MAN 07:64 SELECT before the first page: CHOP EDIT", ui.ced && ui.ce_pg);
+    for (ci = 0; ci < 20u && ui.ced; ci++)
+        rot(EN_SELECT, -1);
+    check("MAN 03:8 SELECT wraps: before the first chop, back to the last page (SOUND 5/5)", !ui.ced && page_is("SOUND", 5, 5));
+    rot(EN_SELECT, 1);
+    check("MAN 07:64 SELECT past the last page: CHOP EDIT", ui.ced && ui.ce_pg);
+    for (ci = 0; ci < 20u && ui.ced; ci++)
+        rot(EN_SELECT, 1);
+    check("MAN 03:8 SELECT wraps: past the last chop, the first page (SOUND 1/5)", !ui.ced && page_is("SOUND", 1, 5));
     rot(EN_SELECT, 2);
     tap(B_FX);
     tap(B_EDIT);
     check("MAN 03:8 a family reopens at the last page used (SOUND 3/5)", page_is("SOUND", 3, 5));
+    ui.msg_t = 0;                                    /* (the slot popup from PRESETS gone; CHOP EDIT's CHOP:nn note
+                                                      * in the footer faded, the page redrawn) */
+    for (hi = 0; hi < 2000u && ui.chop_t; hi++)
+        frames(1);
+    ui.force = 1;
+    frames(2);
     check("MAN 03:56 the breadcrumb T1>(sample name)>SOUND", scr_text("T1>CHORDS>SOUND"));
+    }
 }
 
 /* ------------------------------------------------------------------------------------- 04 Sequencer --- */
@@ -444,39 +470,44 @@ static void ch04(void)
     step_down(4);                                     /* step 5: on (the demo's T1 is off there) */
     step_wait(400);
     check("MAN 04:13 / 03:70 a step held 0.3 s: an off step on at once", trk[0].step[4].on);
-    check("MAN 04:15 a held step: KNOB 1..4 PROB RATCH ACC NUDGE", cols4("PROB", "RATCH", "ACC", "NUDGE") &&
-          vals4("100%", "1", "OFF", "0"));
-    step_turn(1, -5);
-    step_turn(2, 2);
-    step_turn(4, 25);
-    check("MAN 04:17-20 PROB 75 % (5 % steps), RATCH 3, NUDGE +25", trk[0].step[4].cond == cond_store(15) &&
-          trk[0].step[4].rat == 2 && vals4("75%", "3", "OFF", "+25"));
+    check("MAN 04:15 a held step: KNOB 1..4 CHOP VELO NUDGE PROB", cols4("CHOP", "VELO", "NUDGE", "PROB") &&
+          vals4("1", "96", "0", "100%"));
+    step_turn(4, -5);
+    step_turn(2, -3);
+    step_turn(3, 25);
+    rot(EN_SELECT, 2);
+    check("MAN 04:17-20 PROB 75 % (5 % steps), VELO 3 levels down, RATCH 3 (SELECT), NUDGE +25",
+          trk[0].step[4].cond == cond_store(15) && trk[0].step[4].rat == 2 && trk[0].step[4].micro == 25 &&
+          step_vel(&trk[0].step[4]) < 96u && col_is(3, "NUDGE", "+25") && col_is(4, "PROB", "75%") &&
+          scr_text("RAT 3"));
     snap("04-step-held");
-    step_turn(4, 40);
-    ok = col_is(4, "NUDGE", "+50");
-    step_turn(4, -120);
-    check("MAN 04:20 NUDGE -50 to +50", ok && col_is(4, "NUDGE", "-50"));
-    step_turn(4, 50);
-    step_turn(1, -20);
-    ok = col_is(1, "PROB", "0%");
-    step_turn(1, 21);
-    ok &= col_is(1, "PROB", "1-SHOT");
-    step_turn(1, 1);
-    ok &= col_is(1, "PROB", "1/2");
-    step_turn(1, 34);
-    ok &= col_is(1, "PROB", "8/8");
-    step_turn(1, 1);
-    ok &= col_is(1, "PROB", "FILL");
-    step_turn(1, 1);
-    ok &= col_is(1, "PROB", "!FILL");
-    step_turn(1, 5);
-    check("MAN 04:17 PROB: 0 %, 5 % .. 100 %, 1-SHOT, 1/2 .. 8/8, FILL, !FILL (the last)", ok && col_is(1, "PROB", "!FILL"));
-    step_turn(2, 10);
-    ok = col_is(2, "RATCH", "4");
-    step_turn(3, 1);
-    ok &= col_is(3, "ACC", "ON");
-    step_turn(3, -1);
-    check("MAN 04:18-19 RATCH 1 to 4; ACC right on, left off", ok && col_is(3, "ACC", "OFF"));
+    step_turn(3, 40);
+    ok = col_is(3, "NUDGE", "+50");
+    step_turn(3, -120);
+    check("MAN 04:20 NUDGE -50 to +50", ok && col_is(3, "NUDGE", "-50"));
+    step_turn(3, 50);
+    step_turn(4, -20);
+    ok = col_is(4, "PROB", "0%");
+    step_turn(4, 21);
+    ok &= col_is(4, "PROB", "1-SHOT");
+    step_turn(4, 1);
+    ok &= col_is(4, "PROB", "1/2");
+    step_turn(4, 34);
+    ok &= col_is(4, "PROB", "8/8");
+    step_turn(4, 1);
+    ok &= col_is(4, "PROB", "FILL");
+    step_turn(4, 1);
+    ok &= col_is(4, "PROB", "!FILL");
+    step_turn(4, 5);
+    check("MAN 04:17 PROB: 0 %, 5 % .. 100 %, 1-SHOT, 1/2 .. 8/8, FILL, !FILL (the last)", ok && col_is(4, "PROB", "!FILL"));
+    rot(EN_SELECT, 10);
+    check("MAN 04:18 RATCH (SELECT with the step held) 1 to 4", trk[0].step[4].rat == 3 && scr_text("RAT 4"));
+    rot(EN_SELECT, -10);
+    ok = trk[0].step[4].rat == 0;
+    step_turn(2, 20);
+    ok &= col_is(2, "VELO", "127");
+    step_turn(2, -40);
+    check("MAN 04:19 VELO: 16 levels, 8 to 127 (default 96)", ok && col_is(2, "VELO", "8"));
     keys(0);
     frames(2);
     trk[0].step[4].cond = 0;
@@ -484,8 +515,8 @@ static void ch04(void)
     trk[0].step[4].micro = 0;
     step_down(4);
     step_wait(400);
-    rot(EN_SELECT, 4);
-    check("MAN 04:22 chop per step: a held step + SELECT: its chop (and the footer CHOP:05), the page stays",
+    step_turn(1, 4);
+    check("MAN 04:22 chop per step: a held step + KNOB 1: its chop (and the footer CHOP:05), the page stays",
           trk[0].step[4].nt == 4 && page_is("STEP", 1, 5) && scr_text("CHOP:05"));
     snap("04-step-chop");
     keys(0);
@@ -497,7 +528,8 @@ static void ch04(void)
     step_up(8);
     release_all();
     frames(2);
-    check("MAN 04:23 OCT+ held + a tap: the step accented (an off step on, accented)", trk[0].step[8].on && trk[0].step[8].acc);
+    check("MAN 04:23 OCT+ held + a tap: the step accented, VELO 127 (an off step on, accented)",
+          trk[0].step[8].on && trk[0].step[8].acc && step_vel(&trk[0].step[8]) == 127u);
     trk[0].p[P_SLEN] = 64;
     ui.force = 1;
     frames(2);
@@ -704,15 +736,26 @@ static void ch05(void)
     tap(B_REC);
     check("MAN 05:31 KEYS, STEP page, stopped: a REC tap starts step record at the bank's first step (STEP REC 01)",
           ui.srec && ui.sr_cur == 0u && scr_text("STEP REC 01"));
-    check("MAN 05:35 step record: KNOB 1 STEP, 2 NOTE, 3 TIME, 4 FLAG", cols4("STEP", "NOTE", "TIME", "FLAG"));
+    check("MAN 05:35 step record: KNOB 1 STEP, 2 NOTE, 3 TIME, 4 VELO", cols4("STEP", "NOTE", "TIME", "VELO"));
     knob(3, 1);
     check("MAN 05:37 TIME: NOTE / TIE / REST", col_is(3, "TIME", "TIE"));
     knob(3, 1);
     check("MAN 05:37 .. REST", col_is(3, "TIME", "REST"));
     knob(3, -2);
-    knob(4, 3);
-    check("MAN 05:38 FLAG: - / ACC (no SLD, A+S: the manual fixed)", col_is(4, "FLAG", "ACC"));
-    knob(4, -3);
+    {
+        uint32_t ok, n;
+        for (n = 0; n < 16u; n++)
+            knob(4, -1);
+        ok = col_is(4, "VELO", "8");
+        knob(4, 1);
+        knob(4, 1);
+        ok &= col_is(4, "VELO", "24");
+        for (n = 0; n < 15u; n++)
+            knob(4, 1);
+        check("MAN 05:38 VELO: KNOB 4 steps through the 16 levels, 8 (bottom) to 127 (top)", ok && col_is(4, "VELO", "127"));
+        for (n = 0; n < 4u; n++)
+            knob(4, -1);                               /* (back to 96) */
+    }
     key_tap(0);
     check("MAN 05:31 a key writes the cursor step and moves the cursor on (STEP REC 02)", ui.sr_cur == 1u &&
           TSEL->step[0].on);

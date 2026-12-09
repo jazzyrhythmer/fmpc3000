@@ -269,14 +269,15 @@ static void presets_gone(void)
 
 /* ---- STEPS_GET */
 static int steps_are(const step_t *st, const uint8_t *w)   /* 64 wire steps = st, as the reply encodes them; then their
-                                                           * NUDGE (micro + 64) */
+                                                           * NUDGE (micro + 64), then their VELO (minor 4) */
 {
     uint32_t i;
     for (i = 0; i < NSTEP; i++, w += 3) {
         uint32_t f = (uint32_t)st[i].on | (uint32_t)st[i].acc << 1 | (uint32_t)st[i].tie << 3 |   /* (bit 2: SLIDE's, 0) */
                      (uint32_t)st[i].rat << 4;
         if (w[0] != f || w[1] != st[i].cond || w[2] != (uint32_t)(st[i].nt + 60) ||
-            w[3u * (NSTEP - i) + i] != (uint32_t)(st[i].micro + 64))
+            w[3u * (NSTEP - i) + i] != (uint32_t)(st[i].micro + 64) ||
+            w[3u * (NSTEP - i) + NSTEP + i] != step_vel(&st[i]))
             return 0;
     }
     return 1;
@@ -299,7 +300,7 @@ static void steps_get(void)
     OK(RQ(ED_STEPS_GET, ED_NONE, 0, 1) == ED_OK && R[7] == 0u && R[8] == 0u && R[9] == 1u && R[10] == 1u && R[11] == 1u);
     OK(R[12] == 12u && R[13] == 3u && R[14] == (uint32_t)trk[1].p[P_SSWING] && R[15] == (uint32_t)trk[1].p[P_SRC]);
     OK(R[16 + 15] == 0x23u && R[17 + 15] == 7u && R[18 + 15] == 57u && steps_are(trk[1].step, R + 16) && R[16 + 192 + 5] == 23u &&
-       RL == 16u + 192u + 64u + 1u);
+       RL == 16u + 192u + 64u + 64u + 1u);
     OK(RQ(ED_STEPS_GET, 1, 0, 1) == ED_OK && R[7] == 1u && R[10] == 1u && R[11] == 0u &&   /* B: its record (flash's) */
        steps_are(proj_slot[1].t[1].step, R + 16) && R[16 + 3] == 1u && R[16] == 0u);
     OK(RQ(ED_STEPS_GET, 0, 3, 0) == ED_OK && R[10] == 0u && R[11] == 0u && !R[12] && !R[13] && !R[14] && !R[15]);
@@ -377,6 +378,13 @@ static void steps_set_live(void)
         OK(refused(rq(ED_STEPS_SET, nud, sizeof nud - 1u), ED_E_BAD, ED_D_LENGTH) && trk[2].step[12].micro == -20);
         OK(RQ(ED_STEPS_GET, ED_NONE, 0, 2) == ED_OK && R[16 + 192 + 10] == 114u && R[16 + 192 + 11] == 64u &&
            R[16 + 192 + 12] == 44u && steps_are(trk[2].step, R + 16));
+    }
+    {                                                 /* VELO (minor 4): count x step, x NUDGE, x VELO (the nearest level) */
+        static const uint8_t vel5[] = {ED_NONE, 0, 2, 40, 2, 0x01, 0, 60, 0x01, 0, 60, 64, 64, 40, 41};
+        OK(rq(ED_STEPS_SET, vel5, sizeof vel5) == ED_OK && R[11] == 2u && trk[2].step[40].on && trk[2].step[41].on);
+        OK(step_vel(&trk[2].step[40]) == 40u && step_vel(&trk[2].step[41]) == 40u && trk[2].step[40].micro == 0);
+        OK(RQ(ED_STEPS_GET, ED_NONE, 0, 2) == ED_OK && R[16 + 192 + 64 + 40] == 40u && R[16 + 192 + 64 + 41] == 40u &&
+           steps_are(trk[2].step, R + 16));
     }
     OK(steps_set(0, 0, 2, 0, 1, two + 3) == ED_OK && trk[2].step[0].on);   /* the loaded slot named */
     OK(refused(steps_set(1, 0, 2, 0, 1, two), ED_E_STALE, ED_D_CUE_FIRST) && !trk[2].step[0].acc);   /* another slot */

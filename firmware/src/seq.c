@@ -200,7 +200,7 @@ static __attribute__((noinline)) void rep_take(track_t *t, uint32_t k)
     const step_t *s = &seq_steps(t)[t->seq_idx % len];
     int on = !t->p[P_SRC] && s->on && !s->tie;
     rp.nt[k] = (int8_t)(on ? clamp(s->nt, NT_MIN, NT_MAX) : t->nt);
-    rp.vel[k] = (uint8_t)(on && s->acc ? 127u : 96u);
+    rp.vel[k] = (uint8_t)(on ? step_vel(s) : 96u);
     t->rat_n = 0;
 }
 
@@ -265,7 +265,7 @@ static void step_fire(track_t *t, uint32_t len_s)
         smpl_tie(t, len_s);                         /* (a SAMPLE note with SUS: held through it) */
     if (t->p[P_SRC] || !s->on || s->tie || !step_plays(t, s, len))
         return;
-    t->rat_vel = (uint8_t)(s->acc ? 127u : 96u);
+    t->rat_vel = (uint8_t)step_vel(s);
     drum_play(t, t->rat_vel, s->nt);
     t->rat_nt = t->nt;
     t->rat_n = (uint8_t)(s->rat < 3u ? s->rat + 1u : 4u);
@@ -359,8 +359,7 @@ static uint32_t rec_hit(track_t *t, uint32_t vel)
     t->step[idx].rat = 0;
     t->step[idx].nt = 0;                            /* a hit sounds at C4 (drum_hit): no NOTE left on the step (KEYS
                                                      * record writes its own after, keys_rec) */
-    if (vel > 110u)
-        t->step[idx].acc = 1;
+    step_vc_set(&t->step[idx], vel_code_near(vel));   /* VELO: the hit's (the keys' 100: 96, as before) */
     return idx;
 }
 

@@ -549,7 +549,7 @@ static void proj_steps_to(step_t *d, const step_t *st)
         step_t *t = &d[i];
         memset(t, 0, sizeof *t);                        /* (its spare bits too: d may be a scratch area) */
         t->on = q->on ? 1u : 0u;
-        t->acc = q->acc ? 1u : 0u;
+        step_vc_set(t, step_vc(q));
         t->cond = (uint8_t)(q->cond < COND_MAX ? q->cond : COND_MAX);
         t->rat = (uint8_t)(q->rat < 3u ? q->rat : 3u);
         t->tie = q->tie;

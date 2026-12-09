@@ -390,7 +390,7 @@ static void t_gate(void)
     smpl_on_usr(0, 127, 0, 100, 0, 1);
     song.sel = 0;
     song.octave = 0;
-    keys_on(7u);
+    keys_on(7u, KO_STEP);
     render_track(&trk[0], wa, SECS(0.5));
     check("KEYS: the note holds while the key is held (0.5 s on)", peak(wa + SECS(0.45), SECS(0.05)) > 1000);
     keys_off();
@@ -657,11 +657,11 @@ static void t_play(void)
     /* KEY: the selected SLOT's sample, chromatic from its root */
     play_on(0);
     song.octave = 0;
-    keys_on(7u);                                     /* C4: at its root */
+    keys_on(7u, KO_STEP);                                     /* C4: at its root */
     q1 = newest(&trk[0])->sv.s[5];
     ok = played_zone() == (z0 | 1u) + 1u;
     keys_off();
-    keys_on(19u);                                    /* C5: an octave up */
+    keys_on(19u, KO_STEP);                                    /* C5: an octave up */
     check("KEY: KEYS play the selected SLOT's sample chromatically (C4 its root, C5 an octave up)",
           ok && played_zone() == (z0 | 1u) + 1u && newest(&trk[0])->sv.s[5] == 2 * q1);
     keys_off();
@@ -672,10 +672,10 @@ static void t_play(void)
         for (oct = 0; oct < 2u; oct++) {
             play_on(1);
             song.octave = oct ? 2 : -1;
-            keys_on(0u);                             /* F3, the first white key: chop 1 */
+            keys_on(0u, KO_STEP);                             /* F3, the first white key: chop 1 */
             good &= played_zone() == (z0 | 0u) + 1u && newest(&trk[0])->sv.s[5] == q1;
             keys_off();
-            keys_on(4u);                             /* the third white key: chop 3 */
+            keys_on(4u, KO_STEP);                             /* the third white key: chop 3 */
             good &= played_zone() == (z0 | 2u) + 1u;
             keys_off();
         }
@@ -683,19 +683,19 @@ static void t_play(void)
     }
     song.octave = 0;
     play_on(1);
-    keys_on(6u);                                     /* the fourth white key: past the set's 3 samples */
+    keys_on(6u, KO_STEP);                                     /* the fourth white key: past the set's 3 samples */
     ok = !played_zone();
     keys_off();
-    keys_on(1u);                                     /* a black key */
+    keys_on(1u, KO_STEP);                                     /* a black key */
     check("CHOP: a key past the set's samples and the black keys play nothing", ok && !played_zone());
     keys_off();
     play_on(1);
     trk[0].p[P_E0] = 12;
-    keys_on(2u);
+    keys_on(2u, KO_STEP);
     check("CHOP: TUNE pitches the chops", played_zone() == (z0 | 1u) + 1u && newest(&trk[0])->sv.s[5] == 2 * q1);
     keys_off();
     play_on(1);
-    keys_on(2u);
+    keys_on(2u, KO_STEP);
     ui_input();
     check("CHOP: the screen says which chop a key plays (CHOP 2/3)", str_eq(ui.msg, "CHOP 2/3"));
     keys_off();
@@ -722,7 +722,7 @@ static void t_play(void)
     memset(trk[0].step, 0, sizeof trk[0].step);
     song.rec = 1;
     seq_start();
-    keys_on(4u);
+    keys_on(4u, KO_STEP);
     keys_off();
     seq_stop();
     song.rec = 0;

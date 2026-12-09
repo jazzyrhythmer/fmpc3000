@@ -27,9 +27,10 @@
 #define ED_HDR_N 3u                 /* sx_frame holds the bytes between F0 and F7: [0..2] header, [3] cmd, [4] seq */
 #define ED_MIN_FRAME 5u             /* header + cmd + seq; shorter frames are dropped unanswered */
 #define ED_PROTO_MAJOR 1u
-#define ED_PROTO_MINOR 3u           /* 1: NUDGE (ED_CAP_NUDGE: STEPS_GET / STEPS_SET carry each step's micro);
+#define ED_PROTO_MINOR 4u           /* 1: NUDGE (ED_CAP_NUDGE: STEPS_GET / STEPS_SET carry each step's micro);
                                      * 2: Hortator's user presets "UPR2" (ED_CAP_UPR2; not in FMPC-1);
-                                     * 3: the user sample slots (ED_CAP_SAMPLES: SMP_INFO .. SMP_RENAME) */
+                                     * 3: the user sample slots (ED_CAP_SAMPLES: SMP_INFO .. SMP_RENAME);
+                                     * 4: VELO (ED_CAP_VELO: STEPS_GET / STEPS_SET carry each step's velocity) */
 #define ED_MAGIC "HORTATOR"         /* INFO's first field */
 #define ED_SEQ_PUSH 0x7Fu           /* a push's seq; requests use 0..126 */
 #define ED_NONE 0x7Fu               /* "none" / "the current one" in a u7 field (slot, track, variation) */
@@ -67,7 +68,8 @@ enum { ED_P_CHANGED = 0x40, ED_P_STATE, ED_P_STEPS_CHANGED, ED_P_LOCKS_CHANGED }
 #define ED_LEN_SELECT 1u
 #define ED_LEN_WATCH 1u
 #define ED_LEN_STEPS_GET 3u         /* slot, var, track */
-#define ED_LEN_STEPS_SET_MIN 5u     /* slot, var, track, first, count; then count x 3; NUDGE: then count x 1 (micro) */
+#define ED_LEN_STEPS_SET_MIN 5u     /* slot, var, track, first, count; then count x 3; NUDGE: then count x 1 (micro);
+                                     * VELO: then count x 1 (velocity) */
 #define ED_LEN_LOCKS_GET 4u         /* slot, track, first u14 */
 #define ED_LEN_LOCK_EDIT 6u         /* op, track, step, param, value v14 */
 #define ED_LEN_CUE 2u               /* kind, n */
@@ -118,6 +120,7 @@ enum {
 #define ED_CAP_NUDGE 0x20u          /* STEPS_GET / STEPS_SET carry each step's NUDGE (minor 1, editor_pattern.c) */
 #define ED_CAP_UPR2 0x40u           /* Hortator's user presets "UPR2" (object 0), minor 2: never set (FMPC-1) */
 #define ED_CAP_SAMPLES 0x80u        /* SMP_INFO .. SMP_RENAME, the user sample slots, minor 3 (editor_sample.c) */
+#define ED_CAP_VELO 0x100u          /* STEPS_GET / STEPS_SET carry each step's VELO after its NUDGE (minor 4) */
 
 /* --------------------------------------------------------------- fields --- */
 enum { ED_SC_TRACK, ED_SC_GLOBAL, ED_SC_MODEL };      /* DESC / GET / SET / TEXT scope (MODEL: DESC only) */

@@ -90,7 +90,7 @@ static int steps_equal(void)                       /* every field (MICRO too) */
         for (i = 0; i < NSTEP; i++) {
             const step_t *a = &S[k][i], *b = &R[k][i];
             if (a->on != b->on || a->acc != b->acc || a->tie != b->tie || a->rat != b->rat ||
-                a->cond != b->cond || a->nt != b->nt || a->micro != b->micro)
+                a->cond != b->cond || a->nt != b->nt || a->micro != b->micro || a->vel1 != b->vel1 || a->vel2 != b->vel2)
                 return 0;
         }
     return 1;
@@ -134,6 +134,31 @@ static void var_round_trip(void)
     ok &= var_valid(&B, 2, 8u + B.used) && var_mask(&B) == 1u << 3;
     check("variation: random steps (every field, NOTE -60 / 67, RATCH 4, SLIDE, TIE, ACC, PROB) and LEN 1 / 64, DIV "
           "9, SWG 100 round-trip; the others stay empty", (int)ok);
+}
+static void var_velo_round_trip(void)              /* VELO's bits 1 (flags bit 2) and 2..3 (a byte after MICRO's) */
+{
+    uint32_t ok = 1;
+    var_empty(&B, 2);
+    clear_steps();
+    S[0][0].on = 1;
+    S[0][0].vel1 = 1;                              /* code 2 + 4 * 3 = 14: 112 */
+    S[0][0].vel2 = 3;
+    S[1][5].on = 1;
+    S[1][5].acc = 1;
+    S[1][5].vel1 = 1;
+    S[1][5].vel2 = 2;
+    S[1][5].micro = -23;                           /* (MICRO's byte and VELO's both follow) */
+    S[2][9].vel2 = 1;                              /* (off, nothing else but its VELO: still a set step) */
+    S[3][2].on = 1;                                /* (a step with none of them: the old layout) */
+    timing(1);
+    ok &= var_put(&B, 4, SP, TM) == 0;
+    memset(R, 0x55, sizeof R);
+    memset(TR, 0, sizeof TR);
+    ok &= var_get(&B, 4, RP, TR) == 1 && steps_equal() && !memcmp(TM, TR, sizeof TM);
+    ok &= R[0][0].vel1 == 1 && R[0][0].vel2 == 3 && step_vel(&R[0][0]) == 112u && step_vc(&R[1][5]) == 11u &&
+          step_vel(&R[1][5]) == 80u && R[1][5].micro == -23 && R[2][9].vel2 == 1 && !R[3][2].vel1 && !R[3][2].vel2;
+    ok &= var_valid(&B, 2, 8u + B.used) && var_mask(&B) == 1u << 4;
+    check("variation: a step with VELO bits (vel1, vel2) round-trips, with MICRO or without; the bank is valid", (int)ok);
 }
 static void var_sizes(void)
 {
@@ -426,6 +451,7 @@ int main(void)
     ptrs();
     check("variation bank: 3584 B (a sector's +0xF00.. stays erased)", sizeof(var_bank_t) == 3584u && VAR_N == 8u);
     var_round_trip();
+    var_velo_round_trip();
     var_sizes();
     var_full();
     var_replace_shrink();

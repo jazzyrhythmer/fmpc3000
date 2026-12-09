@@ -33,7 +33,7 @@ import {
   BF, CAP, CMD, CMD_CAP, CUE, DESC_ORDER, DETAIL, DF, LAYOUT, LIMITS, LK, MAGIC, NONE, OBJ, PROTO, PUSH,
   RC, RK, RS, SCOPE, SEQ_PUSH, STEP, SZ, TIMING, U14_NONE, WRITES, crc32, decodeFrame, decodeLocks,
   decodeProject, decodeRequest, decodeVars, emptyStep, encodeLocks, encodeProject,
-  encodePush, encodeReply, encodeRequest, encodeVars, lockLink, lockOrd, sealProject, varLink,
+  encodePush, encodeReply, encodeRequest, encodeVars, lockLink, lockOrd, sealProject, varLink, VEL_OF, velCode, velCodeNear, velOf,
 } from "./proto.mjs";
 import { DATA_OFF, HDR_SIZE, SECTOR, SLOT_MAX, SLOT_SIZE, WINDOW, WINDOW_N, crc16, headerProblem, parseCuts, parseHeader } from "./sample.mjs";
 
@@ -83,7 +83,7 @@ export class MockDevice {
   constructor(data, opts = {}) {
     this.d = data;
     this.o = { name: "Hortator", editor: true, firmware: "1.0.0", major: PROTO.major, minor: PROTO.minor,
-      magic: PROTO.magic, caps: CAP.LIVE | CAP.PATTERNS | CAP.BACKUP | CAP.RESTORE | CAP.NUDGE | CAP.SAMPLES, latency: 1, ...opts };
+      magic: PROTO.magic, caps: CAP.LIVE | CAP.PATTERNS | CAP.BACKUP | CAP.RESTORE | CAP.NUDGE | CAP.SAMPLES | CAP.VELO, latency: 1, ...opts };
     const P = Object.fromEntries(data.P.map((n, i) => [n, i])), G = Object.fromEntries(data.G.map((n, i) => [n, i]));
     this.P = P;
     this.G = G;
@@ -552,12 +552,17 @@ export class MockDevice {
           } else { used = 0; steps = Array.from({ length: 64 }, emptyStep); timing = [0, 0, 0, 0]; }
         }
         const nudge = this.o.caps & CAP.NUDGE; // (minor 1: each step's NUDGE after the steps; an older firmware: none)
+        const velo = nudge && this.o.caps & CAP.VELO; // (minor 4: then each step's VELO)
         return { slot: s < 0 ? NONE : s, var: a.var, track: a.track, used, live: live ? 1 : 0, timing: [...timing],
-          steps: steps.map(({ flags, cond, note, micro }) => (nudge ? { flags, cond, note, micro: micro | 0 } : { flags, cond, note })) };
+          steps: steps.map((x) => { const { flags, cond, note, micro } = x;
+            return velo ? { flags: flags & ~0x06 | (velCode(x) & 1) << 1, cond, note, micro: micro | 0, vel: velOf(x) }
+              : nudge ? { flags, cond, note, micro: micro | 0 } : { flags, cond, note }; }) };
       }
       case CMD.STEPS_SET: {
         const sent = a.steps.length && a.steps[0].micro !== undefined; // NUDGE sent (minor 1)
+        const vsent = a.steps.length && a.steps[0].vel !== undefined; // VELO sent (minor 4)
         if (sent && !(this.o.caps & CAP.NUDGE)) refuse(RC.BAD, DETAIL.LENGTH); // (an older firmware: 5 + 3 x count only)
+        if (vsent && !(this.o.caps & CAP.VELO)) refuse(RC.BAD, DETAIL.LENGTH);
         this.busy();
         if (a.track > 7 || a.var > 7 || a.first > 63 || !a.steps.length || a.first + a.steps.length > 64) refuse(RC.BAD, DETAIL.RANGE);
         const s = this.slotArg(a.slot);
@@ -575,6 +580,8 @@ export class MockDevice {
             note: Math.max(this.d.consts.NT_MIN, Math.min(this.d.consts.NT_MAX, x.note - STEP.NT_OFFSET)) + STEP.NT_OFFSET };
           const empty = !s.flags && !s.cond && s.note === STEP.NT_OFFSET;
           s.micro = sent ? Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, x.micro)) : empty ? 0 : (t.steps[a.first + i].micro | 0);
+          s.vel = VEL_OF[vsent ? velCodeNear(x.vel) : x.flags & STEP.ACC ? 1 : 0]; // (no VELO bytes: the ACC flag's 96 / 127)
+          s.flags = s.flags & ~0x06 | (velCode(s) & 1) << 1;
           t.steps[a.first + i] = s;
         });
         this.shadowSteps(a.track);

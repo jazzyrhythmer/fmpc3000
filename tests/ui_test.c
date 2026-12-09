@@ -145,9 +145,14 @@ static void test_sound_pages(void)
                                                                  page_id(pg, 2) == P_PRIO && page_id(pg, 3) == 0xFFu &&
                                                                  k == 4u && n == 5u);
     edit_next();
-    edit_next();
     n = fam_pages(FAM_SND, &k);
-    check("EDIT again: back to page 1", k == 1u);
+    check("EDIT page 5: the last SOUND page", k == 5u && n == 5u && !ui.ced);
+    edit_next();
+    check("EDIT again on the last page: CHOP EDIT, opened as EDIT's last page (ce_pg)", ui.ced && ui.ce_pg == 1u);
+    ui_frame();
+    tap(B_EDIT);
+    n = fam_pages(FAM_SND, &k);
+    check("EDIT tap in CHOP EDIT: out, back to SOUND's first page", !ui.ced && !ui.ce_pg && k == 1u);
     edit_next();
     turn(EN_K1, 1);
     ui_frame();
@@ -167,7 +172,7 @@ static void test_track_select(void)
     check("ALGORITHM stops at track 8", song.sel == NTRK - 1);
 }
 
-/* SELECT turns the current section's pages (spec §2), both ways, stopping at the ends (HOME's second mode: HOME 1/3
+/* SELECT turns the current section's pages (spec §2), both ways, wrapping at the ends (HOME's second mode: HOME 1/3
  * <-> COMP 2/3 <-> 3/3); on HOME's TRACKS mode it is BPM; PRESETS does nothing; it never changes the engine */
 static void test_select_pages(void)
 {
@@ -183,12 +188,13 @@ static void test_select_pages(void)
     sel(1);
     check("SELECT again: COMP (HOME 3/3)", page_id(cur_page(), 0) == G_CATK);
     sel(1);
-    check("SELECT at the last page: stays", page_id(cur_page(), 0) == G_CATK);
+    check("SELECT past the last page: wraps to the HOME screen (the section's first)", ui.home);
+    sel(-1);
+    check("SELECT back on the HOME screen: wraps to the section's last page (COMP 3/3)",
+          !ui.home && page_id(cur_page(), 0) == G_CATK);
     sel(-1);
     sel(-1);
-    check("SELECT back twice: the HOME screen (mode 2)", ui.home);
-    sel(-1);
-    check("SELECT back on HOME 1/3: stays, the engine unchanged", ui.home && (uint32_t)TSEL->p[P_MODEL] == m0);
+    check("SELECT back twice: the HOME screen (mode 2), the engine unchanged", ui.home && (uint32_t)TSEL->p[P_MODEL] == m0);
     tap(B_FX);
     check("FX opens on FILTER 1/2", str_eq(cur_page()->title, "FILTER") && page_id(cur_page(), 0) == P_FTYPE);
     sel(1);                                          /* FILTER 2/2 */
@@ -213,15 +219,47 @@ static void test_select_pages(void)
     tap(B_FX);
     check("FX again later: the page SELECT left it on (SLICER)", str_eq(cur_page()->title, "SLICER"));
     tap(B_EDIT);                                     /* SOUND 1/3 .. 3/3; page 4 is empty for every engine: skipped */
-    for (k = 0; k < 6u; k++)
+    for (k = 0; k < 6u && fam_pages(FAM_SND, &pos) != pos; k++)
         sel(1);
-    check("SELECT on EDIT: stops on the engine's last SOUND page (empty pages skipped)",
+    check("SELECT on EDIT: reaches the engine's last SOUND page (empty pages skipped)",
           str_eq(cur_page()->title, "SOUND") && fam_pages(FAM_SND, &pos) == pos && !page_hidden(ui.page));
+    {
+        uint32_t nch = slot_nchops((uint32_t)TSEL->p[P_E4]), np, last, i;
+        int16_t e4 = TSEL->p[P_E4];
+        last = fam_pages(FAM_SND, &pos);
+        np = last;
+        sel(1);
+        check("SELECT past SOUND's last page: CHOP EDIT (EDIT's last page: ce_pg)", ui.ced && ui.ce_pg == 1u && nch > 1u);
+        for (i = 1; i < nch; i++)
+            sel(1);
+        check("CHOP EDIT (as a page): SELECT right to the last chop: still in it", ui.ced && ui.ce_pg == 1u);
+        sel(1);
+        check("CHOP EDIT (as a page): SELECT right past the last chop: closed, SOUND's first page",
+              !ui.ced && !ui.ce_pg && fam_pages(FAM_SND, &pos) == np && pos == 1u && !page_hidden(ui.page));
+        sel(-1);
+        check("SELECT back past SOUND's first page: CHOP EDIT", ui.ced && ui.ce_pg == 1u);
+        for (i = 0; i < nch && ui.ced; i++)            /* (it opens on the current chop: left to chop 0, then once more) */
+            sel(-1);
+        check("CHOP EDIT (as a page): SELECT left at chop 0: closed, SOUND's last visible page",
+              !ui.ced && !ui.ce_pg && fam_pages(FAM_SND, &pos) == np && pos == np && !page_hidden(ui.page));
+        sel(1);
+        ui_frame();
+        tap(B_EDIT);
+        check("CHOP EDIT (as a page): an EDIT tap: closed, SOUND's first page",
+              !ui.ced && !ui.ce_pg && fam_pages(FAM_SND, &pos) == np && pos == 1u);
+        TSEL->p[P_E4] = 3;                             /* the fixture's empty slot: no CHOP EDIT, the pages wrap */
+        sel(-1);
+        check("an empty slot: SELECT before the first page wraps straight round to the last (no CHOP EDIT)",
+              !ui.ced && fam_pages(FAM_SND, &pos) == np && pos == np);
+        sel(1);
+        check("an empty slot: SELECT past the last page: SOUND 1", !ui.ced && fam_pages(FAM_SND, &pos) == np && pos == 1u);
+        TSEL->p[P_E4] = e4;
+    }
     tap(B_OCTUP);                                    /* the layer */
     sel(1);
     check("SELECT in the layer: LAYER 2/2", str_eq(cur_page()->title, "LAYER") && page_id(cur_page(), 0) == P_LDEC);
     sel(1);
-    check("SELECT at LAYER 2/2: stays", page_id(cur_page(), 0) == P_LDEC);
+    check("SELECT at LAYER 2/2: wraps to LAYER 1/2", str_eq(cur_page()->title, "LAYER") && page_id(cur_page(), 0) != P_LDEC);
     tap(B_HOME);                                     /* HOME as last shown (mode 2), then its TRACKS mode */
     tap(B_HOME);
     k = ui.page;
@@ -350,14 +388,14 @@ static void test_grid_hold_accent(void)
 }
 
 
-/* a step key held + KNOB n (n = 0 PROB, 1 RATCH) turned `steps` detents, slowly, then let go */
+/* a step key held + KNOB n (n = 0 CHOP / NOTE, 1 VELO, 2 NUDGE, 3 PROB; 9: SELECT = RATCH) turned `steps` detents, slowly, then let go */
 static void grid_hold_turn(uint32_t key, uint32_t knob, int32_t steps)
 {
     int32_t i;
     keys(1u << key);
     ui_frame();
     for (i = 0; i < (steps < 0 ? -steps : steps); i++) {
-        turn(EN_K1 + knob, steps < 0 ? -1 : 1);
+        turn(knob == 9u ? EN_SELECT : EN_K1 + knob, steps < 0 ? -1 : 1);
         host_ticks += 100u * 1000u * FM1_TICKS_PER_US;   /* 0.1 s apart: no acceleration */
         ui_frame();
     }
@@ -369,20 +407,20 @@ static void test_grid_step_edit(void)
     ui_host_init();
     open_step_page();
     grid_acc(WHITE[4]);                              /* on, accented (OCT+ held) */
-    grid_hold_turn(WHITE[4], 0, -5);                 /* 100 % -> 75 % */
-    check("hold + KNOB 1: PROB of the held step (100 % -> 75 %); its accent stays, still on",
+    grid_hold_turn(WHITE[4], 3, -5);                 /* 100 % -> 75 % */
+    check("hold + KNOB 4: PROB of the held step (100 % -> 75 %); its accent stays, still on",
           s->on && s->acc && s->cond == cond_store(15) && ui.bank == 0);
     snap_page("seq/20_step_held_prob");
     keys(0);
     ui_frame();
-    grid_hold_turn(WHITE[4], 1, 2);
+    grid_hold_turn(WHITE[4], 9, 2);                  /* SELECT: RATCH */
     keys(0);
     ui_frame();
-    check("hold + KNOB 2: RATCH of the held step (1 -> 3 hits)", s->rat == 2 && s->on && s->acc);
-    grid_hold_turn(WHITE[6], 0, 3);                  /* an off step: on, 100 % -> 1-SHOT -> 1/2 -> 2/2 */
+    check("hold + SELECT: RATCH of the held step (1 -> 3 hits)", s->rat == 2 && s->on && s->acc);
+    grid_hold_turn(WHITE[6], 3, 3);                  /* an off step: on, 100 % -> 1-SHOT -> 1/2 -> 2/2 */
     keys(0);
     ui_frame();
-    check("hold + KNOB 1 on an off step turns it on (no accent): PROB past 100 % gives 1-SHOT, 1/2, 2/2",
+    check("hold + KNOB 4 on an off step turns it on (no accent): PROB past 100 % gives 1-SHOT, 1/2, 2/2",
           trk[0].step[6].on && !trk[0].step[6].acc && trk[0].step[6].cond == 23);
     grid_hold(WHITE[6], 0);
     check("a tap turning a step off resets its PROB / RATCH", !trk[0].step[6].on && trk[0].step[6].cond == 0);
@@ -393,7 +431,7 @@ static void test_grid_step_edit(void)
     press(B_OCTUP);
     ui_frame();
     release_all();
-    grid_hold_turn(WHITE[12], 0, -2);                /* step 29: outside LEN */
+    grid_hold_turn(WHITE[12], 3, -2);                /* step 29: outside LEN */
     keys(0);
     ui_frame();
     check("hold + KNOB 1 on a key outside LEN edits nothing and does not turn the bank",
@@ -481,17 +519,17 @@ static void test_step_hold(void)
     grid_up(WHITE[4]);
     check("STEP: let go after a hold: still on; no held step", s->on && held_step() == NSTEP);
     grid_down(WHITE[4]);                             /* a quick press + KNOB 1: an edit, no toggle */
-    turn(EN_K1, -1);
+    turn(EN_K4, -1);
     ui_frame();
-    check("STEP: a quick KNOB 1 turn while pressed edits PROB at once; the line shows", s->on &&
+    check("STEP: a quick KNOB 4 turn while pressed edits PROB at once; the line shows", s->on &&
           s->cond == cond_store(19) && held_step() == 4u);
     grid_up(WHITE[4]);
     check("STEP: .. let go within STEP_HOLD_MS: no toggle (edited), PROB kept", s->on && s->cond == cond_store(19));
     memset(&trk[0].step[6], 0, sizeof trk[0].step[6]);
     grid_down(WHITE[6]);                             /* an off step + KNOB 2: on (an off step's edit is no use) */
-    turn(EN_K2, 1);
+    turn(EN_SELECT, 1);
     ui_frame();
-    check("STEP: an off step held + KNOB 2: on (no accent) with RATCH 2", trk[0].step[6].on && !trk[0].step[6].acc &&
+    check("STEP: an off step held + SELECT: on (no accent) with RATCH 2", trk[0].step[6].on && !trk[0].step[6].acc &&
           trk[0].step[6].rat == 1);
     grid_up(WHITE[6]);
     check("STEP: .. let go: stays on (an edit is no tap)", trk[0].step[6].on && trk[0].step[6].rat == 1);
@@ -563,45 +601,50 @@ static void test_step_hold_on_acc(void)
     grid_wait(150u);
     check("off step held past STEP_HOLD_MS: on (no accent, plain) while held, its key lit, its line",
           s->on && !s->acc && s->cond == 0 && s->rat == 0 && led_on(14u + WHITE[5]) && held_step() == 5u);
-    turn(EN_K1, -1);
+    turn(EN_K4, -1);
     host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
     ui_frame();
+    turn(EN_SELECT, 1);
+    host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
+    ui_frame();
+    check("held (turned on by the hold): KNOB 4 PROB, SELECT RATCH", s->on && s->cond == cond_store(19) && s->rat == 1);
     turn(EN_K2, 1);
     host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
     ui_frame();
-    check("held (turned on by the hold): KNOB 1 PROB, KNOB 2 RATCH", s->on && s->cond == cond_store(19) && s->rat == 1);
-    turn(EN_K3, 1);
-    host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
-    ui_frame();
-    check("held: KNOB 3 right: ACC on; PROB / RATCH kept", s->on && s->acc && s->cond == cond_store(19) && s->rat == 1);
-    check("held-step line: STEP 6 .. RATCH 2  ACC", held_text(b) == 5u && strstr(b, "STEP 6") && strstr(b, "RATCH 2") &&
-          strstr(b, "ACC"));
+    check("held: KNOB 2 right: VELO 96 -> 104 (loud); PROB / RATCH kept", s->on && step_vel(s) == 104u && step_loud(s) &&
+          s->cond == cond_store(19) && s->rat == 1);
+    check("held-step line: STEP 6 .. RAT 2  V104", held_text(b) == 5u && strstr(b, "STEP 6") && strstr(b, "RAT 2") &&
+          strstr(b, "V104"));
     snap_page("seq/24_step_held_acc");
-    check("the longest held-step line fits the screen (STEP 64  1-SHOT  RATCH 4  ACC)",
-          4 + md_text_w(&MD_F3, 2, "STEP 64  1-SHOT  RATCH 4  ACC") <= 240);
-    turn(EN_K3, 3);
+    check("the longest held-step line fits the screen (STEP 64  1-SHOT  RAT 4  V127)",
+          4 + md_text_w(&MD_F3, 2, "STEP 64  1-SHOT  RAT 4  V127") <= 240);
+    for (int vi = 0; vi < 5; vi++) {
+        turn(EN_K2, 1);
+        host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
+        ui_frame();
+    }
+    check("held: KNOB 2 further right: VELO stops at 127 (code 1)", step_vel(s) == 127u && s->acc && !s->vel1 && !s->vel2);
+    for (int vi = 0; vi < 4; vi++) {
+        turn(EN_K2, -1);
+        host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
+        ui_frame();
+    }
+    check("held: KNOB 2 left: VELO back to 96 (code 0), still on; the line says V96", s->on && step_vel(s) == 96u &&
+          step_vc(s) == 0u && held_text(b) == 5u && strstr(b, "V96"));
+    turn(EN_K3, 2);
     host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
     ui_frame();
-    check("held: KNOB 3 further right: ACC stays on", s->acc);
-    turn(EN_K3, -1);
-    host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
-    ui_frame();
-    check("held: KNOB 3 left: ACC off, still on; the line without ACC", s->on && !s->acc && held_text(b) == 5u &&
-          !strstr(b, "ACC"));
-    turn(EN_K4, 2);
-    host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
-    ui_frame();
-    check("held: KNOB 4 is the step's MICRO (+2; step, bank, accent unchanged)", s->on && !s->acc && ui.bank == 0u &&
+    check("held: KNOB 3 is the step's MICRO (+2; step, bank, VELO unchanged)", s->on && step_vel(s) == 96u && ui.bank == 0u &&
           s->micro == 2);
     grid_up(WHITE[5]);
     check("let go: on, PROB / RATCH kept, no accent", s->on && !s->acc && s->cond == cond_store(19) && s->rat == 1);
     memset(&trk[0].step[7], 0, sizeof trk[0].step[7]);
     grid_down(WHITE[7]);                             /* KNOB 3 before STEP_HOLD_MS on an off step: on, accented */
-    turn(EN_K3, 1);
+    turn(EN_K2, 1);
     ui_frame();
-    check("off step, KNOB 3 right at once: on and accented", trk[0].step[7].on && trk[0].step[7].acc);
+    check("off step, KNOB 2 right at once: on and louder (VELO 104)", trk[0].step[7].on && step_loud(&trk[0].step[7]));
     grid_up(WHITE[7]);
-    check(".. let go quickly: stays on, accented (an edit is no tap)", trk[0].step[7].on && trk[0].step[7].acc);
+    check(".. let go quickly: stays on, louder (an edit is no tap)", trk[0].step[7].on && step_loud(&trk[0].step[7]));
     trk[0].step[2].on = 1;                           /* an ON step held: nothing changes (no accent, no plain-again) */
     trk[0].step[2].acc = 1;
     trk[0].step[2].rat = 2;
@@ -621,11 +664,14 @@ static void test_step_hold_on_acc(void)
         trk[0].step[2].acc = 0;
         grid_down(WHITE[2]);
         grid_wait(STEP_HOLD_MS + 50u);
-        turn(EN_K3, 2);
+        turn(EN_K2, 1);
+        host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
+        ui_frame();
+        turn(EN_K2, 1);
         host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
         ui_frame();
         grid_up(WHITE[2]);
-        check("PATTERN: a step held + KNOB 3: the accent, SWING untouched", trk[0].p[P_SSWING] == sw && trk[0].step[2].acc &&
+        check("PATTERN: a step held + KNOB 2: its VELO (112), SWING untouched", trk[0].p[P_SSWING] == sw && step_vel(&trk[0].step[2]) == 112u &&
               trk[0].step[2].on);
     }
 }
@@ -697,7 +743,7 @@ static void test_src_readonly(void)
     check("the keys' LEDs show the channel's steps", ok);
     snap_page("grids/06_step_grids_track");
     grid_hold(WHITE[3], 0);
-    grid_hold_turn(WHITE[3], 0, 2);
+    grid_hold_turn(WHITE[3], 3, 2);
     keys(0);
     ui_frame();
     check("keys and hold + knob do nothing on a Grids track", !trk[0].step[3].on && trk[0].step[3].cond == 0 && trk[0].step[0].on);
@@ -2977,7 +3023,7 @@ static int grid_mark(uint32_t i, int side)           /* STEP: a mark beside step
     return n > 0;
 }
 /* (owner 2026-11-01) a step held on any page whose white keys are the steps (TRACKS unarmed, STEP, PATTERN, MOTION,
- * SONG): KNOB 1-4 its PROB RATCH ACC NUDGE, shown in the knob columns, and the page's own values untouched */
+ * SONG): KNOB 1-4 its CHOP/NOTE VELO NUDGE PROB (SELECT: RATCH), shown in the knob columns, and the page's own values untouched */
 static void test_step_hold_every_seq_page(void)
 {
     static const char *const PG[] = {"TRACKS", "STEP", "PATTERN", "MOTION", "SONG"};
@@ -3000,30 +3046,33 @@ static void test_step_hold_every_seq_page(void)
         c0 = chain.cfg;
         grid_down(WHITE[3]);
         grid_wait(400);                              /* held: the step's edit */
-        turn(EN_K1, 3);
+        turn(EN_K4, 3);
+        ui_frame();
+        turn(EN_SELECT, 1);
         ui_frame();
         turn(EN_K2, 1);
         ui_frame();
-        turn(EN_K3, 1);
+        turn(EN_K3, 7);
         ui_frame();
-        turn(EN_K4, 7);
+        turn(EN_K1, 1);
         ui_frame();
-        cols = col_has(0, "PROB") && col_has(1, "RATCH") && col_has(2, "ACC") && col_has(3, "NUDGE");
+        cols = (col_has(0, "CHOP") || col_has(0, "NOTE")) && col_has(1, "VELO") && col_has(2, "NUDGE") &&
+               col_has(3, "PROB");
         grid_up(WHITE[3]);
         ui_frame();
-        ok = st->on && st->cond != 0 && st->rat == 1u && st->acc && st->micro == 7 &&
+        ok = st->on && st->cond != 0 && st->rat == 1u && step_vel(st) == 104u && st->micro == 7 && st->nt != 0 &&
              !memcmp(p0, trk[0].p, sizeof p0) && !memcmp(g0, song.g, sizeof g0) &&
              !memcmp(&c0, &chain.cfg, sizeof c0) && song.sel == 0;
         str_cpy(what, PG[i], sizeof what);
-        str_cpy(what + str_len(what), ": a held step's KNOB 1-4 edit PROB RATCH ACC NUDGE, the page's values untouched",
+        str_cpy(what + str_len(what), ": a held step's KNOB 1-4 edit CHOP/NOTE VELO NUDGE PROB (SELECT RATCH), the page's values untouched",
                 sizeof what - str_len(what));
         check(what, ok && (i == 0u || str_eq(cur_page()->title, PG[i])));
         str_cpy(what, PG[i], sizeof what);
-        str_cpy(what + str_len(what), ": the knob columns show PROB RATCH ACC NUDGE while held", sizeof what - str_len(what));
+        str_cpy(what + str_len(what), ": the knob columns show CHOP/NOTE VELO NUDGE PROB while held", sizeof what - str_len(what));
         check(what, cols);
     }
 }
-/* MICRO (spec 2026-10-31 §1): a held step's KNOB 4, -50 .. +50, its value in the knob column; an off step turned on by
+/* MICRO (spec 2026-10-31 §1): a held step's KNOB 3, -50 .. +50, its value in the knob column; an off step turned on by
  * it; a nudged step's mark in the grid (left of its box early, right late); a tap off clears it */
 static void test_step_micro(void)
 {
@@ -3033,28 +3082,28 @@ static void test_step_micro(void)
     open_step_page();
     memset(&trk[0].step[0], 0, sizeof trk[0].step);
     grid_down(WHITE[3]);
-    turn(EN_K4, -1);
+    turn(EN_K3, -1);
     ui_frame();
-    check("MICRO: an off step held + KNOB 4 left: on, micro -1", s->on && s->micro == -1);
+    check("MICRO: an off step held + KNOB 3 left: on, micro -1", s->on && s->micro == -1);
     for (i = 0; i < 80; i++) {
-        turn(EN_K4, -1);
+        turn(EN_K3, -1);
         host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
         ui_frame();
     }
     check("MICRO: down to -50 at most", s->micro == -MICRO_MAX);
     ui.force = 1;
     ui_frame();
-    check("NUDGE: KNOB 4's column shows it", col_has(3, "NUDGE") && col_has(3, "-50"));
+    check("NUDGE: KNOB 3's column shows it", col_has(2, "NUDGE") && col_has(2, "-50"));
     snap_page("seq/26_step_micro_held");
     for (i = 0; i < 140; i++) {
-        turn(EN_K4, 1);
+        turn(EN_K3, 1);
         host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
         ui_frame();
     }
     check("MICRO: up to +50 at most", s->micro == MICRO_MAX);
     ui.force = 1;
     ui_frame();
-    check("MICRO: shown +50", col_has(3, "+50"));
+    check("MICRO: shown +50", col_has(2, "+50"));
     grid_up(WHITE[3]);
     check("MICRO: let go, kept (on)", s->on && s->micro == MICRO_MAX);
     trk[0].step[5].on = 1;
@@ -6921,7 +6970,7 @@ static void test_step_key_note_drum(void)
     open_step_page();
     grid_hold(WHITE[0], 0);                          /* tap */
     grid_acc(WHITE[1]);                              /* OCT+ held: an accent */
-    grid_hold_turn(WHITE[2], 0, -2);                 /* hold + KNOB 1 */
+    grid_hold_turn(WHITE[2], 3, -2);                 /* hold + KNOB 4 */
     keys(0);
     ui_frame();
     check("a step the grid keys turn on (tap, hold, hold + knob) is C4 after KEYS played D4",
@@ -7029,6 +7078,7 @@ static void test_srec_keys(void)
 
 static void test_srec_knobs(void)
 {
+    uint32_t k;
     track_t *t;
     srec_open();
     t = TSEL;
@@ -7050,11 +7100,18 @@ static void test_srec_knobs(void)
     srec_turn(2, -1);
     check("step record: TIME: back to NOTE", t->step[2].on && !t->step[2].tie);
     srec_turn(3, 1);
-    check("step record: KNOB 4 FLAG: - -> ACC", t->step[2].acc);
-    srec_turn(3, 1);
-    check("step record: FLAG: ACC is the end (no SLD)", t->step[2].acc);
+    check("step record: KNOB 4 VELO: 96 -> 104 (the next level up)", step_vel(&t->step[2]) == 104u);
+    for (k = 0; k < 6u; k++)
+        srec_turn(3, 1);
+    check("step record: VELO: 127 is the end", step_vel(&t->step[2]) == 127u);
     srec_turn(3, -1);
-    check("step record: FLAG: back to -", !t->step[2].acc);
+    check("step record: VELO: back down a level (120)", step_vel(&t->step[2]) == 120u);
+    for (k = 0; k < 20u; k++)
+        srec_turn(3, -1);
+    check("step record: VELO: 8 is the bottom", step_vel(&t->step[2]) == 8u);
+    for (k = 0; k < 11u; k++)
+        srec_turn(3, 1);
+    check("step record: VELO: back at the default 96 (code 0)", step_vc(&t->step[2]) == 0u);
     tap(B_EDIT);
     check("step record: an EDIT tap writes a rest and moves on (no SOUND page)", !t->step[2].on && !t->step[2].tie &&
           ui.sr_cur == 3u && ui.srec && cur_page()->scope == SC_GRID);
@@ -7258,7 +7315,7 @@ static void test_foot_note(void)
         host_ticks += 50u * 1000u * FM1_TICKS_PER_US;
         ui_frame();
     }
-    check("footer: accented with OCT+, held: C4 ACC", foot_note(b) && str_eq(b, "C4 ACC"));
+    check("footer: accented with OCT+, held: C4 V127", foot_note(b) && str_eq(b, "C4 V127"));
     keys(0);
     ui_frame();
     release_all();
@@ -8485,6 +8542,16 @@ static void test_chop_edit(void)
     solo_mom = 0;
     ced_enter(2);
     check("(CHOP EDIT again)", ui.ced == 3u);
+    {                                                 /* from the SLOTS list (ce_pg 0): SELECT clamps at the ends */
+        uint32_t j;
+        for (j = 0; j < 20u; j++)
+            sel(1);
+        ok = ui.ced == 3u && !ui.ce_pg;
+        for (j = 0; j < 20u; j++)
+            sel(-1);
+        check("CHOP EDIT from the SLOTS list: SELECT clamps at the last and first chop, it stays open", ok && ui.ced == 3u &&
+              !ui.ce_pg);
+    }
     tap(B_EDIT);
     check("EDIT tap: out, the page as it was; the edits kept in RAM (EQUAL 4)", !ui.ced && !ui.slots && ui.page == pg &&
           usr_cuts[2].n == 4u && usr_cuts[2].dirty && slot_nchops(2) == 4u && !(mute_mask & MUTE_LATCH));
@@ -9544,12 +9611,14 @@ static void test_lock_step_page(void)
     lock_fresh();
     open_step_page();
     ui_frame();
-    held_turn(0, -1);
+    held_turn(3, -1);
     held_turn(1, 1);
+    turn(EN_SELECT, 1);
+    ui_frame();
     held_turn(2, 1);
     grid_up(WHITE[4]);
-    check("locks: SEQ STEP in STEPS: held + KNOB 1 / 2 / 3 are PROB / RATCH / ACC, no lock",
-          s->on && s->cond == cond_store(19) && s->rat == 1u && s->acc && mo.b.count == 0u);
+    check("locks: SEQ STEP in STEPS: held + KNOB 4 / 2 / 3 and SELECT are PROB / VELO / NUDGE / RATCH, no lock",
+          s->on && s->cond == cond_store(19) && s->rat == 1u && step_vel(s) == 104u && s->micro == 1 && mo.b.count == 0u);
 }
 static void test_lock_song_busy(void)
 {
@@ -9848,7 +9917,15 @@ static void chop_ready(uint32_t set)                  /* T1 on slot set, PLAY CH
     open_step_page();
     quiet_all();
 }
-static void chop_turn(int32_t d) { turn(EN_SELECT, d); ui_frame(); }
+static void chop_turn(int32_t d)                      /* KNOB 1 (user 2026-12-09; SELECT is RATCH): a step a detent */
+{
+    int32_t i;
+    for (i = d < 0 ? -d : d; i > 0; i--) {
+        turn(EN_K1, d < 0 ? -1 : 1);
+        ui_frame();
+    }
+}
+static void chop_sel(int32_t d) { turn(EN_SELECT, d); ui_frame(); }
 static void test_chop_select_hold(void)
 {
     uint32_t pg;
@@ -9858,7 +9935,7 @@ static void test_chop_select_hold(void)
     TSEL->step[4].on = 1;
     grid_down(WHITE[4]);
     chop_turn(4);
-    check("chop: step 5 held + SELECT +4: its chop 4 (CHOP 05), previewed, the current chop; the page stays",
+    check("chop: step 5 held + KNOB 1 +4: its chop 4 (CHOP 05), previewed, the current chop; the page stays",
           TSEL->step[4].on && TSEL->step[4].nt == 4 && trk_sounds(0) && TSEL->key_nt == 4 && ui.page == pg);
     check("chop: the footer says CHOP:05 while it is held", foot_note(fn) && str_eq(fn, "CHOP:05"));
     grid_up(WHITE[4]);
@@ -9869,10 +9946,17 @@ static void test_chop_select_hold(void)
     grid_down(WHITE[4]);
     grid_down(WHITE[6]);
     chop_turn(2);
-    check("chop: two steps held + SELECT +2: both change (3, 5)", TSEL->step[4].nt == 3 && TSEL->step[6].nt == 5);
+    check("chop: two steps held + KNOB 1 +2: both change (3, 5)", TSEL->step[4].nt == 3 && TSEL->step[6].nt == 5);
     grid_up(WHITE[4]);
     grid_up(WHITE[6]);
-    chop_turn(1);
+    TSEL->key_nt = 9;
+    grid_down(WHITE[4]);
+    chop_sel(1);
+    chop_sel(1);
+    check("chop: SELECT with a step held is its RATCH (1 -> 3), no page turn, chop and current chop unchanged",
+          TSEL->step[4].rat == 2 && TSEL->step[4].nt == 3 && TSEL->key_nt == 9 && ui.page == pg);
+    grid_up(WHITE[4]);
+    chop_sel(1);
     check("chop: SELECT with no step held still turns the page", ui.page != pg);
     chop_ready(0);                                    /* SAMPLE1 CHORDS: 8 chops */
     TSEL->step[2].on = 1;
@@ -10667,7 +10751,7 @@ static void test_flow_redraw(void)
     tools_close();
     ui_frame();
     check("flow redraw: TOOLS CHOPS, SEQ let go: the page whole", ok && fa_clean() && fa_whole());
-    TSEL->p[P_SPLAY] = 1;                              /* a step held + SELECT (its chop) on STEP, let go */
+    TSEL->p[P_SPLAY] = 1;                              /* a step held + KNOB 1 (its chop) on STEP, let go */
     open_step_page();
     grid_down(WHITE[1]);
     chop_turn(2);

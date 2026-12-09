@@ -5,7 +5,7 @@
 
 | Term | Meaning |
 | --- | --- |
-| **ACCENT / ACC** | a louder step; with [[OCT+]] held, tap a step to toggle it. |
+| **ACCENT / ACC** | a louder step (VELO above 96); with [[OCT+]] held, tap a step to toggle it (127 / 96). |
 | **ACCEL** | knob acceleration (MENU). |
 | **ARP** | the button that opens Grids. |
 | **BANK** | 16 steps; a track has up to four. |

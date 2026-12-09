@@ -362,7 +362,7 @@ static void ed_info(void)
     const char *fw = FELUCCA_VERSION;
     uint32_t caps = ED_CAP_LIVE;           /* (FMPC-1: never ED_CAP_PRESETS, ED_CAP_UPR2) */
 #ifdef ED_HAS_PATTERN
-    caps |= ED_CAP_PATTERNS | ED_CAP_NUDGE;
+    caps |= ED_CAP_PATTERNS | ED_CAP_NUDGE | ED_CAP_VELO;
 #endif
 #ifdef ED_HAS_BACKUP
     caps |= ED_CAP_BACKUP | ED_CAP_RESTORE;

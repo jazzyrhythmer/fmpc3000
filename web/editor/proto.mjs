@@ -13,7 +13,7 @@
 
 /* ------------------------------------------------------------------ constants --- */
 export const HDR = [0x7d, 0x48, 0x54]; // F0 7D 48 54 <cmd> <seq> ... F7
-export const PROTO = { major: 1, minor: 3, magic: "HORTATOR" }; // minor 1: NUDGE (CAP.NUDGE); 2: UPR2 (CAP.UPR2); 3: SAMPLES
+export const PROTO = { major: 1, minor: 4, magic: "HORTATOR" }; // minor 1: NUDGE (CAP.NUDGE); 2: UPR2 (CAP.UPR2); 3: SAMPLES; 4: VELO
 export const SEQ_PUSH = 0x7f, NONE = 0x7f, U14_NONE = 0x3fff, DESC_ORDER = 0x7f;
 export const LIMITS = { req: 640, reply: 400, piece: 256, state: 17 };
 export const TIMING = {
@@ -42,7 +42,7 @@ export const DETAIL = {
   UNKNOWN: 43, LENGTH: 44, RANGE: 45, NO_CAP: 46,
 };
 // PRESETS, UPR2: Hortator's; an FMPC-1 never sets them
-export const CAP = { LIVE: 0x01, PRESETS: 0x02, PATTERNS: 0x04, BACKUP: 0x08, RESTORE: 0x10, NUDGE: 0x20, UPR2: 0x40, SAMPLES: 0x80 };
+export const CAP = { LIVE: 0x01, PRESETS: 0x02, PATTERNS: 0x04, BACKUP: 0x08, RESTORE: 0x10, NUDGE: 0x20, UPR2: 0x40, SAMPLES: 0x80, VELO: 0x100 };
 export const CMD_CAP = {
   [CMD.INFO]: 0, [CMD.PAGES]: CAP.LIVE, [CMD.DESC]: CAP.LIVE, [CMD.GET]: CAP.LIVE, [CMD.SET]: CAP.LIVE,
   [CMD.DUMP]: CAP.LIVE, [CMD.SELECT]: CAP.LIVE, [CMD.WATCH]: CAP.LIVE, [CMD.TEXT]: CAP.LIVE,
@@ -68,6 +68,21 @@ export const DF = { SPLIT: 0x01, ORDER: 0x02, LOCK: 0x04, RO: 0x08, CONTEXT: 0x1
 export const SF = { RESTORING: 0x01, SONG: 0x02, NOFLASH: 0x04 };
 // SLIDE: Hortator's ACID slide bit (no FMPC-1 model reads it; the page never sets it)
 export const STEP = { ON: 0x01, ACC: 0x02, SLIDE: 0x04, TIE: 0x08, RAT_SHIFT: 4, NT_OFFSET: 60, MICRO_OFFSET: 64, MICRO_MAX: 50 };
+/* VELO (firmware core.h, minor 4): 16 levels in a 4-bit code: the ACC bit (flags bit 1), the old SLIDE bit (bit 2) and
+ * two bits stored apart (a record's step byte bits 6-7; a variation's extra byte); code 0 = 96, 1 = 127 (the old ACC) */
+export const VEL_OF = [96, 127, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 104, 112, 120];
+export const VEL_LEVELS = [...VEL_OF].sort((a, b) => a - b);
+/** the code of the level nearest velocity v (a tie: the lower, as vel_code_near) */
+export const velCodeNear = (v) => {
+  let best = 0, bd = 999;
+  for (const x of VEL_LEVELS) { const d = Math.abs(x - v); if (d < bd) { bd = d; best = VEL_OF.indexOf(x); } }
+  return best;
+};
+/** a step's VELO code: its `vel` when the page set one, else the flags' bits (ACC, the old SLIDE) and `vhi` */
+export const velCode = (s) => (s.vel !== undefined ? velCodeNear(s.vel) : ((s.flags >> 1) & 1) | ((s.flags >> 2) & 1) << 1 | ((s.vhi | 0) & 3) << 2);
+export const velOf = (s) => VEL_OF[velCode(s)];
+/** flags with the VELO code's low bits in (ACC, bit 2) */
+const velFlags = (s, c = velCode(s)) => (s.flags & ~0x06) | (c & 1) << 1 | ((c >> 1) & 1) << 2;
 export const CUE = { SLOT: 0, VAR: 1 };
 export const LK = { SET: 0, CLEAR: 1, CLEAR_STEP: 2, CLEAR_TRACK: 3, MOTION: 1, LOCK: 2 };
 export const RS = { BEGIN: 0, DATA: 1, COMMIT: 2, ABORT: 3 };
@@ -179,6 +194,8 @@ const STEP_F = [["flags", "u7"], ["cond", "u7"], ["note", "u7"]];
 /* NUDGE (minor 1): each step's micro (-50..+50) as micro + 64, after the steps (["micro", "nudge", "steps"]): in the step
  * objects as `micro`; written when any step has one (a missing one: 0), read when the frame has bytes left */
 const NUDGE_F = ["micro", "nudge", "steps"];
+/* VELO (minor 4): each step's velocity after the NUDGE bytes, as `vel` in the step objects; written (with the NUDGE
+ * bytes) when any step has one, read when the frame has bytes left */
 const VALUE = [["value", "v14"], ["text", "str"], ["unit", "str"]];
 const KNOB = [["scope", "u7"], ["track", "u7"], ["id", "u14"]];
 const PART_F = [["size", "u14"], ["crc", "u35"]];
@@ -262,8 +279,10 @@ function putFields(w, fields, o) {
   for (const [name, type, n] of fields) {
     if (type === "nudge") {
       const st = o[n] || [];
-      if (st.some((s) => s && s.micro !== undefined))
+      const vel = st.some((s) => s && s.vel !== undefined);
+      if (vel || st.some((s) => s && s.micro !== undefined))
         for (const s of st) w.u7(Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, s.micro | 0)) + STEP.MICRO_OFFSET);
+      if (vel) for (const s of st) w.u7(velOf(s));
     } else if (n !== undefined) {
       if (!o[name] || o[name].length !== n) throw new ProtoError(`${name}: ${n} expected`, DETAIL.RANGE);
       for (const x of o[name]) put(w, type, x, o);
@@ -286,7 +305,10 @@ function get(r, type, o) {
 function getFields(r, fields) {
   const o = {};
   for (const [name, type, n] of fields) {
-    if (type === "nudge") { if (r.left()) for (const s of o[n]) s.micro = r.u7() - STEP.MICRO_OFFSET; } else if (n !== undefined) { o[name] = []; for (let i = 0; i < n; i++) o[name].push(get(r, type, o)); } else o[name] = get(r, type, o);
+    if (type === "nudge") {
+      if (r.left()) for (const s of o[n]) s.micro = r.u7() - STEP.MICRO_OFFSET;
+      if (r.left()) for (const s of o[n]) s.vel = VEL_OF[velCodeNear(r.u7())];
+    } else if (n !== undefined) { o[name] = []; for (let i = 0; i < n; i++) o[name].push(get(r, type, o)); } else o[name] = get(r, type, o);
   }
   return o;
 }
@@ -434,8 +456,8 @@ export function fromBase64(s) {
 /* ------------------------------------------------------- stored objects --- */
 const dv = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
 export const magicText = (m) => String.fromCharCode(m & 255, m >> 8 & 255, m >> 16 & 255, m >>> 24);
-export const stepIsSet = (s) => (s.flags | s.cond | (s.micro | 0)) !== 0 || s.note !== STEP.NT_OFFSET; // varpack.c var_set
-export const emptyStep = () => ({ flags: 0, cond: 0, note: STEP.NT_OFFSET, micro: 0 });
+export const stepIsSet = (s) => ((s.flags & ~0x06) | velCode(s) | s.cond | (s.micro | 0)) !== 0 || s.note !== STEP.NT_OFFSET; // varpack.c var_set
+export const emptyStep = () => ({ flags: 0, cond: 0, note: STEP.NT_OFFSET, micro: 0 }); // (VELO: code 0, 96)
 const microOf = (s) => Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, s.micro | 0));
 
 /** a project record ("FMP1", 3840 B: the layout of Hortator 1.0.1's "FDRG", its preset references reserved) -> full:
@@ -457,8 +479,11 @@ export function decodeProject(b) {
     LAYOUT.xp3Def.forEach((d, j) => p.push(d + v.getInt8(L.xp3 + LAYOUT.xp3Def.length * k + j))); // .. xp3
     for (let i = 0; i < LAYOUT.nstep; i++) {
       const s = o + L.trkStep + 4 * i;
-      steps.push({ flags: b[s] & 0x3f, cond: b[s + 1], note: v.getInt8(s + 2) + STEP.NT_OFFSET,
-        micro: Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, v.getInt8(s + 3))) });
+      const st = { flags: b[s] & 0x3f, cond: b[s + 1], note: v.getInt8(s + 2) + STEP.NT_OFFSET,
+        micro: Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, v.getInt8(s + 3))), vhi: b[s] >> 6 };
+      st.vel = velOf(st);
+      delete st.vhi;
+      steps.push(st);
     }
     tracks.push({ p, steps });
   }
@@ -484,7 +509,8 @@ export function encodeProject(p) {
     for (let i = 0; i < LAYOUT.pStored; i++) v.setInt16(o + 2 * i, t.p[i], true);
     t.steps.forEach((s, i) => {
       const q = o + L.trkStep + 4 * i;
-      b[q] = s.flags & 0x3f;
+      const c = velCode(s);
+      b[q] = velFlags(s, c) & 0x3f | (c >> 2) << 6;
       b[q + 1] = s.cond;
       v.setInt8(q + 2, s.note - STEP.NT_OFFSET);
       v.setInt8(q + 3, microOf(s));
@@ -555,10 +581,14 @@ export function decodeVars(b) {
       for (let i = 0; i < LAYOUT.nstep; i++) {
         if (b[t + 4 + (i >> 3)] >> (i & 7) & 1) {
           const mb = q < o + n ? b[q] >> 6 & 1 : 0; // flags bit 6: a micro byte follows (NUDGE)
-          if (q + 3 + mb > o + n) throw new Error("variations: malformed");
-          row.push({ flags: b[q] & 0x3f, cond: b[q + 1], note: v.getInt8(q + 2) + STEP.NT_OFFSET,
-            micro: mb ? Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, v.getInt8(q + 3))) : 0 });
-          q += 3 + mb;
+          const vb = q < o + n ? b[q] >> 7 & 1 : 0; // bit 7: a VELO byte follows (its code's bits 2-3)
+          if (q + 3 + mb + vb > o + n) throw new Error("variations: malformed");
+          const st = { flags: b[q] & 0x3f, cond: b[q + 1], note: v.getInt8(q + 2) + STEP.NT_OFFSET,
+            micro: mb ? Math.max(-STEP.MICRO_MAX, Math.min(STEP.MICRO_MAX, v.getInt8(q + 3))) : 0, vhi: vb ? b[q + 3 + mb] & 3 : 0 };
+          st.vel = velOf(st);
+          delete st.vhi;
+          row.push(st);
+          q += 3 + mb + vb;
         } else row.push(emptyStep());
       }
       steps.push(row);
@@ -582,8 +612,9 @@ export function encodeVars({ slot, entries }) {
       x.steps[k].forEach((s, i) => {
         if (!stepIsSet(s)) return;
         map[i >> 3] |= 1 << (i & 7);
-        const m = microOf(s); // varpack.c var_enc: flags bit 6 and the micro byte, only for a nudged step
-        tail.push(s.flags & 0x3f | (m ? 0x40 : 0), s.cond, (s.note - STEP.NT_OFFSET) & 255, ...(m ? [m & 255] : []));
+        const m = microOf(s), c = velCode(s); // varpack.c var_enc: bit 6 + the micro byte for a nudged step, bit 7 + VELO's high bits
+        tail.push(velFlags(s, c) & 0x3f | (m ? 0x40 : 0) | (c >> 2 ? 0x80 : 0), s.cond, (s.note - STEP.NT_OFFSET) & 255,
+          ...(m ? [m & 255] : []), ...(c >> 2 ? [c >> 2] : []));
       });
       body.push(...map);
     }

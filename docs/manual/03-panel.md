@@ -5,7 +5,7 @@
 
 The FM-1 panel has a 240 by 240 screen, 14 buttons, four rotary controls (**SELECT**, **ALGORITHM**, **PRESETS**, **MASTER**), four **KNOB 1 to 4** under the screen, and 27 keys: 16 white and 11 black. The keys are the 16 steps of the selected track in most places; they play tracks, notes or effects elsewhere, as stated in each section.
 
-Pressing a section button opens its first page. Pressing it again (it wraps to the first page), or turning [[SELECT]] (it stops at the ends), steps through its pages; the footer shows `n/m` at the right. A family reopens at the last page used. [[HOME]] returns to the main screen.
+Pressing a section button opens its first page. Pressing it again (it wraps to the first page), or turning [[SELECT]] (it wraps at both ends), steps through its pages; the footer shows `n/m` at the right. A family reopens at the last page used. On EDIT, turning past the last SOUND page (or [[EDIT]] again there) opens CHOP EDIT, the last EDIT page, and going on from it comes round to the first (a sample with no chops wraps straight round). [[HOME]] returns to the main screen.
 
 ## Rotary controls
 
@@ -45,11 +45,11 @@ HOME has two modes. **TRACKS** is the mixer: for each track LEVEL, LEN (length),
 
 ### EDIT, FX, LFO and the selected track
 
-On HOME, EDIT, FX and LFO the selected track's key (a white key F3 to F4) is lit, and pressing a white key there selects that track. KEYS, COMP, the step pages, GLOBAL, SAVE and GRIDS keep their own key jobs.
+On HOME, EDIT, FX and LFO the white keys are the selected track's **pads**: its chops 1 to 16 on a PLAY CHOP track, else its sample chromatically (see *Playing and recording*). [[ALGORITHM]] selects the track on every page. Only under REC ALL do the white keys F3 to F4 select and play tracks 1 to 8 (the selected one lit). KEYS, COMP, the step pages, GLOBAL, SAVE and GRIDS keep their own key jobs.
 
 ## The keys
 
-- **16 white keys**: the steps 1 to 16 of the current bank (up to four banks, 64 steps); on HOME the white keys F3 to F4 play tracks 1 to 8; with [[GLO]] held they mute them.
+- **16 white keys**: the steps 1 to 16 of the current bank (up to four banks, 64 steps); elsewhere the selected track's pads (chops 1 to 16); under REC ALL the white keys F3 to F4 play tracks 1 to 8; with [[GLO]] held they mute them.
 - **11 black keys**: with [[FX]] held, live effects on the whole mix (see *Playing and recording*, PERFORM). In KEYS, the sharps. On HOME and SEQ the first 8 black keys queue variations (see Sequencer).
 - **Held buttons** change what the keys do: [[GLO]] held: white keys mute, black keys solo; [[FX]] held: black keys are effects, white keys F3 to F4 repeat a track's step (REPEAT STEP), D5 to G5 pick its rate, G4 to C5 are the LPF / HPF sweeps and the reverb / delay throws; [[SEQ]] held: step copy and paste tools; [[SAVE]] held: the cue map; [[OCT+]] held: a step tap sets its accent.
 
@@ -73,7 +73,7 @@ MIDI LEARN shows `MIDI LEARN ON` in a popup and a line across the breadcrumb. An
 ## Common rules
 
 - **Step keys.** A step toggles only on a short tap (released within 0.3 s with no knob turned), on the release. Held 0.3 s, an off step turns on at once, ready to edit; an on step stays on.
-- **Held step.** While a step is held, [[KNOB 1]] / [[KNOB 2]] / [[KNOB 3]] / [[KNOB 4]] set its PROB / RATCH / ACCENT / NUDGE (-50 to +50). This works on STEP, PATTERN, MOTION, SONG and TRACKS; the page's own knobs rest while a step is held. [[OCT+]] held plus a step toggles that step's accent.
+- **Held step.** While a step is held, [[KNOB 1]] / [[KNOB 2]] / [[KNOB 3]] / [[KNOB 4]] set its CHOP (NOTE on a track that is not CHOP) / VELO / NUDGE (-50 to +50) / PROB, and [[SELECT]] sets its RATCH. This works on STEP, PATTERN, MOTION, SONG and TRACKS; the page's own knobs rest while a step is held. [[OCT+]] held plus a step toggles that step's accent (VELO 127, or back to 96).
 - **Bank.** With KEYS off, [[OCT+]] alone (on its release) and [[OCT-]] move to the next / previous bank of 16. While [[OCT+]] is held the keys show the bank's accents.
 - **Knob acceleration.** With MENU ACCEL ON, turning a knob fast over a wide value speeds it up (see Settings).
 - **Safe start.** Hold [[SEQ]] while powering on: nothing is loaded, every LED is dark, USB audio is 2 CH, Bluetooth does not autostart.

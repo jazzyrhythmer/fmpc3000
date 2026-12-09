@@ -258,7 +258,8 @@ static void ui_leds(void)
         const track_t *t = TSEL;
         for (k = 0; k < 16u; k++) {
             uint32_t si = ui.bank * 16u + k;
-            int on = si < view_len(t) && view_step(t, si).on && (!acc_oct || view_step(t, si).acc);   /* OCT+ held:
+            step_t vs = view_step(t, si);
+            int on = si < view_len(t) && vs.on && (!acc_oct || step_loud(&vs));   /* OCT+ held:
                                                        * the accents */
             if (song.playing && si == view_idx(t))
                 on = !on;
@@ -341,11 +342,13 @@ static int32_t knob_turn(uint32_t role, const param_desc_t *d, int32_t v, int32_
                                                              : d->max - d->min));
 }
 
-/* a step key held + KNOB 1: its PROB, KNOB 2: its RATCH, KNOB 3: its accent (a detent right ACC on, left off),
- * KNOB 4: its MICRO (-50 .. +50, spec 2026-10-31 §1), from the first detent (the press changed nothing). An edit is no
- * tap: the keys down let go toggle nothing. An off step's first edit turns it on (step_hold_on, as the hold itself:
- * KNOB 3 right at once = on accented). A held key outside LEN takes the turn and does nothing, as does any while the
+/* a step key held (user 2026-12-09: CHOP VELO NUDGE PROB; RATCH on SELECT, step_held_turn) + KNOB 1: its CHOP (a
+ * CHOP track) or NOTE (step_held_turn: every held step, previewed), KNOB 2: its VELO (16 levels, core.h VEL_OF), KNOB
+ * 3: its MICRO (NUDGE, -50 .. +50, spec 2026-10-31 §1), KNOB 4: its PROB, from the first detent (the press changed
+ * nothing). An edit is no tap: the keys down let go toggle nothing. An off step's first edit turns it on
+ * (step_hold_on, as the hold itself). A held key outside LEN takes the turn and does nothing, as does any while the
  * web editor restores (RESTORING: ui_locked) */
+static int step_held_turn(int32_t d, int rat);
 static int step_edit(uint32_t knob, int32_t steps)
 {
     uint32_t k = ui.held, i;
@@ -358,21 +361,17 @@ static int step_edit(uint32_t knob, int32_t steps)
     if (ui.step_si[k] >= (uint32_t)TSEL->p[P_SLEN] || view_src(TSEL) || ui_locked())   /* outside LEN, a Grids
                                                      * track, a restore */
         return 1;
+    if (knob == 0u)
+        return step_held_turn(steps > 0 ? 1 : -1, 0);  /* CHOP / NOTE: every held step (as SELECT did) */
     s = &TSEL->step[ui.step_si[k]];
     step_hold_on(k);
-    if (knob == 2u) {
-        s->acc = steps > 0;                           /* (absolute: a fast turn's detents never flicker it) */
-        return 1;
-    }
-    if (knob == 3u) {
-        s->micro = (int8_t)clamp(s->micro + accel(EN_K4, steps, 2 * MICRO_MAX), -MICRO_MAX, MICRO_MAX);
-        return 1;
-    }
-    if (knob == 0u)
-        s->cond = (uint8_t)cond_store((uint32_t)clamp((int32_t)cond_pos(s->cond) + accel(EN_K1, steps, COND_MAX), 0,
-                                                      (int32_t)COND_MAX));
+    if (knob == 1u)
+        step_vc_set(s, VEL_RANK[clamp((int32_t)vel_rank_of(step_vc(s)) + (steps > 0 ? 1 : -1), 0, 15)]);
+    else if (knob == 2u)
+        s->micro = (int8_t)clamp(s->micro + accel(EN_K3, steps, 2 * MICRO_MAX), -MICRO_MAX, MICRO_MAX);
     else
-        s->rat = (uint8_t)clamp((int32_t)s->rat + (steps > 0 ? 1 : -1), 0, 3);
+        s->cond = (uint8_t)cond_store((uint32_t)clamp((int32_t)cond_pos(s->cond) + accel(EN_K4, steps, COND_MAX), 0,
+                                                      (int32_t)COND_MAX));
     return 1;
 }
 
@@ -839,11 +838,12 @@ static void slot_preview(int32_t nt)
     prev_req = 1;
 }
 static int32_t slot_cur_nt(const track_t *t) { return t->p[P_SPLAY] == 1 ? (int32_t)((uint32_t)(int32_t)t->key_nt & 15u) : t->key_nt; }
-/* Plan 2 Task 3 (spec 5.3): SELECT turned with steps held on the grid: each held step's chop (PLAY CHOP: 0 .. the
- * slot's chops - 1) or note (else semitones, NT_MIN .. NT_MAX) by d, an off one turned on first (step_hold_on: the
- * current chop); the held key's step previewed, its chop the track's current one (key_nt). An edit: their release
- * toggles nothing. 0: no step held (SELECT turns the pages); a restore, a Grids track, a song: held, nothing edited */
-static int step_chop_turn(int32_t d)
+/* Plan 2 Task 3 (spec 5.3; user 2026-12-09: KNOB 1 now, SELECT the RATCH): steps held on the grid: rat 0: each held
+ * step's chop (PLAY CHOP: 0 .. the slot's chops - 1) or note (else semitones, NT_MIN .. NT_MAX) by d, the held key's
+ * step previewed, its chop the track's current one (key_nt); rat 1: each held step's RATCH (1..4 hits) by d. An off
+ * one turned on first (step_hold_on: the current chop). An edit: their release toggles nothing. 0: no step held
+ * (SELECT turns the pages); a restore, a Grids track, a song: held, nothing edited */
+static int step_held_turn(int32_t d, int rat)
 {
     track_t *t = TSEL;
     uint32_t k, len = (uint32_t)t->p[P_SLEN], n = 0, held = 0;
@@ -865,12 +865,18 @@ static int step_chop_turn(int32_t d)
         if (!ui.step_t0[k] || ui.step_si[k] >= len)
             continue;
         step_hold_on(k);
+        if (rat) {
+            s->rat = (uint8_t)clamp((int32_t)s->rat + (d > 0 ? 1 : -1), 0, 3);
+            continue;
+        }
         v = chop_track(t) ? chop_clamp(t, (int32_t)((uint32_t)(int32_t)s->nt & 15u) + d)
                           : clamp((int32_t)s->nt + d, NT_MIN, NT_MAX);
         s->nt = (int8_t)v;
         if (k == ui.held || !n)                        /* (the key pressed last, else the last one) */
             nt = v, n = k == ui.held;
     }
+    if (rat)
+        return 1;                                      /* (RATCH: nothing previewed, the current chop kept) */
     t->key_nt = (int8_t)nt;
     slot_preview(nt);
     return 1;
@@ -1006,6 +1012,7 @@ static void ced_open(uint32_t now)
     }
     hl = slot_hl(TSEL);
     ui.ced = (uint8_t)(k + 1u);
+    ui.ce_pg = 0;                                       /* (the SLOTS list's; ced_page sets it after) */
     ui.ce_sel = (uint8_t)(hl < 0 ? 0 : (uint32_t)hl >= n ? n - 1u : (uint32_t)hl);
     ui.ce_loop = 0;
     ui.ce_t0 = (now & ~15u) | 3u;                       /* (the press that opened it: its release is no tap) */
@@ -1036,8 +1043,31 @@ static void held_dead(void)
     if (ui.rec_t0)
         ui.rec_t0 |= 2u;
 }
+/* CHOP EDIT as the EDIT pages' last (user 2026-12-09): turned to past SOUND's last page (SELECT, or EDIT again) or
+ * back past its first, when the track's slot has chops (ced_open; else 0, the pages go round as before). Its
+ * SELECT past the last chop goes on to SOUND's first page, before the first back to SOUND's last; an EDIT tap: the
+ * first, as a next page */
+static int ced_page(void)
+{
+    uint32_t k = (uint32_t)TSEL->p[P_E4];
+    if ((uint32_t)TSEL->p[P_MODEL] % NMODELS != DM_SMPL || k >= SMP_USER_SLOTS || !slot_nchops(k) || !slot_tl_len(k))
+        return 0;
+    ced_open(fm1_ticks());
+    if (!ui.ced)
+        return 0;
+    ui.ce_pg = 1;
+    ui.ce_home = 0;
+    return 1;
+}
 static void ced_close(void)
 {
+    if (ui.ce_pg) {                                     /* back among the EDIT pages: SOUND's first (SELECT back past
+                                                         * the first chop: its last, ced_input) */
+        ui.ce_pg = 0;
+        ui.page = (uint8_t)page_first(FAM_SND);
+        ui.fam_last[FAM_SND] = ui.page;
+        page_entered();
+    }
     ui.ced = 0;
     ui.slots = 0;
     ui.ce_loop = 0;
@@ -1096,7 +1126,25 @@ static int ced_input(uint32_t now, uint32_t pressed)   /* 1: CHOP EDIT took the 
         }
         j++;
     }
-    if ((s = panel_enc(EN_SELECT)) != 0) {
+    if ((s = panel_enc(EN_SELECT)) != 0 && ui.ce_pg && ((s < 0 && !ui.ce_sel) || (s > 0 && ui.ce_sel + 1u >= n))) {
+        if (s < 0) {                                    /* past the first chop: SOUND's last page */
+            for (i = 0, j = NPAGES; i < NPAGES; i++)
+                if (PAGES[i].fam == FAM_SND && !page_hidden(i))
+                    j = i;
+            ui.ce_pg = 0;
+            ced_close();
+            if (j < NPAGES) {
+                ui.page = (uint8_t)j;
+                ui.fam_last[FAM_SND] = ui.page;
+                page_entered();
+            }
+        } else {
+            ced_close();                                /* past the last: SOUND's first page */
+        }
+        enc_drop();
+        return 1;
+    }
+    if (s) {
         v = clamp((int32_t)ui.ce_sel + s, 0, (int32_t)n - 1);
         if (v != (int32_t)ui.ce_sel) {
             ui.ce_sel = (uint8_t)v;
@@ -1389,7 +1437,7 @@ static void srec_rest(void)                            /* EDIT: the cursor step 
     s->tie = 0;
     s->cond = 0;
     s->rat = 0;
-    s->acc = 0;
+    step_vc_set(s, 0);
     srec_next();
 }
 static void srec_knob(uint32_t k, int32_t s)
@@ -1410,8 +1458,8 @@ static void srec_knob(uint32_t k, int32_t s)
         v = clamp((int32_t)srec_time(st) + d, 0, 2);
         st->on = v == 0;
         st->tie = v == 1;
-    } else {
-        st->acc = (uint8_t)clamp((int32_t)st->acc + d, 0, 1);
+    } else {                                           /* VELO (was ACC: 96 / 127) */
+        step_vc_set(st, VEL_RANK[clamp((int32_t)vel_rank_of(step_vc(st)) + d, 0, 15)]);
     }
 }
 
@@ -1865,8 +1913,8 @@ static void ui_input(void)
     if ((s = panel_enc(EN_SELECT)) != 0 && (fx_knobs || ui.layer)) {
         /* PERFORM up: SELECT turns no page under it (item 7; the turn dropped) */
     } else if (s) {                                     /* SELECT: the section's pages; HOME's TRACKS mode: BPM */
-        if (step_keys() && step_chop_turn(s)) {
-            /* steps held: their chops (Plan 2 Task 3) */
+        if (step_keys() && step_held_turn(s, 1)) {
+            /* steps held: their RATCH (user 2026-12-09; their chops: KNOB 1) */
         } else if (!mix_mode())
             page_turn(s > 0 ? 1 : -1);
         else if (song.g[G_CLOCK])                       /* following a clock: its tempo, not the knob */

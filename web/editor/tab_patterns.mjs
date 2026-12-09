@@ -3,7 +3,7 @@
 // FMPC-1: 2026 FMPC-1 contributors
 // The Patterns tab (web/EDITOR_PROTOCOL.md §2.4): the cue keys (slots A-D, variations 1-8: CUE, exactly the FM-1's
 // keys; playing lit, queued blinking, from STATE), an 8 x 64 step grid of a slot's variation (STEPS_GET; edits with
-// STEPS_SET; live from STEPS_CHANGED), a step's NOTE / PROB / RATCH / ACC / TIE / NUDGE, the slot's locks (LOCKS_GET,
+// STEPS_SET; live from STEPS_CHANGED), a step's NOTE / VELO / NUDGE / PROB / RATCH / TIE, the slot's locks (LOCKS_GET,
 // LOCK_EDIT; live from LOCKS_CHANGED), "Copy variation" (from a slot on the FM-1, or from a hortator-project /
 // hortator-backup file) and the device's SAVE.
 // Owner decision 3: editing a variation that is not playing makes the FM-1 switch to it. STEPS_SET itself presses the
@@ -12,8 +12,8 @@
 // second press of a queued key means "at the next step").
 // PatternsModel holds no DOM (node tests drive it against the mock device: test_tab_patterns.mjs); mountPatterns draws.
 import {
-  CAP, CMD, CUE, DETAIL, DF, FileError, ID, LAYOUT, LK, NONE, RC, SCOPE, STEP, decodeLocks, decodeProject, decodeVars,
-  readBackupFile, readProjectFile,
+  CAP, CMD, CUE, DETAIL, DF, FileError, ID, LAYOUT, LK, NONE, RC, SCOPE, STEP, VEL_LEVELS, decodeLocks, decodeProject,
+  decodeVars, readBackupFile, readProjectFile, velOf,
 } from "./proto.mjs";
 import { DeviceError } from "./link.mjs";
 import { clockGuard } from "./session.mjs";
@@ -49,8 +49,8 @@ export function stepGlyph(s) {
 export const nudgeText = (m) => (m > 0 ? `+${m}` : String(m | 0));
 export function stepTitle(s, step, nlocks = 0) {
   const on = s.flags & STEP.ON;
-  return `Step ${step + 1}: ${on ? "on" : "off"}${on ? `, ${noteName(s.note)}, PROB ${condName(s.cond)}, RATCH ${ratchOf(s)}`
-    + `${s.flags & STEP.ACC ? ", ACC" : ""}${s.flags & STEP.TIE ? ", TIE" : ""}`
+  return `Step ${step + 1}: ${on ? "on" : "off"}${on ? `, ${noteName(s.note)}, VELO ${velOf(s)}, PROB ${condName(s.cond)}, RATCH ${ratchOf(s)}`
+    + `${s.flags & STEP.TIE ? ", TIE" : ""}`
     + `${s.micro ? `, NUDGE ${nudgeText(s.micro)}` : ""}` : ""}`
     + (nlocks ? `, ${nlocks} lock${nlocks > 1 ? "s" : ""}` : "");
 }
@@ -254,11 +254,14 @@ export class PatternsModel {
   /* -------------------------------------------------------------- editing steps --- */
   /** the FM-1's steps carry NUDGE (minor 1) */
   get nudge() { return this.s.nudge; }
+  /** the FM-1's steps carry VELO (minor 4; an older one: the ACC flag, 96 / 127) */
+  get velo() { return !!this.s.velo; }
   /** a step's fields (patch: flags / cond / note / micro): shown at once, the FM-1 gets STEPS_SET */
   async setStep(track, step, patch) {
     if (!this.editable) { this.say(`Slot ${SLOTS[this.view.slot] ?? "?"} is shown read-only: cue it to edit.`); return false; }
     const v = { ...this.view }, t = this.tracks[track], nw = { ...t.steps[step], ...patch };
     if (this.nudge && t.steps[step].flags & STEP.ON && !(nw.flags & STEP.ON) && patch.micro === undefined) nw.micro = 0; // off: NUDGE 0, as a tap on the FM-1
+    if (this.velo && t.steps[step].flags & STEP.ON && !(nw.flags & STEP.ON) && patch.vel === undefined) nw.vel = 96; // .. and VELO 96
     t.steps[step] = nw;
     this.emit("step", { track, step });
     try {
@@ -274,6 +277,8 @@ export class PatternsModel {
   /** STEPS_SET; off the playing variation the FM-1 switches (stopped) or queues the switch (playing: rc 5 detail 32,
    * sent again once STATE shows it playing). Never CUE. */
   async writeSteps(slot, v, track, first, steps) {
+    if (!this.velo) // an older FM-1: no VELO bytes; a step's VELO as its ACC flag (over 96: accented)
+      steps = steps.map(({ vel, ...x }) => (vel === undefined ? x : { ...x, flags: vel > 96 ? x.flags | STEP.ACC : x.flags & ~STEP.ACC }));
     const a = { slot, var: v, track, first, steps };
     for (let n = 0; ; n++) {
       if (this.wait && this.wait.key === `${slot}:${v}`) await this.waitSwitch(slot, v);
@@ -570,7 +575,7 @@ export function mountPatterns(el, ctx) {
 
   const cell = (t, i) => {
     const tr = m.tracks[t], x = tr.steps[i], len = tr.timing[0] || NSTEP, nl = m.stepLocks(t, i).length, on = x.flags & STEP.ON;
-    const cls = `pt-c${on ? " on" : ""}${on && x.flags & STEP.ACC ? " acc" : ""}${i >= len ? " out" : ""}${i && i % 4 === 0 ? " beat" : ""}`
+    const cls = `pt-c${on ? " on" : ""}${on && velOf(x) > 96 ? " acc" : ""}${i >= len ? " out" : ""}${i && i % 4 === 0 ? " beat" : ""}`
       + `${nl ? " lk" : ""}${on && x.micro ? (x.micro < 0 ? " nl" : " nr") : ""}${m.sel.track === t && m.sel.step === i ? " sel" : ""}`;
     return `<button type="button" class="${cls}" data-t="${t}" data-s="${i}" title="${esc(stepTitle(x, i, nl))}" role="gridcell">${stepGlyph(x)}</button>`;
   };
@@ -594,13 +599,15 @@ export function mountPatterns(el, ctx) {
     const chk = (f, bit, label, title = "") => `<label${title ? ` title="${title}"` : ""}><input type="checkbox" data-f="${f}"${x.flags & bit ? " checked" : ""}${dis}> ${label}</label>`;
     box.classList.toggle("pt-ro", ro);
     box.innerHTML = `<h4><span>TRACK ${t + 1} · STEP ${i + 1}</span><span>${esc(vName(m.view))}</span></h4><div class="in">
-      <div class="pt-chk">${chk("on", STEP.ON, "ON")}${chk("acc", STEP.ACC, "ACC")}${chk("tie", STEP.TIE, "TIE")}</div>
+      <div class="pt-chk">${chk("on", STEP.ON, "ON")}${m.velo ? "" : chk("acc", STEP.ACC, "ACC")}${chk("tie", STEP.TIE, "TIE")}</div>
       <div class="pt-f"><span>NOTE</span><input type="range" min="0" max="127" value="${x.note}" data-f="note" aria-label="NOTE"${dis}><b>${esc(noteName(x.note))}</b></div>
+      ${m.velo ? `<div class="pt-f" title="the hit's velocity (16 levels; 96 plain, 127 the old ACC)"><span>VELO</span><select data-f="vel" aria-label="VELO"${dis}>${VEL_LEVELS.map((n) =>
+        `<option value="${n}"${n === velOf(x) ? " selected" : ""}>${n}</option>`).join("")}</select><span></span></div>` : ""}
+      ${m.nudge ? `<div class="pt-f" title="-50 halfway to the previous step, +50 halfway to the next (hundredths of the step)"><span>NUDGE</span><input type="range" min="${-STEP.MICRO_MAX}" max="${STEP.MICRO_MAX}" value="${x.micro | 0}" data-f="micro" aria-label="NUDGE"${dis}><b>${esc(nudgeText(x.micro | 0))}</b></div>` : ""}
       <div class="pt-f"><span>PROB</span><select data-f="cond" aria-label="PROB"${dis}>${CONDS.map((c) =>
         `<option value="${c.code}"${c.code === x.cond ? " selected" : ""}>${esc(c.name)}</option>`).join("")}</select><span></span></div>
       <div class="pt-f"><span>RATCH</span><select data-f="ratch" aria-label="RATCH"${dis}>${[1, 2, 3, 4].map((n) =>
         `<option value="${n}"${n === ratchOf(x) ? " selected" : ""}>${n}</option>`).join("")}</select><span></span></div>
-      ${m.nudge ? `<div class="pt-f" title="-50 halfway to the previous step, +50 halfway to the next (hundredths of the step)"><span>NUDGE</span><input type="range" min="${-STEP.MICRO_MAX}" max="${STEP.MICRO_MAX}" value="${x.micro | 0}" data-f="micro" aria-label="NUDGE"${dis}><b>${esc(nudgeText(x.micro | 0))}</b></div>` : ""}
       <span class="pt-empty">${ro ? "Read-only: cue this slot to edit it." : "Click a step: on / off. Shift-click: select only."}</span></div>`;
   };
 

@@ -948,8 +948,8 @@ static int fdrb_round_trip(void)
     return trk[2].step[4].on && trk[2].step[4].nt == -12 && trk[2].step[5].tie &&
            !trk[2].step[5].on;
 }
-/* Review Focus 5: a stored step's reserved bits and an out-of-range note and MICRO (its byte, FDRG): cleared and
- * clamped on load */
+/* Review Focus 5: a stored step's out-of-range note and MICRO (its byte, FDRG): clamped on load; byte 0's bits are all
+ * data now (VELO's code bits 1 and 2..3 kept, user 2026-12-09), no reserved bit is left to clear */
 static int fdrb_clamps(void)
 {
     project_t *p = &proj_slot[0];
@@ -957,15 +957,14 @@ static int fdrb_clamps(void)
     host_init();
     persist_boot();
     project_save(0);
-    ((uint8_t *)&p->t[4].step[2])[0] = 0xFFu;        /* every flag, the reserved bits too (bit 2: SLIDE's, now
-                                                      * reserved: cleared) */
+    ((uint8_t *)&p->t[4].step[2])[0] = 0xFFu;        /* every flag, VELO's code bits too (bit 2 and 6..7) */
     ((uint8_t *)&p->t[4].step[2])[3] = 0x5Au;        /* MICRO +90: +50 */
     p->t[4].step[3].nt = 100;                        /* past NT_MAX (C4 + 67 = G9) */
     p->t[4].step[5].nt = -100;
     p->sum = proj_sum(p);
     (void)proj_load(0, 1);                          /* (the edited slot: as DISCARD EDITS? YES) */
     return trk[4].step[2].on && trk[4].step[2].acc && trk[4].step[2].tie &&
-           trk[4].step[2].rat == 3u && ((const uint8_t *)&trk[4].step[2])[0] == 0x3Bu &&
+           trk[4].step[2].rat == 3u && ((const uint8_t *)&trk[4].step[2])[0] == 0xFFu && step_vc(&trk[4].step[2]) == 15u &&
            trk[4].step[2].micro == MICRO_MAX && trk[4].step[3].nt == NT_MAX && trk[4].step[5].nt == NT_MIN;
 }
 /* a broken song or name: the project loads, they are dropped */
@@ -2127,7 +2126,7 @@ int main(void)
     check("project: FDRA keeps the five filter knobs through a save and a load", fdra_round_trip());
     check("project: out-of-range filter values are clamped on load", fdra_clamps());
     check("project: FDRB keeps TIE and the note through a save and a load", fdrb_round_trip());
-    check("project: a stored step's reserved bits are cleared, its note and MICRO clamped", fdrb_clamps());
+    check("project: a stored step's VELO bits are kept, its note and MICRO clamped", fdrb_clamps());
     check("project: a broken song or name is dropped, the project loads", fdr9_bad_song_name_dropped());
     check("song: an empty slot refused; a slot's garbage made safe (ASan)", song_garbage_slot());
     check("song: LOAD while a song plays: STOP TO LOAD", song_blocks_load());

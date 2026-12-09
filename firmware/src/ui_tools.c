@@ -521,7 +521,7 @@ static void draw_tools(void)
         ph = t->seq_idx % len;
     sig = ((ui.bank * 67u + len) * 131u + song.sel) * 16777619u ^ lkm;
     for (k = 0; k < NSTEP; k++)
-        sig = (sig ^ ((uint32_t)t->step[k].on | (uint32_t)t->step[k].acc << 1)) * 16777619u;
+        sig = (sig ^ ((uint32_t)t->step[k].on | step_vc(&t->step[k]) << 1)) * 16777619u;
     sig = (sig ^ (tl.sel | tl.s0 << 1 | tl.s1 << 8 | tl.arm << 15 | (uint32_t)tl.cn << 16 | (uint32_t)tl.st_ok << 23 |
                   (uint32_t)tl.c0 << 24)) * 16777619u;
     sig = (sig ^ (tl.lkn | (uint32_t)tl.st_n << 9 | (uint32_t)tl.st_from << 26 | ph << 16 | (fm1_in.notes & 0x2A52Au) << 7)) * 16777619u;
@@ -559,7 +559,7 @@ static void draw_tools(void)
             cv_dither(x, y, 12, 24, C_INK);
         } else if (st->on) {
             cv_rect(x, y, 12, 24, C_INK);
-            if (st->acc)
+            if (step_loud(st))
                 cv_rect(x + 3, y + 3, 6, 4, C_BG);
         } else {
             cv_frame(x, y, 12, 24, C_INK);

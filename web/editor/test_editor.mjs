@@ -118,7 +118,8 @@ const fresh = (o) => createMockDevice(data, o);
     && len(CMD.RESTORE, { op: RS.COMMIT }) === E.ED_LEN_RESTORE_OP
     && len(CMD.SMP_DATA, { slot: 0, offset: 0, data: [] }) === E.ED_LEN_SMP_DATA_MIN
     && len(CMD.SMP_RENAME, { slot: 0, name: "A" }) === E.ED_LEN_SMP_RENAME_MIN && E.ED_SMP_HDR === 480
-    && E.ED_CAP_SAMPLES === CAP.SAMPLES && CAP.SAMPLES === 0x80, "header: variable-length minimums");
+    && E.ED_CAP_SAMPLES === CAP.SAMPLES && CAP.SAMPLES === 0x80 && E.ED_CAP_VELO === CAP.VELO && CAP.VELO === 0x100
+    && len(CMD.STEPS_SET, { slot: 0, var: 0, track: 0, first: 0, steps: [{ ...P.emptyStep(), vel: 40 }, P.emptyStep()] }) === E.ED_LEN_STEPS_SET_MIN + 10, "header: variable-length minimums");
 
   const doc = readFileSync(join(ROOT, "web/EDITOR_PROTOCOL.md"), "utf8");
   const rows = new Map([...doc.matchAll(/^\| (\d+) \| ([A-Z_]+) \| /gm)].map((m) => [m[2], Number(m[1])]));
@@ -135,7 +136,7 @@ const fresh = (o) => createMockDevice(data, o);
     && lay.project.pre === undefined, "layout: object offsets = the firmware's structs (rsv_pre / rsv_pre_ed: Hortator's preset words, reserved)");
   ok(!("presets" in data) && !("banks" in data) && !("uprFx" in data) && !("oldProjects" in data) && !lay.presets && c.NMODELS === 1
     && same(data.modelList, [c.DM_SMPL]) && data.models.length === 1 && data.models[c.DM_SMPL].name === "SAMPL" && !("LAYOUT" in P && "smpl" in P.LAYOUT)
-    && P.CAP.UPR2 === 0x40 && P.PROTO.minor === 3, "device data: one model (SAMPL, its id the firmware's DM_SMPL), no presets, no older records");
+    && P.CAP.UPR2 === 0x40 && P.PROTO.minor === 4, "device data: one model (SAMPL, its id the firmware's DM_SMPL), no presets, no older records");
   ok(P.LAYOUT.pcount === c.P_COUNT && P.LAYOUT.gcount === c.G_COUNT && P.LAYOUT.pStored === c.P_NSTORED && P.LAYOUT.gStored === c.G_NSTORED
     && P.LAYOUT.lkMax === c.LK_MAX && P.LAYOUT.nameLen === c.NAME_LEN && P.SZ.VARS_MAX === c.VAR_BYTES
     && P.NAME_SET === data.nameSet, "layout: counts = the firmware's");
@@ -201,7 +202,7 @@ m.feed = (f) => { const out = feed0(f); seen.push(...out); return out; };
 const q = (cmd, args) => m.request(cmd, args);
 {
   const info = q(CMD.INFO);
-  ok(info.rc === 0 && info.magic === "HORTATOR" && info.major === 1 && info.minor === 3 && info.caps === 0xbd && !(info.caps & (CAP.PRESETS | CAP.UPR2)) && info.ntrk === 8 && info.pcount === 84
+  ok(info.rc === 0 && info.magic === "HORTATOR" && info.major === 1 && info.minor === 4 && info.caps === 0x1bd && !(info.caps & (CAP.PRESETS | CAP.UPR2)) && info.ntrk === 8 && info.pcount === 84
     && info.gcount === 42 && info.nmodels === 1 && info.nfact === 0 && info.nuser === 0 && info.nbanks === 0 && info.nslot === 4 && info.maxreq === 640
     && info.state.slot === 0 && info.state.used === 7 && info.state.dirty === 0 && P.checkInfo(info).ok, "INFO: the device, A loaded, nothing unsaved");
   ok(info.state.vmask[0] === 0b10111 && info.state.vmask[1] === 0b11 && info.state.vmask[3] === 1, "INFO: the variations used per slot");
@@ -278,7 +279,7 @@ const q = (cmd, args) => m.request(cmd, args);
   const v3 = q(CMD.STEPS_GET, { slot: 0, var: 2, track: 2 }), v4 = q(CMD.STEPS_GET, { slot: 0, var: 3, track: 0 });
   ok(v3.live === 0 && v3.used === 1 && v3.steps.slice(0, 16).every((s) => s.flags & STEP.ON) && v4.used === 0 && same(v4.timing, [0, 0, 0, 0])
     && q(CMD.STEPS_GET, { slot: 3, var: 0, track: 0 }).detail === DETAIL.EMPTY_SLOT, "STEPS_GET: another variation, an unused one, an empty slot");
-  const st = { flags: STEP.ON | STEP.TIE | (2 << STEP.RAT_SHIFT), cond: 57, note: 67, micro: -20 };
+  const st = { flags: STEP.ON | STEP.TIE | (2 << STEP.RAT_SHIFT), cond: 57, note: 67, micro: -20, vel: 40 }; // (VELO: minor 4)
   m.play();
   const no = q(CMD.STEPS_SET, { slot: 0, var: 1, track: 0, first: 3, steps: [st] }), queued = m.state();
   const again = q(CMD.STEPS_SET, { slot: 0, var: 1, track: 0, first: 3, steps: [st] });

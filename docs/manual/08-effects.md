@@ -5,7 +5,7 @@
 
 Each track runs: voice, then **RESON**, **FILTER**, **SRR**, **DIST**, **INSERT**, **SLICER**, the compressor's duck, then LEVEL and PAN and the three sends (**chorus**, **delay**, **reverb**). The sends and the track mix go into the master: the PERFORM effects, the metronome, SPEAKER EQ, a DC blocker, the limiter and a soft clip.
 
-Press [[FX]] for the track's effect pages. The footer counter counts the whole family: **FILTER 1/8**, **FILTER 2/8**, **FX 3/8**, **INSERT 4/8**, **INSERT 5/8**, **SLICER 6/8**, **RESON 7/8**, **RESON 8/8**. Press [[FX]] again (it wraps to the first page) or turn [[SELECT]] (it stops at the ends) to move. The family reopens at the last page used. Hold [[FX]] for PERFORM instead.
+Press [[FX]] for the track's effect pages. The footer counter counts the whole family: **FILTER 1/8**, **FILTER 2/8**, **FX 3/8**, **INSERT 4/8**, **INSERT 5/8**, **SLICER 6/8**, **RESON 7/8**, **RESON 8/8**. Press [[FX]] again (it wraps to the first page) or turn [[SELECT]] (it wraps at both ends) to move. The family reopens at the last page used. Hold [[FX]] for PERFORM instead.
 
 All FX pages edit the selected track. **Delay, reverb and chorus** are global and live on the [[GLO]] pages 4 to 7 of 7 (stored in the project); their send knobs (CHO, DLY, REV) stay on the FX page.
 

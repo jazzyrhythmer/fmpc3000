@@ -1,9 +1,15 @@
 # Playing and recording
 <!--blurb: KEYS, live record, step record, REC ALL, mutes, PERFORM and parameter locks.-->
 
+## The pads: the selected track
+
+Wherever the white keys are not the steps (HOME, EDIT, FX, LFO and the other pages, with KEYS, STEPS and REC ALL off), the 16 white keys are **pads for the selected track**: on a PLAY CHOP track white key 1 to 16 plays chop 1 to 16; on any other track they play its sample chromatically up from C4. Turn [[ALGORITHM]] to pick the track. The black keys keep their page's job (variations on HOME). With the track armed and playing, the pads record. Pads send no MIDI out.
+
+The one exception is **REC ALL** (below): there each white key F3 to F4 plays and records its own track, for finger drumming across the kit.
+
 ## KEYS: the keys as a keyboard
 
-Tap [[SCL]] (SEL on the simulator): the 27 keys play the selected track chromatically. [[OCT-]] / [[OCT+]] set the octave, -2 to +2. A track plays its sample transposed (C4 plays as tuned); on a PLAY CHOP track the keys pick chops instead (see *Sounds*).
+Tap [[SCL]] (SEL on the simulator): the 27 keys play the selected track chromatically. [[OCT-]] / [[OCT+]] set the octave, -2 to +2. A track plays its sample transposed (C4 plays as tuned). A PLAY CHOP track plays its whole sample at the key's pitch, to hear it as a keyboard sound, and records nothing (its steps hold chops, not notes); use the pads or step record for its chops.
 
 - With KEYS on, [[OCT-]] / [[OCT+]] are the octave. LAYER (from EDIT) and the LFO pages' RATE MODE need KEYS off.
 - On the STEP page the bank stays on [[KNOB 1]]; on TRACKS the OCT buttons remain the bank.
@@ -18,7 +24,7 @@ Every step holds a note. A PLAY KEY track plays its steps transposed from C4 (C4
 ## Live recording
 
 - **Arm one track.** On TRACKS, a [[REC]] tap arms or disarms the selected track (`T3 REC ARMED` / `T3 REC OFF`).
-- **REC ALL.** On every other page a [[REC]] tap is REC ALL: every track armed (`REC ALL`, the REC LED lit). Each white track key then plays and records its own track wherever the keys play tracks (HOME, SOUND, FX, TRACKS...). KEYS, step record and knob motion stay the selected track's.
+- **REC ALL.** On every other page a [[REC]] tap is REC ALL: every track armed (`REC ALL`, the REC LED lit). Each white key F3 to F4 then plays and records its own track (track 1 to 8) on every page where the keys are pads (HOME, SOUND, FX, TRACKS...), and selects it. KEYS, step record and knob motion stay the selected track's.
 - **Turning REC off.** Off TRACKS, a [[REC]] tap while the REC LED is lit (REC ALL, or any track armed) disarms every track (`REC OFF`, the LED goes out). On TRACKS a tap during REC ALL ends it with the selected track armed.
 - **REC never starts the transport.** [[PLAY]] does; an armed track records once playing.
 - **What gets written.** A key writes a step as QUANT says (the nearest step by default; see Sequencer). A key held into later steps writes TIEs.
@@ -35,11 +41,11 @@ Start in KEYS mode, on the STEP page, with the transport **stopped**, by a [[REC
 | **KNOB 1** | STEP (cursor) |
 | **KNOB 2** | NOTE |
 | **KNOB 3** | TIME: NOTE / TIE / REST |
-| **KNOB 4** | FLAG: - / ACC |
+| **KNOB 4** | VELO: the 16 levels, 8 to 127 |
 
 [[EDIT]] writes a rest. A [[REC]] tap, [[PLAY]] or leaving the page ends step record.
 
-![Step record: STEP REC 02 on top, STEP NOTE TIME FLAG](img/05-step-rec.png)
+![Step record: STEP REC 02 on top, STEP NOTE TIME VELO](img/05-step-rec.png)
 
 ## Clearing with REC
 

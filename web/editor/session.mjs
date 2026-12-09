@@ -152,6 +152,8 @@ export class Session {
   has(cmd) { return !!this.info && has(this.info, cmd); }
   /** the steps carry NUDGE (minor 1: CAP.NUDGE) */
   get nudge() { return !!this.info && !!(this.info.caps & CAP.NUDGE); }
+  /** the steps carry VELO (minor 4: CAP.VELO) */
+  get velo() { return !!this.info && !!(this.info.caps & CAP.VELO); }
   /** a request through the one queue; replies carrying the state block update it */
   request(cmd, args = {}, opt = {}) {
     if (!this.connected) return Promise.reject(new Error("Not connected."));

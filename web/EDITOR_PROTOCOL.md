@@ -54,6 +54,7 @@ push     F0 7D 48 54 <cmd> 7F <fields…> F7                   cmd 0x40..0x4F, o
 | state | 17 | the state block (§3) |
 | step | 3 | `flags, cond, note` (§2.4) |
 | nudge | 1 | a step's NUDGE + 64: −50..+50 as 14..114 (minor 1, §2.4) |
+| velo | 1 | a step's VELO: its velocity, one of 16 levels 8..127 (minor 4, §2.4) |
 
 ## 2. Commands
 
@@ -72,8 +73,8 @@ the command needs.
 | 8 | WATCH | LIVE | on u7 (0 / 1) | on u7 |
 | 9 | NAMES | PRESETS | bank u7 (0..2), first u7 | bank u7, name str, total u7, first u7, list of {id u14, model u7, name str} |
 | 10 | PRESET_LOAD | PRESETS | track u7 (7F: selected), id u14 | track u7, id u14, model u7 |
-| 11 | STEPS_GET | PATTERNS | slot u7 (7F: loaded), var u7 (0..7), track u7 | slot u7, var u7, track u7, used u7, live u7, timing 4 × u7 (LEN DIV SWG SRC), 64 × step, then (NUDGE) 64 × nudge |
-| 12 | STEPS_SET | PATTERNS | slot u7 (7F: loaded), var u7, track u7, first u7, list of step (1..64 − first), then (NUDGE, optional) count × nudge | slot u7, var u7, track u7, first u7, count u7 |
+| 11 | STEPS_GET | PATTERNS | slot u7 (7F: loaded), var u7 (0..7), track u7 | slot u7, var u7, track u7, used u7, live u7, timing 4 × u7 (LEN DIV SWG SRC), 64 × step, then (NUDGE) 64 × nudge, then (VELO) 64 × velo |
+| 12 | STEPS_SET | PATTERNS | slot u7 (7F: loaded), var u7, track u7, first u7, list of step (1..64 − first), then (NUDGE, optional) count × nudge, then (VELO, optional, after NUDGE) count × velo | slot u7, var u7, track u7, first u7, count u7 |
 | 13 | LOCKS_GET | PATTERNS | slot u7 (7F: loaded), track u7, first u14 | slot u7, track u7, total u14, first u14, list of {step u7, param u7, kind u7, value v14} |
 | 14 | LOCK_EDIT | PATTERNS | op u7, track u7, step u7, param u7, value v14 | op u7, track u7, step u7, param u7, value v14 (as stored), count u14 (the track's LOCKs now) |
 | 15 | CUE | PATTERNS | kind u7 (0 slot, 1 variation), n u7 | kind u7, n u7, state |
@@ -100,7 +101,7 @@ Pushes (only while WATCH is on; seq `7F`; ignore push commands you do not know):
 | 0x43 | LOCKS_CHANGED | slot u7, track u7 (7F: several) | the live lock bank changed for a track (MOTION recording, locks set / cleared on the device, a switch) |
 
 Request argument bytes (for the device's per-command length check, upstream `ed_args_ok`): INFO 0, PAGES 1, DESC 5,
-GET 5, SET 6, DUMP 1, SELECT 1, WATCH 1, NAMES 2, PRESET_LOAD 3, STEPS_GET 3, STEPS_SET 5 + 3 × count (or, NUDGE, 5 + 4 × count), LOCKS_GET 4,
+GET 5, SET 6, DUMP 1, SELECT 1, WATCH 1, NAMES 2, PRESET_LOAD 3, STEPS_GET 3, STEPS_SET 5 + 3 × count (or, NUDGE, 5 + 4 × count; VELO, 5 + 5 × count), LOCKS_GET 4,
 LOCK_EDIT 6, CUE 2, SAVE 1, BACKUP_LIST 0, BACKUP_GET 8, TEXT 6, RESTORE BEGIN 29, DATA 4 + the pack, COMMIT / ABORT 1,
 SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP_READ 11, SMP_CLEAR 1, SMP_RENAME
 2..10 (slot, then the name's 1..8 characters and its 00).
@@ -114,8 +115,9 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
   0x08 BACKUP (BACKUP_LIST BACKUP_GET), 0x10 RESTORE, 0x20 NUDGE (minor 1: STEPS_GET's reply ends with each step's
   NUDGE, STEPS_SET may carry it; §2.4), 0x40 UPR2 (minor 2: Hortator's user presets; never set in FMPC3000, which has no
   presets and answers backup object 0 rc 7; §2.3), 0x80 SAMPLES (minor 3: SMP_INFO ..
-  SMP_RENAME, the user sample slots; §2.7). FMPC3000 answers minor 3, caps 0xBD (LIVE, PATTERNS, BACKUP, RESTORE, NUDGE,
-  SAMPLES; no PRESETS, no UPR2). Hortator 1.0.0 answered all eight (0xFF), earlier builds minor 0, 1 and 2. The page
+  SMP_RENAME, the user sample slots; §2.7), 0x100 VELO (minor 4: STEPS_GET's reply ends with each step's velocity after
+  its NUDGE, STEPS_SET may carry it; §2.4). FMPC3000 answers minor 4, caps 0x1BD (LIVE, PATTERNS, BACKUP, RESTORE,
+  NUDGE, SAMPLES, VELO; no PRESETS, no UPR2). Hortator 1.0.0 answered all eight (0xFF), earlier builds minor 0, 1 and 2. The page
   hides what a missing bit covers (no NUDGE: it never sends the field and shows no NUDGE; no SAMPLES: the Samples tab
   says to update the FM-1).
 - **minor** grows with additions an older page can ignore (commands, push types, flag bits, fields appended at a
@@ -123,6 +125,8 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
   Minor 1 (NUDGE): an older page reads STEPS_GET's 64 steps and stops there; its STEPS_SET without the field leaves
   each written step's NUDGE as the device has it (§2.4), so it never clears one by accident. Minor 2 (UPR2): Hortator's user presets; not in FMPC3000.
   Minor 3 (SAMPLES): new commands only; an older page never sends them, an older device answers them rc 1 detail 43.
+  Minor 4 (VELO): an older page reads STEPS_GET up to the NUDGE bytes and stops there; its ACC flag still writes VELO
+  127 / 96 (§2.4).
 - INFO also clears the device's memory of the last (cmd, seq) (§4 rule 3): every connection starts with INFO.
 
 ### 2.2 Knobs: PAGES, DESC, GET, SET, TEXT, DUMP, SELECT
@@ -184,7 +188,7 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
 
 ### 2.4 Patterns: STEPS_GET, STEPS_SET, LOCKS_GET, LOCK_EDIT, CUE, SAVE
 
-- **step** (3 bytes): `flags` bit 0 ON, 1 ACC, 2 SLIDE, 3 TIE, bits 4..5 RATCH (hits − 1); `cond` the PROB code
+- **step** (3 bytes): `flags` bit 0 ON, 1 ACC (VELO 127; clear: 96), 2 unused (SLIDE before), 3 TIE, bits 4..5 RATCH (hits − 1); `cond` the PROB code
   (0 = 100 %, 1..20 = 0..95 %, 21 1-SHOT, 22..56 A/B (1/2, 2/2, 1/3 … 8/8), 57 FILL, 58 !FILL; `device_data.json`
   `conds` gives the knob's order and names); `note` = the step's NOTE − C4 + 60 (60 = C4: a drum's transpose, ACID's
   note).
@@ -195,6 +199,12 @@ SMP_INFO 1, SMP_BEGIN 11, SMP_DATA 6 + the pack, SMP_END 1 + the pack (549), SMP
   either `5 + 3 × count` bytes (no NUDGE: each written step keeps the device's NUDGE, except a step written empty —
   flags, cond 0, note 60 — which gets 0, as a tap turning a step off leaves it) or `5 + 4 × count` (the steps, then
   count nudge bytes, clamped to ±50). A firmware without NUDGE (minor 0) answers the longer form rc 1 detail 44.
+- **velo** (VELO, minor 4, caps 0x100): the step's hit velocity, one of 16 levels (8, 16 … 88, 96, 104, 112, 120, 127;
+  96 a plain step, 127 what ACC was); the device sets it with a step held, KNOB 2. STEPS_GET's reply ends with 64 velo
+  bytes after the nudge bytes; STEPS_SET takes `5 + 5 × count` (the steps, the nudge bytes, then the velo bytes: each
+  stored as the nearest level), else each step's VELO is its ACC flag's (127 / 96). In a project record a step's VELO
+  is its 4-bit code: ACC (bit 1), bit 2 and the step byte's bits 6–7 (code 0 = 96, 1 = 127, 2..15 = 8..88, 104..120);
+  in a variation, flags bit 7 marks one more byte after the micro byte holding the code's bits 2–3.
 - **STEPS_GET** reads what the device would play: `live` 1 = the loaded slot's playing variation (the live steps,
   unsaved edits included); other variations of the loaded slot and other slots come from the slot's RAM image (equal
   to flash unless the slot is marked unsaved). `used` 0 = a variation never used (steps all zero, timing 0 0 0 0);
@@ -275,7 +285,7 @@ One restore at a time: **BEGIN → DATA … → COMMIT** (or ABORT). The transpo
   runs drops that one first.
 - From BEGIN to its end the device is **RESTORING** (state flag 0x01): it shows "RESTORING", refuses its own PLAY
   (start), cue keys, LOAD, SAVE, PASTE, NAME, the TOOLS screen's pastes, DUPLICATE and CLEAR and
-  a held step's KNOB 1–4 (PROB RATCH ACC NUDGE) (showing "RESTORING"; the TOOLS copies still work), records nothing
+  a held step's KNOB 1–4 (CHOP VELO NUDGE PROB), SELECT (RATCH) (showing "RESTORING"; the TOOLS copies still work), records nothing
   live (QUANT's recording), and answers every editor
   write (SET, STEPS_SET, LOCK_EDIT, CUE, SAVE) with rc 6 detail 40; reads go on. A queued cue is
   cancelled. Data goes straight into the RAM homes the device has (record → `proj_slot[s]`, lock bank →

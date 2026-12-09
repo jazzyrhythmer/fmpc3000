@@ -16,15 +16,17 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 
 | Knob | Sets | Values |
 | --- | --- | --- |
-| **KNOB 1** | PROB, the chance the step plays | 0 %, 5 % to 100 % in 5 % steps; **1-SHOT** (plays once after PLAY); **1/2 ... 8/8** (plays on loop A of every B: 1/2 is every other loop, 3/4 three loops of four, and so on); **FILL** (only during a fill); **!FILL** (only outside a fill) |
-| **KNOB 2** | RATCH, ratchet repeats inside the step | 1 to 4 |
-| **KNOB 3** | ACC, accent | turn right: on, left: off |
-| **KNOB 4** | NUDGE | -50 to +50 hundredths of a step |
+| **KNOB 1** | CHOP on a CHOP track (the chop number, 1 to 16), NOTE on any other (the note name) | the step's chop or note, played as you turn |
+| **KNOB 2** | VELO, how loud the step plays | 16 levels: 8, 16 ... 88, 96, 104, 112, 120, 127 (96 is the default) |
+| **KNOB 3** | NUDGE | -50 to +50 hundredths of a step |
+| **KNOB 4** | PROB, the chance the step plays | 0 %, 5 % to 100 % in 5 % steps; **1-SHOT** (plays once after PLAY); **1/2 ... 8/8** (plays on loop A of every B: 1/2 is every other loop, 3/4 three loops of four, and so on); **FILL** (only during a fill); **!FILL** (only outside a fill) |
+
+[[SELECT]] with a step held sets its **RATCH**, the ratchet repeats inside the step (1 to 4, `RAT n` on the held line). It does not turn the page.
 
 ![Step 5 held: PROB 75 %, RATCH 3, NUDGE +25](img/04-step-held.png)
 
-- **Chop per step:** on a track that plays CHOP (see *Sounds*), hold a step and turn [[SELECT]]: the step's chop changes (and plays), `CHOP:05` in the footer. A new step takes the chop last played (a KEYS key, a MIDI note or a turn), so you can paint chops: play one, tap steps. Each on step shows its chop number in the grid. On a PLAY KEY track the same turn changes the step's note in semitones. While SELECT is turned with a step held it does not turn the page.
-- **Accent with a tap:** hold [[OCT+]] and tap a step: the step is accented (an off step turns on accented), or plain again. While [[OCT+]] is held the keys show the bank's accents.
+- **Chop per step:** on a track that plays CHOP (see *Sounds*), hold a step and turn [[KNOB 1]]: the step's chop changes (and plays), `CHOP:05` in the footer. A new step takes the chop last played (a KEYS key, a MIDI note or a turn), so you can paint chops: play one, tap steps. Each on step shows its chop number in the grid. On a PLAY KEY track the same knob (NOTE) changes the step's note in semitones.
+- **Accent with a tap:** hold [[OCT+]] and tap a step: the step is accented (VELO 127; an off step turns on accented), or plain again (VELO 96). A step louder than 96 counts as accented. The footer adds ` V<level>` when a step's VELO is not the default. While [[OCT+]] is held the keys show the bank's accents.
 - **Banks:** [[KNOB 1]] on STEP is the bank (the graph shows `BANK n/m`). [[OCT+]] alone (on its release) goes to the next bank, [[OCT-]] to the previous.
 - **Grids tracks:** a track whose SRC (INSERT 5/8, KNOB 4) is a Grids lane (`G-KCK`, `G-SNR`, `G-HAT`) shows that pattern read-only.
 - **Clear:** hold [[REC]] 0.7 s on a SEQ page to be asked `CLEAR TRACK n?` ([[OCT+]] yes). It and TOOLS **CLRSQ** clear the track's steps, its MOTION events and its parameter locks. An off step's first edit turns it on; a held key beyond LEN, or on a Grids track, takes the turn and does nothing.
@@ -132,7 +134,7 @@ While a pattern plays you can queue the next project slot (A to D) or another va
 
 On a step page hold a step and turn [[KNOB 4]] (NUDGE): -50 to +50, the hit moved by that many hundredths of a step (+50 is halfway to the next step, -50 halfway to the previous one, 0 on the step). It follows the track's division and swing (+25 is a quarter of the step as it plays).
 
-- A late hit keeps its PROB, RATCH and locks (its ratchet hits spread over what is left of the step). An early hit plays in the step before, its locks from the hit to the end of its own step.
+- A late hit keeps its PROB, RATCH, VELO and locks (its ratchet hits spread over what is left of the step). An early hit plays in the step before, its locks from the hit to the end of its own step.
 - A nudged step has a mark beside its box in the grid: on the left if early, on the right if late. A tap that turns a step off makes it plain again.
 - NUDGE is part of the step: copied, saved and played everywhere (variations, live cue, song rows, slot COPY / PASTE). In a song an early first step does not reach into the row before. Step record writes NUDGE 0. All steps start at 0 and play exactly as before.
 

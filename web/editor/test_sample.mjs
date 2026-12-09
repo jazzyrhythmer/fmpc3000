@@ -235,7 +235,7 @@ x = json.loads(sys.stdin.read()); b, st = s.ima_encode(x, 0); sys.stdout.write(b
   };
   {
     const i = q(CMD.INFO);
-    ok(i.minor === 3 && i.caps === 0xbd && P.has(i, CMD.SMP_BEGIN), "mock INFO: minor 3, caps 0xBD (SAMPLES, no PRESETS / UPR2)");
+    ok(i.minor === 4 && i.caps === 0x1bd && P.has(i, CMD.SMP_BEGIN), "mock INFO: minor 4, caps 0x1BD (SAMPLES, VELO, no PRESETS / UPR2)");
     const e = [0, 1, 2, 3].map(info);
     ok(e.every((x, k) => x.rc === 0 && x.slot === k && x.valid === 0 && x.name === "" && x.len === 0 && x.crc === 0 && x.max === S.SLOT_MAX[k]
       && x.nz === 0 && x.n === 0 && x.rate === 0), "SMP_INFO: four empty slots, each with its room");

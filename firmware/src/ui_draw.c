@@ -444,7 +444,7 @@ static uint32_t steps_hash(const track_t *t)
     uint32_t h = 2166136261u, i, n = view_len(t);
     for (i = 0; i < n; i++) {
         step_t s = view_step(t, i);
-        h = (h ^ (s.on + s.acc * 2u + s.cond * 4u + s.rat * 256u + s.tie * 2048u +
+        h = (h ^ (s.on + step_vc(&s) * 2u + s.cond * 4u + s.rat * 256u + s.tie * 2048u +
                   (uint32_t)(uint8_t)s.nt * 4096u + (uint32_t)(uint8_t)s.micro * 1048576u)) * 16777619u;
     }
     return h ^ n * 7919u;
@@ -773,7 +773,7 @@ static void graph_steps(const track_t *t, uint16_t c)
         step_t sv = view_step(t, i);
         const step_t *st = &sv;
         if (st->on)
-            step_bar(x, st->acc ? y : y + 4, 2, st->acc ? 14 : 10, st, st->acc, 3);
+            step_bar(x, step_loud(st) ? y : y + 4, 2, step_loud(st) ? 14 : 10, st, step_loud(st), 3);
         else
             cv_rect(x, y + 13, 2, 1, C_INK);
         if (song.playing && i == view_idx(t))
@@ -783,8 +783,8 @@ static void graph_steps(const track_t *t, uint16_t c)
 
 static int srec_ok(void);                               /* ui_input.c: a REC tap starts step record */
 
-/* the held step's line into h (32 B): "STEP n  PROB  RATCH n", + "  ACC" when accented; its index, NSTEP none held
- * (worst "STEP 64  1-SHOT  RATCH 4  ACC": 29 characters, 236 px) */
+/* the held step's line into h (32 B): "STEP n  PROB  RAT n  Vvel" (RATCH on SELECT, VELO on KNOB 2: user 2026-12-09);
+ * its index, NSTEP none held (worst "STEP 64  1-SHOT  RAT 4  V127": 28 characters) */
 static uint32_t held_text(char *h)
 {
     const step_t *hs;
@@ -799,10 +799,10 @@ static uint32_t held_text(char *h)
     str_cpy(h + str_len(h), "  ", 32 - str_len(h));
     cond_format(hs->cond, cs);
     str_cpy(h + str_len(h), cs, 32 - str_len(h));
-    str_cpy(h + str_len(h), "  RATCH ", 32 - str_len(h));
+    str_cpy(h + str_len(h), "  RAT ", 32 - str_len(h));
     fmt_int(h + str_len(h), (int32_t)hs->rat + 1);
-    if (hs->acc)
-        str_cpy(h + str_len(h), "  ACC", 32 - str_len(h));
+    str_cpy(h + str_len(h), "  V", 32 - str_len(h));
+    fmt_int(h + str_len(h), (int32_t)step_vel(hs));
     return si;
 }
 
@@ -833,7 +833,7 @@ static void graph_grid(const track_t *t, uint16_t c)
             continue;
         }
         if (st->on)
-            step_bar(x, st->acc ? y : y + 10, 11, st->acc ? 40 : 30, st, st->acc, 3);
+            step_bar(x, step_loud(st) ? y : y + 10, 11, step_loud(st) ? 40 : 30, st, step_loud(st), 3);
         else
             cv_rect(x, y + 38, 11, 2, C_INK);        /* empty: a 2 px baseline */
         if (song.playing && si == view_idx(t))
@@ -1274,9 +1274,9 @@ static void mix_row(uint32_t c, uint32_t bank, uint32_t ph)
             continue;
         if (st->on) {
             if (mute)
-                cv_dither(x, st->acc ? 1 : 4, 6, st->acc ? 11 : 7, C_INK);
+                cv_dither(x, step_loud(st) ? 1 : 4, 6, step_loud(st) ? 11 : 7, C_INK);
             else
-                cv_rect(x, st->acc ? 1 : 4, 6, st->acc ? 10 : 7, C_INK);
+                cv_rect(x, step_loud(st) ? 1 : 4, 6, step_loud(st) ? 10 : 7, C_INK);
         } else {
             cv_rect(x, 10, 6, 1, C_INK);
         }
@@ -2450,8 +2450,10 @@ static int foot_note(char *b)
         return 1;
     }
     foot_nt(b, t, s->nt);
-    if (s->acc)
-        str_cpy(b + str_len(b), " ACC", 6);
+    if (step_vc(s)) {                                  /* VELO, unless the plain 96 */
+        str_cpy(b + str_len(b), " V", 6);
+        fmt_int(b + str_len(b), (int32_t)step_vel(s));
+    }
     return 1;
 }
 
@@ -2523,7 +2525,7 @@ static void draw_foot(void)
             break;
         sv = view_step(t, si);
         on |= (uint32_t)sv.on << i;
-        acc |= (uint32_t)(sv.on && sv.acc) << i;
+        acc |= (uint32_t)(sv.on && step_loud(&sv)) << i;
         n++;
     }
     if (song.playing && view_idx(t) / 16u == ui.bank)
@@ -2880,7 +2882,8 @@ static void draw_home_strip(void)
     draw_home_lev((int)lev);
 }
 
-/* a step held on a steps page (step_edit_page): KNOB 1 PROB, 2 RATCH, 3 ACC, 4 NUDGE (step_edit); 1: drawn */
+/* a step held on a steps page (step_edit_page): KNOB 1 CHOP (NOTE), 2 VELO, 3 NUDGE, 4 PROB (step_edit; user
+ * 2026-12-09); 1: drawn */
 static int held_step_columns(void)
 {
     char val[12];
@@ -2888,15 +2891,21 @@ static int held_step_columns(void)
     if (ui.home || ui.menu || !step_edit_page() || held_step() >= NSTEP)
         return 0;
     st = &TSEL->step[held_step()];
-    cond_format(st->cond, val);
-    draw_column(0, "PROB", val, "", HOT(0u), -1);
-    fmt_int(val, (int32_t)st->rat + 1);
-    draw_column(1, "RATCH", val, "", HOT(1u), -1);
-    draw_column(2, "ACC", st->acc ? "ON" : "OFF", "", HOT(2u), -1);
+    if (chop_track(TSEL)) {
+        fmt_int(val, (int32_t)(((uint32_t)(int32_t)st->nt & 15u) + 1u));
+        draw_column(0, "CHOP", val, "", HOT(0u), -1);
+    } else {
+        note_text(val, 60 + st->nt);
+        draw_column(0, "NOTE", val, "", HOT(0u), -1);
+    }
+    fmt_int(val, (int32_t)step_vel(st));
+    draw_column(1, "VELO", val, "", HOT(1u), (int32_t)step_vel(st) * 1000 / 127);
     val[0] = st->micro > 0 ? '+' : 0;            /* -50 .. +50 */
     val[1] = 0;
     fmt_int(val + str_len(val), st->micro);
-    draw_column(3, "NUDGE", val, "", HOT(3u), -1);
+    draw_column(2, "NUDGE", val, "", HOT(2u), -1);
+    cond_format(st->cond, val);
+    draw_column(3, "PROB", val, "", HOT(3u), -1);
     return 1;
 }
 static void draw_columns(void)
@@ -2913,7 +2922,7 @@ static void draw_columns(void)
         ced_columns();
         return;
     }
-    if (held_step_columns())                          /* a step held on a steps page: its PROB RATCH ACC NUDGE */
+    if (held_step_columns())                          /* a step held on a steps page: its CHOP VELO NUDGE PROB */
         return;
     if (!ui.home && pg->graph == GR_MOTION) {          /* MOTION: PLAY EVENT - CLEAR */
         motion_columns();
@@ -2952,7 +2961,7 @@ static void draw_columns(void)
         return;
     }
     if (pg->scope == SC_GRID && ui.srec) {             /* step record: STEP NOTE TIME FLAG of the cursor step */
-        static const char *const TM[3] = {"NOTE", "TIE", "REST"}, *const FL[2] = {"-", "ACC"};
+        static const char *const TM[3] = {"NOTE", "TIE", "REST"};
         const step_t *st = &TSEL->step[ui.sr_cur % NSTEP];
         char u[8];
         fmt_int(val, (int32_t)ui.sr_cur + 1);
@@ -2962,7 +2971,8 @@ static void draw_columns(void)
         note_text(val, 60 + st->nt);
         draw_column(1, "NOTE", val, "", HOT(1u), (st->nt - NT_MIN) * 1000 / (NT_MAX - NT_MIN));
         draw_column(2, "TIME", TM[srec_time(st)], "", HOT(2u), -1);
-        draw_column(3, "FLAG", FL[st->acc], "", HOT(3u), -1);
+        fmt_int(val, (int32_t)step_vel(st));
+        draw_column(3, "VELO", val, "", HOT(3u), (int32_t)step_vel(st) * 1000 / 127);
         return;
     }
     if (pg->scope == SC_GRID) {                         /* BANK; the rest: the grid on the keys */

@@ -120,6 +120,7 @@ static struct {
     uint8_t ced;                 /* CHOP EDIT (Plan 2 R8, ui_input.c ced_input): its slot + 1, 0 off */
     uint8_t ce_sel, ce_loop;     /* .. the chop picked, AUDITION LOOP on */
     uint8_t ce_home;             /* .. HOME on entry */
+    uint8_t ce_pg;               /* .. opened as the EDIT pages' last page (user 2026-12-09; ui_input.c ced_page) */
     uint32_t ce_t0;              /* .. EDIT's press time | 1 (| 2: no tap: the press that opened it, a REVERT) */
     uint8_t msg_slot;            /* the message is PRESETS' slot k + 1 (draw_msg: its row), 0 a plain message */
     uint8_t song_row;            /* SONG: the row selected (count = the + row) */
@@ -297,12 +298,15 @@ static uint32_t fam_pages(uint32_t fam, uint32_t *pos)
     return n;
 }
 
+static int ced_page(void);                             /* ui_input.c: CHOP EDIT as EDIT's last page (1: opened) */
 static void open_family(uint32_t fam)
 {
     if (!ui.home && cur_page()->fam == fam) {          /* same button again: next page */
         uint32_t i = ui.page + 1u;
         while (i < NPAGES && PAGES[i].fam == fam && page_hidden(i))
             i++;
+        if ((i >= NPAGES || PAGES[i].fam != fam) && fam == FAM_SND && ced_page())
+            return;                                     /* EDIT past SOUND's last page: CHOP EDIT */
         if (i >= NPAGES || PAGES[i].fam != fam)
             i = page_first(fam);
         ui.page = (uint8_t)i;
@@ -357,15 +361,25 @@ static void home_tap(void)                            /* on HOME: TRACKS <-> HOM
 
 /* SELECT: the current section's next / previous page (its empty pages skipped), stopping at the ends; HOME 1/3 (the
  * HOME screen) is the HOME section's first page (then COMP 2/3, 3/3). (HOME's TRACKS mode: BPM, ui_input.c) */
+/* (user 2026-12-09: a turn past a section's last page goes on to its first, and back from the first to its last; HOME's
+ * pages: the HOME screen is the first) */
 static void page_turn(int32_t dir)
 {
-    uint32_t fam, i;
+    uint32_t fam, i, j;
     if (ui.home) {
         if (dir > 0) {                                /* HOME 1/3 -> COMP 2/3 */
             ui.page = (uint8_t)page_first(FAM_HOME);
-            ui.home = 0;
-            page_entered();
+        } else {                                      /* HOME 1/3 back: the section's last page */
+            for (i = 0, j = NPAGES; i < NPAGES; i++)
+                if (PAGES[i].fam == FAM_HOME && !page_hidden(i))
+                    j = i;
+            if (j >= NPAGES)
+                return;
+            ui.page = (uint8_t)j;
         }
+        ui.home = 0;
+        ui.fam_last[FAM_HOME] = ui.page;
+        page_entered();
         return;
     }
     fam = cur_page()->fam;
@@ -377,8 +391,19 @@ static void page_turn(int32_t dir)
         ui.page = (uint8_t)i;
         ui.fam_last[fam] = ui.page;
         page_entered();
-    } else if (dir < 0 && fam == FAM_HOME) {
-        home_screen();                                /* COMP 2/3 back to HOME 1/3 */
+    } else if (fam == FAM_HOME) {
+        home_screen();                                /* COMP 2/3 back to HOME 1/3; the last page on: HOME 1/3 */
+    } else if (fam == FAM_SND && ced_page()) {
+        /* SOUND's ends: CHOP EDIT between the last page and the first (a SAMPLE track's slot with chops) */
+    } else {                                          /* past the section's end: round to its other end */
+        for (i = 0, j = NPAGES; i < NPAGES; i++)
+            if (PAGES[i].fam == fam && !page_hidden(i) && (dir < 0 || j == NPAGES))
+                j = i;
+        if (j < NPAGES && j != ui.page) {
+            ui.page = (uint8_t)j;
+            ui.fam_last[fam] = ui.page;
+            page_entered();
+        }
     }
 }
 
@@ -472,7 +497,7 @@ static void step_hold_on(uint32_t k)
     if (!s->on) {
         s->nt = new_step_nt(TSEL);                    /* the current chop (Task 3) */
         s->on = 1;
-        s->acc = 0;
+        step_vc_set(s, 0);                            /* VELO 96 */
         s->tie = 0;                                   /* a TIE step turned on plays (step_fire reads TIE first) */
     }
 }
@@ -490,14 +515,15 @@ static void step_tap(uint32_t k)
         memset(s, 0, sizeof *s);
     } else {
         s->on = 1;
-        s->acc = 0;
+        step_vc_set(s, 0);                            /* VELO 96 */
         s->tie = 0;                                   /* a TIE step turned on plays (step_fire reads TIE first) */
         s->nt = new_step_nt(TSEL);                    /* the current chop (Task 3) */
     }
 }
 
-/* key k pressed with OCT+ held (fixes 2026-10-21 item 1: the accent's gesture; a held key is PROB / RATCH's): step
- * bank * 16 + k accented, an off one turned on with it (a TIE: plays), an accented one plain again (still on), inside
+/* key k pressed with OCT+ held (fixes 2026-10-21 item 1: the accent's gesture; a held key is the step's knobs): step
+ * bank * 16 + k accented (VELO 127), an off one turned on with it (a TIE: plays), a loud one (VELO over 96) plain
+ * again (VELO 96, still on), inside
  * LEN only, at the press; held, the key's step (a knob turned edits it as it is now; its release toggles nothing) */
 static void step_accent(uint32_t k)
 {
@@ -513,9 +539,9 @@ static void step_accent(uint32_t k)
         s->nt = new_step_nt(TSEL);                    /* (as a tap's new step) */
         s->on = 1;
         s->tie = 0;
-        s->acc = 1;
+        step_vc_set(s, 1);
     } else {
-        s->acc = (uint8_t)!s->acc;
+        step_vc_set(s, step_loud(s) ? 0u : 1u);
     }
     ui.step_si[k] = (uint16_t)si;
 }

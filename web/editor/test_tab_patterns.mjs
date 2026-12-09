@@ -18,14 +18,16 @@ import { connect } from "./session.mjs";
 import { CONDS, PatternsModel, cueKeys, fileProjects, fileVariation, noteName, nudgeText, plain, stepGlyph, stepTitle, withRatch,
 } from "./tab_patterns.mjs";
 
-const { CMD, CUE, LK, NONE, RC, DETAIL, STEP } = P;
+const { CMD, CUE, LK, NONE, RC, DETAIL, STEP, velOf } = P;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(cond, ms = 3000) {
   for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(2)) if (cond()) return true;
   return cond();
 }
 const FAST = { timeout: 25, longTimeout: 60, tries: 3, silence: 60, backoff: 25, backoffMax: 100, giveUp: 100000, keepAlive: 100000 };
-const J = JSON.stringify;
+/* steps compared as the FM-1 plays them: VELO by its level (flags' ACC / bit 2 or `vel`), NUDGE 0 when missing */
+const J = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && "flags" in v && "note" in v
+  ? { f: v.flags & ~0x06, c: v.cond, n: v.note, m: v.micro | 0, v: velOf(v) } : v));
 
 export async function runPatternTests(log = console.log) {
   let passed = 0, failed = 0;
@@ -61,10 +63,12 @@ export async function runPatternTests(log = console.log) {
 
     const n0 = m.received.length;
     ok(await pm.toggle(1, 2) && (m.tracks[1].steps[2].flags & STEP.ON) && cmds(m, n0).some((x) => x.cmd === CMD.STEPS_SET && x.args.first === 2), "click: STEPS_SET, the device's step is on");
-    await pm.setStep(1, 2, { note: 67, cond: 57, flags: withRatch(pm.tracks[1].steps[2], 2).flags | STEP.ACC });
+    await pm.setStep(1, 2, { note: 67, cond: 57, flags: withRatch(pm.tracks[1].steps[2], 2).flags, vel: 40 });
     const d = m.tracks[1].steps[2];
-    ok(d.note === 67 && d.cond === 57 && ((d.flags >> 4) & 3) === 1 && d.flags & STEP.ACC && liveMatches(m, pm) && (s.state.dirty & 1),
-      "NOTE / PROB (FILL) / RATCH / ACC: the device's step = the page's; A unsaved");
+    ok(d.note === 67 && d.cond === 57 && ((d.flags >> 4) & 3) === 1 && velOf(d) === 40 && liveMatches(m, pm) && (s.state.dirty & 1),
+      "NOTE / PROB (FILL) / RATCH / VELO: the device's step = the page's; A unsaved");
+    await pm.setStep(1, 2, { vel: 127 });
+    ok(velOf(m.tracks[1].steps[2]) === 127 && m.tracks[1].steps[2].flags & STEP.ACC && liveMatches(m, pm), "VELO 127: the old ACC bit");
 
     /* the device's side: STEPS_CHANGED, LOCKS_CHANGED */
     m.editStep(5, 9, { flags: STEP.ON | STEP.ACC, note: 62 });
@@ -121,14 +125,14 @@ export async function runPatternTests(log = console.log) {
     await pm.setView(0, 2);
     await settle(s, pm);
     const c1 = m.received.length, live6 = J(m.tracks[3].steps[6]);
-    const pending = pm.setStep(3, 6, { flags: STEP.ON | STEP.ACC });
+    const pending = pm.setStep(3, 6, { flags: STEP.ON, vel: 127 });
     await until(() => pm.wait && s.state.qvar === 2);
     const sets1 = cmds(m, c1).filter((x) => x.cmd === CMD.STEPS_SET).length;
     ok(pm.wait && m.varCur === 1 && m.q.var === 2 && J(m.tracks[3].steps[6]) === live6 && sets1 === 1, "playing: STEPS_SET -> rc 5 (the switch queued), the page waits");
     await sleep(20);
     ok(cmds(m, c1).filter((x) => x.cmd === CMD.STEPS_SET).length === 1 && !m.q.now, "... nothing sent while it waits (no 'at the next step')");
     m.deliver(m.boundary()); // the pattern's end: the switch, a STATE push
-    ok(await pending && m.varCur === 2 && m.tracks[3].steps[6].flags === (STEP.ON | STEP.ACC) && !pm.wait, "the STATE push shows VAR 3 playing: the edit is sent again and lands");
+    ok(await pending && m.varCur === 2 && m.tracks[3].steps[6].flags === (STEP.ON | STEP.ACC) && velOf(m.tracks[3].steps[6]) === 127 && !pm.wait, "the STATE push shows VAR 3 playing: the edit is sent again and lands");
     ok(cues(m, c1) === 0 && cmds(m, c1).filter((x) => x.cmd === CMD.STEPS_SET).length === 2, "... two STEPS_SET, never CUE");
     await settle(s, pm);
 

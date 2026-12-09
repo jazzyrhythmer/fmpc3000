@@ -15,7 +15,10 @@
  * once the STATE push shows the variation playing.
  * NUDGE (minor 1, ED_CAP_NUDGE): STEPS_GET's reply ends with the 64 steps' micro (micro + 64); STEPS_SET takes them
  * after its steps (count x 1) or not (minor 0's request): then each written step keeps the device's micro, unless it is
- * written empty (as a tap leaves a step turned off: micro 0 too). */
+ * written empty (as a tap leaves a step turned off: micro 0 too).
+ * VELO (minor 4, ED_CAP_VELO, user 2026-12-09): STEPS_GET's reply then ends with the 64 steps' velocity (8..127, one of
+ * VELO's 16 levels: core.h VEL_OF); STEPS_SET takes them after the NUDGE bytes (count x 1; written: the level nearest),
+ * else a step's VELO is its ACC flag's (96 / 127, as before). */
 #define ED_HAS_PATTERN 1
 
 static struct { uint16_t st[NTRK], lk[NTRK]; } edp_sh;   /* each track's steps / locks as the page last saw them */
@@ -143,7 +146,7 @@ static uint32_t edp_var_skip(const var_bank_t *b, uint32_t q, uint32_t n, uint32
     for (; n; n--) {
         if (q + 3u > end)
             return 0;
-        q += 3u + ((b->d[q] >> 6) & 1u);
+        q += VAR_STEP_LEN(b->d[q]);
     }
     return q <= end ? q : 0u;
 }
@@ -154,6 +157,7 @@ static int edp_steps_get(uint32_t cmd, const uint8_t *a)
     uint32_t v = a[1], k = a[2], i, j, used = 1;
     int32_t ld = proj_loaded(), s = a[0] == ED_NONE ? ld : (int32_t)a[0];
     int8_t mic[NSTEP];
+    uint8_t vel[NSTEP];
     int live;
     if (v >= VAR_N || k >= NTRK || (a[0] != ED_NONE && a[0] > 3u))
         return edp_fail(cmd, ED_E_BAD, ED_D_RANGE, "OUT OF RANGE");
@@ -177,6 +181,7 @@ static int edp_steps_get(uint32_t cmd, const uint8_t *a)
         for (i = 0; i < NSTEP; i++) {
             edp_step(&st[i]);
             mic[i] = st[i].micro;
+            vel[i] = (uint8_t)step_vel(&st[i]);
         }
     } else {                                     /* variations 2..8: track k's part of the entry (varpack.c layout) */
         const var_bank_t *b = edp_bank((uint32_t)s);
@@ -207,20 +212,26 @@ static int edp_steps_get(uint32_t cmd, const uint8_t *a)
                 uint32_t f = b->d[q];
                 x.on = f & 1u;
                 x.acc = (f >> 1) & 1u;
+                x.vel1 = (f >> 2) & 1u;
                 x.tie = (f >> 3) & 1u;
                 x.rat = (f >> 4) & 3u;
                 x.cond = b->d[q + 1u];
                 x.nt = (int8_t)b->d[q + 2u];
                 if ((f >> 6) & 1u)
                     x.micro = (int8_t)b->d[q + 3u];
-                q += 3u + ((f >> 6) & 1u);
+                if ((f >> 7) & 1u)
+                    x.vel2 = b->d[q + 3u + ((f >> 6) & 1u)] & 3u;
+                q += VAR_STEP_LEN(f);
             }
             edp_step(&x);
             mic[i] = x.micro;
+            vel[i] = (uint8_t)step_vel(&x);
         }
     }
     for (i = 0; i < NSTEP; i++)                  /* NUDGE: micro + 64 */
         ed_b((uint32_t)(clamp(mic[i], -MICRO_MAX, MICRO_MAX) + (int32_t)ED_MICRO_OFFSET));
+    for (i = 0; i < NSTEP; i++)                  /* VELO: the velocity (minor 4) */
+        ed_b(vel[i]);
     ed_send();
     return 1;
 }
@@ -229,7 +240,8 @@ static int edp_steps_get(uint32_t cmd, const uint8_t *a)
  * the loaded slot; another variation of it: its key pressed first (switch-to-edit, above) */
 static int edp_steps_set(uint32_t cmd, const uint8_t *a, uint32_t n)
 {
-    uint32_t v = a[1], k = a[2], first = a[3], cnt = a[4], i, done = 0, mic = n == ED_LEN_STEPS_SET_MIN + 4u * cnt;
+    uint32_t v = a[1], k = a[2], first = a[3], cnt = a[4], i, done = 0, vb = n == ED_LEN_STEPS_SET_MIN + 5u * cnt,
+             mic = vb || n == ED_LEN_STEPS_SET_MIN + 4u * cnt;
     int32_t ld = proj_loaded();
     if (n != ED_LEN_STEPS_SET_MIN + 3u * cnt && !mic)
         return edp_fail(cmd, ED_E_BAD, ED_D_LENGTH, "BAD LENGTH");
@@ -259,7 +271,9 @@ static int edp_steps_set(uint32_t cmd, const uint8_t *a, uint32_t n)
             step_t x;
             memset(&x, 0, sizeof x);
             x.on = w[0] & ED_STEP_ON ? 1u : 0u;
-            x.acc = w[0] & ED_STEP_ACC ? 1u : 0u;
+            x.acc = w[0] & ED_STEP_ACC ? 1u : 0u;     /* (VELO 96 / 127; the VELO bytes: their level) */
+            if (vb)
+                step_vc_set(&x, vel_code_near(a[ED_LEN_STEPS_SET_MIN + 4u * cnt + i]));
             x.tie = w[0] & ED_STEP_TIE ? 1u : 0u;
             x.rat = (w[0] >> ED_STEP_RAT_SHIFT) & 3u;
             x.cond = (uint8_t)(w[1] < COND_MAX ? w[1] : COND_MAX);
@@ -267,7 +281,7 @@ static int edp_steps_set(uint32_t cmd, const uint8_t *a, uint32_t n)
             if (mic)                             /* NUDGE sent; else the device's kept (an empty step: 0) */
                 x.micro = (int8_t)clamp((int32_t)a[ED_LEN_STEPS_SET_MIN + 3u * cnt + i] - (int32_t)ED_MICRO_OFFSET,
                                         -MICRO_MAX, MICRO_MAX);
-            else if (x.on | x.acc | x.tie | x.rat | x.cond | x.nt)
+            else if (x.on | step_vc(&x) | x.tie | x.rat | x.cond | x.nt)
                 x.micro = trk[k].step[first + i].micro;
             trk[k].step[first + i] = x;
         }

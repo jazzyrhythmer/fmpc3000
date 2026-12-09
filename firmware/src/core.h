@@ -149,11 +149,11 @@ typedef struct {
 
 /* ------------------------------------------------------------ track --- */
 typedef struct {                 /* one sequencer step (4 B, stored as is); all zero = a plain step, off, at C4 */
-    uint8_t on : 1, acc : 1;     /* hit; accent (velocity 127, else 96) */
-    uint8_t : 1, tie : 1;        /* (SLIDE's bit, unused: FMPC-1 has no gated model) / TIE: a SAMPL note held through
+    uint8_t on : 1, acc : 1;     /* hit; VELO's code bit 0 (step_vel: was the accent, 127, else 96) */
+    uint8_t vel1 : 1, tie : 1;   /* VELO's code bit 1 (SLIDE's bit before: never set) / TIE: a SAMPL note held through
                                   * this step */
     uint8_t rat : 2;             /* RATCH: hits - 1 (0..3) */
-    uint8_t : 2;
+    uint8_t vel2 : 2;            /* VELO's code bits 2..3 (spare before: 0) */
     uint8_t cond;                /* PROB: 0 = 100 %, 1..20 = 0..95 %, 21 = 1-SHOT, 22..56 = A/B (params.c cond_*) */
     int8_t nt;                   /* NOTE - 60 (C4 = 0): the hit's transpose, a CHOP track's chop (NT_MIN..NT_MAX) */
     union {                      /* MICRO (spec 2026-10-31 §1): the hit moved by micro / 100 of a step, -50..+50 (seq.c
@@ -163,6 +163,39 @@ typedef struct {                 /* one sequencer step (4 B, stored as is); all 
     };
 } step_t;
 #define MICRO_MAX 50
+/* VELO (user 2026-12-09: the held step's VELO in ACC's place): a 4-bit code in acc | vel1 << 1 | vel2 << 2, 16 levels;
+ * code 0 = 96 and 1 = 127, as the accent was (steps from before play as they did), 2..15 the rest in order */
+static const uint8_t VEL_OF[16] = {96, 127, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 104, 112, 120};
+static const uint8_t VEL_RANK[16] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 13, 14, 15, 1};   /* low to high: codes */
+static inline uint32_t step_vc(const step_t *s) { return (uint32_t)s->acc | (uint32_t)s->vel1 << 1 | (uint32_t)s->vel2 << 2; }
+static inline uint32_t step_vel(const step_t *s) { return VEL_OF[step_vc(s)]; }
+static inline int step_loud(const step_t *s) { return step_vel(s) > 96u; }   /* drawn as the accent was */
+static inline void step_vc_set(step_t *s, uint32_t c)
+{
+    s->acc = c & 1u;
+    s->vel1 = (c >> 1) & 1u;
+    s->vel2 = (c >> 2) & 3u;
+}
+static inline uint32_t vel_rank_of(uint32_t c)
+{
+    uint32_t r;
+    for (r = 0; r < 15u && VEL_RANK[r] != (c & 15u); r++)
+        ;
+    return r;
+}
+static inline uint32_t vel_code_near(uint32_t v)   /* the level nearest velocity v (a tie: the lower) */
+{
+    uint32_t r, best = 0, d, bd = 999u;
+    for (r = 0; r < 16u; r++) {
+        uint32_t x = VEL_OF[VEL_RANK[r]];
+        d = x > v ? x - v : v - x;
+        if (d < bd) {
+            bd = d;
+            best = VEL_RANK[r];
+        }
+    }
+    return best;
+}
 #define NT_MIN (-60)
 #define NT_MAX 67
 

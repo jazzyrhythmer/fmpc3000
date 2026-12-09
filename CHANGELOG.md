@@ -16,6 +16,9 @@ build back.
   installer and the editor say so at once, with the steps to allow it, instead of failing at Install.
 - The first boot after Hortator (`FMPC3000 INIT`) also empties SAMPLE1 to SAMPLE4: no track starts on a sound Hortator
   left in their flash.
+- Installer: a larger Install button, and a fourth step to open the web editor, off while installing and highlighted
+  once it says Done.
+- Editor, Samples: each sample shows its room beside its name (`MAX 43.5 KiB · ≈ 4.0 s at 22 kHz`).
 - Editor, Samples: a card for each of SAMPLE1 to SAMPLE4 (SAMPLE4 was not shown), with its chops, length and rate,
   and one waveform of the whole sample with its chops numbered (a click plays one) and the cuts made on the FM-1 with
   CHOP EDIT. Adding and chopping a sound work as before. Quality starts on the best rate that fits the sound and can

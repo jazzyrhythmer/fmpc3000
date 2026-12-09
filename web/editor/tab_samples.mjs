@@ -552,6 +552,8 @@ const CSS = `
 .smp-card { border: 1px solid var(--line, #48483e); background: transparent; margin: 0; }
 .smp-card .smp-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 16px 12px; border-bottom: 1px solid var(--c1); }
 .smp-card h4 { margin: 0; font: 500 20px/1.2 var(--jr-sans, Arial, sans-serif); letter-spacing: -.4px; color: var(--w); text-transform: none; min-width: 0; overflow-wrap: anywhere; border: 0; padding: 0; background: none; }
+.smp-ttl { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; min-width: 0; }
+.smp-cap { font: 10px/1.4 var(--mono); letter-spacing: .8px; color: var(--k); background: var(--fm-yellow, #ffd84a); padding: 3px 7px; white-space: nowrap; }
 .smp-card .st { font: 10px/1.4 var(--mono); letter-spacing: .8px; text-transform: uppercase; color: var(--c3); white-space: nowrap; }
 .smp-card .st.on { color: var(--c5); }
 .smp-card .st.dirty { background: var(--fm-yellow, #ffd84a); color: var(--k); padding: 3px 7px; }
@@ -725,6 +727,9 @@ function drawStrip(cv, t) {
   });
 }
 
+/** a sample's room beside its name: "MAX 43.5 KiB · ≈ 4.0 s at 22 kHz · 8.1 s at 11 kHz" (user 2026-12-09) */
+const capHtml = (k) => `<span class="smp-cap" title="${S.SLOT_NAMES[k]} holds at most ${kib(S.SLOT_MAX[k])}: about ${(2 * S.SLOT_MAX[k] / 22050).toFixed(1)} s at 22.05 kHz, ${(2 * S.SLOT_MAX[k] / 44100).toFixed(1)} s at 44.1 kHz">` +
+  `MAX ${kib(S.SLOT_MAX[k])} · ≈ ${(2 * S.SLOT_MAX[k] / 22050).toFixed(1)} s at 22 kHz</span>`;
 const sizeText = (b) => (b < 1024 ? `${b} B` : kib(b));
 /** the card's summary: "8 chops · 1.60 s · 22 kHz", or "empty" (exported for test_tab_samples) */
 export function summaryText(m, k) {
@@ -744,14 +749,14 @@ function setRows(m, k, lock) {
 }
 export function cardHtml(m, k, lock) { // (exported for test_tab_samples)
   const x = m.slots[k], name = S.SLOT_NAMES[k], max = S.SLOT_MAX[k], set = m.sets[k];
-  if (!x) return `<section class="page smp-card" data-slot="${k}"><div class="smp-hd"><h4>${name}</h4><span class="st">…</span></div></section>`;
+  if (!x) return `<section class="page smp-card" data-slot="${k}"><div class="smp-hd"><div class="smp-ttl"><h4>${name}</h4>${capHtml(k)}</div><span class="st">…</span></div></section>`;
   const r = m.room(k), used = set ? r.used : x.valid ? x.len : 0, pct = Math.min(100, Math.round(100 * used / max)), count = set ? set.slots.length : x.valid ? x.nz : 0;
   const dirty = set?.dirty, st = dirty ? `<span class="st dirty">${set.failed ? "not on the FM-1: write again" : "changed: not written"}</span>`
     : `<span class="st${x.valid ? " on" : ""}">${summaryText(m, k)}</span>`;
   const t = m.timeline(k), list = set || t ? setRows(m, k, lock) : x.valid ? '<p class="empty">Reading its samples…</p>' : "";
   const strip = t ? `<canvas class="smp-strip${t.device ? " dev" : ""}" role="img" aria-label="${name}: ${t.chops.length} chop${t.chops.length === 1 ? "" : "s"}${t.device ? ", cut on the FM-1" : ""}. Click a chop to hear it."></canvas>` : "";
   return `<section class="page smp-card" data-slot="${k}">
-    <div class="smp-hd"><h4>${name}${set && count ? ` · ${esc(set.slots.length === 1 ? set.slots[0].name : set.name)}` : x.valid && x.name ? ` · ${esc(x.name)}` : ""}</h4>${st}</div>
+    <div class="smp-hd"><div class="smp-ttl"><h4>${name}${set && count ? ` · ${esc(set.slots.length === 1 ? set.slots[0].name : set.name)}` : x.valid && x.name ? ` · ${esc(x.name)}` : ""}</h4>${capHtml(k)}</div>${st}</div>
     <div class="body">${count || dirty ? "" : '<p class="empty">No sample here.</p>'}${strip}${list}
       ${x.valid && x.cuts ? `<p class="smp-note dev">Cut on the FM-1 into ${x.cuts} chop${x.cuts > 1 ? "s" : ""} (CHOP EDIT): CHOP 1 … ${x.cuts} play them. Writing ${name} from here clears those cuts (its samples play again).</p>` : ""}
       ${set && !set.plain ? `<p class="smp-note warn">Made elsewhere: ${set.nz} zones over ${set.slots.length} samples. Changing it lays it out again as plain samples, one key each.</p>` : ""}

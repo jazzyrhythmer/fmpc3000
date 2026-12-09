@@ -50,6 +50,13 @@
   #go:not(:disabled):hover { background: #ffe57f; border-color: #ffe57f; transform: translateY(-1px); }
   #go:not(:disabled):focus-visible { outline: 3px solid var(--jr-paper); outline-offset: 4px; }
   #go:disabled::after { content: none; }
+  .ed-btn { min-height: 64px; padding: 18px 26px; justify-content: center; gap: 14px; font: 500 19px/1.1 var(--jr-sans);
+            letter-spacing: -.2px; text-transform: none; }
+  .ed-btn::after { content: "\2192"; font: 400 22px/1 var(--jr-sans); }
+  .ed-btn.ready { background: var(--fm-yellow); border-color: var(--fm-yellow); color: var(--jr-ink); }
+  .ed-btn.ready:hover { background: #ffe57f; border-color: #ffe57f; color: var(--jr-ink); }
+  .ed-btn[aria-disabled=true] { pointer-events: none; }
+  .ed-btn[aria-disabled=true]::after { content: none; }
   .go-ver { font: 10px/1.5 var(--jr-mono); color: var(--jr-dim); letter-spacing: .6px; text-transform: uppercase; }
   progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 6px; margin: 22px 0 0; border: 0;
     background: #24241f; color: var(--fm-yellow); }
@@ -112,7 +119,7 @@
   </div>
 
   <section class="jr-section" aria-labelledby="steps-title">
-    <div class="jr-section-heading"><p class="eyebrow">01 / INSTALL</p><div><h2 id="steps-title">Three steps.<br>A few minutes.</h2>
+    <div class="jr-section-heading"><p class="eyebrow">01 / INSTALL</p><div><h2 id="steps-title">Three steps.<br>Then your sounds.</h2>
       <p>Back up your projects and samples with the web editor first. Then one cable, one button.</p></div></div>
     <div id="midi-check" class="jr-notice" role="status" aria-live="polite" hidden></div>
     <ol class="steps">
@@ -133,6 +140,11 @@
           <p id="status" role="status"></p>
           <p id="counted" data-t="counted" hidden></p>
         </div>
+      </div></li>
+      <li class="next"><div class="step-n" aria-hidden="true">04<small>EDITOR</small></div><div>
+        <h3>Load your samples</h3>
+        <p id="ed-note">Once it says Done and the FM-1 has restarted, open the web editor to load your sounds into SAMPLE1 to SAMPLE4.</p>
+        <div class="go-row"><a id="to-editor" class="btn ed-btn" href="../editor/">Open the web editor</a></div>
       </div></li>
     </ol>
   </section>
@@ -267,6 +279,17 @@ document.querySelectorAll('input[name="variant"]').forEach((r) => r.addEventList
   load().finally(() => radios.forEach((x) => { x.disabled = false; }));
 }));
 
+/** the editor step: off while installing (the FM-1 must not be talked to mid-install), highlighted once Done */
+function editorStep(state) {
+  const a = $("to-editor");
+  a.setAttribute("aria-disabled", state === "busy" ? "true" : "false");
+  if (state === "busy") a.removeAttribute("href"); else a.setAttribute("href", "../editor/");
+  a.classList.toggle("ready", state === "done");
+  $("ed-note").textContent = state === "busy" ? "Installing: wait for Done before opening the editor."
+    : state === "done" ? "Done: the FM-1 has restarted with FMPC3000. Open the web editor to load your sounds into SAMPLE1 to SAMPLE4."
+    : "Once it says Done and the FM-1 has restarted, open the web editor to load your sounds into SAMPLE1 to SAMPLE4.";
+}
+$("to-editor").addEventListener("click", (ev) => { if ($("to-editor").getAttribute("aria-disabled") === "true") ev.preventDefault(); });
 $("go").addEventListener("click", async () => {
   $("go").disabled = true;
   let midi;
@@ -280,6 +303,8 @@ $("go").addEventListener("click", async () => {
     return;
   }
   writing = true;
+  let ok = false;
+  editorStep("busy");
   try {
     const up = new Updater(midi, log);
     const total = 74 + 1167;
@@ -290,12 +315,13 @@ $("go").addEventListener("click", async () => {
       if (k === "loader") sayK("loader");
       if (k === "write") { sayK("write"); $("bar").value = ((74 + a) / total) * 100; }
       if (k === "reboot") sayK("reboot");
-      if (k === "done") { $("bar").value = 100; sayK("done"); countInstall(meta.version); }
+      if (k === "done") { $("bar").value = 100; sayK("done"); countInstall(meta.version); ok = true; }
     };
     const ota = await up.find((id) => /^ota-/i.test(id.model));
     if (ota) {
       ota.link.close();
-      sayK((await up.resume(image, step, meta.product)) ? "done" : "stopped");   // waits for the reboot, checks the identity
+      ok = await up.resume(image, step, meta.product);   // waits for the reboot, checks the identity
+      sayK(ok ? "done" : "stopped");
     } else {
       await up.install(image, meta.product, step);
     }
@@ -306,6 +332,8 @@ $("go").addEventListener("click", async () => {
   }
   writing = false;
   $("go").disabled = false;
+  editorStep(ok ? "done" : "idle");
+  if (ok) $("to-editor").scrollIntoView({ behavior: "smooth", block: "center" });
 });
 </script>
 </body>

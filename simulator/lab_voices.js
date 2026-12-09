@@ -5,9 +5,9 @@
 // SAMPLE3 DRUMS, sim_demo.c), its four SOUND knobs (TUNE DECAY TONE DRIVE); one hit rendered by the firmware (lab_voice)
 // drawn as its waveform (the window fits the hit's length) and its spectrum. Play loops the hit on the quarters; the
 // pad hits it. The chips: each slot's chops, 1 .. n.
-import { el, knob, chips, scope, hitPad } from './lab_ui.js?v=2c2c217deb';
-import { tailLength, spectrum } from './lab_dsp.js?v=2c2c217deb';
-import * as draw from './lab_draw.js?v=2c2c217deb';
+import { el, knob, chips, scope, hitPad } from './lab_ui.js?v=9afbde72ca';
+import { tailLength, spectrum } from './lab_dsp.js?v=9afbde72ca';
+import * as draw from './lab_draw.js?v=9afbde72ca';
 
 const SETS = ['SAMPLE1', 'SAMPLE2', 'SAMPLE3'];
 

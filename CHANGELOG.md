@@ -6,8 +6,11 @@ released yet are listed under Unreleased.
 
 ## Unreleased
 
-- The start screen holds its last frame (the pads, FMPC3000, the playhead, "by Jazzy Rhythmer") about a second
-  before the TRACKS page, so it can be read: about two seconds in all. Any key or button still skips it.
+## 0.1.0 - 2026-12-09
+
+First FMPC3000 release. The update loader is unchanged, so the installer can always put Hortator or an earlier
+build back.
+
 - The installer, the web editor and the manual share the site's design and its top bar. When the browser blocks MIDI
   (an in-app browser, or a Block given on this site or the Rhythmer and Jazzy pages, which share its setting), the
   installer and the editor say so at once, with the steps to allow it, instead of failing at Install.
@@ -15,11 +18,6 @@ released yet are listed under Unreleased.
   and one waveform of the whole sample with its chops numbered (a click plays one) and the cuts made on the FM-1 with
   CHOP EDIT. Adding and chopping a sound work as before. Quality starts on the best rate that fits the sound and can
   still be changed; each chop shows its quality.
-
-## 0.1.0 - 2026-12-09
-
-First FMPC3000 release. The update loader is unchanged, so the installer can always put Hortator or an earlier
-build back.
 
 FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries below this section are Hortator's history.
 
@@ -32,7 +30,7 @@ FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries
   Felucca Update. The installers and the editor find an FM-1 under FMPC3000, Hortator, Felucca or FM-1, so installing
   over Hortator works; macOS may keep showing an older cached name for an FM-1 it has seen before.
 - **Animated start screen**: FMPC3000 is spelled out a letter at a time, a yellow playhead sweeps under it, then
-  "by Jazzy Rhythmer" (about a second; the sound engine already runs). Any key or button skips it.
+  "by Jazzy Rhythmer", its last frame held so it can be read (about two seconds; the sound engine already runs). Any key or button skips it.
 - **16-pad logo**: the start screen and ABOUT show a 4 x 4 grid of MPC-style pads (was the "H" of VU bars). The pads
   play a 16-step beat (kick, snare, hats, a yellow flash on each hit); on the start screen they play one bar with the
   title and come to rest where they began.

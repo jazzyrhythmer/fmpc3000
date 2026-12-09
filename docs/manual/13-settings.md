@@ -84,4 +84,4 @@ When an audio block takes more than 85 % of its time (95 % before 1.0.0, so a su
 
 ## Start screen
 
-The start screen spells FMPC3000 under a 4 x 4 grid of pads playing a beat, a yellow playhead under it and `BY JAZZY RHYTHMER`, for about a second; any key skips it. The boot guard: a restart inside the first 30 s counts as a failed start, and two in a row enter the built-in bootloader.
+The start screen spells FMPC3000 under a 4 x 4 grid of pads playing a beat, a yellow playhead under it and `BY JAZZY RHYTHMER`, its last frame held a moment, about two seconds in all; any key skips it. The boot guard: a restart inside the first 30 s counts as a failed start, and two in a row enter the built-in bootloader.

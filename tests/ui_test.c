@@ -8285,18 +8285,24 @@ static void test_slot_edit_hold(void)
           ui.slots && !overlay_open() && graph_has_text("BASS") && graph_has_text("DRUMS") && graph_has_text("T2") &&
           graph_has_text("T3-8"));
     snap_page("fixes/slots_list");
-    keys(1u << STEP_KEY[2]);                          /* white key 3 */
+    keys(1u << CUE_BK[2]);                            /* top key 3 */
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
-    check("SLOTS: white key 3 sets the selected track to SAMPLE3", TSEL->p[P_E4] == 2 && ui.slots);
+    check("SLOTS: top key 3 sets the selected track to SAMPLE3", TSEL->p[P_E4] == 2 && ui.slots);
     quiet_all();
     check("(every voice ended)", !trk_sounds(0));
-    keys(1u << 3);                                    /* the second black key: chop 2 */
+    keys(1u << STEP_KEY[1]);                          /* white key 2: chop 2 */
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
-    check("SLOTS: a black key previews a chop (T1 sounds; its chop the current one)", trk_sounds(0) && TSEL->key_nt == 1);
+    check("SLOTS: white key 2 previews chop 2 (T1 sounds; its chop the current one)", trk_sounds(0) && TSEL->key_nt == 1);
+    quiet_all();
+    keys(1u << STEP_KEY[15]);                         /* white key 16: chop 16 (all 16 reachable) */
+    edit_hold_frames(2);
+    keys(0);
+    edit_hold_frames(2);
+    check("SLOTS: white key 16 previews chop 16", TSEL->key_nt == 15);
     release_all();
     ui_frame();
     check("EDIT let go: the list gone, the page as it was (no tap)", !ui.slots && ui.page == k);
@@ -8304,7 +8310,7 @@ static void test_slot_edit_hold(void)
     check("EDIT tap again: the next SOUND page", ui.page == k + 1u && !ui.slots);
 }
 
-/* Plan 2 Task 6: CHOP EDIT. The SLOTS list, the white key of the slot the track is on (again): the slot's chops; black keys /
+/* Plan 2 Task 6: CHOP EDIT. The SLOTS list, the top key of the slot the track is on (again): the slot's chops; white keys /
  * SELECT pick (and audition), K1 K2 move the chop's cuts, K3 EQUAL N, K4 the audition LOOP; SAVE writes (stopped
  * only), EDIT held reverts, an EDIT tap backs out (the edits kept in RAM) */
 static int graph_has_text_inv(const char *s);
@@ -8319,10 +8325,10 @@ static int ced_fake_hdr(uint32_t k, uint32_t off, const uint8_t *p, uint32_t n) 
     memcpy(ced_hdr, p, n < 32u ? n : 32u);
     return 0;
 }
-static void ced_enter(uint32_t white)                  /* the list, white key n (the track's slot), EDIT let go */
+static void ced_enter(uint32_t top)                    /* the list, top key n (the track's slot), EDIT let go */
 {
     edit_hold_ms(600);
-    keys(1u << STEP_KEY[white]);
+    keys(1u << CUE_BK[top]);
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
@@ -8336,19 +8342,19 @@ static void test_chop_edit(void)
     slot_preset_ready(2);                             /* SAMPLE3 DRUMS (16 chops), T1 on it */
     pg = ui.page;
     edit_hold_ms(600);
-    keys(1u << STEP_KEY[1]);                          /* another sample's key: selects it, as before */
+    keys(1u << CUE_BK[1]);                            /* another sample's top key: selects it, as before */
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
-    ok = TSEL->p[P_E4] == 1 && ui.slots == 1u && !ui.ced && graph_has_text("ITS KEY AGAIN: CHOP EDIT") &&
-         md_text_w(&MD_F3, 2, "ITS KEY AGAIN: CHOP EDIT") <= 228 && md_text_w(&MD_F3, 2, "KEYS 1-4 SAMPLE, BLACK: CHOP") <= 228;
-    keys(1u << STEP_KEY[2]);
+    ok = TSEL->p[P_E4] == 1 && ui.slots == 1u && !ui.ced && graph_has_text("ITS TOP KEY AGAIN: CHOP EDIT") &&
+         md_text_w(&MD_F3, 2, "ITS TOP KEY AGAIN: CHOP EDIT") <= 228 && md_text_w(&MD_F3, 2, "TOP 1-4 SAMPLE, KEYS: CHOP") <= 228;
+    keys(1u << CUE_BK[2]);
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
     release_all();
     ui_frame();
-    check("SLOTS: another sample's key selects it (no CHOP EDIT); the hint ITS KEY AGAIN: CHOP EDIT fits",
+    check("SLOTS: another sample's key selects it (no CHOP EDIT); the hint ITS TOP KEY AGAIN: CHOP EDIT fits",
           ok && TSEL->p[P_E4] == 2 && !ui.ced && !ui.slots && ui.page == (uint32_t)pg);
     ced_enter(2);
     check("CHOP EDIT: the list, the selected sample's key again: SAMPLE3's chops at once (the tab, START END EQUAL LOOP)",
@@ -8364,11 +8370,11 @@ static void test_chop_edit(void)
     check("K3 EQUAL 8: 8 cuts at n / 8, EDITED, the chops' count 8", usr_cuts[2].n == 8u && usr_cuts[2].dirty &&
           slot_nchops(2) == 8u && usr_cuts[2].cut[3] == tl / 2u && graph_has_text("EDITED") && graph_has_text("/08"));
     quiet_all();
-    keys(1u << 3);                                    /* the second black key: chop 2 */
+    keys(1u << STEP_KEY[1]);                          /* white key 2: chop 2 */
     ui_frame();
     keys(0);
     ui_frame();
-    check("a black key picks chop 2 and auditions it (T1 sounds; its PLAY kept)", ui.ce_sel == 1u && trk_sounds(0) &&
+    check("white key 2 picks chop 2 and auditions it (T1 sounds; its PLAY kept)", ui.ce_sel == 1u && trk_sounds(0) &&
           graph_has_text("CHOP 02/08"));
     host_ticks += 300u * 1000u * FM1_TICKS_PER_US;
     turn(EN_SELECT, 2);
@@ -8556,7 +8562,7 @@ static void test_slot_trks_column(void)
     edit_hold_ms(600);
     check("SAMPLES list: the track column T124578 (worst case) drawn whole, T36; the title SAMPLES",
           ok && ui.slots && graph_has_text("T124578") && graph_has_text_inv("T36") && graph_has_text_inv("SAMPLES") &&
-              graph_has_text("KEYS 1-4 SAMPLE, BLACK: CHOP"));
+              graph_has_text("TOP 1-4 SAMPLE, KEYS: CHOP"));
     snap_page("fixes/slots_list_worst");
     release_all();
     ui_frame();
@@ -8598,14 +8604,14 @@ static void slots_from(int home, uint32_t graph, const char *what)
     ui_frame();
     edit_hold_ms(600);
     snprintf(b, sizeof b, "%s: EDIT held shows the SLOTS list", what);
-    check(b, ui.slots && graph_has_text("BLACK: CHOP") && graph_has_text("BASS") && graph_has_text("DRUMS"));
+    check(b, ui.slots && graph_has_text("KEYS: CHOP") && graph_has_text("BASS") && graph_has_text("DRUMS"));
     if (home)
         snap_page("fixes/slots_home");
-    keys(1u << STEP_KEY[2]);                          /* white key 3 */
+    keys(1u << CUE_BK[2]);                            /* top key 3 */
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
-    snprintf(b, sizeof b, "%s: SLOTS white key 3 sets SAMPLE3", what);
+    snprintf(b, sizeof b, "%s: SLOTS top key 3 sets SAMPLE3", what);
     check(b, TSEL->p[P_E4] == 2);
     quiet_all();
     release_all();
@@ -8615,7 +8621,7 @@ static void slots_from(int home, uint32_t graph, const char *what)
     ui.force = 1;
     ui_frame();
     snprintf(b, sizeof b, "%s: EDIT let go: the page back whole (as a full repaint), no list left", what);
-    check(b, !ui.slots && ui.home == (home != 0) && !graph_has_text("BLACK: CHOP") && !memcmp(was, fb, sizeof was) &&
+    check(b, !ui.slots && ui.home == (home != 0) && !graph_has_text("KEYS: CHOP") && !memcmp(was, fb, sizeof was) &&
              (home || cur_page()->graph == graph));
 }
 static void test_slots_any_page(void)
@@ -10163,7 +10169,7 @@ static void test_ced_no_leaks(void)
     fm1_in.buttons |= 1u << panel.btn[B_ENV];
     host_btn_edges |= 1u << panel.btn[B_ENV];
     edit_hold_frames(2);
-    keys(1u << STEP_KEY[TSEL->p[P_E4]]);
+    keys(1u << CUE_BK[TSEL->p[P_E4]]);
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
@@ -10184,7 +10190,7 @@ static void test_ced_no_leaks(void)
     fm1_in.buttons |= 1u << panel.btn[B_OCTUP];
     host_btn_edges |= 1u << panel.btn[B_OCTUP];
     edit_hold_frames(2);
-    keys(1u << STEP_KEY[TSEL->p[P_E4]]);
+    keys(1u << CUE_BK[TSEL->p[P_E4]]);
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
@@ -10197,12 +10203,12 @@ static void test_ced_no_leaks(void)
     ui_frame();
     check("CHOP EDIT: OCT+ pressed in the list, let go in it: no next bank after exit", ok && !ui.ced && ui.bank == 0u);
     TSEL->p[P_SLEN] = 16;
-    slot_preset_ready(2);                            /* B: FX held + a black key: the screen's chop, no PERFORM */
+    slot_preset_ready(2);                            /* B: FX held + a white key: the screen's chop, no PERFORM */
     ui_frame();
     ced_enter((uint32_t)TSEL->p[P_E4]);
     press(B_FX);
     ui_frame();
-    keys(1u << 3);
+    keys(1u << STEP_KEY[1]);
     render_mix(0, 0, CTL);
     ui_frame();
     ok = !kb_layer && ui.ce_sel == 1u;
@@ -10214,7 +10220,7 @@ static void test_ced_no_leaks(void)
     tap(B_EDIT);
     ui_frame();
     ui_frame();
-    check("CHOP EDIT: FX held + a black key picks its chop (no PERFORM key); after exit no layer",
+    check("CHOP EDIT: FX held + a white key picks its chop (no PERFORM key); after exit no layer",
           ok && !ui.ced && !ui.layer && !kb_layer);
     slot_preset_ready(2);                            /* C: a learned PLAY plays there; a learned NEXT is dropped */
     ui_frame();
@@ -10310,12 +10316,12 @@ static void test_flow_boot(void)
 static void test_flow_slots_overlays(void)
 {
     uint32_t ok, q;
-    slot_preset_ready(2);                              /* the list up (EDIT held), then SAVE held + white key 2 */
+    slot_preset_ready(2);                              /* the list up (EDIT held), then SAVE held + top key 2 */
     edit_hold_ms(600);
     q = ui.slots == 1u;
     press(B_SAVE);
     fa_frames(500, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_SAVE]);
-    keys(1u << STEP_KEY[1]);
+    keys(1u << CUE_BK[1]);
     fa_frames(2, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_SAVE]);
     keys(0);
     fa_frames(2, 1u << panel.btn[B_EDIT] | 1u << panel.btn[B_SAVE]);
@@ -10323,7 +10329,7 @@ static void test_flow_slots_overlays(void)
     release_all();
     ui_frame();
     ui_frame();
-    check("flow: SAMPLES list + SAVE held + white key 2: the list's key (SAMPLE2), no cue map under the list",
+    check("flow: SAMPLES list + SAVE held + top key 2: the list's key (SAMPLE2), no cue map under the list",
           ok && fa_clean());
     slot_preset_ready(2);
     edit_hold_ms(600);
@@ -10425,7 +10431,7 @@ static void test_flow_ced_exits(void)
     fx_slots_default();
     slot_preset_ready(3);                              /* SAMPLE4 empty: the key again says EMPTY, no CHOP EDIT */
     edit_hold_ms(600);
-    keys(1u << STEP_KEY[3]);
+    keys(1u << CUE_BK[3]);
     edit_hold_frames(2);
     keys(0);
     edit_hold_frames(2);
@@ -10572,7 +10578,7 @@ static void test_flow_chops_edges(void)
     ced_enter((uint32_t)TSEL->p[P_E4]);
     TSEL->p[P_E4] = 0;
     quiet_all();
-    keys(1u << 3);
+    keys(1u << STEP_KEY[1]);
     ui_frame();
     keys(0);
     render_mix(0, 0, CTL);

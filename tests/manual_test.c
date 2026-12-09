@@ -938,25 +938,25 @@ static void ch07(void)
     hold_ms(B_EDIT, 500);
     frames(2);
     check("MAN 10:40 EDIT held 0.4 s, any page: the SAMPLES list", ui.slots == 1u);
-    check("MAN 10:40-41 the list's hints: KEYS 1-4 SAMPLE, BLACK: CHOP / ITS KEY AGAIN: CHOP EDIT",
-          scr_text("KEYS 1-4 SAMPLE, BLACK: CHOP") && scr_text("ITS KEY AGAIN: CHOP EDIT"));
+    check("MAN 10:40-41 the list's hints: TOP 1-4 SAMPLE, KEYS: CHOP / ITS TOP KEY AGAIN: CHOP EDIT",
+          scr_text("TOP 1-4 SAMPLE, KEYS: CHOP") && scr_text("ITS TOP KEY AGAIN: CHOP EDIT"));
     snap("07-samples");
-    key_tap_held(4, B_EDIT);
-    check("MAN 10:40 white key 3 picks SAMPLE3 for the selected track", TSEL->p[P_E4] == 2);
-    key_tap_held(0, B_EDIT);
+    key_tap_held(5, B_EDIT);
+    check("MAN 10:40 top key 3 picks SAMPLE3 for the selected track", TSEL->p[P_E4] == 2);
+    key_tap_held(1, B_EDIT);
     let_go();
     check("MAN 10:40 EDIT let go: the page you were on (FILTER)", !ui.slots && !strcmp(cur_page()->title, "FILTER"));
     hold_ms(B_EDIT, 500);
-    key_tap_held(6, B_EDIT);
+    key_tap_held(8, B_EDIT);
     check("MAN 10:41 SAMPLE4 (empty) picked, its key again: EMPTY, the list stays", ui.slots == 1u && !ui.ced);
-    key_tap_held(0, B_EDIT);
-    key_tap_held(0, B_EDIT);
+    key_tap_held(1, B_EDIT);
+    key_tap_held(1, B_EDIT);
     check("MAN 10:41 / 10:58 the selected sample's key again: CHOP EDIT", ui.ced == 1u);
     let_go();
     check("MAN 10:58 CHOP EDIT stays up once EDIT is let go", ui.ced == 1u);
     check("MAN 10:58 the hint SAVE WRITE  HOLD EDIT REVERT", scr_text("SAVE WRITE  HOLD EDIT REVERT"));
-    key_tap(5);
-    check("MAN 10:66 black key 3 picks chop 3", ui.ce_sel == 2u);
+    key_tap(4);
+    check("MAN 10:66 white key 3 picks chop 3", ui.ce_sel == 2u);
     snap("07-chop-edit");
     knob(3, -4);
     check("MAN 10:64 EQUAL: the sample cut into 4 equal chops", usr_cuts[0].n == 4u && slot_nchops(0) == 4u);

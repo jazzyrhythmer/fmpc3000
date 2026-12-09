@@ -20,6 +20,9 @@ build back.
 - Pages: turning past a section's last page comes round to its first (and back). On EDIT, CHOP EDIT is the page after
   the last SOUND page when the track's sample has chops.
 
+- All 16 chops on the white keys: in CHOP EDIT white keys 1 to 16 pick and play chops 1 to 16 (the 11 top
+  keys reached only chop 11). In the SAMPLES list (EDIT held) the top keys 1 to 4 pick the sample and the white keys
+  1 to 16 preview its chops; the selected sample's top key again opens CHOP EDIT.
 - REC ALL removed; REC arms the selected track on every page: a tap arms / disarms it (`T3 REC ARMED` /
   `T3 REC OFF`) as on TRACKS, the other tracks untouched. The white keys stay the selected track's pads while tracks
   are armed (no more one key per track), and the SMC-Mixer's REC 1-8 just toggle their tracks. (Hotfix.)
@@ -65,7 +68,7 @@ FMPC3000 (a fork of Hortator 1.0.1; called FMPC-1 until 2026-12-08): the entries
 - **Look**: blue ground, white text, a yellow playhead, the original font. BLUE is the default colour.
 - **Flow fixes**: a button pressed to skip the start screen does nothing else when let go or held (HOME no longer
   opens the menu, REC no longer arms, GLO / EDIT / FX / SEQ / SAVE open nothing), and a knob turned during it moves
-  nothing. While the SAMPLES list shows, GLO, SAVE, SEQ and FX do nothing (a white key there is always the list's, never
+  nothing. While the SAMPLES list shows, GLO, SAVE, SEQ and FX do nothing (a key there is always the list's, never
   the cue map's), and REC does not start step record behind it. Leaving ABOUT after its logo moved no longer leaves the
   top bar blank.
 - After installing, recalibrate the panel and redo MIDI LEARN.

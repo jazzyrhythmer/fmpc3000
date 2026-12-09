@@ -1191,8 +1191,8 @@ static void graph_slots(void)
         cv_tab(2, 2, "SAMPLES", C_INK, C_BG);
         for (i = 0; i < SMP_USER_SLOTS; i++)
             slot_row(i, 22 + (int32_t)i * 16, (uint32_t)TSEL->p[P_E4] % SMP_NALL == i);
-        md_text(6, 86, &MD_F3, 2, "KEYS 1-4 SAMPLE, BLACK: CHOP", C_INK);
-        md_text(6, 98, &MD_F3, 2, "ITS KEY AGAIN: CHOP EDIT", C_INK);   /* (ui_input.c slots_keys) */
+        md_text(6, 86, &MD_F3, 2, "TOP 1-4 SAMPLE, KEYS: CHOP", C_INK);
+        md_text(6, 98, &MD_F3, 2, "ITS TOP KEY AGAIN: CHOP EDIT", C_INK);   /* (ui_input.c slots_keys) */
         return;
     }
     char nb[NAME_LEN + 1u], f[NAME_LEN + 1u], row[NAME_LEN + 5u];

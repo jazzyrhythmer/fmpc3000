@@ -74,7 +74,7 @@ firmware ([below](#back-to-the-official-firmware)).
   before keep ROOM or SPRNG.
 - **Chorus.** One chorus for every track's CHOR send: GLO > CHORUS (7/7, after REVERB): RATE and DEPTH. Its graph
   draws the chorus' sweep over 4 s: how fast (RATE) and how far (DEPTH, its delay's range in ms) it moves.
-- **PERFORM.** Hold FX: the black keys play live master effects (repeat, reverse, tape stop, filters, freeze,
+- **PERFORM.** Hold FX: the top keys play live master effects (repeat, reverse, tape stop, filters, freeze,
   octave), the white keys F3..F4 repeat their track's step on the beat grid while held (REPEAT STEP; D5..G5 pick its
   rate), the knobs become FILTER / CRUSH / THROW / DEPTH, which stay on until you turn them back.
 - **Metronome.** GLOBAL 3/7 METRO: a click on every quarter note while playing, the bar's first higher.
@@ -129,9 +129,9 @@ BAR, a mute made while playing blinks, then lands on the next downbeat. G4 (the 
 [MIDI LEARN](#midi-learn) on and off. While the screen is up the keys play nothing and the knobs and the other
 buttons rest, PLAY aside. Let go of GLO: back to the page you were on.
 
-**Solo** on the same screen: the black keys F#3 to A#4 solo tracks 1 to 8, their LEDs lit while soloed. While any
+**Solo** on the same screen: the top keys F#3 to A#4 solo tracks 1 to 8, their LEDs lit while soloed. While any
 track is soloed only the soloed ones are heard; the others' boxes are half filled, a soloed box has an S in its corner,
-and the mutes stay as they are. The top black key **F#5** flips the solo mode, shown on the screen's last line:
+and the mutes stay as they are. The last top key **F#5** flips the solo mode, shown on the screen's last line:
 **TGL** (toggle: a tap solos, another tap unsolos) or **MOM** (momentary: soloed while the key is held, also after
 GLO is let go). The mode is a setting of the FM-1, kept over power-off; solo itself is not saved (INIT and a power-on
 clear it).
@@ -146,7 +146,7 @@ A controller's knobs, faders, buttons and pads can each be learned: up to 32 of 
 | PLAY | press PLAY (nothing plays) | a CC or a note | a press = a PLAY tap: play / stop (on SONG: the song) |
 | REC | press REC (nothing arms) | a CC or a note | a press = a REC tap, as the button: TRACKS the selected track, elsewhere REC ALL (step record as the button) |
 | NEXT TRACK / PREV TRACK | turn ALGORITHM right / left (the track stays) | a CC or a note | a press selects the next / previous track |
-| a PERFORM effect | hold FX, press its black key (nothing plays) | a CC or a note | held while the controller's button is held, as the key (FX need not be held) |
+| a PERFORM effect | hold FX, press its top key (nothing plays) | a CC or a note | held while the controller's button is held, as the key (FX need not be held) |
 | a track's REPEAT STEP | hold FX, press its white key F3..F4 | a CC or a note | the track repeats its step while held, as the key (a control learned to a PERFORM mute before now does this) |
 | a PERFORM macro | on the PERFORM screen, turn KNOB 1..4 (it turns as usual) | a CC | FILTER (0 at 64: left LPF, right HPF), CRUSH, THROW, DEPTH; stays on, as the knob |
 
@@ -186,7 +186,7 @@ A controller's knobs, faders, buttons and pads can each be learned: up to 32 of 
 
 ### PERFORM
 
-Hold FX for the PERFORM screen. The black keys are buffer effects while held (REPEAT 1/8 1/16 1/32, REVERSE, TAPE
+Hold FX for the PERFORM screen. The top keys are buffer effects while held (REPEAT 1/8 1/16 1/32, REVERSE, TAPE
 STOP, VINYL, GATE, DUB, FLANGER, PHASER, FREEZE), the white keys F3..F4 are **REPEAT STEP** for tracks 1..8, G4 and A4 the LPF and HPF sweeps, B4 and C5 the reverb and delay throws, and KNOB 1
 to 4 are FILTER (left LPF, right HPF), CRUSH, THROW and DEPTH: while the PERFORM screen is up the knobs are only these,
 and SELECT turns no page under it. **The knob effects stay on** after FX is let go (or the PERFORM
@@ -257,16 +257,16 @@ the pattern.
 Both versions, plain and Bluetooth, have the live cue and the variations, and read each other's saved projects with
 their variations.
 
-**The black keys are the variations.** The first 8 black keys from the left (F#3 G#3 A#3 C#4 D#4 F#4 G#4 A#4) queue
+**The top keys are the variations.** The first 8 top keys from the left (F#3 G#3 A#3 C#4 D#4 F#4 G#4 A#4) queue
 variations 1–8 of the playing slot on HOME (both modes) and the SEQ pages (STEP, PATTERN, MOTION, SONG), with STEPS
-on or off. There the playing variation's black key is lit, a queued one blinks and the rest are dark. With KEYS on,
-on the other pages, on the MUTE screen, under PERFORM, in the menu and in a dialog the black keys do what they did
+on or off. There the playing variation's top key is lit, a queued one blinks and the rest are dark. With KEYS on,
+on the other pages, on the MUTE screen, under PERFORM, in the menu and in a dialog the top keys do what they did
 before.
 
 **The cue map: hold SAVE** (0.4 s, or press a key with it), on any page. White keys 1–4 queue slots A–D (lit: used,
-winking: playing, blinking: queued, breathing: unsaved edits); the black keys queue variations 1–8 of the playing
+winking: playing, blinking: queued, breathing: unsaved edits); the top keys queue variations 1–8 of the playing
 slot, or of the queued one (lit: used, winking: playing, blinking: queued). A slot key then a variation key (white
-key 2, then black key 3) queues both. The top line reads `CUE A3` (`CUE A3*` with unsaved edits) or what is queued
+key 2, then top key 3) queues both. The top line reads `CUE A3` (`CUE A3*` with unsaved edits) or what is queued
 (`CUE>B`, `CUE>B3`, `CUE>A5`). The keys pressed with SAVE play no note, send no MIDI and record nothing.
 
 **FILL.** A step's PROB goes on past 8/8 to `FILL` and `!FILL`: a FILL step plays only while a fill is held, a !FILL
@@ -302,8 +302,8 @@ refuses uploads to that sample too; SAMPLE2 says `SAMPLE2 CLAMP FAILED`.)
 
 The **SAMPLE** model (SAMPL) plays one chop of one of the four samples (SAMPLE1 to SAMPLE4: 44, 48, 16 and 68 KiB, loaded from the web editor; about 4.0, 4.4, 1.4 and 6.3 s at 22.05 kHz). The default kit is T1..T4 on SAMPLE1..SAMPLE4 and T5..T8 on SAMPLE4. SOUND 1, the **SAMPLE page**: **SMPL**, **CHOP**, **PLAY**, **CUT**, with the sample's name, chops and seconds on the left and its waveform (chop ticks, the current chop inverted, a playhead) on the right; SOUND 2: **TUNE**, **DECAY**, **TONE**, **DRIVE**; SOUND 3: **START**, **END**, LVL, PAN; SOUND 4: NOTE, CHOKE, PRIO; SOUND 5 (its own page): **ATK**, **SUS**, **REL**, **LOOP**.
 
-- **PRESETS** picks the selected track's sample (SAMPLE1..4, no wrap) on any page; a popup names it and plays the current chop. **Hold EDIT** (0.4 s, or EDIT with a key) shows the **SAMPLES** list on any page: name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`); white keys 1..4 pick the sample, black keys preview its chops; the selected sample's key again opens **CHOP EDIT**.
-- **CHOP EDIT**: **START** (K1) and **END** (K2) move the chosen chop's cuts (a chop's end is the next chop's start), **EQUAL** (K3, OFF, 1..16) cuts the sample into equal chops, **LOOP** (K4) re-auditions the chop. Black keys or SELECT pick the chop. **SAVE** writes the cuts to flash (stopped only: `STOP FIRST`; `CHOPS WRITTEN`); **hold EDIT** reverts to the last saved cuts (`REVERTED`); **EQUAL OFF + SAVE** goes back to the uploaded chops; an EDIT tap leaves. Unsaved edits are kept until power-off; a new upload clears the device cuts; web backups keep and restore them (to older firmware: `BAD LENGTH`). With device cuts the START knob works fully for one chop of a sample at a time. Power loss during SAVE can lose the sample's start, as with RENAME.
+- **PRESETS** picks the selected track's sample (SAMPLE1..4, no wrap) on any page; a popup names it and plays the current chop. **Hold EDIT** (0.4 s, or EDIT with a key) shows the **SAMPLES** list on any page: name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`); white keys 1..4 pick the sample, top keys preview its chops; the selected sample's key again opens **CHOP EDIT**.
+- **CHOP EDIT**: **START** (K1) and **END** (K2) move the chosen chop's cuts (a chop's end is the next chop's start), **EQUAL** (K3, OFF, 1..16) cuts the sample into equal chops, **LOOP** (K4) re-auditions the chop. Top keys or SELECT pick the chop. **SAVE** writes the cuts to flash (stopped only: `STOP FIRST`; `CHOPS WRITTEN`); **hold EDIT** reverts to the last saved cuts (`REVERTED`); **EQUAL OFF + SAVE** goes back to the uploaded chops; an EDIT tap leaves. Unsaved edits are kept until power-off; a new upload clears the device cuts; web backups keep and restore them (to older firmware: `BAD LENGTH`). With device cuts the START knob works fully for one chop of a sample at a time. Power loss during SAVE can lose the sample's start, as with RENAME.
 - **Per-step chop**: hold a step and turn SELECT (footer `CHOP:nn`); new steps take the chop last played; TOOLS **CHOPS** lays the chops across the pattern.
 
 - **SMPL**: one of the four samples. **CHOP** steps through its chops, shown `3/16`: a sample reads `1/N` for its N chops (the web
@@ -340,7 +340,7 @@ The **SAMPLE** model (SAMPL) plays one chop of one of the four samples (SAMPLE1 
 - **PLAY** (SOUND 4, after CHOKE and PRIO): **KEY** (the default, as before) or **CHOP**. KEY: in KEYS mode the keys
   play the CHOP's chop chromatically (C4 its own pitch, TUNE on top), as they play any model. CHOP: a hit's note
   picks the set's sample, a chop: chop = (note − C4) mod 16 + 1. In KEYS mode the 16 white keys (F3 to G5) are chops
-  1 to 16 on any octave (OCT− / OCT+ change nothing), each at its own pitch + TUNE; the black keys and a key past the
+  1 to 16 on any octave (OCT− / OCT+ change nothing), each at its own pitch + TUNE; the top keys and a key past the
   set's samples play nothing; the screen says which one played (`CHOP 5/12`). A key recorded live or with step record
   stores its chop as the step's NOTE (C4 + 0..15), so the pattern plays those chops back; a step's NOTE picks its
   chop, a MIDI note n chop (n − 60) mod 16 + 1 (ROUT SEL and TRACK; ROUT NOTE and the track keys hit at C4: chop 1).
@@ -357,7 +357,7 @@ The **LAYER** (EDIT, then OCT+) puts a sample under any model: **SMPL**, **CHOP*
 
 Hold SEQ: the **TOOLS screen**, up while SEQ is held (a quick SEQ tap turns the SEQ pages as before, on its release;
 a key pressed while SEQ is down opens the screen at once). It works on the selected track. The white keys are the 16
-steps of the bank shown (lit when on), OCT- / OCT+ the bank; the black keys are the tools, written on the screen by
+steps of the bank shown (lit when on), OCT- / OCT+ the bank; the top keys are the tools, written on the screen by
 their keys. The screen shows the bank's steps (a dot under a step with locks), the whole pattern small, what the
 clipboard and the step buffer hold, and each tool's result.
 

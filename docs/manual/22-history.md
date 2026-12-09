@@ -36,7 +36,7 @@ FMPC3000 (called FMPC-1 during development) is a fork of Hortator 1.0.1 for samp
 - **NUDGE**: move a step's hit early or late (-50 to +50 hundredths of a step), with a mark in the grid. **QUANT** (GLOBAL 3/7 KNOB 4) sets where live recording puts a hit: 1/16, 1/8, 1/32 or OFF.
 - **Step tools** (hold SEQ): copy and paste a step, a page or a selection; replace, merge, fill, duplicate and clear.
 - **REPEAT STEP** on the PERFORM keys replaces the track mutes there (use the MUTE screen); the last four white keys pick the rate.
-- **Solo** on the MUTE screen (black keys), toggle or momentary.
+- **Solo** on the MUTE screen (top keys), toggle or momentary.
 - **Step editing on every step page**: holding a step turns KNOB 1 to 4 into PROB, RATCH, ACCENT and NUDGE on TRACKS, PATTERN, MOTION and SONG too.
 - **USB audio 10 CH**: the tracks T1..T8 now come first (channels 1 to 8) and the stereo pair is on 9 and 10. Re-pick the inputs in your DAW if you set them up before.
 - **Fewer dropouts under heavy load**: a voice is stopped when an audio block takes more than 85 % of its time (was 95 %).
@@ -46,7 +46,7 @@ FMPC3000 (called FMPC-1 during development) is a fork of Hortator 1.0.1 for samp
 
 - **SYNC**: MIDI clock out to USB (and BLE or BOTH in the Bluetooth version).
 - **ROUT**: NOTE, SEL and TRACK routing of incoming notes. **THRU**.
-- **Live cue and variations**: queue the next slot or variation (black keys, cue map on SAVE held); 8 variations per slot.
+- **Live cue and variations**: queue the next slot or variation (top keys, cue map on SAVE held); 8 variations per slot.
 - **FILL** probability and the REC-hold fill; **COPY / PASTE** a slot.
 - **Edits stay in RAM until SAVE**; unsaved slots marked `*`.
 - USR2 shrinks to 48 KiB (variations live in the rest of its flash).

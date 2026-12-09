@@ -39,7 +39,7 @@ SOUND page 1 is the **SAMPLE page**: its knobs are **SMPL CHOP PLAY CUT**. The l
 ![SOUND 1/5, the SAMPLE page: SAMPLE1 CHORDS, 8 chops, 1.60 s, PLAY CHOP, CUT ON](img/07-sound-sample.png)
 
 - **PRESETS** picks the selected track's sample, SAMPLE1 to SAMPLE4 (it stops at the ends), on any page. A popup names it (`2 BASS  8 CHOPS`, or `4 EMPTY`) and the current chop plays.
-- **Hold EDIT** (0.4 s, or press a key with it), on any page, for the **SAMPLES list**: the four samples with name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`). The white keys 1 to 4 pick the sample for the selected track; the black keys preview its chops. Let go of EDIT and the page you were on returns. A tap on EDIT still opens SOUND. While the list shows, [[GLO]], [[SAVE]], [[SEQ]] and [[FX]] do nothing until let go (no MUTE screen, cue map, TOOLS or PERFORM under it).
+- **Hold EDIT** (0.4 s, or press a key with it), on any page, for the **SAMPLES list**: the four samples with name, chops, seconds, a small waveform and the tracks using each (`T1357`, `T1-8`). The white keys 1 to 4 pick the sample for the selected track; the top keys preview its chops. Let go of EDIT and the page you were on returns. A tap on EDIT still opens SOUND. While the list shows, [[GLO]], [[SAVE]], [[SEQ]] and [[FX]] do nothing until let go (no MUTE screen, cue map, TOOLS or PERFORM under it).
 - Press the **selected sample's key again** in the list for **CHOP EDIT** (`ITS KEY AGAIN: CHOP EDIT`). An empty sample says `EMPTY` and stays on the list.
 
 ![PRESETS turned: the popup 2 BASS  8 CHOPS](img/07-presets-popup.png)
@@ -65,7 +65,7 @@ The SOUND pages: 1 SMPL CHOP PLAY CUT; 2 TUNE DECAY TONE DRIVE; 3 START END LVL 
 
 CHOP EDIT moves a sample's cut points on the FM-1 itself. Open it from the SAMPLES list (hold [[EDIT]], then the selected sample's white key again), or as the last of the EDIT pages: turn [[SELECT]] past SOUND's last page (or before its first), or press [[EDIT]] again on the last page. A sample with no chops skips it and the pages wrap as before. The screen shows the sample as a waveform with the cuts as ticks, the chosen chop inverted and a playhead, a line such as `3 DRUMS  CHOP 04/08`, `EDITED` while there are unsaved edits, and the hint `SAVE WRITE  HOLD EDIT REVERT`.
 
-![CHOP EDIT on CHORDS: chop 3 of 8 picked (black key 3)](img/07-chop-edit.png)
+![CHOP EDIT on CHORDS: chop 3 of 8 picked (top key 3)](img/07-chop-edit.png)
 
 | Control | What it does |
 | --- | --- |
@@ -73,7 +73,7 @@ CHOP EDIT moves a sample's cut points on the FM-1 itself. Open it from the SAMPL
 | **KNOB 2 END** | moves the cut after it. A chop's end is always the next chop's start, so moving one moves the other |
 | **KNOB 3 EQUAL** | cuts the whole sample into 1 to 16 equal chops; below 1 it reads OFF |
 | **KNOB 4 LOOP** | ON: the chop auditions again each time it ends |
-| **black keys, SELECT** | pick the chop (black keys 1 to 11) and play it on the selected track. Opened as an EDIT page, SELECT right past the last chop closes it, to SOUND's first page, and SELECT left at chop 1 closes it, to SOUND's last page. From the SAMPLES list SELECT stops at the ends |
+| **top keys, SELECT** | pick the chop (top keys 1 to 11) and play it on the selected track. Opened as an EDIT page, SELECT right past the last chop closes it, to SOUND's first page, and SELECT left at chop 1 closes it, to SOUND's last page. From the SAMPLES list SELECT stops at the ends |
 | **SAVE** | writes the cuts to the FM-1's flash (the transport must be stopped: `STOP FIRST`). `CHOPS WRITTEN` |
 | **hold EDIT** (0.6 s) | goes back to the cuts last saved (`REVERTED`) |
 | **EDIT tap** | leaves CHOP EDIT: back to the page you were on (from the SAMPLES list), or on to SOUND's first page (opened as an EDIT page) |

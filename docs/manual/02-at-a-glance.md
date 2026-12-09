@@ -12,7 +12,7 @@
 | **3 Screen** | 240 x 240 | what the page edits; see *The screen* |
 | **4 Knobs** | [[KNOB 1]] [[KNOB 2]] [[KNOB 3]] [[KNOB 4]] | the four values on the screen, left to right |
 | **5 Buttons** | twelve, in two rows | the sections, the modes and the transport |
-| **6 Keys** | 16 long (white), 11 short (black), F3 to G5 | steps, pads, a keyboard, or tools, depending on the page |
+| **6 Keys** | 16 long (white keys), 11 short (top keys), F3 to G5 | steps, pads, a keyboard, or tools, depending on the page |
 
 Three ideas run through everything:
 
@@ -56,12 +56,12 @@ The buttons sit in two rows of six: FX SEL ENV LFO EDIT GLO over HOME SAVE ARP S
 | **HOME** | TRACKS (the mixer) and HOME (the scope and the track's main knobs), in turn; from another page, the one shown last | 0.7 s: the device **MENU** (colour, backlight, speaker EQ, USB audio, about) |
 | **EDIT** | the selected track's sound: SOUND 1/5 is the SAMPLE page, then 2/5 to 5/5; CHOP EDIT after the last page | the **SAMPLES** list: pick the track's sample, preview chops, open CHOP EDIT |
 | **SEQ** | STEP 1/5, PATTERN 2/5 and 3/5, MOTION 4/5, SONG 5/5 | the step **TOOLS**: copy, paste, fill, duplicate, CHOPS |
-| **FX** | the track's FILTER, FX (sends), INSERT, SLICER and RESON: 8 pages | **PERFORM**: live effects on the black keys, REPEAT STEP on the white keys, the four macros |
+| **FX** | the track's FILTER, FX (sends), INSERT, SLICER and RESON: 8 pages | **PERFORM**: live effects on the top keys, REPEAT STEP on the white keys, the four macros |
 | **ARP** | GRIDS 1/2 and 2/2: the Grids pattern generator | |
 | **LFO** | the track's two LFOs (LFO 1/4 to 3/4) and DEST 4/4 | |
 | **ENV** | STEPS / TRACKS: in STEPS (padlock in the top bar) the white keys are the track's steps on every page, and holding a step locks knobs | with [[OCT+]] / [[OCT-]]: the next / previous bank in STEPS |
 | **SCL** (printed SEL) | KEYS on / off: the 27 keys play the selected track chromatically | |
-| **GLO** | GLOBAL 1/7 (BPM, SWG, CLK, CH), SYSTEM 2/7, GLOBAL 3/7, DLY, DLY, REVERB, CHORUS | the **MUTE** screen: white keys mute, black keys solo |
+| **GLO** | GLOBAL 1/7 (BPM, SWG, CLK, CH), SYSTEM 2/7, GLOBAL 3/7, DLY, DLY, REVERB, CHORUS | the **MUTE** screen: white keys mute, top keys solo |
 | **SAVE** | PROJECT 1/3 (slots A to D, NAME, LOAD, SAVE), TOOLS 2/3, COPY 3/3 | the **cue map**: queue slots A to D and variations 1 to 8 |
 | **PLAY** | play / stop. On SONG, play the song | |
 | **REC** | on TRACKS: arm the selected track. Elsewhere: **REC ALL** (every track armed), or, with the REC LED lit, every track off | 0.4 s off the SEQ pages: a **fill** while held. 0.7 s on a SEQ page: `CLEAR TRACK n?` |
@@ -70,9 +70,9 @@ The section you are in has its button lit. [[ENV]] is lit in STEPS, [[REC]] whil
 
 ## Zone 6: the keys
 
-The 27 keys sit in two rows and run from F3 to G5 like a keyboard. The **16 long keys** of the bottom row are the *white keys*, numbered 1 to 16 from the left (F3 to G5); the **11 short keys** of the top row are the *black keys* (F#3 to F#5), grouped 3, 2, 3, 2, 1 as on a piano. Their printed labels (OP1, PIT, MONO ...) belong to the stock firmware; ignore them. What the keys do depends on the page and on what is held.
+The 27 keys sit in two rows and run from F3 to G5 like a keyboard. The **16 long keys** of the bottom row are the *white keys*, numbered 1 to 16 from the left (F3 to G5); the **11 short keys** of the top row are the *top keys* (F#3 to F#5), grouped 3, 2, 3, 2, 1 as on a piano. Their printed labels (OP1, PIT, MONO ...) belong to the stock firmware; ignore them. What the keys do depends on the page and on what is held.
 
-| Where | White keys 1 to 16 | Black keys |
+| Where | White keys 1 to 16 | Top keys |
 | --- | --- | --- |
 | **SEQ pages**, TRACKS (no track armed), or anywhere in **STEPS** | the selected track's **steps** (a tap toggles, a hold edits) | first 8 (F#3 to A#4): queue variations 1 to 8 (HOME and SEQ) |
 | **Every other page** (HOME, EDIT, FX, LFO ...) | the selected track's **pads**: chops 1 to 16 on a PLAY CHOP track, else its sample chromatically up from C4 | the page's job (variations on HOME) |

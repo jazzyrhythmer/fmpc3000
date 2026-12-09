@@ -5,7 +5,7 @@
 
 | Symptom | Cause and fix |
 | --- | --- |
-| No sound from a track | The track is muted (MUTE screen: hold [[GLO]]), a solo is active (MUTE screen black keys, or the SMC-Mixer), LEVEL is `MUTE`/0, its pattern is empty, or its PRIO LOW voice was shed. A track on an empty sample (CHOP shows `--`), or a PLAY CHOP step or pad past the sample's last chop, is silent. |
+| No sound from a track | The track is muted (MUTE screen: hold [[GLO]]), a solo is active (MUTE screen top keys, or the SMC-Mixer), LEVEL is `MUTE`/0, its pattern is empty, or its PRIO LOW voice was shed. A track on an empty sample (CHOP shows `--`), or a PLAY CHOP step or pad past the sample's last chop, is silent. |
 | A mute does not land | MUTE is NEXT BAR: it blinks and lands on the next downbeat. |
 | REC did not start playing | By design: [[REC]] arms only; [[PLAY]] starts the transport. |
 | `STOP TO EDIT` / `STOP TO LOAD` / `STOP TO SAVE` / `STOP TO PASTE` | You are playing a song or the transport is running. Stop first. |

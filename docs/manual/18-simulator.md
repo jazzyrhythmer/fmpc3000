@@ -25,7 +25,7 @@ By physical key, on any layout:
 | Keys | Plays |
 | --- | --- |
 | `Z X C V B N M , . /` | white keys F3 to A4 |
-| `S D F H J L ; '` | black keys F#3 G#3 A#3 C#4 D#4 F#4 G#4 A#4 |
+| `S D F H J L ; '` | top keys F#3 G#3 A#3 C#4 D#4 F#4 G#4 A#4 |
 | `Q W E R T Y` | white keys B4 to G5 |
 | `3 4 6` | C#5 D#5 F#5 |
 | Space | PLAY |

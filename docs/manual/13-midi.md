@@ -63,7 +63,7 @@ Up to **32** controls of any controller. A learned CC moves one knob of one trac
 | PLAY | press PLAY (nothing plays) | a CC or a note | a press = a PLAY tap: play / stop (on SONG: the song) |
 | REC | press REC (nothing arms) | a CC or a note | a press = a REC tap: TRACKS arms the selected track, elsewhere REC ALL |
 | NEXT TRACK / PREV TRACK | turn ALGORITHM right / left | a CC or a note | selects the next / previous track |
-| a PERFORM effect | hold FX, press its black key | a CC or a note | held while the controller's button is held (FX need not be held) |
+| a PERFORM effect | hold FX, press its top key | a CC or a note | held while the controller's button is held (FX need not be held) |
 | a track's REPEAT STEP | hold FX, press its white key F3..F4 | a CC or a note | the track repeats its step while held, as the key (a control learned to a PERFORM mute in an older version does this now) |
 | a PERFORM macro | on the PERFORM screen, turn KNOB 1..4 | a CC | FILTER (0 at 64: left LPF, right HPF), CRUSH, THROW, DEPTH; stays on |
 

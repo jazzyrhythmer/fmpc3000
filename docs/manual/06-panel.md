@@ -3,7 +3,7 @@
 
 ## Overview
 
-The FM-1 panel has a 240 by 240 screen, 14 buttons, four rotary controls (**SELECT**, **ALGORITHM**, **PRESETS**, **MASTER**), four **KNOB 1 to 4** under the screen, and 27 keys: 16 white and 11 black. The keys are the 16 steps of the selected track in most places; they play tracks, notes or effects elsewhere, as stated in each section.
+The FM-1 panel has a 240 by 240 screen, 14 buttons, four rotary controls (**SELECT**, **ALGORITHM**, **PRESETS**, **MASTER**), four **KNOB 1 to 4** under the screen, and 27 keys: 16 white keys and 11 top keys. The keys are the 16 steps of the selected track in most places; they play tracks, notes or effects elsewhere, as stated in each section.
 
 Pressing a section button opens its first page. Pressing it again (it wraps to the first page), or turning [[SELECT]] (it wraps at both ends), steps through its pages; the footer shows `n/m` at the right. A family reopens at the last page used. On EDIT, turning past the last SOUND page (or [[EDIT]] again there) opens CHOP EDIT, the last EDIT page, and going on from it comes round to the first (a sample with no chops wraps straight round). [[HOME]] returns to the main screen.
 
@@ -50,8 +50,8 @@ On HOME, EDIT, FX and LFO the white keys are the selected track's **pads**: its 
 ## The keys
 
 - **16 white keys**: the steps 1 to 16 of the current bank (up to four banks, 64 steps); elsewhere the selected track's pads (chops 1 to 16); under REC ALL the white keys F3 to F4 play tracks 1 to 8; with [[GLO]] held they mute them.
-- **11 black keys**: with [[FX]] held, live effects on the whole mix (see *Playing and recording*, PERFORM). In KEYS, the sharps. On HOME, TRACKS and the SEQ pages the first 8 black keys queue variations (see Sequencer).
-- **Held buttons** change what the keys do: [[GLO]] held: white keys mute, black keys solo; [[FX]] held: black keys are effects, white keys F3 to F4 repeat a track's step (REPEAT STEP), D5 to G5 pick its rate, G4 to C5 are the LPF / HPF sweeps and the reverb / delay throws; [[SEQ]] held: step copy and paste tools; [[SAVE]] held: the cue map; [[OCT+]] held: a step tap sets its accent.
+- **11 top keys**: with [[FX]] held, live effects on the whole mix (see *Playing and recording*, PERFORM). In KEYS, the sharps. On HOME, TRACKS and the SEQ pages the first 8 top keys queue variations (see Sequencer).
+- **Held buttons** change what the keys do: [[GLO]] held: white keys mute, top keys solo; [[FX]] held: top keys are effects, white keys F3 to F4 repeat a track's step (REPEAT STEP), D5 to G5 pick its rate, G4 to C5 are the LPF / HPF sweeps and the reverb / delay throws; [[SEQ]] held: step copy and paste tools; [[SAVE]] held: the cue map; [[OCT+]] held: a step tap sets its accent.
 
 ## Screens and the top bar
 

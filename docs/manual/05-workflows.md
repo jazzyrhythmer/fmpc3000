@@ -45,14 +45,14 @@ CHOP EDIT moves a sample's cuts on the device, without a computer.
 1. Turn [[ALGORITHM]] to a track that plays the sample (or turn [[PRESETS]] to give the track that sample).
 2. Hold [[EDIT]] for the SAMPLES list. Keep holding and press the white key (1 to 4) of the sample the track plays: CHOP EDIT opens (`3 DRUMS  CHOP 01/08`). (A key of another sample first gives the track that sample; press it again to open CHOP EDIT.) You can let go of EDIT.
 3. **Equal chops:** turn [[KNOB 3]] (EQUAL) to cut the whole sample into 1 to 16 equal chops.
-4. **Pick a chop:** press a black key (chops 1 to 11) or turn [[SELECT]]; the chop plays on the selected track. [[KNOB 4]] LOOP ON repeats it while you adjust.
+4. **Pick a chop:** press a top key (chops 1 to 11) or turn [[SELECT]]; the chop plays on the selected track. [[KNOB 4]] LOOP ON repeats it while you adjust.
 5. **Move its cuts:** [[KNOB 1]] (START) moves the cut before the chop, [[KNOB 2]] (END) the cut after it. The next chop's start moves with it.
 6. **Keep it:** stop the transport, then tap [[SAVE]]: `CHOPS WRITTEN`. To undo everything since the last save, hold [[EDIT]] 0.6 s (`REVERTED`).
 7. Tap [[EDIT]] to leave.
 
 CHOP EDIT is also the last EDIT page: from SOUND 5/5, press [[EDIT]] again or turn [[SELECT]] on.
 
-**On the panel:** hold EDIT, sample key, same key again, KNOB 3 EQUAL or black key + KNOB 1 / 2, SAVE.
+**On the panel:** hold EDIT, sample key, same key again, KNOB 3 EQUAL or top key + KNOB 1 / 2, SAVE.
 
 ## 3. Play your chops on the pads
 
@@ -176,24 +176,24 @@ A parameter lock gives one step its own value for a knob: a pitched-up chop on t
 
 **Variations** (8 per project slot) are alternate patterns with the same sounds.
 
-1. On HOME or a SEQ page, press black key 2 (G#3): variation 2 is queued and starts where the pattern ends (stopped: at once). A new variation starts as a copy of the one playing.
-2. Change its steps: an extra kick, a dropped snare. Black key 1 (F#3) queues the original back.
+1. On HOME or a SEQ page, press top key 2 (G#3): variation 2 is queued and starts where the pattern ends (stopped: at once). A new variation starts as a copy of the one playing.
+2. Change its steps: an extra kick, a dropped snare. Top key 1 (F#3) queues the original back.
 3. Use them for verse, chorus and break, or a busier ending.
 
 **Fills:** set PROB to **FILL** on the steps of a roll (workflow 6). They play only while you hold [[REC]] (0.4 s, off the SEQ pages; `FILL` in the top bar). PROB **!FILL** steps rest during the fill.
 
-**Other projects live:** hold [[SAVE]] for the cue map: white keys 1 to 4 queue slots A to D, the black keys variations; they switch in time at the end of the pattern.
+**Other projects live:** hold [[SAVE]] for the cue map: white keys 1 to 4 queue slots A to D, the top keys variations; they switch in time at the end of the pattern.
 
 **A song:** press [[SEQ]] until SONG 5/5. On the `+` row turn [[KNOB 2]] SLOT to add a row; set [[KNOB 3]] REPS (x1 to x16); add more rows; [[KNOB 4]] LOOP ON repeats the song. Press [[PLAY]] on SONG to play it. Hold [[REC]] on a row to delete it.
 
-**On the panel:** HOME, black key n; PROB FILL + hold REC; SEQ to SONG, KNOB 2 / 3, PLAY.
+**On the panel:** HOME, top key n; PROB FILL + hold REC; SEQ to SONG, KNOB 2 / 3, PLAY.
 
 ## 12. Mix and perform
 
 - **Levels and pans:** tap [[HOME]] for TRACKS: [[KNOB 2]] LEVEL, [[KNOB 4]] PAN for the selected track ([[KNOB 1]] TRACK or [[ALGORITHM]] picks it); [[KNOB 3]] LEN its length.
-- **Mute and solo:** hold [[GLO]]: white keys 1 to 8 mute tracks 1 to 8, black keys solo them. GLOBAL 3/7 MUTE NEXT BAR makes mutes land on the downbeat.
+- **Mute and solo:** hold [[GLO]]: white keys 1 to 8 mute tracks 1 to 8, top keys solo them. GLOBAL 3/7 MUTE NEXT BAR makes mutes land on the downbeat.
 - **Duck the beat:** on the HOME screen turn [[SELECT]] on to COMP 2/3: [[KNOB 1]] SRC picks the track that ducks (say the kick's), and the white keys mark the tracks that are ducked.
-- **Perform:** hold [[FX]]. The black keys are live effects on the whole mix while held: F#3 to A#3 repeat 1/8, 1/16, 1/32; C#4 reverse, D#4 tape stop; F#4 vinyl, G#4 gate, A#4 dub, C#5 flanger, D#5 phaser, F#5 freeze. White keys 1 to 8 repeat a track's step (REPEAT STEP), G4 / A4 sweep the LPF / HPF, B4 / C5 throw to the reverb / delay. The knobs are FILTER, CRUSH, THROW and DEPTH; they reset when FX is let go.
+- **Perform:** hold [[FX]]. The top keys are live effects on the whole mix while held: F#3 to A#3 repeat 1/8, 1/16, 1/32; C#4 reverse, D#4 tape stop; F#4 vinyl, G#4 gate, A#4 dub, C#5 flanger, D#5 phaser, F#5 freeze. White keys 1 to 8 repeat a track's step (REPEAT STEP), G4 / A4 sweep the LPF / HPF, B4 / C5 throw to the reverb / delay. The knobs are FILTER, CRUSH, THROW and DEPTH; they reset when FX is let go.
 
 **On the panel:** HOME (TRACKS) knobs; hold GLO + keys; hold FX + keys and knobs.
 

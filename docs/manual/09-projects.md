@@ -24,7 +24,7 @@ A project holds the eight tracks' sounds, patterns (with each step's NUDGE), tim
 Rename a project on the device (up to 12 upper-case characters, transport stopped).
 
 - White keys type with multi-tap (0.8 s): AB CD EF GH IJK LM NO PQ RS TU VW XYZ and 123 456 789 0-. . A mode toggles ABC and 123.
-- Black keys: F# cursor left, G# space, A# cursor right, C# delete (held repeats), D# toggles ABC / 123.
+- Top keys: F# cursor left, G# space, A# cursor right, C# delete (held repeats), D# toggles ABC / 123.
 - [[KNOB 1]] moves the cursor, [[KNOB 2]] changes the character. [[OCT+]] writes the name; [[OCT-]] or [[HOME]] cancels.
 
 ![NAME: PROJECT A, the multi-tap keys and the cursor](img/06-name.png)

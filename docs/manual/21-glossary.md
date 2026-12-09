@@ -57,7 +57,7 @@
 | **REPEAT STEP** | PERFORM: a held white key (F3 to F4) repeats that track's step; D5 to G5 pick the rate. |
 | **SMPL / CHOP** | SAMPLE and LAYER: SMPL picks SAMPLE1 to SAMPLE4, CHOP one of its chops (`3/16`). |
 | **SHIFT** | a track's whole pattern early or late, -50 to +50 hundredths of a step (PATTERN KNOB 4, INSERT 5/8 KNOB 3). |
-| **SOLO** | MUTE screen black keys; TGL or MOM mode. |
+| **SOLO** | MUTE screen top keys; TGL or MOM mode. |
 | **SRR** | sample rate reduction on a track (INSERT 5/8). |
 | **START / END** | SAMPLE: play part of a chop, 0 to 127 over its length. (In CHOP EDIT they move the chop's cuts.) |
 | **TOOLS (hold SEQ)** | the step tools screen: copy, paste, fill, duplicate. (The SAVE page's TOOLS is a different screen.) |
@@ -73,6 +73,6 @@ HOME, EDIT, SEQ, FX, ARP, LFO, ENV, SCL, GLO, SAVE, PLAY, REC, OCT-, OCT+, SELEC
 | Key | Note |
 | --- | --- |
 | white keys, steps 1 to 16 | F3, G3, A3, B3, C4, D4, E4, F4, G4, A4, B4, C5, D5, E5, F5, G5 |
-| black keys | F#3, G#3, A#3, C#4, D#4, F#4, G#4, A#4, C#5, D#5, F#5 |
+| top keys | the 11 short keys of the top row: F#3, G#3, A#3, C#4, D#4, F#4, G#4, A#4, C#5, D#5, F#5 |
 | PERFORM effects | F#3 REPEAT 1/8, G#3 REPEAT 1/16, A#3 REPEAT 1/32, C#4 REV, D#4 TAPE, F#4 VINYL, G#4 GATE, A#4 DUB, C#5 FLANGER, D#5 PHASER, F#5 FREEZE; white F3 to F4 REPEAT STEP of tracks 1 to 8; G4 LPF, A4 HPF, B4 THROW REVERB, C5 THROW DELAY; D5 E5 F5 G5 the REPEAT STEP rate 1/4, 1/8, 1/16 (default), 1/32 |
-| MUTE screen | white F3 to F4 mute tracks 1 to 8; black F#3 to A#4 solo them; C#5 `MUTE: NOW`; D#5 `MUTE: NEXT BAR`; F#5 solo TGL / MOM; G4 MIDI LEARN |
+| MUTE screen | white F3 to F4 mute tracks 1 to 8; top F#3 to A#4 solo them; C#5 `MUTE: NOW`; D#5 `MUTE: NEXT BAR`; F#5 solo TGL / MOM; G4 MIDI LEARN |

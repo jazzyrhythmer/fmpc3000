@@ -47,7 +47,7 @@ Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase: 
 
 ![Bar 1 of T8: chops 1, 6, 5, 4, 4](img/23-t8-chops.png)
 
-4. Hold [[SEQ]] for TOOLS. Still holding it, press the black key **A#3** (COPY PAGE), then **F#4** (FILL): bar 1 now fills all four bars. Let go of SEQ.
+4. Hold [[SEQ]] for TOOLS. Still holding it, press the top key **A#3** (COPY PAGE), then **F#4** (FILL): bar 1 now fills all four bars. Let go of SEQ.
 
 ![STEP TOOLS: COPY PAGE, then FILL over LEN 64](img/23-t8-tools.png)
 
@@ -113,10 +113,10 @@ That is the whole beat.
 
 Hold [[FX]] for PERFORM (see *Playing and recording*, PERFORM). Each key plays its effect while it is held; play them on the beat and let go on the next downbeat:
 
-1. Black key **G#4** (`GATE`) on beat 3.
-2. Black key **C#5** (`FLNGR`) on beat 3 of the next bar.
+1. Top key **G#4** (`GATE`) on beat 3.
+2. Top key **C#5** (`FLNGR`) on beat 3 of the next bar.
 3. White key **B4** (`T.RVB`, the reverb throw) on beat 4: its tail rings over the downbeat.
-4. Black key **G#3** (`R1/16`, a 1/16 repeat) on beats 3 and 4.
+4. Top key **G#3** (`R1/16`, a 1/16 repeat) on beats 3 and 4.
 
 ![FX held: the PERFORM keys](img/23-perform.png)
 

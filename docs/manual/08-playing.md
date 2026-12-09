@@ -3,7 +3,7 @@
 
 ## The pads: the selected track
 
-Wherever the white keys are not the steps (HOME, EDIT, FX, LFO and the other pages, with KEYS, STEPS and REC ALL off), the 16 white keys are **pads for the selected track**: on a PLAY CHOP track white key 1 to 16 plays chop 1 to 16; on any other track they play its sample chromatically up from C4. Turn [[ALGORITHM]] to pick the track. The black keys keep their page's job (variations on HOME). With the track armed and playing, the pads record. Pads send no MIDI out.
+Wherever the white keys are not the steps (HOME, EDIT, FX, LFO and the other pages, with KEYS, STEPS and REC ALL off), the 16 white keys are **pads for the selected track**: on a PLAY CHOP track white key 1 to 16 plays chop 1 to 16; on any other track they play its sample chromatically up from C4. Turn [[ALGORITHM]] to pick the track. The top keys keep their page's job (variations on HOME). With the track armed and playing, the pads record. Pads send no MIDI out.
 
 The one exception is **REC ALL** (below): there each white key F3 to F4 plays and records its own track, for finger drumming across the kit.
 
@@ -58,7 +58,7 @@ Hold [[GLO]]: the **MUTE screen**, up while GLO is held (a quick tap opens GLOBA
 | Key | Does |
 | --- | --- |
 | white F3 to F4 | toggle the mute of tracks 1 to 8 |
-| black F#3 to A#4 | **solo** tracks 1 to 8 (several at once; their LEDs lit while soloed) |
+| top F#3 to A#4 | **solo** tracks 1 to 8 (several at once; their LEDs lit while soloed) |
 | C#5 (top C#) | `MUTE: NOW` |
 | D#5 (top D#) | `MUTE: NEXT BAR` |
 | F#5 | solo mode: **TGL** (a tap solos / unsolos) or **MOM** (soloed only while the key is held, also after GLO is let go); kept over power-off (`SOLO: TOGGLE` / `SOLO: MOMENTARY`) |

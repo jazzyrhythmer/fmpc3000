@@ -70,7 +70,7 @@ def panel_map():
     keys = [141, 189, 237, 285, 332, 380, 427, 476, 523, 571, 619, 666, 714, 762, 810, 858]
     for i, x in enumerate(keys):                           # the white keys' numbers: the steps / pads 1..16
         ctext(d, *at(x, 772), str(i + 1), font(15 * S, mono=True, bold=True), PAPER)
-    ctext(d, *at(500, 796), "THE 16 LONG KEYS: STEPS / PADS 1-16 (F3..G5)   THE 11 SHORT KEYS: THE BLACK KEYS",
+    ctext(d, *at(500, 796), "THE 16 LONG KEYS: STEPS / PADS 1-16 (F3..G5)   THE 11 SHORT KEYS: THE TOP KEYS",
           font(12 * S, mono=True), DIM)
     ctext(d, *at(500, 822), "1 ROTARY CONTROLS  2 OCT  3 SCREEN  4 KNOB 1-4  5 BUTTONS  6 KEYS",
           font(14 * S, mono=True, bold=True), PAPER)

@@ -109,7 +109,7 @@ async function packages() {
   const logical = py(`import sys; raw = open(sys.argv[1], "rb").read()
 sys.stdout.buffer.write(b"".join(raw[i * 48:i * 48 + 47] for i in range(20)) + raw[960:])`, pkg);
   ok(eq(logicalImage(raw), logical), "fm1pkg.js logicalImage");
-  ok(/^FM-1_9\d\d$/.test(productOf(raw)), "fm1pkg.js productOf");
+  ok(/^FM-1_\d{3,8}$/.test(productOf(raw)), "fm1pkg.js productOf");
 }
 
 /* ------------------------------------------------- update protocol (fm1ota.js) --- */
@@ -326,8 +326,8 @@ async function simCue() {
   const seq = page.slice(page.indexOf('id="f-seq"'), page.indexOf('data-piece="seq"'));
   ok(/variation/i.test(seq) && /FILL/.test(seq) && /COPY/.test(seq) && /PASTE/.test(seq),
     "sim: the features' steps chapter names variations, FILL and COPY / PASTE");
-  ok(/black keys? variation/i.test(save.tip || "") && !/5-12/.test(save.tip || "") && /black keys queue a variation/i.test(seq) &&
-    !/5–12/.test(seq), "sim: the variations are on the black keys (SAVE's tip, the steps chapter), no longer keys 5-12");
+  ok(/top keys? variation/i.test(save.tip || "") && !/5-12/.test(save.tip || "") && /top keys queue a variation/i.test(seq) &&
+    !/5–12/.test(seq), "sim: the variations are on the top keys (SAVE's tip, the steps chapter), no longer keys 5-12");
 }
 
 await simLocks();

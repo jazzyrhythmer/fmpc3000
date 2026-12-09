@@ -9,7 +9,7 @@ The one exception is **REC ALL** (below): there each white key F3 to F4 plays an
 
 ## KEYS: the keys as a keyboard
 
-Tap [[SCL]] (SEL on the simulator): the 27 keys play the selected track chromatically. [[OCT-]] / [[OCT+]] set the octave, -2 to +2. A track plays its sample transposed (C4 plays as tuned). A PLAY CHOP track plays its whole sample at the key's pitch, to hear it as a keyboard sound, and records nothing (its steps hold chops, not notes); use the pads or step record for its chops.
+Tap [[SCL]] (printed SEL on the panel): the 27 keys play the selected track chromatically. [[OCT-]] / [[OCT+]] set the octave, -2 to +2. A track plays its sample transposed (C4 plays as tuned). A PLAY CHOP track plays its whole sample at the key's pitch, to hear it as a keyboard sound, and records nothing (its steps hold chops, not notes); use the pads or step record for its chops.
 
 - With KEYS on, [[OCT-]] / [[OCT+]] are the octave. LAYER (from EDIT) and the LFO pages' RATE MODE need KEYS off.
 - On the STEP page the bank stays on [[KNOB 1]]; on TRACKS the OCT buttons remain the bank.
@@ -19,13 +19,13 @@ Tap [[SCL]] (SEL on the simulator): the 27 keys play the selected track chromati
 
 ## Notes on steps
 
-Every step holds a note. A PLAY KEY track plays its steps transposed from C4 (C4 plays as tuned); a step you turn on takes C4. On a PLAY CHOP track the note is the step's **chop**: a step you turn on takes the chop last played (a KEYS key, a MIDI note, or a SELECT turn on a held step), the grid shows each step's chop number and the footer `CHOP:nn` (the last played chop's for a moment, a held step's while it is held). The last note resets on LOAD and on clearing the pattern. Hold a step and turn [[SELECT]] to change that step's chop; TOOLS **CHOPS** (hold [[SEQ]], F#5) lays them across the pattern. See *Sequencer*.
+Every step holds a note. A PLAY KEY track plays its steps transposed from C4 (C4 plays as tuned); a step you turn on takes C4. On a PLAY CHOP track the note is the step's **chop**: a step you turn on takes the chop last played (a pad, a MIDI note, or a [[KNOB 1]] turn on a held step), the grid shows each step's chop number and the footer `CHOP:nn` (the last played chop's for a moment, a held step's while it is held). The last note resets on LOAD and on clearing the pattern. Hold a step and turn [[KNOB 1]] to change that step's chop ([[SELECT]] sets its RATCH); TOOLS **CHOPS** (hold [[SEQ]], F#5) lays them across the pattern. See *Sequencer*.
 
 ## Live recording
 
 - **Arm one track.** On TRACKS, a [[REC]] tap arms or disarms the selected track (`T3 REC ARMED` / `T3 REC OFF`).
 - **REC ALL.** On every other page a [[REC]] tap is REC ALL: every track armed (`REC ALL`, the REC LED lit). Each white key F3 to F4 then plays and records its own track (track 1 to 8) on every page where the keys are pads (HOME, SOUND, FX, TRACKS...), and selects it. KEYS, step record and knob motion stay the selected track's.
-- **Turning REC off.** Off TRACKS, a [[REC]] tap while the REC LED is lit (REC ALL, or any track armed) disarms every track (`REC OFF`, the LED goes out). On TRACKS a tap during REC ALL ends it with the selected track armed.
+- **Turning REC off.** Off TRACKS, a [[REC]] tap while the REC LED is lit (REC ALL, or any track armed) disarms every track (`REC OFF`, the LED goes out). On TRACKS a tap during REC ALL ends it: the tracks armed before it, plus the selected track, stay armed.
 - **REC never starts the transport.** [[PLAY]] does; an armed track records once playing.
 - **What gets written.** A key writes a step as QUANT says (the nearest step by default; see Sequencer). A key held into later steps writes TIEs.
 - **MIDI notes** into an armed track while playing are recorded, with their pitch on ROUT SEL and TRACK.
@@ -106,7 +106,7 @@ While the PERFORM screen is up the knobs are only these, and [[SELECT]] turns no
 
 ### REPEAT STEP
 
-Hold [[FX]], then hold a track key (F3 = track 1 ... F4 = track 8): the track plays the step it was on, again and again at the rate, while its own steps pause. The repeat plays the step's note, loud when the step has an accent; a step that is off, a TIE or a Grids track repeats the track's last note (no PROB, no RATCH). Let go and its pattern carries on in time as if it had played all along.
+Hold [[FX]], then hold a track key (F3 = track 1 ... F4 = track 8): the track plays the step it was on, again and again at the rate, while its own steps pause. The repeat plays the step's note at its VELO; a step that is off, a TIE or a Grids track repeats the track's last note at 96 (no PROB, no RATCH). Let go and its pattern carries on in time as if it had played all along.
 
 While playing, the repeats land on the grid of the rate (following swing, the tempo and an incoming MIDI clock), the first on the next grid point; while stopped they start at once at the tempo. Several tracks can repeat together. A change of rate while repeating takes over at the next grid point. The repeats are drum hits from the sequencer, so the master effects work on top of them. *If you used FX plus a white key to mute a track in an older version, use the MUTE screen instead.* A controller button learned to a PERFORM mute now holds that track's REPEAT STEP.
 
@@ -119,7 +119,7 @@ While playing, the repeats land on the grid of the rate (following swing, the te
 In STEPS, on any page whose knobs MOTION can record (HOME's macros, TRACKS' LEVEL and PAN, SOUND, LAYER, FX, INSERT and SRR, SLICER, RESON, FILTER, a SAMPLE's ATK SUS REL LOOP PLAY, the LFOs' RATE MORPH DEPTH, the DEST slots' DEPTH), **hold a step and turn a knob**: that step plays its own value for that knob, and the next step plays the knob's value again. An LFO on the knob modulates round the locked value.
 
 - The top bar says `LOCK STEP 5` while a step is held; the knob cells show that step's values (a locked one inverted).
-- Knobs MOTION cannot record (MODEL, FILTER TYPE, INSERT TYPE, RESON MODEL, an LFO's WAVE, DEST, SRC) do nothing while a step is held.
+- Knobs MOTION cannot record (FILTER TYPE, INSERT TYPE, RESON MODEL, an LFO's WAVE, DEST, SRC) do nothing while a step is held.
 - Hold the step and tap [[OCT-]] to clear its locks on this page's knobs (`STEP 5 LOCKS CLEARED`); hold [[OCT-]] 0.6 s to clear all its locks (`STEP 5 ALL CLEARED`).
 - A step turned off keeps its locks for when it is on again. In STEPS the footer underlines each locked step.
 - Locks and MOTION share **1024 events per project** (`LOCKS FULL`). Locks always play; MOTION's PLAY and CLEAR apply to recorded motion only.

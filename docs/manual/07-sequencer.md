@@ -25,7 +25,7 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 
 ![Step 5 held: PROB 75 %, RATCH 3, NUDGE +25](img/04-step-held.png)
 
-- **Chop per step:** on a track that plays CHOP (see *Sounds*), hold a step and turn [[KNOB 1]]: the step's chop changes (and plays), `CHOP:05` in the footer. A new step takes the chop last played (a KEYS key, a MIDI note or a turn), so you can paint chops: play one, tap steps. Each on step shows its chop number in the grid. On a PLAY KEY track the same knob (NOTE) changes the step's note in semitones.
+- **Chop per step:** on a track that plays CHOP (see *Sounds*), hold a step and turn [[KNOB 1]]: the step's chop changes (and plays), `CHOP:05` in the footer. A new step takes the chop last played (a pad, a MIDI note or a [[KNOB 1]] turn), so you can paint chops: play one, tap steps. Each on step shows its chop number in the grid. On a PLAY KEY track the same knob (NOTE) changes the step's note in semitones.
 - **Accent with a tap:** hold [[OCT+]] and tap a step: the step is accented (VELO 127; an off step turns on accented), or plain again (VELO 96). A step louder than 96 counts as accented. The footer adds ` V<level>` when a step's VELO is not the default. While [[OCT+]] is held the keys show the bank's accents.
 - **Banks:** [[KNOB 1]] on STEP is the bank (the graph shows `BANK n/m`). [[OCT+]] alone (on its release) goes to the next bank, [[OCT-]] to the previous.
 - **Grids tracks:** a track whose SRC (INSERT 5/8, KNOB 4) is a Grids lane (`G-KCK`, `G-SNR`, `G-HAT`) shows that pattern read-only.
@@ -63,9 +63,8 @@ SWG works as on the MPC 3000: it delays only the off-beat note of each pair, to 
 - **SWRES 1/8**: as on the MPC3000, the swing is on the 8th grid: every even 8th (the off-beat 8th) moves, the 8th on the beat stays. Use it with a 1/8 DIV. On a 1/16 track only the 3rd 16th of each beat sits on that grid and moves; the 2nd and 4th 16ths stay straight (at 75 % the 3rd lands on the 4th, and both play).
 - Only a step that sits exactly on one of those off-beats moves. A 1/4 or slower DIV never swings, a 1/8 DIV swings only with SWRES 1/8, and triplet DIVs (8T, 16T) do not swing at SWRES 1/16 (16T's middle step moves at SWRES 1/8). 8T (eighth-note triplets) never swings, even at SWRES 1/8: none of its steps sits on an off-beat 8th. On a 1/32 track only the steps on the off-beats move. A swung step never passes the next step: at most they meet, and both play.
 - **GLOBAL SWG** (GLOBAL 1/7) swings the 16th off-beats of every track. On a step the track's SWG also moves, the two add (capped at 75 %).
-- **Projects from before:** an old SWG 0 to 100 % reads 50 to 70 % (100 % was 70 %). Swung tracks can play slightly differently than before: the off-beat now snaps to the 96 PPQN grid (an old 100 % moves by part of a tick), and coarse DIVs (1/8, 1/4 and slower), 1/32 and triplet tracks no longer swing the way they used to (their step pairs no longer alternate long and short).
 
-SWRES is a track parameter (like SHIFT): it stays across variations and song rows, is saved in the project, and TOOLS CLR ALL resets it. A project from before loads with SWRES 1/16.
+SWRES is a track parameter (like SHIFT): it stays across variations and song rows, is saved in the project, and TOOLS CLR ALL resets it.
 
 The track's **SRC** (STEP: its own steps, or **G-KCK**, **G-SNR**, **G-HAT** to follow a Grids channel, so its own steps are not played) is on INSERT 5/8, KNOB 4 (the FX button).
 
@@ -106,7 +105,7 @@ SONG chains up to **16 rows**. Each row plays one project slot a number of times
 
 ## SHIFT: the whole track early or late
 
-SHIFT (-50 to +50, default 0) moves every step of the selected track by that many hundredths of a step, on top of each step's own NUDGE (the sum is clamped to -50..+50). It is a track parameter, not part of a pattern: it stays across variations and song rows and is saved in the project. Two pages edit the same value, so they move together: PATTERN (LEN DIV SWG SHIFT, KNOB 4) and INSERT 2/2 (MIX SRR SHIFT SRC, KNOB 3).
+SHIFT (-50 to +50, default 0) moves every step of the selected track by that many hundredths of a step, on top of each step's own NUDGE (the sum is clamped to -50..+50). It is a track parameter, not part of a pattern: it stays across variations and song rows and is saved in the project. Two pages edit the same value, so they move together: PATTERN (LEN DIV SWG SHIFT, KNOB 4) and INSERT 5/8 (MIX SRR SHIFT SRC, KNOB 3).
 
 - Live recording with QUANT OFF takes SHIFT off the recorded NUDGE: a hit you play lands as a step whose NUDGE plus SHIFT plays back where you played it. With QUANT on, the hit snaps to the track's shifted grid (NUDGE 0, so it plays at the grid plus SHIFT).
 - It has no effect on a track whose SRC is a Grids lane. INIT SOUND leaves it; TOOLS CLR ALL resets it with LEN, DIV, SWG and SRC.
@@ -122,7 +121,7 @@ SHIFT (-50 to +50, default 0) moves every step of the selected track by that man
 
 While a pattern plays you can queue the next project slot (A to D) or another variation, and it comes in exactly where the pattern ends (its longest track's), every track from its first step, in time.
 
-- On HOME and the SEQ pages the first 8 black keys (F#3 to A#4) queue variations 1 to 8 of the playing slot: the playing one's key lit, a queued one blinking (not with KEYS on).
+- On HOME, TRACKS and the SEQ pages the first 8 black keys (F#3 to A#4) queue variations 1 to 8 of the playing slot: the playing one's key lit, a queued one blinking (not with KEYS on).
 - **Hold SAVE** (0.4 s, or press a key with it) for the **cue map**: white keys 1 to 4 queue slots A to D; black keys queue variations 1 to 8 (lit: used, winking: playing, blinking: queued, breathing: unsaved edits). A slot key then a variation key queues both (`CUE>B3` on top). The same key again switches at the next step; the playing slot's key cancels; stopped, a cue switches at once; STOP drops a queued cue. Keys pressed with SAVE play no note, send no MIDI and record nothing.
 - A **slot** switch brings the slot's sounds, steps, timing and locks; the tempo, swing, clock, MIDI, master effects, Grids, mutes and selected track stay. The old sounds fade out over the last 5 ms. A **variation** switch changes the steps and timing only; the sounds ring on.
 - Each slot has **8 variations** (both versions): variation 1 is its own steps; 2 to 8 hold their own steps and timing and share the slot's sounds and locks. A variation never used before starts as a copy of the one playing. A slot comes back on the variation it played last. When a slot's variations are full: `VARIATIONS FULL`.
@@ -132,7 +131,7 @@ While a pattern plays you can queue the next project slot (A to D) or another va
 
 ## NUDGE: a step early or late
 
-On a step page hold a step and turn [[KNOB 4]] (NUDGE): -50 to +50, the hit moved by that many hundredths of a step (+50 is halfway to the next step, -50 halfway to the previous one, 0 on the step). It follows the track's division and swing (+25 is a quarter of the step as it plays).
+On a step page hold a step and turn [[KNOB 3]] (NUDGE): -50 to +50, the hit moved by that many hundredths of a step (+50 is halfway to the next step, -50 halfway to the previous one, 0 on the step). It follows the track's division and swing (+25 is a quarter of the step as it plays).
 
 - A late hit keeps its PROB, RATCH, VELO and locks (its ratchet hits spread over what is left of the step). An early hit plays in the step before, its locks from the hit to the end of its own step.
 - A nudged step has a mark beside its box in the grid: on the left if early, on the right if late. A tap that turns a step off makes it plain again.
@@ -171,4 +170,4 @@ Hold [[SEQ]] (0.4 s, or press a key with it) for the **TOOLS** screen for the se
 
 ![TOOLS CHOPS on T3: the sample's 16 chops laid across the pattern](img/04-tools-chops.png)
 
-A copied step keeps everything: accent, PROB, ratchet, note, slide and tie, its NUDGE and its parameter locks. With the locks full a paste brings what fits and says `LOCKS FULL`. Other messages: `COPIED a-b`, `COPIED, LOCKS CUT`, `CLIPBOARD EMPTY`. Keys pressed with SEQ play nothing, send nothing and record nothing; [[PLAY]] works. While a song plays, pastes are refused (`STOP TO EDIT`), copies are fine. The clipboard is kept until power-off, across projects. Holding SEQ while switching on is still the safe start.
+A copied step keeps everything: its VELO, PROB, RATCH, note (or chop) and TIE, its NUDGE and its parameter locks. With the locks full a paste brings what fits and says `LOCKS FULL`. Other messages: `COPIED a-b`, `COPIED, LOCKS CUT`, `CLIPBOARD EMPTY`. Keys pressed with SEQ play nothing, send nothing and record nothing; [[PLAY]] works. While a song plays, pastes are refused (`STOP TO EDIT`), copies are fine. The clipboard is kept until power-off, across projects. Holding SEQ while switching on is still the safe start.

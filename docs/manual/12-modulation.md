@@ -41,9 +41,9 @@ Each slot has a **SRC** (LFO 1 or LFO 2), a **DEST** and its own **DEPTH** (-100
 
 ![DEST 4/4: slot 1, LFO1 to TUNE at +50 %](img/09-dest.png)
 
-The last two groups were added in 1.0.0 after F.RES, so projects, step locks and MIDI LEARN keep their meaning; nothing changes until an LFO is routed to one.
+The DEST list's order is fixed, so projects, step locks and MIDI LEARN keep their meaning; nothing changes until an LFO is routed to one.
 
-An LFO on a knob moves it around its set value. A locked step or a MIDI LEARN CC sets the centre value; the LFO keeps modulating around it. Older projects load with their LFO 1 and LFO 2 routing as slots 1 and 2. MOTION records an LFO's RATE, MORPH and DEPTH (not SRC or DEST); MODEL, WAVE, DEST and SRC cannot be locked.
+An LFO on a knob moves it around its set value. A locked step or a MIDI LEARN CC sets the centre value; the LFO keeps modulating around it. MOTION records an LFO's RATE, MORPH and DEPTH (not SRC or DEST); WAVE, DEST and SRC cannot be locked.
 
 ## Grids
 

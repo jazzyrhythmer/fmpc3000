@@ -7,9 +7,11 @@ Install FMPC3000 (see Install, update and recovery) or open the web simulator. A
 
 ![The start screen: FMPC3000 under the 4 x 4 pads, the yellow playhead, BY JAZZY RHYTHMER](img/02-start-screen.png)
 
-You do not need to remember button names yet: every section of the screen is reached by one button, and **HOME** always takes you back.
+You do not need to remember button names yet: every section of the screen is reached by one button, and **HOME** always takes you back. *The FM-1 at a glance* and *The screen* map every control and every part of the display.
 
-## Make a beat in eight steps
+> **Load a sample first.** FMPC3000 has no built-in sounds: load at least one sample with the web editor (*Workflows*, 1) or try the simulator's demo projects. Each track's sample is chosen with [[PRESETS]].
+
+## Make a beat in seven steps
 
 1. Press [[SEQ]]. The 16 white keys are now the **steps** of the selected track (the track number is in the top bar, T1 to T8).
 2. Tap white keys to turn steps on and off. A lit key is an active step.
@@ -19,24 +21,26 @@ You do not need to remember button names yet: every section of the screen is rea
 6. Hold a step and turn [[KNOB 1]] (CHOP, or NOTE), [[KNOB 2]] (VELO, how loud), [[KNOB 3]] (NUDGE, early or late) or [[KNOB 4]] (PROB, chance); [[SELECT]] sets RATCH to give that step character.
 7. Press [[SAVE]] and save the project into slot A to D. The last project saved loads at power-on.
 
-## Ten things worth knowing in the first hour
+## Things worth knowing in the first hour
 
 - **Pages:** each button has several pages. Press it again, or turn [[SELECT]], to reach the next page. The footer shows `n/m`.
 - **Tempo:** on HOME's TRACKS mode, [[SELECT]] sets the tempo. On any page, GLOBAL 1/7 [[KNOB 1]] does.
 - **Bank:** a track has up to 64 steps. [[OCT+]] / [[OCT-]] move between banks of 16.
 - **Mute and solo:** hold [[GLO]]: a white key mutes its track, a black key solos it.
 - **Perform:** hold [[FX]]: the black keys are live effects (repeat, reverse, tape, vinyl, gate, dub, flanger, phaser, freeze), the white keys repeat a track's step or sweep / throw, the knobs become FILTER / CRUSH / THROW / DEPTH.
+- **Pads:** on HOME, EDIT, FX, LFO and the other non-step pages the 16 white keys play the selected track's chops 1 to 16. The chop you play last is the one a new step takes.
 - **Samples and chops:** hold [[EDIT]] for the SAMPLES list; its white keys pick a sample, the black keys preview its chops, and the selected sample's key again opens CHOP EDIT.
 - **Step tools:** hold [[SEQ]] for copy, paste, fill and duplicate on the steps.
 - **Finger-drum:** tap [[REC]] on any page except TRACKS to arm all tracks, then play the white keys while playing. [[REC]] never starts the transport; [[PLAY]] does.
-- **Play a melody:** tap [[SCL]] (shown as SEL on the simulator) for KEYS: the keys become a keyboard for the selected track, [[OCT-]] / [[OCT+]] its octave.
+- **Play a melody:** tap [[SCL]] (printed SEL on the panel) for KEYS: the keys become a keyboard for the selected track, [[OCT-]] / [[OCT+]] its octave.
 - **Lock a step:** tap [[ENV]] (the padlock appears), hold a step and turn a knob: that step plays its own value for that knob.
 - **Sound menu:** hold [[HOME]] for the device menu (colour theme, backlight, USB audio, speaker EQ, about).
 - **Panic:** hold [[SEQ]] while powering on for a *safe start* that loads nothing.
 
 ## Where to go next
 
-- Learn the controls: *The panel*.
+- Work through real tasks: *Workflows*.
+- Learn the controls: *The FM-1 at a glance*, then *The panel*.
 - Learn the steps, notes, ratchets and recording: *Sequencer* and *Playing and recording*.
 - Learn the sounds: *Sounds* and *Effects*.
 - Connect a computer or a controller: *MIDI*, *USB audio*, *Bluetooth*.

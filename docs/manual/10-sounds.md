@@ -15,7 +15,7 @@ Per-track extras on the SOUND pages:
 | **NOTE** | the MIDI note that plays this track (see ROUT NOTE). |
 | **CHOKE** | choke group: a hit in a group cuts the others in it. No track starts with a choke group. |
 | **PRIO** | HIGH (default) or LOW: a LOW track loses its voices first when the CPU is overloaded. |
-| **VOICES** | the track's own polyphony (1 or 2). |
+| **VOICES** | shown, not a knob (`2 VOICES`): a track plays up to two voices. |
 
 ## Samples
 
@@ -56,9 +56,9 @@ The SOUND pages: 1 SMPL CHOP PLAY CUT; 2 TUNE DECAY TONE DRIVE; 3 START END LVL 
 
 - **ATK SUS REL.** ATK fades the hit in (0 at once, up to 2 s). SUS 0 plays the sample once with DECAY; above 0, DECAY falls only to that level and the sound holds while the note is held, then REL fades it out. A step holds for one step of its track, longer through TIE steps; a KEYS key, a track's key or a MIDI note holds until you let go.
 - **LOOP** plays the part between START and END again and again: **FWD** (crossfaded seam), **PING** (forward and back; loops up to about a quarter of a second at 44.1 kHz, longer ones play FWD), **LOOPI** (loops until the track's next hit, a choke or STOP; the end of the note does nothing) or **ONE** (START to END whatever the note's length). OFF is the one-shot.
-- **PLAY KEY**: the keys play the CHOP knob's chop up and down. **PLAY CHOP**: the 16 white keys play chops 1 to 16 on any octave, each at its own pitch (TUNE shifts all); the black keys and keys past the sample's chops play nothing; the screen shows `CHOP 5/12`. A step stores its chop as its note (hold a step and turn [[SELECT]], or see *Sequencer*); a MIDI note picks a chop too (C4 is chop 1, C#4 chop 2, again every 16 notes).
+- **PLAY KEY**: the keys play the CHOP knob's chop up and down. **PLAY CHOP**: the pads (the 16 white keys) play chops 1 to 16, each at its own pitch (TUNE shifts all); pads past the sample's chops play nothing. In step record any octave's white keys pick chops 1 to 16 (`CHOP 5/12`); KEYS plays the whole sample chromatically and records nothing. A step stores its chop as its note (hold a step and turn [[KNOB 1]], or see *Sequencer*); a MIDI note picks a chop too (C4 is chop 1, C#4 chop 2, again every 16 notes).
 - **CUT ON** makes each hit cut the one still sounding (other chops included); OFF lets them overlap.
-- ATK, SUS, REL, LOOP, PLAY, START, END and CHOP take MOTION, step locks, MIDI LEARN and LFO DEST; CUT takes MIDI LEARN. All are saved with projects; their defaults are ATK 0, SUS 0, REL 40, LOOP OFF. The power-on kit's tracks play **PLAY CHOP** with **CUT ON**; a project saved without these settings loads PLAY KEY and CUT OFF. With ATK 0, SUS 0 and LOOP OFF a hit sounds as it always did.
+- ATK, SUS, REL, LOOP, PLAY, START, END and CHOP take MOTION, step locks and MIDI LEARN; START, END and CHOP (with SMPL) are also LFO destinations; CUT takes MIDI LEARN. All are saved with projects; their defaults are ATK 0, SUS 0, REL 40, LOOP OFF. The power-on kit's tracks play **PLAY CHOP** with **CUT ON**. With ATK 0, SUS 0 and LOOP OFF a hit sounds as it always did.
 - **User samples.** SAMPLE1 to SAMPLE4 each hold up to 16 chops of one mono IMA ADPCM sound, at rates up to 44.1 kHz. Load them with the **web editor's Samples tab**, which also trims, normalizes, resamples and chops a sound; CHOP EDIT re-cuts them on the FM-1.
 
 ## CHOP EDIT: cutting on the device

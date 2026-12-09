@@ -5,21 +5,21 @@
 
 | Symptom | Cause and fix |
 | --- | --- |
-| No sound from a track | The track is muted (MUTE screen: hold [[GLO]]), a solo is active (MUTE screen black keys, or the SMC-Mixer), LEVEL is `MUTE`/0, its pattern is empty, or its PRIO LOW voice was shed. A SAMPL track on an empty set (CHOP shows `--`), or on PLAY CHOP past the set's last sample, is silent. |
+| No sound from a track | The track is muted (MUTE screen: hold [[GLO]]), a solo is active (MUTE screen black keys, or the SMC-Mixer), LEVEL is `MUTE`/0, its pattern is empty, or its PRIO LOW voice was shed. A track on an empty sample (CHOP shows `--`), or a PLAY CHOP step or pad past the sample's last chop, is silent. |
 | A mute does not land | MUTE is NEXT BAR: it blinks and lands on the next downbeat. |
 | REC did not start playing | By design: [[REC]] arms only; [[PLAY]] starts the transport. |
 | `STOP TO EDIT` / `STOP TO LOAD` / `STOP TO SAVE` / `STOP TO PASTE` | You are playing a song or the transport is running. Stop first. |
 | A step does not toggle | It toggles on a short tap only: held 0.3 s or with a knob turned it does not toggle off. |
 | Knobs do nothing but the PERFORM macros | The PERFORM screen is up (FX held, or PAGE mode). Press a page button or [[HOME]]. |
 | A knob effect is stuck on | PERFORM FILTER, CRUSH, THROW and DEPTH switch off when FX is released; one set by a learned MIDI CC stays on until the CC turns it back to 0 (an inverted `FX` in the top bar). TOOLS `INIT*` switches them off. |
-| LFO or lock seems to ignore a knob | MODEL, FILTER TYPE, INSERT TYPE, RESON MODEL, WAVE, DEST and SRC cannot be locked, recorded or learned (CUT cannot be locked either). |
+| LFO or lock seems to ignore a knob | FILTER TYPE, INSERT TYPE, RESON MODEL, WAVE, DEST and SRC cannot be locked or recorded (CUT cannot be locked either); of them only RESON MODEL cannot be MIDI-learned. |
 | `RESON: 4 TRACKS MAX` / `CHORD: 2 TRACKS MAX` / `MODAL: 2 TRACKS MAX` | The resonator limits. |
 | Red CPU icon | An audio block took over 85 %; a voice was stopped. Set less important tracks to PRIO LOW, reduce RESON or SLICER. |
 | Sound stutters with Bluetooth on | A saved device that is not connected is searched for again and again: FORGET it or switch BLUETOOTH OFF. |
 | No `FMPC3000` in the DAW | macOS may keep an older cached name (Hortator, Felucca or FM-1) for an FM-1 it has seen: look for that. A computer may list FMPC3000 and FMPC3000 8ch as two devices after switching 2 CH / 10 CH: choose the one shown. Windows may not accept 10 CH: use 2 CH. |
 | MIDI notes play nothing | Check GLO CH (10 by default) and ROUT (NOTE needs the track's NOTE to match; SEL plays the selected track; TRACK uses channels 1 to 8). |
 | The FM-1 follows no tempo | GLO CLK is INT; set USB, TRS or BLE to follow a clock. |
-| A project says `LOAD FAILED` at power-on | The last-saved slot is empty or unreadable: YES forgets it. Projects saved by 1.0.0 or later look empty on 0.26.0 and older. |
+| A project says `LOAD FAILED` at power-on | The last-saved slot is empty or unreadable: YES forgets it. FMPC3000 does not load Hortator's projects. |
 | FMPC3000 is unstable or crashes | Use a safe start (hold [[SEQ]] while powering on), then install the plain version or go back to stock. |
 | The FM-1 will not answer the installer | Try a safe start. If both the installer and M-UPGRADE fail, see *Install, update and recovery*. |
 

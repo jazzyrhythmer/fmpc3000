@@ -21,7 +21,7 @@ Pressing a section button opens its first page. Pressing it again (it wraps to t
 
 | Button | Opens |
 | --- | --- |
-| **HOME** | Two modes: **TRACKS** (KNOB 1 TRACK, 2 LEVEL, 3 LEN, 4 PAN; the selected track's steps on the keys) and **HOME** (the scope, the track's first four knobs, the keys play the tracks; SELECT goes on to the compressor's pages). A tap on HOME switches between them; from any other screen it opens the one last shown. Power-on: TRACKS. **Hold HOME** for the device menu. |
+| **HOME** | Two modes: **TRACKS** (KNOB 1 TRACK, 2 LEVEL, 3 LEN, 4 PAN; the selected track's steps on the keys) and **HOME** (the scope, the track's first four knobs, the white keys are the selected track's pads; SELECT goes on to the compressor's pages). A tap on HOME switches between them; from any other screen it opens the one last shown. Power-on: TRACKS. **Hold HOME** for the device menu. |
 | **EDIT** | The selected track's sound and knobs (SOUND page 1 is the SAMPLE page). **Hold EDIT** (0.4 s, or press a key with it) for the SAMPLES list on any page: see *Sounds*. |
 | **SEQ** | The steps on the white keys, then PATTERN, MOTION and SONG (a short tap turns pages, on its release). **Hold SEQ** (0.4 s, or press a key with it) for the step TOOLS screen. |
 | **FX** | The track's FILTER, FX (the sends), INSERT (with SRR, SHIFT and SRC), SLICER and RESON: 8 pages. **Hold FX** for PERFORM. |
@@ -45,12 +45,12 @@ HOME has two modes. **TRACKS** is the mixer: for each track LEVEL, LEN (length),
 
 ### EDIT, FX, LFO and the selected track
 
-On HOME, EDIT, FX and LFO the white keys are the selected track's **pads**: its chops 1 to 16 on a PLAY CHOP track, else its sample chromatically (see *Playing and recording*). [[ALGORITHM]] selects the track on every page. Only under REC ALL do the white keys F3 to F4 select and play tracks 1 to 8 (the selected one lit). KEYS, COMP, the step pages, GLOBAL, SAVE and GRIDS keep their own key jobs.
+On HOME, EDIT, FX and LFO the white keys are the selected track's **pads**: its chops 1 to 16 on a PLAY CHOP track, else its sample chromatically (see *Playing and recording*). [[ALGORITHM]] selects the track on every page. Only under REC ALL do the white keys F3 to F4 select and play tracks 1 to 8 (the selected one lit). KEYS, COMP, the step pages (SEQ, and TRACKS with no track armed), NAME and the held-button screens keep their own key jobs; everywhere else, GLOBAL, SAVE, GRIDS and the menu included, the white keys are the pads.
 
 ## The keys
 
 - **16 white keys**: the steps 1 to 16 of the current bank (up to four banks, 64 steps); elsewhere the selected track's pads (chops 1 to 16); under REC ALL the white keys F3 to F4 play tracks 1 to 8; with [[GLO]] held they mute them.
-- **11 black keys**: with [[FX]] held, live effects on the whole mix (see *Playing and recording*, PERFORM). In KEYS, the sharps. On HOME and SEQ the first 8 black keys queue variations (see Sequencer).
+- **11 black keys**: with [[FX]] held, live effects on the whole mix (see *Playing and recording*, PERFORM). In KEYS, the sharps. On HOME, TRACKS and the SEQ pages the first 8 black keys queue variations (see Sequencer).
 - **Held buttons** change what the keys do: [[GLO]] held: white keys mute, black keys solo; [[FX]] held: black keys are effects, white keys F3 to F4 repeat a track's step (REPEAT STEP), D5 to G5 pick its rate, G4 to C5 are the LPF / HPF sweeps and the reverb / delay throws; [[SEQ]] held: step copy and paste tools; [[SAVE]] held: the cue map; [[OCT+]] held: a step tap sets its accent.
 
 ## Screens and the top bar

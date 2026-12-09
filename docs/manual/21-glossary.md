@@ -32,12 +32,12 @@
 | **RATCH** | a step's ratchet repeats (1 to 4). |
 | **RESON** | the resonator insert (STRNG, PIPE, CHORD, MODAL). |
 | **ROUT** | MIDI-in routing: NOTE, SEL, TRACK. |
-| **SCL** | the button for KEYS (SEL on the simulator). |
+| **SCL** | the button for KEYS (printed SEL on the panel). |
 | **SLICER** | the GATE / STUT pattern insert. |
 | **TIE** | a step that continues the note into the next step. |
 | **SMC-Mixer** | M-VAVE's Bluetooth mixer, used in DAW mode. |
 | **SRC** | the source of a track's steps (STEP or a Grids lane), an LFO slot's source, or COMP's key track. |
-| **STEPS / TRACKS** | ENV mode: the keys are steps, or play tracks. |
+| **STEPS / TRACKS** | ENV mode: the white keys are the selected track's steps on every page (STEPS), or the page's own (TRACKS: the pads off the step pages). |
 | **SYNC** | MIDI clock out. |
 | **THRU** | pass MIDI from each input to the other outputs. |
 | **THROW** | PERFORM macro that sends the dry mix into the delay and reverb. |

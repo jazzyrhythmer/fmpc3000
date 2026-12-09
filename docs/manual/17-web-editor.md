@@ -3,7 +3,7 @@
 
 ## What it is
 
-The FMPC3000 editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the four samples. It needs a **Hortator FM-1 with firmware 1.0.0 or later** (not the stock firmware, not Felucca, not an older Hortator).
+The FMPC3000 editor is a web page that talks to the FM-1 over USB MIDI. It shows the FM-1's pages as sliders, backs up and restores projects, edits patterns step by step, and loads your own sounds into the four samples. It needs an FM-1 running **FMPC3000** (not the stock firmware, not Felucca, not Hortator).
 
 Open it at <https://jazzyrhythmer.github.io/fmpc3000/webapp/editor/> (the site's "Editor" link). Nothing is installed.
 
@@ -13,7 +13,7 @@ Open it at <https://jazzyrhythmer.github.io/fmpc3000/webapp/editor/> (the site's
 2. Use **Chrome, Edge or Opera** (computer or Android). **Firefox** asks for a site permission first. **Safari** has no Web MIDI and cannot run the editor.
 3. Click **Connect**. The browser asks for MIDI access **with SysEx**: allow it.
 4. The page asks each port named FMPC3000, Hortator, Felucca or FM-1 who it is, and connects to the first that answers as an FMPC3000. This works even when the computer still shows the FM-1 under an older cached name such as "Hortator", "Felucca" or "FM-1". Nothing is sent before you click Connect, and other MIDI gear receives nothing unless you click Search other MIDI ports.
-5. If nothing answered, the page says so and offers **Search other MIDI ports**, which asks every other port the same question. An FM-1 that does not answer (stock firmware, Felucca or a Hortator before 1.0.0) gets a link to the installer.
+5. If nothing answered, the page says so and offers **Search other MIDI ports**, which asks every other port the same question. An FM-1 that does not answer (stock firmware, Felucca or Hortator) gets a link to the installer.
 
 While connected, the **header bar** stays on top: the FM-1 and its firmware and port, PLAY or STOP, the four project slots A to D (`*` unsaved changes, a dashed box a queued slot, a dim one an empty slot), the variation (`VAR 3`, with an arrow to the queued slot or variation), a status (RESTORING, SONG, or busy), and the eight track buttons 1 to 8. A track button selects that track on the page and on the FM-1; selecting on the FM-1 moves it in the page too.
 
@@ -49,7 +49,7 @@ Four cards, **A to D**, show what is **saved in the FM-1's flash**: the name, th
 
 A backup holds **what is saved**, not what is only in the FM-1's memory. A card marked "unsaved changes" tells you to **SAVE on the FM-1 first** (or use Save on FM-1 in the Patterns tab).
 
-Restores and copies run only while the FM-1 is **stopped**. During a restore the FM-1 shows `RESTORING`; its PLAY, cue keys, LOAD, SAVE, the TOOLS pastes, DUPLICATE and CLEAR, and a held step's knobs wait, and nothing is recorded. A power cut in the middle leaves the old or the new project whole. A file made by a newer editor than the FM-1 understands is refused with `UPDATE THE FM-1 FIRST`, and the FM-1 keeps what it has. Backups made by earlier test builds (before NUDGE) still restore, every step at NUDGE 0.
+Restores and copies run only while the FM-1 is **stopped**. During a restore the FM-1 shows `RESTORING`; its PLAY, cue keys, LOAD, SAVE, the TOOLS pastes, DUPLICATE and CLEAR, and a held step's knobs wait, and nothing is recorded. A power cut in the middle leaves the old or the new project whole. A file made by a newer editor than the FM-1 understands is refused with `UPDATE THE FM-1 FIRST`, and the FM-1 keeps what it has. Project and backup files from Hortator are refused (`A Hortator file`); only FMPC3000's own files restore.
 
 ## Patterns
 
@@ -58,7 +58,7 @@ The Patterns tab edits the sequence of the **loaded slot**.
 - **CUE.** The keys A to D and VAR 1 to 8 queue a slot or variation exactly as the FM-1's cue keys do, with the same refusals (`VARIATIONS FULL`, `STOP SONG TO CUE` ...). The playing one is lit, a queued one blinks, `*` is unsaved.
 - **SHOW** picks which slot and variation the grid displays (not what plays). Only the loaded slot is editable; another slot is read-only ("cue it to edit"). **Follow the FM-1** puts the grid back on what plays.
 - **The grid** has 8 tracks by 64 steps. A cell shows the step: on, loud (VELO over 96), a ratchet count, `%` for a PROB below 100 %, `F` / `!` for FILL / !FILL, and marks for NUDGE (left early, right late) and locks. Click a step to turn it on or off; shift-click selects it without changing it. Steps past the track's LEN are dimmed.
-- **The step panel** edits the selected step: ON, TIE, NOTE (0 to 127, shown as a note name), VELO (16 levels, 8 to 127; 96 a plain step), NUDGE (a slider, -50 to +50 hundredths of a step, in the FM-1's own reading), PROB (0 % to 95 %, 100 %, 1-SHOT, the fractions 1/2 to 8/8, FILL, !FILL) and RATCH (1 to 4). An FM-1 with older firmware shows ACC instead of VELO.
+- **The step panel** edits the selected step: ON, TIE, NOTE (0 to 127, shown as a note name), VELO (16 levels, 8 to 127; 96 a plain step), NUDGE (a slider, -50 to +50 hundredths of a step, in the FM-1's own reading), PROB (0 % to 95 %, 100 %, 1-SHOT, the fractions 1/2 to 8/8, FILL, !FILL) and RATCH (1 to 4).
 - **Locks** lists the selected track's locks (knob, step, value; MOTION events read-only). Edit a lock's slider, clear one with x, use **Add a lock...** on the selected step, **Clear step** or **Clear track**. Locks belong to the slot: they apply in every variation of it.
 - **Editing a variation that is not playing makes the FM-1 switch to it,** as pressing its key would. While playing, that switch is queued and the edit is made when it arrives.
 - **Save on FM-1** is the FM-1's SAVE for the loaded slot (stopped only).
@@ -101,7 +101,7 @@ The cuts show on the waveform: click to add one, drag to move it, double-click t
 - **Back up** saves a SAMPLE to a `.fsmp` file; **Restore...** puts one into any SAMPLE. **Rename set...** names the set (8 characters, the name the FM-1 shows); **Clear** empties it.
 - A sample never spills past its slot: the projects' variations and lock banks next to SAMPLE2 and SAMPLE4 stay safe, and a firmware update leaves the samples alone.
 - Room: SAMPLE1 holds 44 KiB, SAMPLE2 48 KiB, SAMPLE3 16 KiB and SAMPLE4 68 KiB (seconds per rate are in Sounds, Samples). A set of two or more samples uses a little room per sample for its names and start table.
-- A set made elsewhere (for example a multi-zone set from upstream Felucca) is listed by its samples; changing it lays it out again as plain samples, after asking. Sets and single samples from before 1.0.0 load and play as they did.
+- A set made elsewhere (for example a multi-zone set from upstream Felucca) is listed by its samples; changing it lays it out again as plain samples, after asking.
 - START, END and LOOP work within whichever chop CHOP plays, over that chop's own length.
 - **Cuts made on the FM-1** (CHOP EDIT, see Sounds) are kept in the SAMPLE's flash. The card says **Cut on the FM-1**, and the strip (outlined in yellow) and the list show those chops where CHOP EDIT cut them; **Play** plays each one. **Back up** keeps them and **Restore...** brings them back; a new upload of that SAMPLE (writing it from the page) clears them, and the chops are the ones you uploaded. Restoring a backup that has cuts to older firmware fails (`BAD LENGTH`).
 

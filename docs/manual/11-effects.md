@@ -55,8 +55,8 @@ An effect on every track, after DIST and before the SLICER.
 ![INSERT 5/8: MIX 100 %, SRR OFF, SHIFT 0, SRC STEP](img/08-insert-2.png)
 
 - A TYPE change fades over 3 ms, without a click. TYPE OFF, MIX 0 and SRR OFF leave the sound exactly as before.
-- A, B, C, MIX and SRR take MOTION, step locks, LFO DEST and MIDI LEARN (`T3 I.DRIVE`, `T3 SRR`). TYPE does not.
-- Saved per project; projects saved before 1.0.0 load them OFF.
+- A, B, C, MIX and SRR take MOTION, step locks, LFO DEST and MIDI LEARN (`T3 I.DRIVE`, `T3 SRR`). TYPE takes none of these but MIDI LEARN.
+- Saved per project.
 
 ## SRR: sample rate reduction
 
@@ -125,7 +125,7 @@ Tap [[GLO]] and step to the delay pages. The page draws the echoes after a hit: 
 
 ![DLY 4/7: TIME 1/8 (250 ms at 120), the echoes fading](img/08-delay.png)
 
-In PING the echoes alternate between left and right (the first on the left), with FDBK, COLR and the longest time working as in NORM; they are a little softer in the top end. Changing MODE clears the delay. MODE is saved with the project; older projects load NORM.
+In PING the echoes alternate between left and right (the first on the left), with FDBK, COLR and the longest time working as in NORM; they are a little softer in the top end. Changing MODE clears the delay. MODE is saved with the project.
 
 ## Reverb (GLO REVERB 6/7)
 
@@ -137,7 +137,7 @@ In PING the echoes alternate between left and right (the first on the left), wit
 
 ![REVERB 6/7: ROOM, SIZE 71 %, DAMP 47 %](img/08-reverb.png)
 
-**HALL** is a smooth, dense reverb in stereo; its tail is wide on headphones and fades to exact silence. SIZE sets its length (from about half a second to several seconds), DAMP how soon its top end fades. Switching TYPE fades the old tail out without a click. TYPE is saved with the project; older projects keep their ROOM or SPRNG. The ROOM tail also fades to true silence now. The page draws the tail over 4 seconds and its decay time (RT), with DAMP's faster-fading top end and the spring's drips.
+**HALL** is a smooth, dense reverb in stereo; its tail is wide on headphones and fades to exact silence. SIZE sets its length (from about half a second to several seconds), DAMP how soon its top end fades. Switching TYPE fades the old tail out without a click. TYPE is saved with the project. The ROOM tail also fades to true silence. The page draws the tail over 4 seconds and its decay time (RT), with DAMP's faster-fading top end and the spring's drips.
 
 ## Chorus (GLO CHORUS 7/7)
 

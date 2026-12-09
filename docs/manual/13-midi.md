@@ -20,7 +20,7 @@
 | **THRU** | GLOBAL 3/7 |
 | **QUANT** (live-record grid) | GLOBAL 3/7 |
 
-SYNC and ROUT are saved with each project; projects saved before them load SYNC OFF and ROUT NOTE. THRU is a setting of the FM-1 itself, kept over power-off, OFF until you turn it on.
+SYNC and ROUT are saved with each project. THRU is a setting of the FM-1 itself, kept over power-off, OFF until you turn it on.
 
 ## ROUT: how MIDI notes in play the tracks
 
@@ -32,7 +32,7 @@ Applies to notes from USB, the TRS jack and, in MIDI mode, Bluetooth.
 | **SEL** | On the drum channel, every note plays the selected track, pitched: C4 (note 60) is its tuning, a semitone per note. |
 | **TRACK** | MIDI channels 1 to 8 play tracks 1 to 8, pitched from C4 as SEL (CH plays no part; channels 9 to 16 do nothing). |
 
-Note-offs are ignored (a hit is a hit). A note into an armed track while playing is recorded, with its pitch on SEL and TRACK. The white keys send their notes to USB: on the drum channel with the track's NOTE, and with ROUT TRACK on the track's own channel at C4 (so a recording in a DAW plays back the same tracks).
+Note-offs are ignored (a hit is a hit). A note into an armed track while playing is recorded, with its pitch on SEL and TRACK. Under REC ALL the white keys F3 to F4 send their tracks' notes to USB: on the drum channel with the track's NOTE, and with ROUT TRACK on the track's own channel at C4 (so a recording in a DAW plays back the same tracks). The pads and KEYS send no MIDI.
 
 The power-on kit's NOTEs are T1 36, T2 38, T3 39, T4 42, T5 46, T6 45, T7 37 and T8 49 (General MIDI's kick, snare, clap, closed hat, open hat, tom, rim and cymbal).
 
@@ -80,7 +80,7 @@ Up to **32** controls of any controller. A learned CC moves one knob of one trac
 ### Rules
 
 - **The binding is to that track:** CC74 moves track 3's DECAY whichever track is selected later.
-- **One control, one thing:** learning again moves it to the new pick. `LEARN FULL` after 32. CC 0 and 32 (bank select) and 120 to 127 (channel mode) are never learned (`CC NOT LEARNABLE`). MODEL and RESON's MODEL cannot be learned (`NOT LEARNABLE`).
+- **One control, one thing:** learning again moves it to the new pick. `LEARN FULL` after 32. CC 0 and 32 (bank select) and 120 to 127 (channel mode) are never learned (`CC NOT LEARNABLE`). RESON's MODEL cannot be learned (`NOT LEARNABLE`).
 - **While LEARN is on, [[OCT-]] clears** the pick's CC or note (`T3 DECAY CC CLEARED`, `PLAY CLEARED`); with nothing picked it asks `CLEAR ALL LEARNED?` ([[OCT+]] yes, [[OCT-]] no). So pick the page first (LAYER, the step bank, a DEST slot), then turn LEARN on. The menu, a confirm, or NAME also end it. EDIT held does nothing during LEARN. It is always off at power-on.
 - **What a CC does on a knob:** 0 to 127 spans the knob's whole range; a centred knob (PAN, an LFO's DEPTH, FILTER ENV) is 0 at 64; a list (FILTER TYPE, DIV, WAVE) steps through it in order. An LFO on the same knob keeps moving it around the new value. During a song, PATTERN's knobs stay as they are. CC moves are not recorded as motion.
 - **Buttons:** a CC of 64 or more is a press, under 64 a release (only the change counts); a note on is a press, its note off (or velocity 0) the release. A learned note plays no drum. Learned names read like `T3 I.DRIVE`, `T3 SRR`, `T3 L1.RATE`, `T3 L.CHOP`, `T3 R.TUNE`.

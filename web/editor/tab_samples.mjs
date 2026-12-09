@@ -67,7 +67,7 @@ export class SamplesModel {
 
   /* ----------------------------------------------------------------- the slots --- */
   async refresh() {
-    if (!this.available) { this.say("This FM-1's firmware has no samples for the editor: Update the FM-1 to 1.0.0 or later.", true); return; }
+    if (!this.available) { this.say("This FM-1's firmware has no samples for the editor: Install FMPC3000 on it first.", true); return; }
     if (this.loading) return this.loading;
     this.loading = (async () => {
       this.emit("loading", true);

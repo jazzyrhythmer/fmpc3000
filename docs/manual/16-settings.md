@@ -59,7 +59,7 @@ Six themes: each colour, then its inverse. [[KNOB 1]] steps back and on; [[OCT+]
 
 ### Knob acceleration (ACCEL)
 
-With ACCEL ON, a knob turned in one direction over a wide value (more than 32 steps) speeds up with how fast it turns. One click at a time, or up to about 12 clicks per second, is one step a click (fine control). Faster, the steps grow with the speed, in fractions of a step: about x2 at 20 clicks per second, x4 at 40, up to x8 (x4 on a value of 64 steps or less). A 0..127 value takes about 65 clicks at 20 a second, 34 at 40, 24 at 60 (upstream Felucca's: 127, 65, 64). The first clicks of a turn, and the first click back after a reversal, are one step. Lists of names (MODEL, TYPE, WAVE...) are one entry a click at any speed; the PRESETS list at most x4. ACCEL OFF: one step a click. Every click counts up to about 300 a second.
+With ACCEL ON, a knob turned in one direction over a wide value (more than 32 steps) speeds up with how fast it turns. One click at a time, or up to about 12 clicks per second, is one step a click (fine control). Faster, the steps grow with the speed, in fractions of a step: about x2 at 20 clicks per second, x4 at 40, up to x8 (x4 on a value of 64 steps or less). A 0..127 value takes about 65 clicks at 20 a second, 34 at 40, 24 at 60 (upstream Felucca's: 127, 65, 64). The first clicks of a turn, and the first click back after a reversal, are one step. Lists of names (TYPE, WAVE, DIV...) are one entry a click at any speed; the PRESETS list at most x4. ACCEL OFF: one step a click. Every click counts up to about 300 a second.
 
 ### BACKLIGHT
 
@@ -80,7 +80,7 @@ Credits everyone whose work is in the firmware: Hortator and its pixel font, Fel
 
 ## CPU and PRIO
 
-When an audio block takes more than 85 % of its time (95 % before 1.0.0, so a sudden peak no longer runs past the deadline), the FM-1 stops one sounding voice to catch up and the top bar shows a CPU chip icon for 2 s. A track with **PRIO LOW** loses its voices before a **PRIO HIGH** one, the oldest first. The same order picks the voice to stop when too many play at once. PRIO is on SOUND 4/5, after CHOKE: HIGH by default, saved in the project. SYSTEM 2/7 CPU shows the load.
+When an audio block takes more than 85 % of its time, the FM-1 stops one sounding voice to catch up and the top bar shows a CPU chip icon for 2 s. A track with **PRIO LOW** loses its voices before a **PRIO HIGH** one, the oldest first. The same order picks the voice to stop when too many play at once. PRIO is on SOUND 4/5, after CHOKE: HIGH by default, saved in the project. SYSTEM 2/7 CPU shows the load.
 
 ## Start screen
 

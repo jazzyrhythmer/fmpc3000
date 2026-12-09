@@ -46,7 +46,7 @@ The site (the landing page, installer and editor) counts visits and finished ins
 
 ## Updating
 
-Run the installer again with the newer version; it uses the same update path as any earlier build. Projects saved by 1.0.0 or later show an empty slot (`LOAD FAILED`) on 0.26.0 and older. 1.0.1 makes newer FM-1s with a different flash chip save projects, presets and settings. See *Version history* for each version's compatibility notes.
+Run the installer again with the newer version; it uses the same update path as any earlier build. See *Version history* for each version's notes.
 
 ## Safe start
 
@@ -66,7 +66,7 @@ If the FM-1 stops answering both the installer and M-UPGRADE, a Mac can put the 
 
 1. Put the FM-1 in boot mode: hold [[OCT-]] and [[OCT+]] together; a countdown starts after 2 s and the screen shows `UBOOT` at 5 s. (Alternatives: SysEx `F0 22 24 35 7D F7`, or two crashes within 30 s of start.)
 2. Run `tools/rescue/fm1_uboot.py` with `sudo`. It needs `libusb`, `pyusb`, the flash helper `wl82loader.bin` from jl-uboot-tool and M-VAVE's stock `FM-1.fwsc` V15 (its SHA-256 must begin `db1642b2`; the tool refuses any other).
-3. The tool backs up the whole flash, does a dry-run restore, then a restore with `--write`. It writes only 0x4000 to 0x93000 and never touches the boot area, the chip key or the data area (settings, presets, samples).
+3. The tool backs up the whole flash, does a dry-run restore, then a restore with `--write`. It writes only 0x4000 to 0x93000 and never touches the boot area, the chip key or the data area (settings, projects, samples).
 4. Install FMPC3000 again from the web installer.
 
 ![OCT- and OCT+ held: UPDATE MODE IN 3.., from 2 s](img/16-update-countdown.png)
@@ -84,4 +84,4 @@ If the FM-1 reaches neither normal mode nor `WL80UBOOT`, only the FM-1 Transport
 
 ## Licence and credits
 
-Code: GPL-3.0-only. Assets and third-party material: `LICENSING.md`. FMPC3000 is a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (Hügelton Instruments). Credits: Grids, Streams and Plaits by Emilie Gillet (Mutable Instruments), DaisySP by Electrosmith, Terminus font by Dimitar Toshkov Zhekov, samples from Versilian Studios (VSCO-2 CE and VCSL, CC0) and the Hügelton Sample Pack, the JieLi AC79 SDK format, jl-uboot-tool by Andrey Grigoryev, and research from Joe Landers' Machinedrum emulator (measurements only). MENU, ABOUT scrolls the full credits. M-VAVE and FM-1 are trademarks of their owners; Hortator is independent firmware, not affiliated with or supported by them. Machinedrum is a trademark of Elektron; Hortator is not affiliated with Elektron.
+Code: GPL-3.0-only. Assets and third-party material: `LICENSING.md`. FMPC3000 is a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (Hügelton Instruments). Credits: Grids, Streams and Plaits by Emilie Gillet (Mutable Instruments), DaisySP by Electrosmith, Terminus font by Dimitar Toshkov Zhekov, samples from Versilian Studios (VSCO-2 CE and VCSL, CC0) and the Hügelton Sample Pack, the JieLi AC79 SDK format, jl-uboot-tool by Andrey Grigoryev, and research from Joe Landers' Machinedrum emulator (measurements only). MENU, ABOUT scrolls the full credits. M-VAVE and FM-1 are trademarks of their owners; FMPC3000 is independent firmware, not affiliated with or supported by them. Machinedrum is a trademark of Elektron; FMPC3000 is not affiliated with Elektron.

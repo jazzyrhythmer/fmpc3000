@@ -58,8 +58,8 @@ PASTE again on the same slot before saving undoes it (`PASTE UNDONE`). Not while
 
 ## Compatibility
 
-- Projects saved by 1.0.0 or later (they carry NUDGE) show an empty slot (`LOAD FAILED` at power-on) on 0.26.0 and older; going back is safe but not supported. Every older project loads, its steps at NUDGE 0. Projects saved before INSERT and SRR load them OFF; before the delay's MODE, NORM; before HALL they keep ROOM or SPRNG.
+- FMPC3000 reads only its own projects: Hortator's and Felucca's are not loaded, and the first start after them (`FMPC3000 INIT`) clears the data area. Going back to Hortator from FMPC3000 is possible, but its slots are then empty.
 - If a project's lock bank cannot be read, it loads without its locks and says `LOCKS LOST` once; unreadable variations say `VARIATIONS LOST`.
-- **1.0.1:** FM-1s sold recently with a different flash chip of the same size (a UC25HQ80) now save projects and settings; before, they stayed in RAM (`SAVED (RAM)`).
+- FM-1s with either flash chip (the P25Q80 or the newer UC25HQ80) save projects and settings.
 - **User samples** SAMPLE1 to SAMPLE4 hold 44, 48, 16 and 68 KiB; SAMPLE4 and SAMPLE2 end beside the projects' variations and lock banks, which a sample never spills into (see Sounds).
 - Backups made with the web editor hold what is saved on the FM-1 (see Web editor).

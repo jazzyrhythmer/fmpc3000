@@ -13,7 +13,7 @@ The FM-1 is a USB audio input as well as a MIDI port: a DAW, AUM or Audio MIDI S
 
 ![MENU: USB AUDIO set to 10 CH MIX](img/11-usb-audio.png)
 
-Hosts that read channel names list T1..T8, Main L, Main R. (Before 1.0.0 the stereo pair came first on channels 1-2: if a DAW or AUM had its inputs set up for the old order, pick them again.) 2 CH and the Bluetooth version are unchanged.
+Hosts that read channel names list T1..T8, Main L, Main R. 2 CH and the Bluetooth version are unchanged.
 
 ## What the track channels carry
 
@@ -23,7 +23,7 @@ In **10 CH FX** the effect buses are mono, so L and R of channels 9-10 are equal
 
 ## What the channels cannot give back
 
-The **master chain**, which only channels 1-2 in MIX (and 2 CH) carry: PERFORM's master effects (REPEAT, REVERSE, TAPE STOP, FREEZE, OCT, LPF, HPF, CRUSH; its REPEAT STEP and THROW are in the channels), METRO, SPEAKER EQ (LOWCUT, BASS+), the DC blocker, the limiter and the soft clip.
+The **master chain**, which only channels 1-2 in MIX (and 2 CH) carry: PERFORM's master effects (REPEAT, REVERSE, TAPE STOP, FREEZE, VINYL, FLANGER, PHASER, GATE, LPF, HPF, CRUSH; its REPEAT STEP, THROW, DUB and the throws are in the channels), METRO, SPEAKER EQ (LOWCUT, BASS+), the DC blocker, the limiter and the soft clip.
 
 COMP's ducking is a gain on each ducked track, so the T channels and their sends are already ducked. The FM-1 pans with full level on both sides at the centre: set the DAW's pan law to 0 dB to match it. Each channel is 16-bit; a single track or the sum may reach full scale where the FM-1's limiter would have held the master down (the test: T1 .. T8 panned plus FX equal the master bus before its chain within 18 LSB).
 

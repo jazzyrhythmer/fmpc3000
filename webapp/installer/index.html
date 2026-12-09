@@ -203,9 +203,14 @@ footer a:hover{text-decoration:underline;text-underline-offset:4px}
   #variants input { accent-color: var(--fm-yellow); width: 16px; height: 16px; margin: 0; }
   #variants p { margin: 4px 0 0; font-size: 12px; color: var(--jr-dim); }
   .go-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
-  #go { min-width: 240px; }
-  #go:not(:disabled) { background: var(--jr-paper); border-color: var(--jr-paper); color: var(--jr-ink); }
-  #go:not(:disabled):hover { background: var(--fm-yellow); border-color: var(--fm-yellow); }
+  #go { flex: 1 1 100%; width: 100%; min-height: 88px; padding: 22px 28px; justify-content: center; gap: 16px;
+        font: 600 26px/1.1 var(--jr-sans); letter-spacing: -.3px; text-transform: none; border-width: 2px; }
+  #go::after { content: "\2192"; font: 400 28px/1 var(--jr-sans); }
+  #go:not(:disabled) { background: var(--fm-yellow); border-color: var(--fm-yellow); color: var(--jr-ink);
+        box-shadow: 0 0 0 4px rgba(255, 216, 74, .18), 0 12px 32px rgba(255, 216, 74, .16); }
+  #go:not(:disabled):hover { background: #ffe57f; border-color: #ffe57f; transform: translateY(-1px); }
+  #go:not(:disabled):focus-visible { outline: 3px solid var(--jr-paper); outline-offset: 4px; }
+  #go:disabled::after { content: none; }
   .go-ver { font: 10px/1.5 var(--jr-mono); color: var(--jr-dim); letter-spacing: .6px; text-transform: uppercase; }
   progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 6px; margin: 22px 0 0; border: 0;
     background: #24241f; color: var(--fm-yellow); }
@@ -246,7 +251,7 @@ footer a:hover{text-decoration:underline;text-underline-offset:4px}
     .step-n small { margin: 0; }
     ol.steps h3 { font-size: 21px; }
     .panel { padding: 16px; }
-    #go { width: 100%; }
+    #go { width: 100%; min-height: 72px; font-size: 21px; }
     .notes { grid-template-columns: 1fr; }
   }
 </style>

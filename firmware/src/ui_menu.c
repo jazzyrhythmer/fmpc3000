@@ -282,6 +282,8 @@ static uint8_t persist_init;                        /* project.c: this boot eras
  * the main loop's ui_draw draws the rest frame by frame from fm1_ms (boot_anim_draw), never waiting: the audio runs
  * from then on. Any key or button skips to the normal screen (boot_anim_input). */
 #define BOOT_TITLE "FMPC3000"
+#define BOOT_PX 58                                /* the pads' block (gfx.c cv_pads: 124 x 124, the title's width), 5 */
+#define BOOT_PY 27                                /* px over the title (row 156) */
 #define BOOT_BY "by Jazzy Rhythmer"               /* (MD_F3 has capitals only: shown BY JAZZY RHYTHMER) */
 #define BOOT_LETTER_MS 60u
 #define BOOT_SWEEP_MS 480u                        /* the playhead: 480 .. 680 ms */
@@ -325,7 +327,7 @@ static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
         } else {
             cv_begin_at(240, 120, pass * 120u, C_BG);
             cv_oy = -(int32_t)(pass * 120u);         /* (drawn in screen rows) */
-            cv_pads(48, 34, 0, 0);
+            cv_pads(BOOT_PX, BOOT_PY, 0, 0);
         }
         for (i = 0; i < n && BOOT_TITLE[i]; i++) {   /* letter by letter, where the whole title puts it */
             char c[2] = {BOOT_TITLE[i], 0};
@@ -344,10 +346,10 @@ static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
         cv_blit(0, part ? 0u : pass * 120u);
     }
 }
-static void boot_logo(uint32_t f)                   /* the logo alone (x 62..177, rows 36..151): its frame f */
+static void boot_logo(uint32_t f)                   /* the logo alone (x 58..181, rows 27..150): its frame f */
 {
-    cv_begin_win(62, 36, 116, 116, 0, C_BG);
-    cv_pads(48, 34, f, 0);
+    cv_begin_win(BOOT_PX, BOOT_PY, 124, 124, 0, C_BG);
+    cv_pads(BOOT_PX, BOOT_PY, f, 0);
     cv_blit(0, 0);
 }
 static void draw_boot_title(void)                   /* main.c: the first frame; the animation armed */

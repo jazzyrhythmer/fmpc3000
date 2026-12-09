@@ -3563,24 +3563,30 @@ static void test_boot_title(void)
     memset(fb, 0, sizeof fb);
     draw_boot_title();
     shot("build/ui_shots/boot/logo_boot_0.ppm");
-    for (ok = 1, i = 0; i < 16u; i++) {              /* pad i (MPC pad i + 1): x 63 + 30 col, y 37 + 30 (3 - row) */
-        uint32_t x = 63u + i % 4u * 30u, y = 37u + (3u - i / 4u) * 30u;
-        ok &= fb_count(x + 2u, y, 20, 1, C_INK) == 20u && fb_count(x, y + 2u, 1, 20, C_INK) == 20u &&
+    for (ok = 1, i = 0; i < 16u; i++) {              /* pad i (MPC pad i + 1): x 58 + AT[col], y 27 + AT[3 - row] */
+        static const uint32_t AT[4] = {0, 33, 65, 98};
+        uint32_t x = BOOT_PX + AT[i % 4u], y = BOOT_PY + AT[3u - i / 4u];
+        ok &= fb_count(x + 2u, y, 22, 1, C_INK) == 22u && fb_count(x, y + 2u, 1, 22, C_INK) == 22u &&
               fb[y * 240u + x] == C_BG && fb[y * 240u + x + 1u] == C_BG && fb[(y + 1u) * 240u + x + 1u] == C_INK &&
-              fb_count(x + 24u, y, 6, 24, C_INK) == 0u;
+              fb_count(x + 26u, y, 6, 26, C_INK) == 0u;
     }
-    check("boot: the FMPC3000 16-pad logo: 4 x 4 pads of 24 px, 6 px gaps, centred (x 63..176, rows 37..150), "
-          "1 px outlines, the corners cut", ok && fb_count(48, 34, 15, 120, C_INK) == 0u &&
-          fb_count(177, 34, 15, 120, C_INK) == 0u);
-    check("boot: frame 0 (the still): the top row's kick, snare and hat just played (solid), the row under fading "
-          "(dither), the rest outlines",
-          fb_count(65, 39, 20, 20, C_INK) == 400u && fb_count(95, 39, 20, 20, C_INK) == 400u &&
-          fb_count(125, 39, 20, 20, C_INK) == 400u && fb_count(155, 39, 20, 20, C_INK) == 0u &&
-          fb_count(65, 69, 20, 20, C_INK) == 200u && fb_count(95, 69, 20, 20, C_INK) == 0u &&
-          fb_count(125, 69, 20, 20, C_INK) == 200u && fb_count(155, 69, 20, 20, C_INK) == 200u &&
-          fb_count(65, 99, 20, 20, C_INK) + fb_count(95, 99, 20, 20, C_INK) + fb_count(125, 99, 20, 20, C_INK) +
-          fb_count(155, 99, 20, 20, C_INK) + fb_count(65, 129, 20, 20, C_INK) + fb_count(95, 129, 20, 20, C_INK) +
-          fb_count(125, 129, 20, 20, C_INK) + fb_count(155, 129, 20, 20, C_INK) == 0u);
+    check("boot: the FMPC3000 16-pad logo: 4 x 4 pads of 26 px, 6-7 px gaps, as wide as FMPC3000 (x 58..181, rows "
+          "27..150), 1 px outlines, the corners cut",
+          ok && BOOT_PX == 120 - md_text_w(&MD_F3, 4, BOOT_TITLE) / 2 && md_text_w(&MD_F3, 4, BOOT_TITLE) == 124 &&
+          fb_count(40, 20, 18, 134, C_INK) == 0u && fb_count(182, 20, 18, 134, C_INK) == 0u);
+    {
+        uint32_t c0 = BOOT_PX + 2u, c1 = c0 + 33u, c2 = c0 + 65u, c3 = c0 + 98u;   /* the pads' insides, 22 x 22 */
+        uint32_t r3 = BOOT_PY + 2u, r2 = r3 + 33u, r1 = r3 + 65u, r0 = r3 + 98u;
+        check("boot: frame 0 (the still): the top row's kick, snare and hat just played (solid), the row under fading "
+              "(dither), the rest outlines",
+              fb_count(c0, r3, 22, 22, C_INK) == 484u && fb_count(c1, r3, 22, 22, C_INK) == 484u &&
+              fb_count(c2, r3, 22, 22, C_INK) == 484u && fb_count(c3, r3, 22, 22, C_INK) == 0u &&
+              fb_count(c0, r2, 22, 22, C_INK) == 242u && fb_count(c1, r2, 22, 22, C_INK) == 0u &&
+              fb_count(c2, r2, 22, 22, C_INK) == 242u && fb_count(c3, r2, 22, 22, C_INK) == 242u &&
+              fb_count(c0, r1, 22, 22, C_INK) + fb_count(c1, r1, 22, 22, C_INK) + fb_count(c2, r1, 22, 22, C_INK) +
+              fb_count(c3, r1, 22, 22, C_INK) + fb_count(c0, r0, 22, 22, C_INK) + fb_count(c1, r0, 22, 22, C_INK) +
+              fb_count(c2, r0, 22, 22, C_INK) + fb_count(c3, r0, 22, 22, C_INK) == 0u);
+    }
     check("boot: the first frame: no title yet, the 1 px frame", fb_count(1, 154, 238, 70, C_INK) == 0u &&
           fb[0] == C_INK && fb[239u * 240u + 120u] == C_INK);
     check("boot: FMPC3000 (4x), BOOT_BY and FMPC3000 INIT (2x) inside the frame (1 px each side, 2 px clear)",
@@ -3605,14 +3611,14 @@ static void test_logo_pads(void)
     theme_set(THEME_TAG | 2u);
     for (f = 0; f <= 16u; f++) {
         cv_begin(240, 124, C_BG);
-        cv_pads(48, 2, f, 0);
+        cv_pads(58, 0, f, 0);
         memcpy(fr[f], cv_px, sizeof fr[f]);
         for (i = 0; i < 240u * 124u; i++) {
             stray += cv_px[i] != swap16(C_BG) && cv_px[i] != swap16(C_INK) && cv_px[i] != swap16(C_ACC);
             acc += cv_px[i] == swap16(C_ACC);
         }
         cv_begin(240, 124, C_BG);
-        cv_pads(48, 2, f, 0);
+        cv_pads(58, 0, f, 0);
         ok &= !memcmp(fr[f], cv_px, sizeof fr[f]);
     }
     for (f = 1; f < 16u; f++)
@@ -3691,14 +3697,14 @@ static uint32_t ba_audio(int anim, int32_t *l, int32_t *r, uint32_t nblk)   /* n
     song.playing = 0;
     return frames;
 }
-static int ba_logo_is(uint32_t f)                     /* the screen's logo (x 62..177, rows 36..151) = its frame f */
+static int ba_logo_is(uint32_t f)                     /* the screen's logo (x 58..181, rows 27..150) = its frame f */
 {
     uint32_t x, y, ok = 1;
-    cv_begin_win(62, 36, 116, 116, 0, C_BG);
-    cv_pads(48, 34, f, 0);
-    for (y = 0; y < 116u; y++)
-        for (x = 0; x < 116u; x++)
-            ok &= fb[(36u + y) * 240u + 62u + x] == swap16(cv_px[y * 116u + x]);
+    cv_begin_win(BOOT_PX, BOOT_PY, 124, 124, 0, C_BG);
+    cv_pads(BOOT_PX, BOOT_PY, f, 0);
+    for (y = 0; y < 124u; y++)
+        for (x = 0; x < 124u; x++)
+            ok &= fb[(BOOT_PY + y) * 240u + BOOT_PX + x] == swap16(cv_px[y * 124u + x]);
     return (int)ok;
 }
 static void test_boot_anim(void)

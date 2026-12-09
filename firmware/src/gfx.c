@@ -425,8 +425,9 @@ static void cv_lock_marks(int32_t x0, int32_t y, uint32_t n, uint32_t mask16, ui
             cv_rect(x0 + i * 14 + (i / 4) * 2, y + 12, 10, 1, ink);
 }
 
-/* the logo (spec 2026-10-19-md-ui §9a; user 2026-12-08: the FMPC3000 16-pad logo): an MPC's 4 x 4 pads, 24 px with
- * 6 px gaps (114 px) centred in 144 x 120 at ox, oy (half: 12 px, 3 px gaps, in 72 x 60), each a 1 px ink outline with
+/* the logo (spec 2026-10-19-md-ui §9a; user 2026-12-08: the FMPC3000 16-pad logo): an MPC's 4 x 4 pads, 26 px with
+ * 7 / 6 / 7 px gaps, 124 x 124 from ox, oy (user 2026-12-09: as wide as the start screen's FMPC3000; half: 12 px, 3 px
+ * gaps, 45 x 45 from ox + 7, oy + 1, in 72 x 60: ABOUT), each a 1 px ink outline with
  * cut corners, played as a 16-step beat, a step a frame (15 fps): a column a sound (kick, snare, hat, perc), a row a
  * beat (bottom row: beat 1, MPC pads 1..4; the kick on pads 1/5/9/13). A pad hit on the frame is filled in the accent,
  * then solid ink, then ink dither for two frames, then the outline again. Pure arithmetic on f; frame 0 is step 13
@@ -434,10 +435,11 @@ static void cv_lock_marks(int32_t x0, int32_t y, uint32_t n, uint32_t mask16, ui
 static void cv_pads(int32_t ox, int32_t oy, uint32_t f, uint32_t half)
 {
     static const uint16_t PAT[4] = {0x1511u, 0x9090u, 0x5555u, 0x4848u};   /* each sound's steps (bit n: step n) */
-    int32_t s = half ? 2 : 1, w = 24 / s, d = 30 / s, c = 2 / s, x0 = ox + 15 / s, y0 = oy + 3 / s;
+    static const uint8_t AT[2][4] = {{0, 33, 65, 98}, {0, 15, 30, 45}};   /* each column's / row's offset */
+    int32_t w = half ? 12 : 26, c = half ? 1 : 2, x0 = half ? ox + 7 : ox, y0 = half ? oy + 1 : oy;
     uint32_t st = (f + 13u) & 15u, p, k;
     for (p = 0; p < 16u; p++) {
-        int32_t x = x0 + (int32_t)(p % 4u) * d, y = y0 + (int32_t)(3u - p / 4u) * d;
+        int32_t x = x0 + AT[half ? 1 : 0][p % 4u], y = y0 + AT[half ? 1 : 0][3u - p / 4u];
         cv_rect(x + c, y, w - 2 * c, 1, C_INK);
         cv_rect(x + c, y + w - 1, w - 2 * c, 1, C_INK);
         cv_rect(x, y + c, 1, w - 2 * c, C_INK);

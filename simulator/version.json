@@ -1,6 +1,6 @@
 {
  "version": "0.1.0",
- "commit": "99ef7eb",
+ "commit": "d201bd2",
  "date": "2026-12-09",
  "since": [],
  "release": {
@@ -10,6 +10,18 @@
    {
     "title": "The installer, the web editor",
     "text": "The installer, the web editor and the manual share the site's design and its top bar. When the browser blocks MIDI (an in-app browser, or a Block given on this site or the Rhythmer and Jazzy pages, which share its setting), the installer and the editor say so at once, with the steps to allow it, instead of failing at Install."
+   },
+   {
+    "title": "The first boot after Hortator",
+    "text": "The first boot after Hortator (FMPC3000 INIT) also empties SAMPLE1 to SAMPLE4: no track starts on a sound Hortator left in their flash."
+   },
+   {
+    "title": "Installer",
+    "text": "Installer: a larger Install button, and a fourth step to open the web editor, off while installing and highlighted once it says Done."
+   },
+   {
+    "title": "Editor, Samples",
+    "text": "Editor, Samples: each sample shows its room beside its name (MAX 43.5 KiB \u00b7 \u2248 4.0 s at 22 kHz)."
    },
    {
     "title": "Editor, Samples",

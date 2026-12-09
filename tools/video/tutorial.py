@@ -437,17 +437,22 @@ def scenes(fmt):
             b = HOOK + ((ch[i + 1]["t"] if i + 1 < len(ch) else end_t) - c0)
             out.append(scene(a, b, c["t"], c, "end" if c["id"] == "end" else "mag"))
         return out
-    cut = [(2, full, cover, "cover"),                    # the Short, in whole bars from bar lines: the beat, the
-           (3, m["t8_step"] - 0.6, by["chops"], "mag"),  # build in moments, the FX, the beat again
-           (3, by["kick"]["t"], by["kick"], "mag"),
-           (2, by["swing"]["t"], by["swing"], "mag"),
-           (2, by["horns"]["t"], by["horns"], "mag"),
-           (5, m["fx_on"], by["fx"], "mag"),
-           (3, m["slot_a"], {}, "end")]
+    # the Short (under 3 minutes): every chapter, each with one bar of what it made instead of two (the cuts on
+    # bar lines once the beat plays); the hats and the hook shorter still; project A runs into the back page
+    nxt = {c["id"]: (ch[i + 1]["t"] if i + 1 < len(ch) else end_t) for i, c in enumerate(ch)}
+    cut = [(full, 2 * BAR, cover, "cover", {"fade_out": 1.5}),
+           (by["start"]["t"], nxt["start"] - by["start"]["t"] - 1.0, by["start"], "mag", {})]
+    for cid, short in (("chops", 1), ("kick", 1), ("snare", 1), ("hats", 2), ("swing", 1)):
+        c = by[cid]
+        cut.append((c["t"], nxt[cid] - c["t"] - short * BAR, c, "mag", {}))
+    cut += [(by["horns"]["t"], m["var1_full"] - BAR - by["horns"]["t"], by["horns"], "mag", {}),
+            (by["fx"]["t"], nxt["fx"] - BAR - by["fx"]["t"], by["fx"], "mag", {}),
+            (by["bonus"]["t"], nxt["bonus"] - by["bonus"]["t"], by["bonus"], "mag", {}),
+            (by["end"]["t"], 6.0, {}, "end", {})]
     out, t = [], 0.0
-    for bars, src, c, lay in cut:
-        out.append(scene(t, t + bars * BAR, src, c, lay))
-        t += bars * BAR
+    for src, dur, c, lay, kw in cut:
+        out.append(scene(t, t + dur, src, c, lay, **kw))
+        t += dur
     return out
 
 

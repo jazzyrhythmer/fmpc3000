@@ -3571,7 +3571,7 @@ static void test_boot_title(void)
               fb_count(x + 26u, y, 6, 26, C_INK) == 0u;
     }
     check("boot: the FMPC3000 16-pad logo: 4 x 4 pads of 26 px, 6-7 px gaps, as wide as FMPC3000 (x 58..181, rows "
-          "27..150), 1 px outlines, the corners cut",
+          "34..157), 1 px outlines, the corners cut",
           ok && BOOT_PX == 120 - md_text_w(&MD_F3, 4, BOOT_TITLE) / 2 && md_text_w(&MD_F3, 4, BOOT_TITLE) == 124 &&
           fb_count(40, 20, 18, 134, C_INK) == 0u && fb_count(182, 20, 18, 134, C_INK) == 0u);
     {
@@ -3587,7 +3587,7 @@ static void test_boot_title(void)
               fb_count(c3, r1, 22, 22, C_INK) + fb_count(c0, r0, 22, 22, C_INK) + fb_count(c1, r0, 22, 22, C_INK) +
               fb_count(c2, r0, 22, 22, C_INK) + fb_count(c3, r0, 22, 22, C_INK) == 0u);
     }
-    check("boot: the first frame: no title yet, the 1 px frame", fb_count(1, 154, 238, 70, C_INK) == 0u &&
+    check("boot: the first frame: no title yet, the 1 px frame", fb_count(1, 161, 238, 70, C_INK) == 0u &&
           fb[0] == C_INK && fb[239u * 240u + 120u] == C_INK);
     check("boot: FMPC3000 (4x), BOOT_BY and FMPC3000 INIT (2x) inside the frame (1 px each side, 2 px clear)",
           md_text_w(&MD_F3, 4, BOOT_TITLE) <= 234 && md_text_w(&MD_F3, 2, BOOT_BY) <= 234 &&
@@ -3697,7 +3697,7 @@ static uint32_t ba_audio(int anim, int32_t *l, int32_t *r, uint32_t nblk)   /* n
     song.playing = 0;
     return frames;
 }
-static int ba_logo_is(uint32_t f)                     /* the screen's logo (x 58..181, rows 27..150) = its frame f */
+static int ba_logo_is(uint32_t f)                     /* the screen's logo (x 58..181, rows 34..157) = its frame f */
 {
     uint32_t x, y, ok = 1;
     cv_begin_win(BOOT_PX, BOOT_PY, 124, 124, 0, C_BG);
@@ -3720,37 +3720,37 @@ static void test_boot_anim(void)
     check("boot anim: armed by the start screen, not started before the main loop", boot_anim.on && !boot_anim.started);
     ui_frame();                                      /* t 0: F */
     check("boot anim: 0 ms: the first letter only, no playhead, no byline, the pads on frame 0",
-          ba_ink(tx, 156, w1, 20) > 0u && ba_ink(tx + w1 + 4u, 156, tw - w1 - 4u, 20) == 0u &&
-          fb_count(1, 178, 238, 8, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u && ba_logo_is(0));
+          ba_ink(tx, 163, w1, 20) > 0u && ba_ink(tx + w1 + 4u, 163, tw - w1 - 4u, 20) == 0u &&
+          fb_count(1, 185, 238, 8, C_ACC) == 0u && ba_ink(2, 196, 236, 10) == 0u && ba_logo_is(0));
     shot("build/ui_shots/boot/0_early.ppm");
     fm1_ms = 10250u;
     ui_frame();                                      /* 250 ms: FMPC3 */
     nf = (uint32_t)md_text_w(&MD_F3, 4, "FMPC3");
     check("boot anim: 250 ms: five letters, from the left, the pads a step a letter (frame 4)",
-          ba_ink(tx, 156, nf, 20) > 0u && ba_ink(tx + nf + 4u, 156, tw - nf - 4u, 20) == 0u && ba_logo_is(4) &&
+          ba_ink(tx, 163, nf, 20) > 0u && ba_ink(tx + nf + 4u, 163, tw - nf - 4u, 20) == 0u && ba_logo_is(4) &&
           !ba_logo_is(0));
     fm1_ms = 10580u;
     ui_frame();                                      /* 580 ms: the whole title, the sweep halfway */
     check("boot anim: 580 ms: the title whole, the playhead sweeping (accent, under it), no byline yet",
-          ba_ink(tx + tw - 8u, 156, 8, 20) > 0u && fb_count(tx, 180, 8, 3, C_ACC) == 24u &&
-          fb_count(tx + tw - 8u, 180, 8, 3, C_ACC) == 0u && ba_ink(2, 189, 236, 10) == 0u && ba_logo_is(9));
+          ba_ink(tx + tw - 8u, 163, 8, 20) > 0u && fb_count(tx, 187, 8, 3, C_ACC) == 24u &&
+          fb_count(tx + tw - 8u, 187, 8, 3, C_ACC) == 0u && ba_ink(2, 196, 236, 10) == 0u && ba_logo_is(9));
     shot("build/ui_shots/boot/1_mid.ppm");
     shot("build/ui_shots/boot/logo_boot_mid.ppm");
     fm1_ms = 10800u;
     ui_frame();                                      /* 800 ms: the playhead across, the byline */
     check("boot anim: 800 ms: the playhead the title's width, BY JAZZY RHYTHMER under it, still running",
-          fb_count(tx, 180, tw, 3, C_ACC) == tw * 3u && fb_count(1, 178, 238, 8, C_ACC) == tw * 3u &&
-          ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
+          fb_count(tx, 187, tw, 3, C_ACC) == tw * 3u && fb_count(1, 185, 238, 8, C_ACC) == tw * 3u &&
+          ba_ink(2, 196, 236, 10) > 0u && boot_anim.on);
     shot("build/ui_shots/boot/2_final.ppm");
     fm1_ms = 10980u;
     ui_frame();                                      /* 980 ms: the bar played, the pads back on frame 0's look */
     check("boot anim: 980 ms: the pads played one bar and rest on frame 16 (= frame 0, the still), the byline kept",
-          ba_logo_is(16) && ba_logo_is(0) && ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
+          ba_logo_is(16) && ba_logo_is(0) && ba_ink(2, 196, 236, 10) > 0u && boot_anim.on);
     shot("build/ui_shots/boot/logo_boot_final.ppm");
     fm1_ms = 11900u;
     ui_frame();                                      /* 1.9 s: the last frame held, to be read (user 2026-12-09) */
     check("boot anim: 1.9 s: the last frame held (pads at rest, playhead, byline), still running",
-          ba_logo_is(0) && fb_count(tx, 180, tw, 3, C_ACC) == tw * 3u && ba_ink(2, 189, 236, 10) > 0u && boot_anim.on);
+          ba_logo_is(0) && fb_count(tx, 187, tw, 3, C_ACC) == tw * 3u && ba_ink(2, 196, 236, 10) > 0u && boot_anim.on);
     fm1_ms = 12200u;
     ui_frame();                                      /* 2.2 s: the normal screen */
     memcpy(norm, fb, sizeof norm);
@@ -3763,12 +3763,12 @@ static void test_boot_anim(void)
     ui_host_init();
     fm1_ms = 15000u;
     draw_boot_title();
-    ok = ba_ink(2, 212, 236, 10) > 0u;
+    ok = ba_ink(2, 219, 236, 10) > 0u;
     ui_frame();
     fm1_ms = 15800u;
     ui_frame();
     check("boot anim: FMPC3000 INIT (the data area re-initialised) on its first frame and while it runs",
-          ok && ba_ink(2, 212, 236, 10) > 0u && ba_ink(2, 189, 236, 10) > 0u);
+          ok && ba_ink(2, 219, 236, 10) > 0u && ba_ink(2, 196, 236, 10) > 0u);
     persist_init = 0;
     ui_host_init();                                  /* a key skips it, and does nothing else */
     theme_set(THEME_TAG | 2u);

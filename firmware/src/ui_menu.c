@@ -283,7 +283,8 @@ static uint8_t persist_init;                        /* project.c: this boot eras
  * from then on. Any key or button skips to the normal screen (boot_anim_input). */
 #define BOOT_TITLE "FMPC3000"
 #define BOOT_PX 58                                /* the pads' block (gfx.c cv_pads: 124 x 124, the title's width), 5 */
-#define BOOT_PY 27                                /* px over the title (row 156) */
+#define BOOT_PY 34                                /* px over the title (row 163); the block (rows 34..205) with 34 px
+                                                   * above and below, as the 58 px left and right are even */
 #define BOOT_BY "by Jazzy Rhythmer"               /* (MD_F3 has capitals only: shown BY JAZZY RHYTHMER) */
 #define BOOT_LETTER_MS 60u
 #define BOOT_SWEEP_MS 480u                        /* the playhead: 480 .. 680 ms */
@@ -294,7 +295,7 @@ static struct {
     uint32_t t0, sig;                               /* t0: fm1_ms at the loop's first frame; sig: the state last drawn */
 } boot_anim;
 /* the start screen with n letters of the title, the playhead's sweep bar px wide, by: BOOT_BY shown; whole (two bands
- * of 120 rows: the canvas holds 124), or only the part that moves (part: x 40..199, rows 152..223, ~11,500 px; the LCD
+ * of 120 rows: the canvas holds 124), or only the part that moves (part: x 40..199, rows 159..230, ~11,500 px; the LCD
  * transfer is the cost) */
 /* s at MD_F3 2x spread to exactly w px from x (user 2026-12-09: BOOT_BY as wide as the title): its letters as they
  * are, the gaps between them shared out (the spare pixels to the first ones); wider than w by itself: drawn plain */
@@ -323,7 +324,7 @@ static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
     uint32_t pass, tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE), tx = 120u - tw / 2u, i;
     for (pass = 0; pass < (part ? 1u : 2u); pass++) {
         if (part) {
-            cv_begin_win(40, 152, 160, 72, 0, C_BG);
+            cv_begin_win(40, 159, 160, 72, 0, C_BG);
         } else {
             cv_begin_at(240, 120, pass * 120u, C_BG);
             cv_oy = -(int32_t)(pass * 120u);         /* (drawn in screen rows) */
@@ -332,21 +333,21 @@ static void boot_screen(uint32_t n, uint32_t bar, int by, int part)
         for (i = 0; i < n && BOOT_TITLE[i]; i++) {   /* letter by letter, where the whole title puts it */
             char c[2] = {BOOT_TITLE[i], 0};
             uint32_t x = tx + (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE) - (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE + i);
-            md_text((int32_t)x, 156, &MD_F3, 4, c, C_INK);
+            md_text((int32_t)x, 163, &MD_F3, 4, c, C_INK);
         }
         if (bar)
-            cv_rect((int32_t)tx, 180, (int32_t)(bar < tw ? bar : tw), 3, C_ACC);
+            cv_rect((int32_t)tx, 187, (int32_t)(bar < tw ? bar : tw), 3, C_ACC);
         if (by)
-            boot_fit((int32_t)tx, 189, (int32_t)tw, BOOT_BY);
+            boot_fit((int32_t)tx, 196, (int32_t)tw, BOOT_BY);
         if (persist_init)
-            md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000 INIT") / 2, 212, &MD_F3, 2, "FMPC3000 INIT", C_INK);
+            md_text(120 - md_text_w(&MD_F3, 2, "FMPC3000 INIT") / 2, 219, &MD_F3, 2, "FMPC3000 INIT", C_INK);
         if (!part)
             cv_frame(0, 0, 240, 240, C_INK);
         cv_oy = 0;
         cv_blit(0, part ? 0u : pass * 120u);
     }
 }
-static void boot_logo(uint32_t f)                   /* the logo alone (x 58..181, rows 27..150): its frame f */
+static void boot_logo(uint32_t f)                   /* the logo alone (x 58..181, rows 34..157): its frame f */
 {
     cv_begin_win(BOOT_PX, BOOT_PY, 124, 124, 0, C_BG);
     cv_pads(BOOT_PX, BOOT_PY, f, 0);

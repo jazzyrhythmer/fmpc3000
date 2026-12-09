@@ -351,11 +351,11 @@ static void ch02_03(void)
     tw = (uint32_t)md_text_w(&MD_F3, 4, BOOT_TITLE);
     check("MAN 02:6 start screen: FMPC3000 under the 4 x 4 pads, the playhead under it in the accent (yellow), "
           "BY JAZZY RHYTHMER",
-          str_eq(BOOT_TITLE, "FMPC3000") && fb_count_c(120u - tw / 2u, 180, tw, 3, C_ACC) == tw * 3u &&
-              boot_anim.on && fb_count_c(1, 189, 120u - tw / 2u - 1u, 14, C_INK) == 0u &&   /* BY JAZZY RHYTHMER: as wide
+          str_eq(BOOT_TITLE, "FMPC3000") && fb_count_c(120u - tw / 2u, 187, tw, 3, C_ACC) == tw * 3u &&
+              boot_anim.on && fb_count_c(1, 196, 120u - tw / 2u - 1u, 14, C_INK) == 0u &&   /* BY JAZZY RHYTHMER: as wide
                                                                            * as the title (ui_menu.c boot_fit) */
-              fb_count_c(120u - tw / 2u + tw, 189, 239u - (120u - tw / 2u + tw), 14, C_INK) == 0u &&
-              fb_count_c(120u - tw / 2u, 189, 1, 14, C_INK) && fb_count_c(120u - tw / 2u + tw - 1u, 189, 1, 14, C_INK));
+              fb_count_c(120u - tw / 2u + tw, 196, 239u - (120u - tw / 2u + tw), 14, C_INK) == 0u &&
+              fb_count_c(120u - tw / 2u, 196, 1, 14, C_INK) && fb_count_c(120u - tw / 2u + tw - 1u, 196, 1, 14, C_INK));
     snap_now("02-start-screen");
     key_tap(0);
     check("MAN 02:6 start screen: about two seconds, any key skips it", !boot_anim.on && BOOT_END_MS == 2200u);

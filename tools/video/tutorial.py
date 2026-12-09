@@ -284,7 +284,10 @@ def build():
               caption="Variation 1 and variation 4, eight bars each. SAVE keeps it in a slot.",
               steps=["Black key 1: variation 1", "Black key 4: variation 4", "SAVE: SLOT, then SAVE twice"],
               chips=["VAR 1", "VAR 4", "SAVE"])
-    h.keytap(BLACK[0], gap=12.0)
+    h.turn("ALGO", 7 - h.trk, 0.6)                     # T8, the chops, in focus for the beat (and the hook)
+    h.trk = 7
+    h.keytap(BLACK[0], gap=14.0)                         # variation 1 (T5 empty) once the playing one comes round
+    h.mark("var1_full")
     h.keytap(BLACK[3], gap=12.0)
 
     h.chapter("bonus", "Bonus: the kit as house", kicker="Bonus / Project A",
@@ -359,7 +362,7 @@ def scenes(fmt):
     p = plan()
     ch, m = p["chapters"], p["marks"]
     by = {c["id"]: c for c in ch}
-    full = by["full"]["t"] + 3.0
+    full = m["var1_full"] - 6.0                         # variation 1 playing, T8 selected
     hook = {"kicker": "FMPC3000 · M-VAVE FM-1 · Tutorial", "title": "My first boom bap beat."}
     end_t = json.loads((RENDER / "info.json").read_text())["seconds"]
     if fmt == "yt":

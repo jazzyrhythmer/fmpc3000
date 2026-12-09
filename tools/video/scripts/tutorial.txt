@@ -226,11 +226,12 @@
 164.05 keydown 10
 165.65 keyup 10
 166.15 btnup FX
-168.75 keydown 1
-168.90 keyup 1
-180.90 keydown 8
-181.05 keyup 8
-195.05 btn PLAY
-195.45 load A
-196.25 btn PLAY
-220.25 end
+168.75 turn ALGO 3
+169.65 keydown 1
+169.80 keyup 1
+183.80 keydown 8
+183.95 keyup 8
+197.95 btn PLAY
+198.35 load A
+199.15 btn PLAY
+223.15 end

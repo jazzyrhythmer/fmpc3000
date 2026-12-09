@@ -162,8 +162,8 @@ class Device:
         self.lcd = (round((LCD[0] - CROP[0]) * s), round((LCD[1] - CROP[1]) * s), r)
         self.mask = Image.new("L", (r, r), 0)
         ImageDraw.Draw(self.mask).rounded_rectangle([0, 0, r - 1, r - 1], radius=max(2, round(5 * s)), fill=255)
-        self.glow_btn = self._glow(round(30 * s), round(26 * s), (255, 236, 170), 0.85)
-        self.glow_key = {h: self._glow(round(14 * s), round(h * s * 0.62), YELLOW, 1.0) for h in (50, 40)}
+        self.glow_btn = self._glow(round(30 * s), round(26 * s), (255, 255, 255), 0.5)   # lit: white, see-through
+        self.glow_key = {h: self._glow(round(14 * s), round(h * s * 0.62), (255, 255, 255), 0.55) for h in (50, 40)}
         self.cache = {}
 
     def _glow(self, rw, rh, color, a):

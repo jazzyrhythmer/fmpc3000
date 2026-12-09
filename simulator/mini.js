@@ -2,8 +2,8 @@
 // Drum machine fork: 2026 DEADACTIVE
 // A small FM-1 from the layout table (the install diagram, the manual's panel map), scaled to its host. Returns its
 // parts by control: a button by its label (HOME, OCT-), a knob by its label (SELECT, KNOB1, MASTER), a key as key:n.
-import { BTN, ENC } from './controls.js?v=7770ec45ae';
-import { LAYOUTS } from './layout.js?v=7770ec45ae';
+import { BTN, ENC } from './controls.js?v=b8984b4c3f';
+import { LAYOUTS } from './layout.js?v=b8984b4c3f';
 
 export function buildMini(host) {
   const parts = {};

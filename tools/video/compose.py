@@ -366,7 +366,7 @@ class Scene:
             ch = self._chips_h(s.get("chips"), 900)
             bottom = self._fit_screen(y + 10, 1920 - 90 - ch, 820)
             if s.get("chips"):
-                self._text_column({"chips": s["chips"]}, 90, bottom + 20, 900)
+                self._text_column({"chips": s["chips"]}, 90, bottom + 20, 900, center=True)
 
     def lay_build(self, s, devices):
         if self.fmt == "yt":
@@ -467,16 +467,17 @@ class Scene:
         yt = self.fmt == "yt"
         w = self.W - (140 if yt else 128)
         x = 70 if yt else 64
-        self._folio(x, 46, w, "FMPC3000 · Tutorial", "M-VAVE FM-1 · Version 0.1.0")
+        self._folio(x, 46, w, "FMPC3000 · " + s.get("folio", "Tutorial"), "M-VAVE FM-1 · Version 0.1.0")
         head, _, tail = s["title"].partition(" with ")
+        sub = s.get("sub") or (tail and "with " + tail)
         big = font("cond", 112 if yt else 126)
         t = text_img(head.upper(), big, PAPER, track=-0.01, max_w=(900 if yt else w), leading=0.86)
         self.layers.append(Layer(t, (x - 4, 116), 0.05, rise=34))
         y = 116 + t.height + 18
         self.layers.append(Layer(Image.new("RGBA", (t.width, 12), YELLOW + (255,)), (x, y), 0.15, rise=0))
         y += 12 + 22
-        if tail:
-            wt = text_img(("with " + tail).upper(), big, YELLOW, track=-0.01, leading=0.86)
+        if sub:
+            wt = text_img(sub.upper(), big, YELLOW, track=-0.01, leading=0.86, max_w=(900 if yt else w))
             self.layers.append(Layer(wt, (x - 4, y), 0.22, rise=20))
             y += wt.height + 30
         if s.get("caption"):
@@ -484,7 +485,13 @@ class Scene:
             self.layers.append(Layer(c, (x, y), 0.3))
             y += c.height + (44 if yt else 40)
         feats = self.FEATURES
-        if yt and feats:                                    # the firmware, under the caption: 2 x 2
+        if yt and s.get("get"):                             # where to get it, under the caption
+            self.layers.append(Layer(self._label("Get it · read the manual", 820), (x, y), 0.4))
+            u = text_img(s["get"], font("hbold", 44), PAPER, max_w=820)
+            self.layers.append(Layer(u, (x, y + 48), 0.45))
+            n = text_img(s.get("get_note", ""), font("hmed", 24), MUTED, max_w=820, leading=1.3)
+            self.layers.append(Layer(n, (x, y + 48 + u.height + 12), 0.5))
+        elif yt and feats:                                  # the firmware, under the caption: 2 x 2
             self.layers.append(Layer(self._label("The firmware", 820), (x, y), 0.4))
             y += 46
             cw = 420
@@ -539,6 +546,48 @@ class Scene:
         d.text((26, 44), v, font=fm, fill=MUTED)
         return im
 
+    def lay_thumb(self, s, devices):
+        """a thumbnail: the few words big, the yellow rule, the FM-1 playing, a yellow badge"""
+        self.panels = [((0, 0, self.W, self.H), BG)]
+        yt = self.fmt == "yt"
+        x = 70 if yt else 64
+        fs = 196 if yt else 214                             # the title as big as fits its block
+        while True:
+            t = text_img(s["title"].upper(), font("cond", fs), PAPER, track=-0.01, max_w=(900 if yt else 960), leading=0.84)
+            if t.height <= (560 if yt else 640) or fs < 90:
+                break
+            fs -= 8
+        y = 96 if yt else 250
+        self.layers.append(Layer(t, (x - 6, y), 0.0, rise=0))
+        y += t.height + 22
+        self.layers.append(Layer(Image.new("RGBA", (t.width, 16), YELLOW + (255,)), (x, y), 0.0, rise=0))
+        y += 16 + 26
+        k = text_img(s["kicker"].upper(), font("cond", 96 if yt else 92), YELLOW, leading=0.9, max_w=(940 if yt else 960))
+        self.layers.append(Layer(k, (x - 3, y), 0.0, rise=0))
+        y += k.height
+        if yt:
+            sc = 1.0
+            dxy = (1920 - round(868 * sc) - 60, 1080 - round(530 * sc) - 96)
+        else:
+            sc = 1.12
+            dxy = ((1080 - round(868 * sc)) // 2, max(y + 120, 1060))
+        self.dev = (devices(sc), dxy)
+        if s.get("badge"):                                  # a yellow disc on the FM-1's top corner
+            r = 118 if yt else 112
+            b = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
+            d = ImageDraw.Draw(b)
+            d.ellipse([0, 0, 2 * r - 1, 2 * r - 1], fill=YELLOW + (255,))
+            lines = s["badge"].split("\n")
+            fs = [font("cond", 96 if i == 0 else 40) for i in range(len(lines))]
+            hs = [f.getbbox(l)[3] - f.getbbox(l)[1] for f, l in zip(fs, lines)]
+            ty = r - (sum(hs) + 10 * (len(lines) - 1)) // 2
+            for f, l, h in zip(fs, lines, hs):
+                bb = f.getbbox(l)
+                d.text((r - (bb[2] - bb[0]) // 2 - bb[0], ty - bb[1]), l, font=f, fill=INK)
+                ty += h + 10
+            bx = dxy[0] + round(868 * sc) - 2 * r + 24
+            self.layers.append(Layer(b, (bx, dxy[1] - r - 20), 0.0, rise=0))
+
     def lay_device(self, s, devices):
         if self.fmt == "yt":
             self.dev = (devices(1.45), ((1920 - 1259) // 2, 1080 - 769 - 36))
@@ -554,7 +603,7 @@ class Scene:
         yt = self.fmt == "yt"
         w = self.W - (140 if yt else 128)
         x = 70 if yt else 64
-        self._folio(x, 46, w, "FMPC3000 · Tutorial", "M-VAVE FM-1 · Version 0.1.0")
+        self._folio(x, 46, w, "FMPC3000 · " + s.get("folio", "Tutorial"), "M-VAVE FM-1 · Version 0.1.0")
         cw = 860 if yt else w                               # the text column
         t = text_img("FMPC3000", font("black", 166 if yt else 170), PAPER, track=-0.085, leading=1.0)
         if yt:
@@ -575,7 +624,7 @@ class Scene:
         u = text_img("jazzyrhythmer.github.io/fmpc3000", font("hbold", 46 if yt else 50), PAPER, max_w=cw)
         self.layers.append(Layer(u, (x, y), 0.45))
         y += u.height + 10
-        m = text_img("This beat, step by step: the manual's appendix, Making your first boom bap beat.",
+        m = text_img(s.get("note", "Install it in Chrome or Edge over USB; the web editor and the manual are there too."),
                      font("hmed", 24 if yt else 28), TEXT, max_w=min(cw, t.width), leading=1.3)
         self.layers.append(Layer(m, (x, y), 0.5))
         y += m.height + (54 if yt else 44)

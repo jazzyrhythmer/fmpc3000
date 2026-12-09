@@ -9,7 +9,8 @@ built from an empty kit, key by key, on the real firmware (tests/video_render.c)
   tools/video/tutorial.py render            the renderer on it -> build/video/tutorial
   tools/video/tutorial.py check             the built variation 1 against project C (video_dump)
   tools/video/tutorial.py yt|short          the MP4s
-  tools/video/tutorial.py shots             the manual's screens (docs/manual/img/23-*.png)"""
+  tools/video/tutorial.py shots             the manual's screens (docs/manual/img/23-*.png)
+  tools/video/tutorial.py thumbs            the YouTube and Instagram thumbnails"""
 import json
 import re
 import subprocess
@@ -404,6 +405,9 @@ def plan():
     return json.loads((ROOT / "build/video/tutorial_chapters.json").read_text())
 
 
+END_NOTE = "This beat, step by step: the manual's appendix, Making your first boom bap beat."
+
+
 def scene(t0, t1, src, ch, layout="mag", **kw):
     """an output range [t0, t1) showing the render from src; the chapter's steps light from their step_t on"""
     d = {"layout": layout, "t0": round(t0, 3), "t1": round(t1, 3), "src": round(src, 3), **kw}
@@ -435,7 +439,8 @@ def scenes(fmt):
         for i, c in enumerate(ch):
             a = HOOK + c["t"] - c0
             b = HOOK + ((ch[i + 1]["t"] if i + 1 < len(ch) else end_t) - c0)
-            out.append(scene(a, b, c["t"], c, "end" if c["id"] == "end" else "mag"))
+            out.append(scene(a, b, c["t"], c, "end" if c["id"] == "end" else "mag",
+                             **({"note": END_NOTE} if c["id"] == "end" else {})))
         return out
     # the Short (under 3 minutes): every chapter, each with one bar of what it made instead of two (the cuts on
     # bar lines once the beat plays); the hats and the hook shorter still; project A runs into the back page
@@ -448,7 +453,7 @@ def scenes(fmt):
     cut += [(by["horns"]["t"], m["var1_full"] - BAR - by["horns"]["t"], by["horns"], "mag", {}),
             (by["fx"]["t"], nxt["fx"] - BAR - by["fx"]["t"], by["fx"], "mag", {}),
             (by["bonus"]["t"], nxt["bonus"] - by["bonus"]["t"], by["bonus"], "mag", {}),
-            (by["end"]["t"], 6.0, {}, "end", {})]
+            (by["end"]["t"], 6.0, {}, "end", {"note": END_NOTE})]
     out, t = [], 0.0
     for src, dur, c, lay, kw in cut:
         out.append(scene(t, t + dur, src, c, lay, **kw))
@@ -536,6 +541,21 @@ def shots():
     print(f"tutorial: {len(SHOTS)} screens -> docs/manual/img/23-*.png")
 
 
+def thumbs():
+    """the thumbnails: YouTube 1280 x 720, the Instagram Reels cover 1080 x 1920 (its middle 3:4 shows in the grid)"""
+    import compose
+    from PIL import Image
+    src = plan()["marks"]["var1_full"] + 1.0
+    spec = {"layout": "thumb", "t0": 0, "t1": 3, "src": src, "title": "First boom bap beat",
+            "kicker": "on FM-1 with FMPC3000", "badge": "94\nBPM"}
+    tmp = ROOT / "build/video/test"
+    for fmt, name, size in (("yt", "youtube", (1280, 720)), ("short", "instagram", (1080, 1920))):
+        compose.run([spec], RENDER, fmt, out=str(tmp), only=[60])
+        im = Image.open(tmp / f"{fmt}_00060.png").convert("RGB").resize(size, Image.LANCZOS)
+        im.save(OUT / f"fmpc3000-first-boombap-thumb-{name}.jpg", quality=92)
+    print(f"tutorial: thumbnails -> {OUT}/fmpc3000-first-boombap-thumb-*.jpg")
+
+
 def frames(fmt, at):
     """test frames: one PNG per output second in AT, into build/video/test"""
     import compose
@@ -550,4 +570,4 @@ if __name__ == "__main__":
     elif cmd == "frames":
         frames(sys.argv[2], sys.argv[3:])
     else:
-        {"script": write, "render": render, "check": check, "shots": shots}[cmd]()
+        {"script": write, "render": render, "check": check, "shots": shots, "thumbs": thumbs}[cmd]()

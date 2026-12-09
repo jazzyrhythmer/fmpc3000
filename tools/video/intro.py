@@ -4,7 +4,7 @@
 """The firmware's intro video (docs/superpowers/plans/2026-12-09-fmpc3000-videos.md): YouTube 16:9, then the Short.
 The FM-1's hand is tools/video/scripts/intro.txt (rendered by tests/video_render.c into build/video/intro); the music
 is the user's Vinyl Wobble (80 BPM, a bar = 3 s), cut on bar lines.
-  tools/video/intro.py yt|short [MUSIC.wav]"""
+  tools/video/intro.py yt|short|thumbs"""
 import subprocess
 import sys
 import wave
@@ -19,9 +19,11 @@ MUSIC = "/Users/dave/Desktop/Vinyl Wobble [0m00s-2m02s].wav"
 OUT = ROOT / "build/video/out"
 
 CHIPS = ["4 SAMPLES", "CHOP EDIT", "MPC SWING", "WEB EDITOR", "FX PERFORM"]
-TITLE = {"layout": "title", "kicker": "Free firmware for the M-VAVE FM-1", "title": "FMPC3000",
+TITLE = {"layout": "cover", "folio": "Film", "title": "A lo-fi sampler on the M-VAVE FM-1", "sub": "FMPC3000",
          "caption": "Load four samples, chop them on the device, put a chop on every step and let the swing do the rest.",
-         "chips": CHIPS}
+         "toc": [("01", "Four samples"), ("02", "Cut on the device"), ("03", "MPC3000 swing"), ("04", "Grit"),
+                 ("05", "The web editor"), ("06", "Perform")],
+         "get": "jazzyrhythmer.github.io/fmpc3000", "get_note": "Install it in Chrome or Edge over USB. Version 0.1.0."}
 SAMPLES = {"layout": "feature", "kicker": "01 / Four samples", "title": "Load four.",
            "caption": "SAMPLE1 to SAMPLE4 hold your own sounds: here a break in 16 chops, horns, effects and a loop.",
            "steps": ["Hold EDIT for the SAMPLES list", "The black keys play its chops"],
@@ -45,7 +47,7 @@ PERFORM = {"layout": "feature", "kicker": "06 / Perform", "title": "Hold FX. Pla
            "chips": ["REPEAT", "VINYL", "REVERSE", "TAPE STOP", "FLANGER"]}
 HOOK = {"layout": "device", "kicker": "On the M-VAVE FM-1 · project C · 80 BPM",
         "title": "Four samples. That swing."}
-END = {"layout": "end"}
+END = {"layout": "end", "folio": "Film"}
 
 
 def sc(t0, t1, spec, src=None):
@@ -60,10 +62,8 @@ CUTS = {
     "yt": ([(0, 45), (93, 121.75)], [
         sc(0, 6, TITLE), sc(6, 12, HOOK), sc(12, 21, SAMPLES), sc(21, 30, CHOP), sc(30, 39, SWING),
         sc(39, 45, GRIT), sc(45, 54, EDITOR, 46.8), sc(54, 63, PERFORM), sc(63, 73.75, END)]),
-    "short": ([(12, 45), (96, 108)], [
-        sc(0, 3, TITLE, 1), sc(3, 9, SAMPLES, 12.4), sc(9, 18, CHOP, 21), sc(18, 24, SWING, 31.6),
-        sc(24, 30, PERFORM, 54.6), sc(30, 33, GRIT, 40), sc(33, 39, EDITOR, 47), sc(39, 45, END, 63)]),
 }
+CUTS["short"] = CUTS["yt"]                                # the Short: the same film, the same length, restacked
 
 
 def music_edit(cuts, out, fade_end=2.0, xf=0.01):
@@ -100,7 +100,12 @@ def main(fmt):
     OUT.mkdir(parents=True, exist_ok=True)
     cuts, scenes = CUTS[fmt]
     wav = OUT / f"intro_{fmt}.wav"
-    secs = music_edit(cuts, wav)
+    if Path(MUSIC).exists():
+        secs = music_edit(cuts, wav)
+    else:                                               # the music moved: the YouTube edit made before (same cuts)
+        wav = OUT / "intro_yt.wav"
+        w = wave.open(str(wav))
+        secs = w.getnframes() / w.getframerate()
     assert abs(secs - scenes[-1]["t1"]) < 0.05, (secs, scenes[-1]["t1"])
     W, H = (1920, 1080) if fmt == "yt" else (1080, 1920)
     mp4 = OUT / f"fmpc3000-intro-{'youtube' if fmt == 'yt' else 'shorts'}.mp4"
@@ -110,5 +115,21 @@ def main(fmt):
     sys.exit(enc.wait())
 
 
+def thumbs():
+    """the thumbnails: YouTube 1280 x 720, the Instagram Reels cover 1080 x 1920"""
+    from PIL import Image
+    spec = {"layout": "thumb", "t0": 0, "t1": 3, "src": 8.0, "title": "Four samples. That swing.",
+            "kicker": "FMPC3000 for the M-VAVE FM-1", "badge": "MPC\nSWING"}
+    tmp = ROOT / "build/video/test"
+    for fmt, name, size in (("yt", "youtube", (1280, 720)), ("short", "instagram", (1080, 1920))):
+        compose.run([spec], ROOT / "build/video/intro", fmt, out=str(tmp), only=[60])
+        im = Image.open(tmp / f"{fmt}_00060.png").convert("RGB").resize(size, Image.LANCZOS)
+        im.save(OUT / f"fmpc3000-intro-thumb-{name}.jpg", quality=92)
+    print(f"intro: thumbnails -> {OUT}/fmpc3000-intro-thumb-*.jpg")
+
+
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "yt")
+    if len(sys.argv) > 1 and sys.argv[1] == "thumbs":
+        thumbs()
+    else:
+        main(sys.argv[1] if len(sys.argv) > 1 else "yt")

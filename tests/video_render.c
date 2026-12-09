@@ -15,6 +15,7 @@
  *   sweep ROLE N FRAMES                     N detents every frame for FRAMES frames
  *   load S                                  LOAD of slot A .. D (project.c project_load, as the SAVE page's LOAD)
  *   master V                                MASTER 0 .. 1023
+ *   bpm N                                   the tempo (song.g[G_BPM], as the BPM knob sets it)
  *   end                                     the last frame
  * A tap holds for 4 frames (0.13 s), as a finger. */
 #include "sim_core.c"
@@ -167,7 +168,9 @@ int main(int argc, char **argv)
                 if (a->a[0] < 'A' || a->a[0] > 'D')
                     return 2;
                 project_load((uint32_t)(a->a[0] - 'A'));
-            } else if (!strcmp(v, "master"))
+            } else if (!strcmp(v, "bpm"))                /* the tempo, as turning BPM to it would set */
+                song.g[G_BPM] = (int16_t)atoi(a->a);
+            else if (!strcmp(v, "master"))
                 sim_master((uint32_t)atoi(a->a));
             else {
                 fprintf(stderr, "video_render: unknown verb %s\n", v);

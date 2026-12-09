@@ -8,6 +8,13 @@ released yet are listed under Unreleased.
 
 - The start screen holds its last frame (the pads, FMPC3000, the playhead, "by Jazzy Rhythmer") about a second
   before the TRACKS page, so it can be read: about two seconds in all. Any key or button still skips it.
+- The installer, the web editor and the manual share the site's design and its top bar. When the browser blocks MIDI
+  (an in-app browser, or a Block given on this site or the Rhythmer and Jazzy pages, which share its setting), the
+  installer and the editor say so at once, with the steps to allow it, instead of failing at Install.
+- Editor, Samples: a card for each of SAMPLE1 to SAMPLE4 (SAMPLE4 was not shown), with its chops, length and rate,
+  and one waveform of the whole sample with its chops numbered (a click plays one) and the cuts made on the FM-1 with
+  CHOP EDIT. Adding and chopping a sound work as before. Quality starts on the best rate that fits the sound and can
+  still be changed; each chop shows its quality.
 
 ## 0.1.0 - 2026-12-09
 

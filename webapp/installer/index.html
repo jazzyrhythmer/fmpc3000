@@ -1,134 +1,326 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only
      Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
-     Drum machine fork: 2026 DEADACTIVE -->
+     Drum machine fork: 2026 DEADACTIVE
+     The FMPC3000 installer. web/make_site.py fills in the libraries, the release (the LIB and META marks) and the site's
+     top bar, footer and styles (web/brand.py: the BRAND markers). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Install FMPC3000</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Silkscreen&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<meta name="color-scheme" content="dark">
+<title>Install FMPC3000 — FMPC3000</title>
+<meta name="description" content="Install FMPC3000 on the M-VAVE FM-1 from Chrome or Edge, over USB.">
 <style>
-  :root {
-    --backdrop: #c3c8ce; --ink: #23272c; --ink-soft: #4d545c; --panel: #5a5e65; --panel-ink: #e6e4dc;
-    --card: #d3d7dc; --rule: #a9afb6; --warn-bg: #e9ddc7; --warn-ink: #4a3a1c; --accent: #23272c; --on-accent: #f3f4f6;
-    color-scheme: light dark;
+/* Shared site navigation — Jazzy Rhythmer. SPDX-License-Identifier: MIT */
+.jr-site-header{box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px 20px;position:sticky;top:0;z-index:100;width:100%;max-width:1440px;min-height:0;height:auto;margin:0 auto;padding:12px clamp(24px,3.2vw,60px);border:0;border-bottom:1px solid #343636;background:#0c0d0d;color:#eee;line-height:1.2}
+.jr-site-header a{color:inherit;text-decoration:none}.jr-site-header a:hover{text-decoration:underline;text-underline-offset:5px}.jr-site-header a:focus-visible{outline:2px solid #eee;outline-offset:4px}
+.jr-site-header .jr-brand{grid-column:1;grid-row:1;justify-self:start;display:inline-flex;align-items:center;gap:9px;padding:0;margin:0;font:900 20px/1 Arial,Helvetica,sans-serif;letter-spacing:-.6px;white-space:nowrap}.jr-brand img{display:block;width:24px;height:24px;object-fit:contain}.jr-site-header .jr-brand small{display:inline;margin:0 0 0 2px;font:9px/1 ui-monospace,Menlo,monospace;letter-spacing:.25px;color:#aaa;white-space:nowrap}.jr-brand .jr-mark{font:24px/1 monospace}
+.jr-site-header .jr-platform-switcher{grid-column:3;grid-row:1;justify-self:end;display:flex;align-items:center;gap:20px}.jr-platform-group{display:grid;gap:5px}.jr-platform-label{font:8px/1 ui-monospace,Menlo,monospace;letter-spacing:1px;color:#999}.jr-platform-links{display:flex;gap:5px}.jr-site-header .jr-platform-links a{display:block;border:1px solid #343636;padding:7px 8px;margin:0;font:9px/1 ui-monospace,Menlo,monospace;letter-spacing:.5px;background:transparent}.jr-site-header .jr-platform-links a[aria-current]{background:#eee;color:#0c0d0d;border-color:#eee}
+.jr-site-header .jr-section-nav{grid-column:2;grid-row:1;justify-self:center;display:flex;justify-content:center;align-items:center;flex-wrap:nowrap;gap:16px;margin:0;padding:0;border:0;font:9px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.55px;white-space:nowrap}.jr-site-header .jr-section-nav a{box-sizing:border-box;display:block;min-height:0;height:auto;padding:3px 0;margin:0;border:0;background:transparent;font:inherit;line-height:inherit;letter-spacing:inherit;color:#aaa}.jr-site-header .jr-section-nav a[aria-current]{color:#eee;background:transparent;border:0;text-decoration:underline;text-underline-offset:6px}
+html{scroll-padding-top:100px}.jr-manual-utility{max-width:1240px;width:calc(100% - 96px);margin:0 auto;padding:12px 0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:20px;font:10px monospace}.jr-manual-utility a{color:inherit}.jr-manual-utility button{background:transparent;color:inherit;border:1px solid #555;padding:7px 12px;font:10px monospace;cursor:pointer}
+@media(max-width:1100px) and (min-width:761px){.jr-site-header{grid-template-columns:auto 1fr;row-gap:9px}.jr-site-header .jr-platform-switcher{grid-column:2;grid-row:1}.jr-site-header .jr-section-nav{grid-column:1/-1;grid-row:2}html{scroll-padding-top:130px}}
+@media(max-width:760px){.jr-site-header{grid-template-columns:1fr;gap:10px;padding:12px 24px}.jr-site-header .jr-brand{grid-column:1;grid-row:1;font-size:19px;gap:8px}.jr-site-header .jr-brand small{font-size:8px}.jr-site-header .jr-section-nav{grid-column:1;grid-row:2;justify-self:stretch;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;text-align:center;font-size:9px}.jr-site-header .jr-platform-switcher{grid-column:1;grid-row:3;justify-self:stretch;justify-content:center;gap:30px}.jr-platform-links a{font-size:9px}.jr-manual-utility{width:calc(100% - 48px)}html{scroll-padding-top:180px}}
+@media(prefers-reduced-motion:reduce){.jr-site-header *{scroll-behavior:auto}}
+
+/* Opaque shared header: override legacy translucent FM-1 top bars. */
+header.jr-site-header,header.jr-site-header.top,header.jr-site-header.topbar{background:#0c0d0d!important;background-image:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;opacity:1!important}
+
+/* One shared active underline; disable the older FM-1 pseudo-element. */
+.jr-site-header .jr-section-nav a::after,.jr-site-header .jr-section-nav a::before{content:none!important;display:none!important}
+
+/* Share the page canvas as well as the header, including legacy black body overrides. */
+:root{--bg:#0c0d0d}
+html,body{background-color:#0c0d0d!important}
+body>main{background-color:transparent!important}
+
+/* A quiet support invitation for the free firmware. */
+.jr-support-copy{max-width:680px}.jr-support-copy h2{font:500 clamp(28px,3vw,38px)/1.15 Arial,Helvetica,sans-serif;letter-spacing:-.035em;color:#eee;margin:0 0 22px}.jr-support-copy>p{font:15px/1.85 Arial,Helvetica,sans-serif;color:#aaa;max-width:630px;margin:0 0 18px}.jr-support-actions{margin:24px 0}.jr-support-copy a.jr-support-tip{display:inline-flex;align-items:center;background:#eee;color:#111;border:1px solid #eee;padding:15px 21px;font:12px/1.3 monospace;text-decoration:none}.jr-support-copy a.jr-support-tip:hover{background:#fff;color:#000}.jr-support-copy .jr-support-ongoing{font-size:13px;line-height:1.8}.jr-support-ongoing a{color:#ddd;text-underline-offset:4px}.jr-support-section{border-top:1px solid #343636;padding-top:48px;padding-bottom:48px;scroll-margin-top:80px}.jr-support-copy a:focus-visible{outline:2px solid white;outline-offset:5px}@media(max-width:600px){.jr-support-section{padding-top:35px;padding-bottom:35px}}
+
+/* Fit support to each site's existing reading flow. */
+#support.community-panel{align-items:start;scroll-margin-top:85px}
+#support.community-panel>div+div{padding-top:4px}
+#support.community-panel>div+div h3{margin-top:0}
+.support-content:has(.jr-support-host){max-width:none;margin:0;padding-top:35px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:30px 64px;align-items:start}
+.support-content>.jr-support-host{grid-row:span 2;border:0;padding:0;margin:0}
+.support-content>.jr-support-host h2{display:none}
+.support-content>.about-compact{margin:0;padding-bottom:28px}
+.support-content>.jr-support-host .jr-support-copy>p:first-of-type{margin-top:0}
+.jr-home-support{display:block!important;padding:42px 0!important}
+.jr-home-support>.text-link{display:inline-block;margin-top:10px}
+.jr-home-support .jr-support-copy{max-width:680px}
+@media(max-width:760px){.support-content:has(.jr-support-host){grid-template-columns:1fr;gap:30px}.support-content>.jr-support-host{grid-row:auto;border-bottom:1px solid #444;padding-bottom:28px}}
+
+/* Mac instrument joins the same platform family; keep the menu readable. */
+@media(min-width:761px) and (max-width:1280px){.jr-site-header{grid-template-columns:auto 1fr;row-gap:9px}.jr-site-header .jr-platform-switcher{grid-column:2;grid-row:1}.jr-site-header .jr-section-nav{grid-column:1/-1;grid-row:2}}
+@media(max-width:760px){.jr-site-header .jr-platform-switcher{flex-wrap:wrap;gap:12px 22px}.jr-site-header .jr-platform-label{font-size:9px}}
+
+/* SPDX-License-Identifier: GPL-3.0-only
+   The FMPC3000 landing page's look (web/site: styles.css, launch.css, fmpc3000.css) for the installer, the editor and
+   the manual, inlined into each by web/brand.py with web/site/platform-navigation.css (the shared top bar). Black
+   editorial pages: Arial for words, the system monospace for labels, thin rules, MPC blue and the yellow playhead as
+   the one accent. No web fonts, no url(): every page that carries this stays one file. */
+@font-face{font-family:Mono;src:local('SFMono-Regular'),local('Menlo'),local('Consolas');font-display:swap}
+:root{
+  --jr-bg:#0c0d0d;--jr-panel:#151512;--jr-paper:#ededdf;--jr-ink:#101010;
+  --jr-text:#c5c5bc;--jr-body:#b8b8af;--jr-muted:#a2a29b;--jr-dim:#8e8e87;
+  --jr-rule:#343636;--jr-line:#48483e;--jr-soft:#2a2a26;--jr-edge:#616161;
+  --fm-blue:#1d3fb8;--fm-blue-deep:#13297a;--fm-blue-line:#2b4fd0;--fm-blue-ink:#dfe5ff;--fm-yellow:#ffd84a;
+  --jr-ok:#a8e0b0;--jr-err:#ff9d8f;
+  --jr-sans:Arial,Helvetica,sans-serif;--jr-mono:Mono,ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark}
+*,*:before,*:after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--jr-bg);color:var(--jr-text);font:15px/1.65 var(--jr-sans);min-height:100vh}
+a{color:inherit}
+::selection{background:var(--fm-yellow);color:var(--jr-ink)}
+button,input,select,textarea{font:inherit;color:inherit}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.jr-skip{position:fixed;left:20px;top:-100px;background:#fff;color:#111;padding:10px;z-index:200;font:12px var(--jr-mono)}
+.jr-skip:focus{top:10px}
+.jr-site-header .jr-brand svg{display:block;width:24px;height:24px}
+.mono{font-family:var(--jr-mono)}
+
+/* page frame */
+.jr-wrap{max-width:1420px;margin:0 auto;padding:0 5%}
+.jr-topline{display:flex;justify-content:space-between;gap:20px;padding-top:35px;font:9px/1.6 var(--jr-mono);letter-spacing:1.3px;color:#9e9e9e;text-transform:uppercase}
+.jr-status{display:inline-flex;gap:9px;align-items:center}
+.jr-status i{width:6px;height:6px;background:var(--fm-yellow);box-shadow:0 0 0 3px #ffd84a22;flex-shrink:0}
+.jr-title{font:900 clamp(48px,8.6vw,132px)/.92 var(--jr-sans);letter-spacing:-.05em;color:var(--jr-paper);margin:30px 0 22px;padding-right:.05em}
+.jr-lead{font-size:18px;line-height:1.7;color:var(--jr-text);max-width:620px;margin:0}
+.jr-lead strong{color:var(--jr-paper);display:inline-block;border-bottom:3px solid var(--fm-yellow);padding-bottom:3px;margin-bottom:6px;font-weight:700}
+.eyebrow{font:10px/1.4 var(--jr-mono);letter-spacing:1.4px;text-transform:uppercase;color:#aaa99c;display:flex;align-items:center;gap:10px;margin:0}
+.eyebrow:before{content:'';width:5px;height:5px;background:currentColor;flex-shrink:0}
+.jr-section{padding:64px 0;border-top:1px solid #373732}
+.jr-section-heading{display:grid;grid-template-columns:1fr 2fr;gap:50px;margin-bottom:34px;align-items:start}
+.jr-section-heading>.eyebrow{padding-top:12px}
+.jr-section-heading h2,.jr-h2{font:500 clamp(30px,3.6vw,49px)/1.13 var(--jr-sans);letter-spacing:-1.8px;color:var(--jr-paper);margin:0}
+.jr-section-heading p{color:var(--jr-body);max-width:620px;margin:15px 0 0;font-size:15px;line-height:1.8}
+.jr-text-link{font:10px var(--jr-mono);letter-spacing:.6px;text-transform:uppercase;text-decoration:underline;text-underline-offset:5px;color:var(--jr-paper)}
+
+/* buttons (the landing page's .btn) */
+.btn{display:inline-flex;align-items:center;justify-content:space-between;gap:28px;font:10px/1.3 var(--jr-mono);letter-spacing:.6px;text-transform:uppercase;padding:14px 18px;min-height:44px;border:1px solid var(--jr-edge);background:transparent;color:var(--jr-paper);text-decoration:none;cursor:pointer;border-radius:0;white-space:nowrap}
+.btn:hover{background:#c7c7c7;border-color:#c7c7c7;color:#111}
+.btn.primary{background:var(--jr-paper);border-color:var(--jr-paper);color:var(--jr-ink)}
+.btn.primary:hover{background:#fff;border-color:#fff}
+.btn.accent{background:var(--fm-yellow);border-color:var(--fm-yellow);color:var(--jr-ink)}
+.btn.accent:hover{background:#ffe57f;border-color:#ffe57f}
+.btn:disabled,.btn[aria-disabled=true]{border-style:dashed;border-color:#5a5a52;background:transparent;color:var(--jr-dim);cursor:not-allowed}
+.btn:disabled:hover{background:transparent;color:var(--jr-dim)}
+.btn span[aria-hidden]{font-family:var(--jr-sans)}
+.btn.small{min-height:34px;padding:8px 12px;gap:12px;font-size:9px}
+
+/* cards, notices, tags */
+.fm-card{border:1px solid var(--jr-line);padding:22px;background:transparent}
+.fm-card .mono,.jr-label{font:9px/1.5 var(--jr-mono);letter-spacing:1px;text-transform:uppercase;color:var(--jr-dim)}
+.fm-card h3{font:500 20px/1.25 var(--jr-sans);letter-spacing:-.4px;margin:14px 0 10px;color:#eeeee2}
+.fm-card p{font-size:13px;line-height:1.7;color:var(--jr-body);margin:0 0 10px}
+.jr-notice{border:1px solid var(--jr-line);border-left:3px solid var(--jr-muted);background:var(--jr-panel);padding:16px 20px;color:var(--jr-body);font-size:13px;line-height:1.7}
+.jr-notice>:first-child{margin-top:0}.jr-notice>:last-child{margin-bottom:0}
+.jr-notice p{margin:0 0 10px}
+.jr-notice a{color:var(--jr-paper);text-underline-offset:4px}
+.jr-notice.is-warn{border-left-color:var(--fm-yellow)}
+.jr-notice.is-info{border-left-color:var(--fm-blue-line)}
+.jr-notice.is-ok{border-left-color:var(--jr-ok)}
+.jr-notice.is-err{border-left-color:var(--jr-err)}
+.jr-tag{display:inline-block;font:9px/1 var(--jr-mono);letter-spacing:1px;text-transform:uppercase;padding:6px 8px;border:1px solid var(--jr-line);color:var(--jr-muted)}
+kbd{font:10px/1.5 var(--jr-mono);letter-spacing:.5px;border:1px solid #55554c;border-bottom-width:2px;padding:1px 5px;color:#eeeee2;background:#161613;white-space:nowrap}
+code{font:.88em var(--jr-mono);color:#eeeee2;background:#1a1a17;border:1px solid var(--jr-soft);padding:1px 5px}
+
+/* the MIDI guidance (midi_access.mjs: the installer and the editor) */
+.midi-title{font:10px/1.4 var(--jr-mono);letter-spacing:1px;text-transform:uppercase;color:var(--jr-paper)!important}
+.midi-steps{margin:8px 0 10px;padding-left:22px}
+.midi-steps li{margin:2px 0}
+.midi-fine{color:var(--jr-dim);font-size:12px}
+.midi-link{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.midi-link code{overflow-wrap:anywhere}
+.midi-copy{font:9px var(--jr-mono);letter-spacing:.6px;text-transform:uppercase;background:transparent;border:1px solid var(--jr-edge);color:var(--jr-paper);padding:8px 10px;cursor:pointer;min-height:34px}
+.midi-copy:hover{background:#c7c7c7;color:#111}
+
+/* a device screen: the firmware's 240x240 pixels in the landing page's blue bezel */
+.jr-screen{margin:0;background:#080808;border:1px solid #505047;padding:14px;max-width:300px}
+.jr-screen img{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;background:var(--fm-blue);outline:1px solid var(--fm-blue-line);outline-offset:0}
+.jr-screen figcaption{border-top:1px solid #39392f;padding-top:11px;margin-top:13px;color:#99998e;font:10px/1.6 var(--jr-mono)}
+
+/* the landing page's footer (styles.css) and the credits above it */
+footer{padding:45px 5% 25px;max-width:1420px;margin:0 auto;font-family:var(--jr-sans)}
+footer a{text-decoration:none}
+footer a:hover{text-decoration:underline;text-underline-offset:4px}
+.footer-top,.footer-bottom{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.footer-top{padding-bottom:35px;border-bottom:1px solid #414141}
+.footer-top .brand{font-size:19px;font-weight:900;letter-spacing:-.7px;display:inline-flex;align-items:center;gap:9px;color:var(--jr-paper)}
+.footer-top .brand svg{width:27px;height:27px;display:block}
+.footer-top>span,.footer-top>a:not(.brand){font:10px var(--jr-mono);letter-spacing:2px}
+.footer-top>a:not(.brand){letter-spacing:.6px}
+.footer-bottom{padding-top:18px;font:9px var(--jr-mono);letter-spacing:1px;color:#999}
+.jr-credits{max-width:1420px;margin:0 auto;padding:40px 5% 0;color:var(--jr-dim);font-size:12px;line-height:1.75}
+.jr-credits p{margin:0 0 8px;max-width:900px}
+.jr-credits a{color:var(--jr-muted);text-underline-offset:4px}
+
+@media(max-width:760px){
+  .jr-topline{font-size:8px;letter-spacing:.5px;padding-top:24px}
+  .jr-title{font-size:13.6vw;margin:22px 0 16px}
+  .jr-lead{font-size:16px}
+  .jr-section{padding:44px 0}
+  .jr-section-heading{grid-template-columns:1fr;gap:16px}
+  .footer-top,.footer-bottom{flex-wrap:wrap;gap:16px 22px}
+  .footer-top>span{font-size:8px}
+  .footer-bottom{font-size:8px}
+  .btn{font-size:9px;padding:13px 14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+@media print{.jr-site-header,footer,.jr-skip{display:none!important}body{background:#fff;color:#000}}
+
+</style>
+<style>
+  /* the installer's own parts, in the site's tokens (web/brand.css) */
+  .inst-intro { display: grid; grid-template-columns: 1.05fr 1fr; gap: 70px; align-items: end; padding: 10px 0 46px;
+    border-bottom: 1px solid #3c3c37; }
+  .inst-meta { display: grid; gap: 0; border-top: 1px solid var(--jr-line); font: 10px/1.5 var(--jr-mono); letter-spacing: .6px; }
+  .inst-meta > div { display: grid; grid-template-columns: 120px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--jr-soft); }
+  .inst-meta dt { color: var(--jr-dim); text-transform: uppercase; }
+  .inst-meta dd { margin: 0; color: var(--jr-paper); overflow-wrap: anywhere; }
+  .inst-meta a { color: var(--jr-paper); text-underline-offset: 4px; }
+  dl.inst-meta { margin: 0; }
+  #midi-check { margin: 0 0 30px; max-width: 880px; }
+
+  ol.steps { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--jr-line); }
+  ol.steps > li { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 24px; padding: 28px 0 30px;
+    border-bottom: 1px solid var(--jr-soft); }
+  .step-n { font: 400 42px/1 var(--jr-sans); letter-spacing: -2px; color: var(--jr-paper); }
+  .step-n small { display: block; margin-top: 10px; font: 9px/1.5 var(--jr-mono); letter-spacing: 1px; color: var(--jr-dim); }
+  ol.steps h3 { font: 500 24px/1.2 var(--jr-sans); letter-spacing: -.6px; color: #eeeee2; margin: 2px 0 10px; }
+  ol.steps p { margin: 0; color: var(--jr-body); max-width: 640px; line-height: 1.75; }
+  ol.steps > li.go { padding-bottom: 36px; }
+
+  .panel { margin-top: 22px; border: 1px solid var(--jr-line); background: var(--jr-panel); padding: 22px; max-width: 760px; }
+  #variants { border: 0; padding: 0; margin: 0 0 20px; display: grid; gap: 8px; }
+  #variants legend { padding: 0; margin-bottom: 10px; font: 9px/1.5 var(--jr-mono); letter-spacing: 1px; text-transform: uppercase; color: var(--jr-dim); }
+  #variants label { display: flex; gap: 12px; align-items: center; border: 1px solid var(--jr-line); padding: 12px 14px; cursor: pointer;
+    font: 11px/1.4 var(--jr-mono); letter-spacing: .4px; color: var(--jr-paper); }
+  #variants label:has(input:checked) { border-color: var(--jr-paper); }
+  #variants input { accent-color: var(--fm-yellow); width: 16px; height: 16px; margin: 0; }
+  #variants p { margin: 4px 0 0; font-size: 12px; color: var(--jr-dim); }
+  .go-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+  #go { min-width: 240px; }
+  #go:not(:disabled) { background: var(--jr-paper); border-color: var(--jr-paper); color: var(--jr-ink); }
+  #go:not(:disabled):hover { background: var(--fm-yellow); border-color: var(--fm-yellow); }
+  .go-ver { font: 10px/1.5 var(--jr-mono); color: var(--jr-dim); letter-spacing: .6px; text-transform: uppercase; }
+  progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 6px; margin: 22px 0 0; border: 0;
+    background: #24241f; color: var(--fm-yellow); }
+  progress::-webkit-progress-bar { background: #24241f; }
+  progress::-webkit-progress-value { background: var(--fm-yellow); transition: width .2s; }
+  progress::-moz-progress-bar { background: var(--fm-yellow); }
+  #status { margin: 14px 0 0; min-height: 1.6em; font: 12px/1.6 var(--jr-mono); letter-spacing: .3px; color: var(--jr-paper);
+    display: flex; gap: 10px; align-items: baseline; }
+  #status:empty { display: block; }
+  #status:not(:empty):before { content: ""; width: 7px; height: 7px; flex-shrink: 0; background: var(--jr-muted); transform: translateY(-1px); }
+  #status[data-state="ready"]:before { background: var(--jr-paper); }
+  #status[data-state="busy"]:before { background: var(--fm-yellow); animation: pulse 1s steps(2) infinite; }
+  #status[data-state="ok"] { color: var(--jr-ok); }
+  #status[data-state="ok"]:before { background: var(--jr-ok); }
+  #status[data-state="err"] { color: var(--jr-err); }
+  #status[data-state="err"]:before { background: var(--jr-err); }
+  @keyframes pulse { 50% { opacity: .2; } }
+  #counted { margin: 8px 0 0; font-size: 12px; color: var(--jr-dim); }
+
+  .notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .notes .fm-card { display: flex; flex-direction: column; align-items: flex-start; }
+  .notes .fm-card p { font-size: 13px; }
+  .notes .fm-card a { color: var(--jr-paper); text-underline-offset: 4px; }
+  .notes .risk { border-color: var(--fm-yellow); }
+  .notes .risk .mono { color: var(--fm-yellow); }
+  details.log { margin: 0 0 10px; border-top: 1px solid var(--jr-line); padding: 18px 0; }
+  details.log summary { cursor: pointer; font: 10px var(--jr-mono); letter-spacing: 1px; text-transform: uppercase; color: var(--jr-muted); }
+  pre#log { font: 11px/1.6 var(--jr-mono); white-space: pre-wrap; margin: 12px 0 0; padding: 14px; background: var(--jr-panel);
+    border: 1px solid var(--jr-soft); color: var(--jr-body); max-height: 320px; overflow: auto; }
+  pre#log:empty:before { content: "Nothing yet."; color: var(--jr-dim); }
+
+  @media (max-width: 1100px) { .notes { grid-template-columns: 1fr 1fr; } .notes .risk { grid-column: 1 / -1; } }
+  @media (max-width: 760px) {
+    .inst-intro { grid-template-columns: 1fr; gap: 26px; padding-bottom: 32px; }
+    .inst-meta > div { grid-template-columns: 96px 1fr; }
+    ol.steps > li { grid-template-columns: 1fr; gap: 10px; padding: 24px 0; }
+    .step-n { font-size: 34px; display: flex; align-items: baseline; gap: 12px; }
+    .step-n small { margin: 0; }
+    ol.steps h3 { font-size: 21px; }
+    .panel { padding: 16px; }
+    #go { width: 100%; }
+    .notes { grid-template-columns: 1fr; }
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --backdrop: #1f2226; --ink: #e3e6ea; --ink-soft: #a7aeb6; --card: #2a2e33;
-      --rule: #3c4249; --warn-bg: #3a3222; --warn-ink: #ead9b5; --accent: #e6e4dc; --on-accent: #1f2226; }
-  }
-  :root[data-theme="dark"] { --backdrop: #1f2226; --ink: #e3e6ea; --ink-soft: #a7aeb6; --card: #2a2e33;
-    --rule: #3c4249; --warn-bg: #3a3222; --warn-ink: #ead9b5; --accent: #e6e4dc; --on-accent: #1f2226; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--backdrop); color: var(--ink);
-         font: 400 16px/1.55 "IBM Plex Sans", system-ui, sans-serif; padding: 16px; }
-  a { color: inherit; }
-  .back { display: inline-block; font-size: 14px; color: var(--ink-soft); text-decoration: none; margin: 8px 0 0; }
-  .back:hover { color: var(--ink); text-decoration: underline; }
-  main { max-width: 600px; margin: 0 auto; }
-  .plate {
-    margin: 20px 0 28px; padding: 22px 24px 20px; border-radius: 22px; color: var(--panel-ink);
-    background: linear-gradient(170deg, #63676e, var(--panel) 45%, #474b51);
-    box-shadow: 0 1px 0 rgba(255,255,255,.18) inset, 0 12px 30px rgba(20,24,30,.3);
-  }
-  .plate .silk { font: 13px/1 "Silkscreen", ui-monospace, monospace; letter-spacing: .04em; color: #c9ccd1; margin: 0 0 10px; }
-  h1 { font-size: 28px; font-weight: 600; line-height: 1.2; margin: 0; }
-  .plate p { margin: 8px 0 0; color: #d9dce0; max-width: 46ch; }
-  ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0 0 28px; }
-  ol.steps > li { counter-increment: step; position: relative; padding: 0 0 22px 52px; }
-  ol.steps > li::before {
-    content: counter(step); position: absolute; left: 0; top: -2px; width: 34px; height: 34px; border-radius: 9px;
-    display: grid; place-items: center; font: 14px/1 "Silkscreen", ui-monospace, monospace;
-    background: linear-gradient(180deg, #4a4e55, #3b3e44); color: #e6e4dc; box-shadow: 0 2px 0 #1c1e21;
-  }
-  ol.steps > li:not(:last-child)::after {
-    content: ""; position: absolute; left: 16px; top: 38px; bottom: 4px; width: 2px; background: var(--rule);
-  }
-  ol.steps h2 { font-size: 17px; font-weight: 600; margin: 3px 0 2px; }
-  ol.steps p { margin: 0; color: var(--ink-soft); }
-  #go {
-    font: 600 17px/1 "IBM Plex Sans", system-ui, sans-serif; margin: 10px 0 0; padding: 14px 34px; border: 0;
-    border-radius: 999px; background: var(--accent); color: var(--on-accent); cursor: pointer;
-    box-shadow: 0 6px 18px rgba(0,0,0,.22);
-  }
-  #go:disabled { opacity: .35; cursor: default; box-shadow: none; }
-  #variants { border: 0; padding: 0; margin: 10px 0 4px; }
-  #variants legend { padding: 0; font-weight: 500; }
-  #variants label { display: block; margin: 4px 0 0; cursor: pointer; }
-  #variants p { margin: 6px 0 0; font-size: 14px; }
-  progress { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 8px; margin: 16px 0 0;
-             border: 0; border-radius: 4px; background: var(--card); overflow: hidden; }
-  progress::-webkit-progress-bar { background: var(--card); border-radius: 4px; }
-  progress::-webkit-progress-value { background: var(--accent); border-radius: 4px; }
-  progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }
-  #status { margin: 10px 0 0; min-height: 1.55em; font-weight: 500; color: var(--ink); }
-  #counted { margin: 6px 0 0; font-size: 13px; opacity: .75; }
-  .notes { background: var(--card); border-radius: 16px; padding: 18px 20px; margin: 0 0 20px; }
-  .notes p { margin: 0 0 12px; font-size: 15px; color: var(--ink-soft); }
-  .notes p:last-child { margin-bottom: 0; }
-  .notes .risk { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 10px 12px; }
-  details { margin: 0 0 24px; font-size: 14px; color: var(--ink-soft); }
-  summary { cursor: pointer; }
-  pre { font-size: 12px; white-space: pre-wrap; margin: 8px 0 0; }
-  footer { font-size: 13px; color: var(--ink-soft); border-top: 1px solid var(--rule); padding-top: 14px; }
-  footer p { margin: 0 0 8px; }
-  :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 </style>
 </head>
 <body>
-<main>
-  <a class="back" href="../../">← FMPC3000: play it in the browser</a>
-  <header class="plate">
-    <p class="silk">FMPC3000</p>
-    <h1>Install FMPC3000 on your FM-1</h1>
-    <p>Sample-chop firmware for the M-VAVE FM-1. It installs over USB from this page, in a few minutes.</p>
-  </header>
+<a class="jr-skip" href="#main">Skip to content</a>
+<header class="jr-site-header topbar"><a class="jr-brand" href="../../#home"><svg class="jr-mark" width="24" height="24" aria-hidden="true" focusable="false" viewBox="0 0 65 65"><rect width="65" height="65" rx="6" fill="#1d3fb8"/><rect x="4" y="4" width="12" height="12" rx="2" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="4" width="12" height="12" rx="2" fill="#ffd84a" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="4" width="12" height="12" rx="2" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="4" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="4" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="4" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="4" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/></svg><span>FMPC3000</span><small>FOR FM-1</small></a><nav class="jr-section-nav" aria-label="Site sections"><a data-section="overview" href="../../#home">OVERVIEW</a><a data-section="features" href="../../#features">FEATURES</a><a data-section="start" href="../../#start" aria-current="page">GET STARTED</a><a data-section="manual" href="../../manual/">MANUAL</a><a data-section="editor" href="../../webapp/editor/">EDITOR</a><a data-section="studio" href="../../#studio">STUDIO</a></nav><div class="jr-platform-switcher" role="navigation" aria-label="Platforms and instruments"><div class="jr-platform-group" role="group" aria-label="Firmware for FM-1 &amp; SMK37"><span class="jr-platform-label">FOR FM-1 &amp; SMK37</span><div class="jr-platform-links"><a target="_top" href="https://jazzyrhythmer.github.io/jazzy/" aria-label="JAZZY for FM-1 &amp; SMK37">JAZZY</a><a target="_top" href="https://jazzyrhythmer.github.io/rhythmer/#home" aria-label="RHYTHMER for FM-1 &amp; SMK37">RHYTHMER</a><a href="../../#home" aria-label="FMPC3000 for FM-1" aria-current="page">FMPC3000</a></div></div><div class="jr-platform-group" role="group" aria-label="Firmware for MPC Sample"><span class="jr-platform-label">FOR MPC SAMPLE</span><div class="jr-platform-links"><a target="_top" href="https://jazzyrhythmer.github.io/mpc-sample/#home" aria-label="RHYTHMER OS for MPC Sample">RHYTHMER</a></div></div><div class="jr-platform-group" role="group" aria-label="Instruments for Mac and Windows"><span class="jr-platform-label">FOR MAC &amp; WINDOWS</span><div class="jr-platform-links"><a target="_top" href="https://jazzyrhythmer.github.io/rhythmer-engines/" aria-label="Rhythmer Engines for Mac &amp; Windows">RHYTHMER</a></div></div></div></header>
+<main id="main" class="jr-wrap" tabindex="-1">
+  <div class="jr-topline"><span>FREE / OPEN SOURCE / M–VAVE FM–1</span><span class="jr-status"><i aria-hidden="true"></i>RELEASE / <span id="ver-top"></span></span></div>
+  <h1 class="jr-title">Install FMPC3000</h1>
+  <div class="inst-intro">
+    <p class="jr-lead"><strong>FROM THE BROWSER, OVER USB.</strong><br>A four-sample lo-fi sampler firmware for the M-VAVE FM-1. It installs from this page in a few minutes, in Chrome or Edge.</p>
+    <dl class="inst-meta" aria-label="This release">
+      <div><dt>Version</dt><dd id="ver">—</dd></div>
+      <div><dt>For</dt><dd>M-VAVE FM-1, by USB data cable</dd></div>
+      <div><dt>Browser</dt><dd>Chrome or Edge on a computer</dd></div>
+      <div><dt>Releases</dt><dd><a href="https://github.com/jazzyrhythmer/fmpc3000/releases" target="_blank" rel="noopener">Notes and downloads on GitHub ↗</a></dd></div>
+    </dl>
+  </div>
 
-  <ol class="steps">
-    <li><h2>Use Chrome or Edge</h2><p data-t="intro"></p></li>
-    <li><h2>Connect the FM-1</h2><p data-t="direct"></p></li>
-    <li>
-      <h2>Install</h2>
-      <p data-t="warn"></p>
-      <fieldset id="variants" hidden>
-        <legend data-t="which"></legend>
-        <label><input type="radio" name="variant" value="std" checked> <span data-t="v_std"></span></label>
-        <label><input type="radio" name="variant" value="ble"> <span data-t="v_ble"></span></label>
-        <p data-t="v_ble_note"></p>
-      </fieldset>
-      <button id="go" disabled data-t="install"></button>
-      <progress id="bar" max="100" value="0"></progress>
-      <p id="status" role="status"></p>
-      <p id="counted" data-t="counted" hidden></p>
-    </li>
-  </ol>
-
-  <section class="notes" aria-label="Before you install">
-    <p class="risk" data-t="risk"></p>
-    <p><span data-t="brick"></span>
-      <a href="https://github.com/DeadActive/hortator/blob/main/docs/RECOVERY.md" target="_blank" rel="noopener">Recovery
-      guide</a>. <span data-t="brick2"></span>
-      <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">FM-1-transporter</a></p>
-    <p><span data-t="back"></span>
-      <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download</a></p>
+  <section class="jr-section" aria-labelledby="steps-title">
+    <div class="jr-section-heading"><p class="eyebrow">01 / INSTALL</p><div><h2 id="steps-title">Three steps.<br>A few minutes.</h2>
+      <p>Back up your projects and samples with the web editor first. Then one cable, one button.</p></div></div>
+    <div id="midi-check" class="jr-notice" role="status" aria-live="polite" hidden></div>
+    <ol class="steps">
+      <li><div class="step-n" aria-hidden="true">01<small>BROWSER</small></div><div><h3>Use Chrome or Edge</h3><p data-t="intro"></p></div></li>
+      <li><div class="step-n" aria-hidden="true">02<small>CONNECT</small></div><div><h3>Connect the FM-1</h3><p data-t="direct"></p></div></li>
+      <li class="go"><div class="step-n" aria-hidden="true">03<small>INSTALL</small></div><div>
+        <h3>Install</h3>
+        <p data-t="warn"></p>
+        <div class="panel">
+          <fieldset id="variants" hidden>
+            <legend data-t="which"></legend>
+            <label><input type="radio" name="variant" value="std" checked> <span data-t="v_std"></span></label>
+            <label><input type="radio" name="variant" value="ble"> <span data-t="v_ble"></span></label>
+            <p data-t="v_ble_note"></p>
+          </fieldset>
+          <div class="go-row"><button id="go" class="btn" disabled data-t="install"></button><span class="go-ver" id="ver-go"></span></div>
+          <progress id="bar" max="100" value="0" aria-label="Install progress"></progress>
+          <p id="status" role="status"></p>
+          <p id="counted" data-t="counted" hidden></p>
+        </div>
+      </div></li>
+    </ol>
   </section>
 
-  <details>
+  <section class="jr-section" aria-labelledby="safe-title">
+    <div class="jr-section-heading"><p class="eyebrow">02 / BEFORE YOU INSTALL</p><div><h2 id="safe-title">Your own risk.<br>Always a way back.</h2></div></div>
+    <div class="notes" aria-label="Before you install">
+      <article class="fm-card risk"><span class="mono">READ FIRST</span><h3>Install at your own risk</h3><p class="risk" data-t="risk"></p></article>
+      <article class="fm-card"><span class="mono">IF IT STOPS ANSWERING</span><h3>Recovery</h3>
+        <p><span data-t="brick"></span>
+          <a href="https://github.com/DeadActive/hortator/blob/main/docs/RECOVERY.md" target="_blank" rel="noopener">Recovery
+          guide</a>. <span data-t="brick2"></span>
+          <a href="https://github.com/kurogedelic/FM-1-transporter" target="_blank" rel="noopener">FM-1-transporter</a></p></article>
+      <article class="fm-card"><span class="mono">BACK TO OFFICIAL</span><h3>M-VAVE's firmware</h3>
+        <p><span data-t="back"></span>
+          <a href="https://www.m-vave.com/download" target="_blank" rel="noopener">www.m-vave.com/download</a></p></article>
+    </div>
+  </section>
+
+  <details class="log">
     <summary>Technical log</summary>
     <pre id="log"></pre>
   </details>
-
-  <footer>
-    <p>FMPC3000, a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic),
-      <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>.</p>
-    <p>Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Samples: Versilian Studios VSCO-2 Community Edition and
-      VCSL (CC0 1.0). M-VAVE and FM-1 are trademarks of their respective owners.</p>
-    <p><span data-t="license"></span> <a href="../../source.tar.gz">Source code</a></p>
-  </footer>
 </main>
+<div class="jr-credits">
+  <p>FMPC3000, a fork of Hortator by DEADACTIVE, built on Felucca by Leo Kuroshita (@kurogedelic),
+    <a href="https://hugelton.com" target="_blank" rel="noopener">Hügelton Instruments</a>.</p>
+  <p>Font: Terminus (Dimitar Toshkov Zhekov, SIL OFL 1.1). Samples: Versilian Studios VSCO-2 Community Edition and
+    VCSL (CC0 1.0). M-VAVE and FM-1 are trademarks of their respective owners.</p>
+  <p><span data-t="license"></span> <a href="../../source.tar.gz">Source code</a></p>
+</div>
+<footer><div class="footer-top"><a class="brand" href="../../#home"><svg class="jr-mark" width="24" height="24" aria-hidden="true" focusable="false" viewBox="0 0 65 65"><rect width="65" height="65" rx="6" fill="#1d3fb8"/><rect x="4" y="4" width="12" height="12" rx="2" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="4" width="12" height="12" rx="2" fill="#ffd84a" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="4" width="12" height="12" rx="2" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="4" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="4" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="19" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="4" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="34" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="4" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="19" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="34" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/><rect x="49" y="49" width="12" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="1.5"/></svg> FMPC3000</a><span>FOUR SAMPLES. THAT SWING.</span><a href="https://jazzyrhythmer.github.io/" target="_blank" rel="noopener noreferrer">JAZZY RHYTHMER ↗</a><a href="../../manual/">MANUAL →</a><a href="../../#studio">STUDIO ↑</a></div><div class="footer-bottom"><span>FREE &amp; OPEN SOURCE · GPL-3.0 · 2026</span><a href="../../#credits">CREDITS / LICENCE</a><a href="https://github.com/jazzyrhythmer/fmpc3000" target="_blank" rel="noopener noreferrer">SOURCE ↗</a></div></footer>
 <script type="module">
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
@@ -399,7 +591,7 @@ class Updater {
 
 // the GoatCounter site code (CODE.goatcounter.com); '' = the counter is off: no count.js, no ping, no count shown.
 // The site's settings must allow "adding visitor counts on your website" for the count to be readable.
-const GC_CODE = '';
+const GC_CODE = '';                       // off in FMPC3000 (Hortator's 'deadactive' counts Hortator)
 const GC_EVENT = 'install';                          // the event's path (its name in the dashboard)
 const LOCAL = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0|.*\.local)$/;
 
@@ -459,6 +651,140 @@ async function installCount({ code = GC_CODE, loc = globalThis.location, fetch =
   }
 }
 
+// SPDX-License-Identifier: GPL-3.0-only
+// FMPC-1: 2026 FMPC-1 contributors
+// Web MIDI (with SysEx) before and after the browser's question, shared by the installer (web/index_pkg.html, inlined
+// by web/make_site.py) and the editor (app.mjs). Why: a refusal has several causes that need different steps, and the
+// old pages said "not allowed" for all of them:
+// - an in-app / embedded browser (the Claude app's pane, Electron, Facebook, Instagram, LINE, KakaoTalk, NAVER, an
+//   Android WebView...) never grants MIDI;
+// - Safari, iOS (every browser there) and some others have no Web MIDI at all;
+// - Chrome / Edge with MIDI blocked for the origin: jazzyrhythmer.github.io is shared by the FMPC3000, Rhythmer and
+//   Jazzy pages, so a Block given on any of them blocks this one too;
+// - the question dismissed (Chrome stops asking for a while after a few dismissals);
+// - a frame or a page not served over https (SecurityError).
+// Pure functions of a navigator-like object (the tests pass a fake one), plus midiHelpHtml (a string) and
+// midiWireCopy (the page's "Copy page link" button). Nothing runs at import time.
+
+/** user-agent tokens of in-app / embedded browsers that never grant Web MIDI */
+const MIDI_INAPP = [
+  [/\bClaude\//, "the Claude app's browser"], [/\bElectron\//, "an app's built-in browser"],
+  [/FBAN|FBAV|FB_IAB|FBIOS/, "Facebook's browser"], [/Instagram/, "Instagram's browser"], [/\bLine\//, "LINE's browser"],
+  [/KAKAOTALK/i, "KakaoTalk's browser"], [/NAVER\(inapp|\bNAVER\//, "NAVER's browser"], [/DaumApps/, "Daum's browser"],
+  [/MicroMessenger/, "WeChat's browser"], [/Snapchat/, "Snapchat's browser"], [/Pinterest/, "Pinterest's browser"],
+  [/musical_ly|BytedanceWebview|TikTok/, "TikTok's browser"], [/LinkedInApp/, "LinkedIn's browser"],
+  [/\bTwitter|TwitterAndroid/, "X's browser"], [/; wv\)/, "an Android app's built-in browser"],
+];
+
+/** what the browser itself says, before any question: { kind, name }
+ * kind: "inapp" (an embedded browser: guidance first, Install / Connect still allowed), "nomidi" (no Web MIDI API),
+ * "firefox" (Web MIDI behind a site add-on), "ok" */
+function midiBrowser(nav = globalThis.navigator) {
+  const ua = String(nav?.userAgent || "");
+  for (const [re, name] of MIDI_INAPP) if (re.test(ua)) return { kind: "inapp", name };
+  const ios = /\b(iPad|iPhone|iPod)\b/.test(ua) || (/Macintosh/.test(ua) && (nav?.maxTouchPoints || 0) > 1);
+  if (!nav || typeof nav.requestMIDIAccess !== "function" || ios)
+    return { kind: "nomidi", name: ios ? "iOS" : /Safari\//.test(ua) && !/Chrom(e|ium)\//.test(ua) ? "Safari" : /Firefox\//.test(ua) ? "Firefox" : "this browser" };
+  if (/Firefox\//.test(ua)) return { kind: "firefox", name: "Firefox" };
+  return { kind: "ok", name: "" };
+}
+
+/** the browser's MIDI-with-SysEx permission: "granted", "prompt", "denied" or "unknown" (no Permissions API for midi) */
+async function midiPermission(nav = globalThis.navigator) {
+  try {
+    const st = await midiStatus(nav);
+    return st && ["granted", "prompt", "denied"].includes(st.state) ? st.state : "unknown";
+  } catch { return "unknown"; }
+}
+async function midiStatus(nav) {
+  if (!nav?.permissions || typeof nav.permissions.query !== "function") return null;
+  return nav.permissions.query({ name: "midi", sysex: true });
+}
+
+/** cb(state) now and on every change of the permission (PermissionStatus change: the page follows the site setting
+ * without a reload where the browser reports it); returns a function that stops listening */
+async function midiWatch(cb, nav = globalThis.navigator) {
+  let st = null;
+  try { st = await midiStatus(nav); } catch { st = null; }
+  if (!st || !["granted", "prompt", "denied"].includes(st.state)) { cb("unknown"); return () => {}; }
+  const on = () => cb(st.state);
+  if (typeof st.addEventListener === "function") st.addEventListener("change", on);
+  else st.onchange = on;
+  cb(st.state);
+  return () => { if (typeof st.removeEventListener === "function") st.removeEventListener("change", on); else st.onchange = null; };
+}
+
+/** the code for a requestMIDIAccess rejection, by the error's name and the permission state after it:
+ * "blocked" (NotAllowedError, denied), "dismissed" (NotAllowedError, still prompt), "denied" (NotAllowedError, state
+ * unknown: the old wording), "insecure" (SecurityError), "nomidi" (NotSupportedError / no API), "midierr" (others) */
+async function midiFailure(e, nav = globalThis.navigator) {
+  const name = (e && e.name) || "";
+  if (!nav || typeof nav.requestMIDIAccess !== "function" || name === "NotSupportedError") return "nomidi";
+  if (name === "SecurityError") return "insecure";
+  if (name === "NotAllowedError") {
+    const st = await midiPermission(nav);
+    return st === "denied" ? "blocked" : st === "prompt" ? "dismissed" : st === "granted" ? "midierr" : "denied";
+  }
+  return "midierr";
+}
+
+/** the preflight's code before the user acts: "inapp", "nomidi", "firefox" (installer only: firefoxOk false),
+ * "blocked", "prompt", "granted" or "" (nothing known) */
+function midiPreflight(browser, state, { firefoxOk = false } = {}) {
+  if (browser.kind === "inapp") return "inapp";
+  if (browser.kind === "nomidi") return "nomidi";
+  if (browser.kind === "firefox" && !firefoxOk) return "firefox";
+  return state === "denied" ? "blocked" : state === "prompt" ? "prompt" : state === "granted" ? "granted" : "";
+}
+
+const escH = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ORIGIN = "jazzyrhythmer.github.io";
+const MIDI_STEPS = [
+  "Click the site-settings icon left of the address.",
+  "Open “Site settings”.",
+  "Set “MIDI devices” (with SysEx: “control and reprogram”) to Allow.",
+  "Reload this page.",
+];
+/** the guidance for a code as HTML (no user input in it but the page's own URL, escaped): { tone, html } or null.
+ * opts: action ("Install" / "Connect"), url (this page), browser (midiBrowser), state (midiPermission), error (name) */
+function midiHelp(code, { action = "Install", url = "", browser = { name: "" }, state = "", error = "" } = {}) {
+  const link = `<p class="midi-link"><code>${escH(url)}</code> <button type="button" class="midi-copy" data-url="${escH(url)}">Copy page link</button></p>`;
+  const steps = `<ol class="midi-steps">${MIDI_STEPS.map((s) => `<li>${escH(s)}</li>`).join("")}</ol>
+    <p class="midi-fine">The setting belongs to ${ORIGIN} and is shared with the Rhythmer and Jazzy pages: a Block given on any of them blocks this page too.</p>`;
+  const t = {
+    granted: ["ok", "MIDI is allowed", `<p>Ready: this browser allows MIDI devices for this site.</p>`],
+    prompt: ["info", "Your browser will ask", `<p>Your browser will ask to allow MIDI devices: choose <b>Allow</b>.</p>`],
+    blocked: ["warn", "MIDI is blocked for this site", `<p>Chrome or Edge is set to block MIDI devices here. To allow them:</p>${steps}${url ? link : ""}`],
+    dismissed: ["warn", "MIDI was not allowed", `<p>The browser's question was closed without Allow. Press ${escH(action)} again and choose <b>Allow</b>.
+      If the browser does not ask any more, allow MIDI by hand:</p>${steps}`],
+    denied: ["warn", "MIDI was not allowed", `<p>If the browser asked, press ${escH(action)} again and choose <b>Allow</b>. If it did not ask, MIDI is blocked for this site:</p>${steps}`],
+    insecure: ["warn", "Open this page directly", `<p>MIDI cannot be used here: the page is inside another page, or not served over https. Open it directly in Chrome or Edge:</p>${link}`],
+    inapp: ["warn", "Open this page in Chrome or Edge", `<p>This looks like ${escH(browser.name || "an in-app browser")}, which never allows MIDI devices${
+      state === "denied" ? " (it reports MIDI as blocked)" : ""}. Open this page in Chrome or Edge on a computer.</p>${link}`],
+    nomidi: ["warn", "Open this page in Chrome or Edge", `<p>${escH(browser.name && browser.name !== "this browser" ? browser.name : "This browser")} has no Web MIDI.
+      Open this page in Chrome or Edge on a computer.</p>${link}`],
+    firefox: ["warn", "Open this page in Chrome or Edge", `<p>The installer runs in Chrome or Edge. Open this page in Chrome or Edge on a computer.</p>${link}`],
+    midierr: ["warn", "MIDI could not start", `<p>The browser could not open MIDI${error ? ` (${escH(error)})` : ""}. Replug the USB cable, close other apps that use MIDI and press ${escH(action)} again.</p>`],
+  }[code];
+  if (!t) return null;
+  return { tone: t[0], html: `<p class="midi-title">${escH(t[1])}</p>${t[2]}` };
+}
+
+/** the "Copy page link" buttons inside root: the clipboard, or the link selected for a manual copy */
+function midiWireCopy(root, nav = globalThis.navigator) {
+  root.addEventListener("click", async (e) => {
+    const b = e.target.closest?.("button.midi-copy");
+    if (!b) return;
+    try { await nav.clipboard.writeText(b.dataset.url); b.textContent = "Link copied"; }
+    catch {
+      const c = b.parentElement?.querySelector("code");
+      const r = c && globalThis.document?.createRange?.();
+      if (r) { r.selectNodeContents(c); const sel = globalThis.getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+      b.textContent = "Select and copy the link";
+    }
+  });
+}
+
 const $ = (id) => document.getElementById(id);
 const TEXT = {
   en: {
@@ -476,6 +802,10 @@ const TEXT = {
     reboot: "Restarting", done: "Done. The FM-1 restarts with FMPC3000.", stopped: "Stopped. Replug the USB cable and press Install again.",
     error: "Error: ",
     denied: "MIDI (SysEx) access was not allowed. Allow MIDI in the site settings (address bar) and press Install again.",
+    blocked: "MIDI is blocked for this site in the browser's settings: follow the steps above, then reload the page.",
+    dismissed: "MIDI was not allowed. Press Install again and choose Allow.",
+    insecure: "MIDI cannot be used inside another page or without https. Open this page directly.",
+    midierr: "MIDI could not start. Replug the USB cable, close other apps that use MIDI and press Install again.",
     notfound: "FM-1 not found. Check the USB cable (a data cable), close other apps that use MIDI, and press Install again.",
     model: "The connected device is not an FM-1.",
     lost: "The USB connection was lost. Replug it and press Install again.",
@@ -500,13 +830,30 @@ function applyLang() {
   if (lastKey) $("status").textContent = t(lastKey) + lastArg;
 }
 applyLang();
-const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; };
-const say = (txt) => { lastKey = null; $("status").textContent = txt; };
+const STATE = { start: "busy", verify: "busy", loader: "busy", write: "busy", reboot: "busy", done: "ok" };   // #status's look
+const sayK = (k, arg = "") => { lastKey = k; lastArg = arg; $("status").textContent = t(k) + arg; $("status").dataset.state = STATE[k] || "err"; };
+const say = (txt) => { lastKey = null; $("status").textContent = txt; $("status").dataset.state = "ready"; };
 const log = (t) => { $("log").textContent += t + "\n"; };
 let image = null;
-const meta = {"version": "drum-0.1.0+01b4e1b", "product": "FM-1_900", "pkg": "../../firmware/felucca-drum-0.1.0-01b4e1b.fwsc"};
-
 let writing = false;
+const meta = {"version": "drum-0.1.0+99ef7eb", "product": "FM-1_900", "pkg": "../../firmware/felucca-drum-0.1.0-99ef7eb.fwsc"};
+const showVersion = () => { $("ver").textContent = $("ver-top").textContent = meta.version; $("ver-go").textContent = `FMPC3000 ${meta.version}`; };
+showVersion();
+
+// MIDI before the browser's question (midi_access.mjs): the browser, the site permission, followed while the page is open
+const PAGE_URL = location.href.split("#")[0];
+const browser = midiBrowser(navigator);
+let midiState = "unknown";
+const showMidi = (code, error = "") => {
+  const el = $("midi-check"), help = midiHelp(code, { action: "Install", url: PAGE_URL, browser, state: midiState, error });
+  el.hidden = !help;
+  if (!help) return;
+  el.className = `jr-notice is-${help.tone}`;
+  el.innerHTML = help.html;
+};
+midiWireCopy($("midi-check"));
+midiWatch((st) => { midiState = st; if (!writing) showMidi(midiPreflight(browser, st)); });
+
 window.addEventListener("beforeunload", (e) => { if (writing) { e.preventDefault(); e.returnValue = t("leave"); } });
 
 const load = async () => {
@@ -530,6 +877,7 @@ document.querySelectorAll('input[name="variant"]').forEach((r) => r.addEventList
   if (!v || writing) return;
   meta.pkg = v.pkg;
   meta.version = v.version;
+  showVersion();
   image = null;
   $("go").disabled = true;
   const radios = document.querySelectorAll('input[name="variant"]');   // one download at a time: no stale image
@@ -541,7 +889,14 @@ $("go").addEventListener("click", async () => {
   $("go").disabled = true;
   let midi;
   try { midi = await navigator.requestMIDIAccess({ sysex: true }); }
-  catch (e) { sayK("denied"); $("go").disabled = false; return; }
+  catch (e) {   // why, by the error and the permission after it: blocked, dismissed, insecure, no MIDI, other
+    const code = await midiFailure(e, navigator);
+    log(`MIDI: ${e && e.name}: ${e && e.message} (${code})`);
+    sayK(code);
+    showMidi(code, e && e.name);
+    $("go").disabled = false;
+    return;
+  }
   writing = true;
   try {
     const up = new Updater(midi, log);

@@ -4,20 +4,20 @@
 // piece on the firmware's own DSP. The analyser (lab.js Lab, silent, in the page) starts when the section nears the
 // screen and draws every piece; the player (LabPlayer, an AudioWorklet) starts on the first Play and sounds one piece
 // at a time. A piece that leaves the screen, or a hidden tab, stops.
-import { Lab, LabPlayer } from './lab.js?v=e2c90b8aeb';
-import { el } from './lab_ui.js?v=e2c90b8aeb';
-import { B, ENC } from './controls.js?v=e2c90b8aeb';
-import { parseReel, snapshots } from './reel.js?v=e2c90b8aeb';
+import { Lab, LabPlayer } from './lab.js?v=41338235ce';
+import { el } from './lab_ui.js?v=41338235ce';
+import { B, ENC } from './controls.js?v=41338235ce';
+import { parseReel, snapshots } from './reel.js?v=41338235ce';
 
 const PIECES = {                                     // data-piece -> its module, loaded once the analyser runs
-  voices: () => import('./lab_voices.js?v=e2c90b8aeb'),
-  reson: () => import('./lab_reson.js?v=e2c90b8aeb'),
-  comp: () => import('./lab_comp.js?v=e2c90b8aeb'),
-  lfo: () => import('./lab_lfo.js?v=e2c90b8aeb'),
-  seq: () => import('./lab_seq.js?v=e2c90b8aeb'),
-  grids: () => import('./lab_grids.js?v=e2c90b8aeb'),
-  fx: () => import('./lab_fx.js?v=e2c90b8aeb'),
-  ble: () => import('./lab_ble.js?v=e2c90b8aeb'),
+  voices: () => import('./lab_voices.js?v=41338235ce'),
+  reson: () => import('./lab_reson.js?v=41338235ce'),
+  comp: () => import('./lab_comp.js?v=41338235ce'),
+  lfo: () => import('./lab_lfo.js?v=41338235ce'),
+  seq: () => import('./lab_seq.js?v=41338235ce'),
+  grids: () => import('./lab_grids.js?v=41338235ce'),
+  fx: () => import('./lab_fx.js?v=41338235ce'),
+  ble: () => import('./lab_ble.js?v=41338235ce'),
 };
 
 // each chapter's page on the FM-1's own screen: the panel moves that open it from the power-on screen (HOME's TRACKS
@@ -57,9 +57,9 @@ const screens = new Map();                            // chapter -> { lcd, clip,
 function loadClips() {
   if (!window.DecompressionStream || still.matches) return Promise.resolve();
   return Promise.all([
-    fetch('features.bin.gz?v=e2c90b8aeb').then(r => (r.ok ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    fetch('features.bin.gz?v=41338235ce').then(r => (r.ok ? new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
       : Promise.reject(new Error(`features.bin.gz: HTTP ${r.status}`)))),
-    fetch('features.json?v=e2c90b8aeb').then(r => (r.ok ? r.json() : Promise.reject(new Error(`features.json: HTTP ${r.status}`)))),
+    fetch('features.json?v=41338235ce').then(r => (r.ok ? r.json() : Promise.reject(new Error(`features.json: HTTP ${r.status}`)))),
   ]).then(([buf, list]) => {
     reel = parseReel(buf);
     clips = Object.fromEntries(list.map(c => [c.name, c]));
@@ -118,8 +118,8 @@ let lab = null, ids = null, wasm = null, player = null, starting = null, playing
 
 async function boot() {
   const [w, i] = await Promise.all([
-    fetch('fm1sim.wasm?v=e2c90b8aeb').then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`fm1sim.wasm: HTTP ${r.status}`)))),
-    fetch('lab_ids.json?v=e2c90b8aeb').then(r => (r.ok ? r.json() : Promise.reject(new Error(`lab_ids.json: HTTP ${r.status}`)))),
+    fetch('fm1sim.wasm?v=41338235ce').then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`fm1sim.wasm: HTTP ${r.status}`)))),
+    fetch('lab_ids.json?v=41338235ce').then(r => (r.ok ? r.json() : Promise.reject(new Error(`lab_ids.json: HTTP ${r.status}`)))),
   ]);
   wasm = w;
   ids = i;

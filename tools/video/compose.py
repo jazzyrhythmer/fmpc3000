@@ -604,7 +604,7 @@ class Scene:
         self.dev = (devices(sc), dxy)
         if s.get("card") and Path(s["card"]).exists():      # the MPC3000 as a tilted photo card with its caption
             self.cards = [self._card(s["card"], 580 if yt else 560, s.get("card_cap", ""),
-                                     (1250, 92) if yt else (36, max(y + 40, dxy[1] - 520)), 4, right=yt)]
+                                     (1250, 92) if yt else (36, max(y + 30, dxy[1] - 560)), 4, right=yt, top=not yt)]
         if s.get("badge"):                                  # a yellow disc on the screen's corner
             r = 120 if yt else 112
             bimg = Image.new("RGBA", (2 * r, 2 * r), (0, 0, 0, 0))
@@ -626,23 +626,24 @@ class Scene:
                 px, py = 1170, 70
             self.layers.append(Layer(bi, (px, py), 0.0, rise=0))
 
-    def _card(self, path, w, cap, xy, ang, right=False):
-        ph = Image.open(path).convert("RGB")
-        ph = ph.crop((150, 115, 750, 565))                  # the unit, not the empty white around it
+    def _card(self, path, w, cap, xy, ang, right=False, top=False):
+        """a cut-out unit (PNG with alpha), a soft shadow under it, a mono caption below"""
+        ph = Image.open(path).convert("RGBA")
         ph = ph.resize((w, round(w * ph.height / ph.width)), Image.LANCZOS)
-        pad, capf = 18, font("mono", 22)
-        ch = capf.getbbox("Ag")[3] + 22 if cap else 0
-        cd = Image.new("RGBA", (w + 2 * pad, ph.height + 2 * pad + ch), (246, 244, 238, 255))
-        cd.paste(ph, (pad, pad))
+        capf = font("mono", 22)
+        ch = capf.getbbox("Ag")[3] + 18 if cap else 0
+        cd = Image.new("RGBA", (w, ph.height + ch), (0, 0, 0, 0))
+        cd.alpha_composite(ph, (0, ch if top else 0))
         if cap:
-            cx = w + pad - int(capf.getlength(cap.upper())) if right else pad
-            ImageDraw.Draw(cd).text((cx, ph.height + pad + 12), cap.upper(), font=capf, fill=INK)
+            cx = w - int(capf.getlength(cap.upper())) - 10 if right else 10
+            ImageDraw.Draw(cd).text((cx, 0 if top else ph.height + 14), cap.upper(), font=capf, fill=MUTED)
         cd = cd.rotate(ang, resample=Image.BICUBIC, expand=True)
-        out = Image.new("RGBA", (cd.width + 60, cd.height + 60), (0, 0, 0, 0))
-        sh = Image.new("RGBA", cd.size, (0, 0, 0, 0))
-        sh.putalpha(cd.getchannel("A").point(lambda v: v * 0.65))
-        out.alpha_composite(sh, (24, 34))
-        out = out.filter(ImageFilter.GaussianBlur(16))
+        out = Image.new("RGBA", (cd.width + 70, cd.height + 70), (0, 0, 0, 0))
+        sh = Image.new("RGBA", ph.size, (0, 0, 0, 0))
+        sh.putalpha(ph.getchannel("A").point(lambda v: v * 0.8))
+        sh = sh.rotate(ang, resample=Image.BICUBIC, expand=True)
+        out.alpha_composite(sh, (26, 40 + (ch if top else 0)))
+        out = out.filter(ImageFilter.GaussianBlur(20))
         out.alpha_composite(cd, (0, 0))
         return out, xy
 

@@ -1,0 +1,12 @@
+{
+  "what": "A four-sample lo-fi sampler for the FM-1 with MPC3000-style swing. Load four samples, chop them on the device or in the web editor, put a chop on every step with velocity, nudge and probability, and play it live with the PERFORM effects. Open source, built on Hortator.",
+  "author": "Jazzy Rhythmer",
+  "kinds": [
+    "groove"
+  ],
+  "play": "https://jazzyrhythmer.github.io/fmpc3000/simulator/",
+  "editor": "https://jazzyrhythmer.github.io/fmpc3000/webapp/editor/",
+  "cheat": "https://jazzyrhythmer.github.io/fmpc3000/manual/",
+  "image": "docs/hub-card.png",
+  "color": "#FFD84A"
+}

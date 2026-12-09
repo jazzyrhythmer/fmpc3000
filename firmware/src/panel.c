@@ -87,7 +87,13 @@ static uint32_t backlight;
  * at power-on (ui.c drum_boot_init; SAFE START: 2 CH) and by the reconnect when the menu closes (ui_menu.c) */
 #if USB10_BUILD
 enum { UA_2CH, UA_10MIX, UA_10FX, UA_COUNT };   /* MENU > USB AUDIO's values (10 CH MIX: an older Hortator's 10 CH) */
-static uint32_t usbaud;                       /* (the Bluetooth build: none, always 2 CH; fx.c USB10_BUILD) */
+static uint32_t usbaud;
+#endif
+#if FELUCCA_BLE && USB8_OK
+/* the Bluetooth build (user 2026-12-10): 10 CH and Bluetooth alternately, 2 CH this power session once Bluetooth has
+ * started (its heap is 10 CH's ring, usb_app8.c): 0 as usbaud says, 1 AUTOSTART is due (ui.c drum_boot_init: USB
+ * starts 2 CH; bt_autostart skipped: 0 again), 2 Bluetooth started (ui_menu.c usb_bt_2ch: till power-off) */
+static uint8_t usb_bt;
 #endif
 
 static void settings_save(void);

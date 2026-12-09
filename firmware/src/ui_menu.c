@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* Felucca menu (HOME held): COLOR, SPEAKER EQ (FLAT LOWCUT BASS+), USB LEVEL (MASTER FIXED), USB AUDIO (2 CH 10 CH; not in the BLE build), PERFORM (HOLD PAGE), ZOOM, KNOB ACCEL, BACKLIGHT (OFF DIM LO DIM HI INV INV LO INV HI), HARDWARE CALIBRATION, (BLE build: BLUETOOTH,) ABOUT. */
+/* Felucca menu (HOME held): COLOR, SPEAKER EQ (FLAT LOWCUT BASS+), USB LEVEL (MASTER FIXED), USB AUDIO (2 CH 10 CH; BLE build: 10 CH till Bluetooth starts), PERFORM (HOLD PAGE), ZOOM, KNOB ACCEL, BACKLIGHT (OFF DIM LO DIM HI INV INV LO INV HI), HARDWARE CALIBRATION, (BLE build: BLUETOOTH,) ABOUT. */
 /* ------------------------------------------------------------ menu --- */
 #if FELUCCA_BLE                                     /* the Bluetooth page's row (bt_page.c) before ABOUT */
-/* (no USB AUDIO row: 10 CH is the standard build's only, fx.c USB10_BUILD) */
-enum { MI_COLOR, MI_SPKEQ, MI_USB, MI_PERF, MI_ZOOM, MI_ACCEL, MI_BACKLIGHT, MI_PANEL, MI_BT, MI_ABOUT, MI_BACK, MI_COUNT };
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "SPEAKER EQ", "USB LEVEL", "PERFORM", "ZOOM", "ACCEL",
-                                              "BACKLIGHT", "HARDWARE CALIBRATION", "BLUETOOTH", "ABOUT", "BACK"};
-#define MENU_DY 14u                                 /* eleven rows above the hints (screen y) */
+enum { MI_COLOR, MI_SPKEQ, MI_USB, MI_USBAUD, MI_PERF, MI_ZOOM, MI_ACCEL, MI_BACKLIGHT, MI_PANEL, MI_BT, MI_ABOUT, MI_BACK,
+       MI_COUNT };
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "SPEAKER EQ", "USB LEVEL", "USB AUDIO", "PERFORM", "ZOOM",
+                                              "ACCEL", "BACKLIGHT", "HARDWARE CALIBRATION", "BLUETOOTH", "ABOUT", "BACK"};
+#define MENU_DY 13u                                 /* twelve rows above the hints (screen y) */
 #define MENU_HY 196u
 static void bt_page_open(void);                     /* bt_page.c (after ble/ble_core.h): ui.menu 3 */
 static void bt_page_close(void);
@@ -41,11 +41,22 @@ static uint32_t *menu_onoff(uint32_t i)            /* an ON / OFF row's setting,
  * 0.5 s without a pulse) waits till USBM_GRACE_MS after the reconnect; a clock that has not come back by then stops
  * the sequencer as a pulled cable does (a DAW may see "FMPC3000 8ch" as another port and need it chosen again).
  * Inside 10 CH, MIX <-> FX (channels 9-10: the master or the send effects) needs no reconnect: usb_fxpair at once.
- * SAFE START, an unfinished update and the update loader never switch: they present 2 CH (usb_app.c's set). The
- * Bluetooth build has none of it (fx.c USB10_BUILD): no row, 2 CH always, a stored 10 CH ignored. */
+ * SAFE START, an unfinished update and the update loader never switch: they present 2 CH (usb_app.c's set).
+ * The Bluetooth build (user 2026-12-10): 10 CH and Bluetooth alternately, the ring being the BT heap (usb_app8.c).
+ * BLUETOOTH ON (bt_page.c bt_page_on, AUTOSTART's too; ble_start again: core_ble_heap_take) ends 10 CH at once,
+ * menu open or not (usb_bt_2ch: USB off, nothing streams, usb10 0, so no ISR writes the ring again, the message),
+ * before the stack is started; USBM_WAIT_MS later the USB is on again as 2 CH. From then on till power-off 10 CH is
+ * refused: chosen in the menu, the menu's close says POWER OFF FOR 10 CH and 2 CH stays (usbaud is still saved: the
+ * next power-on has it, unless AUTOSTART turns Bluetooth on: then 2 CH from the start, ui.c drum_boot_init). */
 #define USBM_WAIT_MS 1000u
 #define USBM_GRACE_MS 2000u                            /* CLK USB: after the reconnect, this long for the clock to return */
 static struct { uint8_t state; uint32_t t; } usbm;
+#if FELUCCA_BLE
+static uint8_t usbm_aud;                               /* the usbaud the last refusal answered (usb_bt 2) */
+#define USB_WANT10() (usbaud != UA_2CH && !usb_bt)    /* (panel.c usb_bt: 2 CH for Bluetooth this power session) */
+#else
+#define USB_WANT10() (usbaud != UA_2CH)
+#endif
 #if defined(DRUM_HOST) || defined(SIM_HOST)
 static uint32_t host_usb_offs, host_usb_ons;          /* the host tests: no USB hardware */
 static void usbm_hw_off(void) { host_usb_offs++; usb.up = 0; }
@@ -64,22 +75,54 @@ static void usb_mode_service(void)
         return;
     usb_fxpair = (uint8_t)(usbaud == UA_10FX);         /* MIX <-> FX: at once, same descriptors (fx.c usb8_main fades) */
     if (usbm.state == 0) {
-        if (ui.menu || (usbaud != UA_2CH) == usb10 || usb.detached)
+#if FELUCCA_BLE
+        if (!ui.menu && usb_bt == 2u && usbaud != usbm_aud) {   /* 10 CH chosen after Bluetooth started: refused */
+            if (usbaud != UA_2CH)
+                ui_message("POWER OFF FOR 10 CH");
+            usbm_aud = (uint8_t)usbaud;
+        }
+#endif
+        if (ui.menu || USB_WANT10() == usb10 || usb.detached)
             return;                                    /* (usb.detached: UBOOT is on its way) */
         usbm_hw_off();
         usb8_quiesce();
         usb_hold_until = fm1_ms + USBM_WAIT_MS + USBM_GRACE_MS;   /* (seq.c: no lost-clock stop till then) */
-        ui_say(song.g[G_CLOCK] == 1 ? "CLK USB PAUSED: " : "USB RECONNECT: ", usbaud != UA_2CH ? "10 CH" : "2 CH");
+        ui_say(song.g[G_CLOCK] == 1 ? "CLK USB PAUSED: " : "USB RECONNECT: ", USB_WANT10() ? "10 CH" : "2 CH");
         usbm.state = 1;
         usbm.t = fm1_ms;
         return;
     }
     if (fm1_ms - usbm.t < USBM_WAIT_MS)
         return;
-    usb10 = (uint8_t)(usbaud != UA_2CH);              /* the set the next enumeration gets (usb_app8.c usb8_desc) */
+    usb10 = (uint8_t)USB_WANT10();                    /* the set the next enumeration gets (usb_app8.c usb8_desc) */
     usbm.state = 0;
     usbm_hw_on();
 }
+#if FELUCCA_BLE
+/* BLUETOOTH ON (bt_page.c bt_page_on; ble_start: core_ble_heap_take): 2 CH for this power session, 10 CH ended now if
+ * it runs, the menu open or not: USB off (usb_mode_service's reconnect, on again as 2 CH USBM_WAIT_MS later), then
+ * usb10 0: from that store on no ISR (audio.c uac8_render_start / uac8_tap, felucca.c uac8_service, fx.c's taps) goes
+ * near the ring, which is the BT heap (usb_app8.c), the ISRs that read usb10 as 1 having run to their end before the
+ * main loop goes on (they interrupt it). 1: it was 10 CH (or on its way to it) */
+static uint32_t usb_bt_2ch(void)
+{
+    uint32_t was = usb10 || (usbm.state && USB_WANT10());
+    usb_bt = 2u;
+    usbm_aud = (uint8_t)usbaud;                        /* (this choice answered: no refusal for it) */
+    if (!was)
+        return 0;
+    if (usbm.state == 0 && !usb.detached) {
+        usbm_hw_off();
+        usb8_quiesce();
+        usb_hold_until = fm1_ms + USBM_WAIT_MS + USBM_GRACE_MS;
+        usbm.state = 1;
+        usbm.t = fm1_ms;
+    }
+    usb10 = 0;
+    ui_say(song.g[G_CLOCK] == 1 ? "CLK USB PAUSED: " : "USB RECONNECT: ", "2 CH");
+    return 1;
+}
+#endif
 #endif
 
 /* ABOUT (owner 2026-10-22): the credits under the fixed logo, one string a credit, wrapped at its spaces to the text's

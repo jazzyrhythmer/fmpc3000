@@ -205,16 +205,13 @@ static void add(const uint8_t a[6], uint32_t kind, const char *name)
 static void test_menu_row(void)
 {
     fresh();
-    check("menu: BLUETOOTH is the row before ABOUT; eleven rows (BACKLIGHT, spec 2026-10-11-fixes §12)",
-          str_eq(MI_NAME[MI_BT], "BLUETOOTH") && MI_BT + 1 == MI_ABOUT && MI_COUNT == 11 &&
+    check("menu: BLUETOOTH is the row before ABOUT; twelve rows (BACKLIGHT §12, USB AUDIO)",
+          str_eq(MI_NAME[MI_BT], "BLUETOOTH") && MI_BT + 1 == MI_ABOUT && MI_COUNT == 12 &&
           str_eq(MI_NAME[MI_BACKLIGHT], "BACKLIGHT"));
-    {   /* MENU > USB AUDIO is the standard build's only (owner 2026-10-26): no row, no 10 CH code, 2 CH always */
-        uint32_t k, none = 1;
-        for (k = 0; k < MI_COUNT; k++)
-            none &= !str_eq(MI_NAME[k], "USB AUDIO");
-        check("menu: no USB AUDIO row in the Bluetooth build (2 CH always; a stored 10 CH is not read)",
-              none && !USB10_BUILD && !USB8_OK);
-    }
+    /* MENU > USB AUDIO in the Bluetooth build too (user 2026-12-10: 10 CH and Bluetooth alternately, its ring the BT
+     * heap; tests/usbmode_test.c built with FELUCCA_BLE=1) */
+    check("menu: USB AUDIO after USB LEVEL in the Bluetooth build too", str_eq(MI_NAME[MI_USBAUD], "USB AUDIO") &&
+          MI_USBAUD == MI_USB + 1 && USB10_BUILD);
     {
         uint32_t k;
         for (k = 0; k < MI_BT; k++) {
@@ -224,8 +221,8 @@ static void test_menu_row(void)
         snap("00_menu");
         shot("build/ui_shots/fixes/menu_backlight_ble.ppm");   /* (the Bluetooth build's menu, with BACKLIGHT) */
     }
-    check("menu: the eleven rows end above the hints", ink_in(MENU_Y0 + 10u * MENU_DY, MENU_Y0 + 10u * MENU_DY + 10u) > 50 &&
-          ink_in(MENU_Y0 + 10u * MENU_DY + 12u, MENU_HY) == 0 && ink_in(MENU_HY, MENU_HY + 14u) > 50);
+    check("menu: the twelve rows end above the hints", ink_in(MENU_Y0 + 11u * MENU_DY, MENU_Y0 + 11u * MENU_DY + 10u) > 50 &&
+          ink_in(MENU_Y0 + 11u * MENU_DY + 12u, MENU_HY) == 0 && ink_in(MENU_HY, MENU_HY + 14u) > 50);
     tap(B_OCTUP);
     check("menu: OCT+ on BLUETOOTH opens the page", ui.menu == 3 && btp.sel == 0);
     check("the page opened: nothing started, no role asked", !bs.starts && !bs.wants && bs_role < 0);

@@ -25,6 +25,13 @@ void core_irq_unmask(uint32_t n);
 uint32_t core_irq_is_masked(uint32_t n);
 /* guards (fm1_guard.h): widen the stack-limit window to the BLE task stacks (before the first task runs) */
 void core_ble_stack_window(void);
+/* the BT libraries' heap (ble.c, .pool; its budget there). The one datum the core's unit shares (user 2026-12-10):
+ * till Bluetooth starts in a power session, MENU > USB AUDIO 10 CH's ring is in it (usb_app8.c ua8_ring). ble_start
+ * calls core_ble_heap_take before ble_os_init: 10 CH ends (no ISR writes the ring after it; the USB reconnects as
+ * 2 CH, 10 CH refused till power-off: ui_menu.c usb_bt_2ch) */
+#define BLE_HEAP_BYTES 23552u
+extern uint8_t ble_heap[BLE_HEAP_BYTES];
+void core_ble_heap_take(void);
 /* USB MIDI out (usb.c midi_out_event: one USB-MIDI event packet, cable 0) */
 void core_midi_out(uint32_t pkt);
 /* flash: read the plain area (0x93000..0xFFFFF) through the core's driver; 0 = ok (never writes) */

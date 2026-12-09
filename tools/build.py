@@ -404,6 +404,36 @@ def check(img, syms, dis, rt, ble=False, measure=False):
     return errors, notes
 
 
+def ring_overlay_errors(syms, dis):
+    """the Bluetooth build (user 2026-12-10, owner 2026-10-26's RAM): MENU > USB AUDIO 10 CH is in, its 10 KiB ring
+    the BT libraries' heap (usb_app8.c ua8_ring = ble.c ble_heap), so the RAM gate and the pool keep their budgets:
+    no ua8_ring of its own, ble_heap in .pool and at least the ring's size, and the ring's writer (uac8_tap) and
+    reader (uac8_service / uac8_packet) loading ble_heap's address"""
+    ring = 512 * 5 * 4                            # usb_app8.c: UA_N frames of UA8_W words
+    errors = [f"10 CH: no {n} (MENU > USB AUDIO 10 CH not compiled in)" for n in ("uac8", "uac8_tap", "usbaud",
+                                                                                  "usb8_tap")
+              if not re.search(r"\s" + n + r"$", syms, re.M)]
+    if re.search(r"\sua8_ring$", syms, re.M):
+        errors.append("10 CH: ua8_ring has RAM of its own (it is the BT heap in the Bluetooth build)")
+    mm = re.search(r"^([0-9a-f]+) .*?(\.\S+)\s+([0-9a-f]+) ble_heap$", syms, re.M)
+    if not mm or not mm.group(2).startswith(".pool") or int(mm.group(3), 16) < ring:
+        errors.append(f"10 CH: ble_heap not in .pool with >= {ring} B ({mm.group(0) if mm else 'not found'})")
+        return errors
+    heap = int(mm.group(1), 16)
+    fns, name = {}, None
+    for ln in dis.splitlines():
+        m2 = re.match(r"^[0-9a-f]+ <([\w.$]+)>:\s*$", ln) or re.match(r"^([A-Za-z_$][\w.$]*):\s*$", ln)
+        if m2:
+            name = m2.group(1)
+            fns.setdefault(name, set())
+        elif name:
+            fns[name].update(int(a, 16) for a in re.findall(r"-?\d+ <[^:>]+:\s*([0-9a-f]+)\s*>", ln))
+    for f in (("uac8_tap",), ("uac8_service", "uac8_packet", "fm1_timer5_irq")):
+        if not any(heap <= a < heap + ring for g in f for a in fns.get(g, ())):
+            errors.append(f"10 CH: {' / '.join(f)} never load ble_heap's address {heap:#x} (the ring elsewhere?)")
+    return errors
+
+
 # Every hardware register access lives in hal/. In src/ and loader/ (comments stripped):
 #  - no volatile pointer cast, except of a C object's address (`*(volatile T *)&x`: a read-once
 #    of a RAM flag shared with an ISR, e.g. usb.c ota_wire_send);
@@ -521,12 +551,11 @@ def main():
                          f"({len(cup.selected(cup.functions(ref_dis)))} functions)")
         if not e3:
             notes.append("gate 3: no BT start-up reachable at boot (only through ble_user_start)")
-        # MENU > USB AUDIO 10 CH is the standard build's only (owner 2026-10-26: the Bluetooth build's RAM)
-        u10 = [n for n in ("uac8_service", "ua8_ring", "usb_mode_service", "usbaud", "usb8_tap")
-               if re.search(r"\s" + n + r"$", syms, re.M)]
-        errors += [f"USB AUDIO 10 CH code in the Bluetooth build: {', '.join(u10)}"] if u10 else []
-        if not u10:
-            notes.append("USB AUDIO: 2 CH only (no 10 CH code in the Bluetooth build)")
+        e10 = ring_overlay_errors(syms, dis)
+        errors += e10
+        if not e10:
+            notes.append("USB AUDIO 10 CH: its ring is the BT heap (ble_heap, .pool; none of its own), 10 CH and "
+                         "Bluetooth alternately")
     hal_err = mmio_check()
     errors += hal_err
     if not hal_err:

@@ -728,11 +728,8 @@ static int32_t send_c[CTL], send_d[CTL], send_r[CTL], wet[CTL], mix_l[CTL], mix_
  * and the master FX, scaled as the master scales the mix (MASTER, or full with USB LEVEL FIXED): with the pans centred
  * and no sends, the tracks add up to the master bus before its limiter (mix_l / mix_r), to rounding. Out of line, after
  * mix_part's loop, and only in 10 CH: 2 CH's mix is as before. A track that does not reach the mix this block stays 0. */
-#if defined(FELUCCA_BLE) && FELUCCA_BLE
-#define USB10_BUILD 0                           /* 10 CH: the standard build only (the Bluetooth build's RAM is full) */
-#else
-#define USB10_BUILD 1
-#endif
+#define USB10_BUILD 1                           /* both builds; the Bluetooth build's 10 CH alternates with Bluetooth in
+                                                 * a power session (user 2026-12-10: its ring is the BT heap, usb_app8.c) */
 #if USB10_BUILD
 #define USB8_TAP_DEFINED 1
 static volatile uint8_t usb10;                  /* the audio input the host enumerated: 0 2 CH, 1 10 CH (ui_menu.c) */

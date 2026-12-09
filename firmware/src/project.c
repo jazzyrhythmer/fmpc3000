@@ -1658,8 +1658,8 @@ static void persist_boot(void)                    /* before settings_init / pane
                                                            * older records read TOGGLE */
 #if USB10_BUILD
         usbaud = (p.palette >> 12) & 3u;            /* bits 12..13 = USB AUDIO: 0 2 CH (older records), 1 10 CH MIX
-                                                     * (e586073's 10 CH), 2 10 CH FX, 3 none: 2 CH (the Bluetooth
-                                                     * build ignores them, and writes them clear) */
+                                                     * (e586073's 10 CH), 2 10 CH FX, 3 none: 2 CH (both builds;
+                                                     * the Bluetooth build's 10 CH: till Bluetooth starts) */
         if (usbaud >= UA_COUNT)
             usbaud = UA_2CH;
 #endif

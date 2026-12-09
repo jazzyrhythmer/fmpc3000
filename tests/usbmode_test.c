@@ -8,10 +8,30 @@
  *                 once the host has configured the device; and back to 2 CH: usb_app.c's descriptors byte for byte
  *   CLK USB       the message says the clock pauses; playing stays on, nothing stops or crashes
  *   no switch     stepped there and back: no reconnect
- *   power-on      the saved 10 CH enumerates as 10 CH; SAFE START (SEQ held) as 2 CH, and never switches */
+ *   power-on      the saved 10 CH enumerates as 10 CH; SAFE START (SEQ held) as 2 CH, and never switches
+ * Built with FELUCCA_BLE=1 too (the Bluetooth build: all of the above till Bluetooth starts; user 2026-12-10, 10 CH
+ * and Bluetooth alternately, the ring being the BT heap, usb_app8.c), and then:
+ *   BT ON in 10 CH   the ring writes into the heap before; BLUETOOTH ON: USB off, usb10 0, the messages, all before
+ *                    the stack is started (ble_user_start); after it no ISR writes the heap; on again 1 s later as
+ *                    2 CH (usb_app.c's set); usbaud kept; the menu open or not
+ *   refused          10 CH chosen after that: no reconnect, POWER OFF FOR 10 CH when the menu closes, 2 CH stays
+ *   AUTOSTART        due at power-on: 2 CH from the start, no reconnect when it starts Bluetooth; not due (not a
+ *                    clean boot): 10 CH as saved; skipped at 5 s after all: the saved 10 CH then */
 #define FELUCCA_UAC 1
 #define FELUCCA_CDC 1
 #include "ui_host.h"
+#if FELUCCA_BLE
+#include "ble_ui_stub.h"
+int ble_midi_send(const uint8_t *m, uint32_t n) { (void)m; (void)n; return 0; }
+uint32_t ble_midi_room(void) { return 0; }
+#include "../firmware/src/bt_set.c"
+#include "../firmware/src/smc.c"
+#include "../firmware/src/bt_midi.c"
+#include "../firmware/src/bt_fml.c"
+#include "../firmware/src/bt_devs.c"
+#include "../firmware/src/bt_page.c"
+uint8_t ble_heap[BLE_HEAP_BYTES];                      /* (ble.c's: 10 CH's ring till Bluetooth starts) */
+#endif
 
 int ref_get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l);   /* usb8_ref.c: the frozen usb_app.c */
 
@@ -71,6 +91,16 @@ static void setup(void)
     usb.up = 1;
     usb.config = 1;
     usb.detached = 0;
+#if FELUCCA_BLE
+    usb_bt = 0;                                         /* (power-on: Bluetooth off, the stack OFF) */
+    memset(&bs, 0, sizeof bs);
+    memset(&btp, 0, sizeof btp);
+    btset.bt_auto = 0;
+    bt_auto_done = 0;
+    bt_boot_clean = 1;
+    host_boot_clean = 1;
+    bs_start_hook = 0;
+#endif
 }
 
 static void open_row(void)
@@ -301,6 +331,219 @@ static void test_power_on(void)
     safe_start = 0;
 }
 
+#if FELUCCA_BLE
+/* ---- the Bluetooth build: 10 CH and Bluetooth alternately ---- */
+static void isr_blocks(uint32_t n)                     /* audio.c's ISR as USB sees it (the render start, the block, the
+                                                        * tap), and TIMER5 taking a packet: n blocks */
+{
+    static int32_t out[2 * CTL];
+    static uint32_t pkt[UA_MAXF * UA8_W];
+    while (n--) {
+        if (usb10)
+            uac8_render_start();
+        else
+            uac_render_start();
+        mix_block(out, CTL);
+        if (usb10)
+            uac8_tap(usb8_main(out, CTL), CTL);
+        else
+            uac_tap(out, CTL);
+        if (usb10)
+            uac8_packet(pkt);
+        else
+            uac_packet(pkt);
+    }
+}
+static void frames_isr(uint32_t n, uint32_t ms_each)   /* UI frames with the audio ISR's USB work between them */
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        fm1_ms += ms_each;
+        ui_frame();
+        isr_blocks(ms_each * FS / 1000u / CTL);
+    }
+}
+static int heap_is(uint8_t v)
+{
+    uint32_t i;
+    for (i = 0; i < BLE_HEAP_BYTES; i++)
+        if (ble_heap[i] != v)
+            return 0;
+    return 1;
+}
+static struct { uint32_t calls, usb10, offs, state, alt, config, aud; } at_start;
+static void start_seen(void)                           /* ble_user_start: the core as the stack finds it; from here
+                                                        * on the heap is the stack's (filled, as it would be) */
+{
+    at_start.calls++;
+    at_start.usb10 = usb10;
+    at_start.offs = host_usb_offs;
+    at_start.state = usbm.state;
+    at_start.alt = uac8.alt;
+    at_start.config = usb.config;
+    at_start.aud = usbaud;
+    memset(ble_heap, 0xA5, sizeof ble_heap);
+}
+static void ten_streaming(void)                        /* power-on in 10 CH MIX, the host streaming, a kit playing */
+{
+    setup();
+    usbaud = UA_10MIX;
+    drum_boot_init();
+    ui.menu = 0;
+    usb.up = 1;
+    usb.config = 1;
+    uac8_stream(1);
+    uac8.flowing = 1;
+    play_kit();
+    memset(ble_heap, 0xA5, sizeof ble_heap);
+}
+
+static void test_bt_on(void)
+{
+    uint32_t offs;
+    ten_streaming();
+    check("BLE build, power-on with 10 CH saved (AUTOSTART off): 10 CH", usb10 == 1 && usb_bt == 0 &&
+          product_is("FMPC3000 8ch"));
+    isr_blocks(40);
+    check("  the 10 CH ring is the BT heap: the stream writes into ble_heap", !heap_is(0xA5) && uac8.pkts > 0);
+    memset(&at_start, 0, sizeof at_start);
+    bs_start_hook = start_seen;
+    bt_page_open();                                    /* MENU > BLUETOOTH, the cursor on BLUETOOTH: OCT+ */
+    press(B_OCTUP);
+    ui_frame();
+    release_all();
+    check("BLUETOOTH ON in 10 CH: the stack started once", bs.starts == 1 && at_start.calls == 1 && btp.on);
+    check("  before ble_user_start: USB off, nothing streams, usb10 0 (no ISR reaches the ring)",
+          at_start.offs == 1 && at_start.usb10 == 0 && at_start.state == 1 && at_start.alt == 0 &&
+          at_start.config == 0);
+    check("  the messages: USB RECONNECT: 2 CH; the page: 10 CH OFF WHILE BT ON",
+          str_eq(ui.msg, "USB RECONNECT: 2 CH") && btp.msg && str_eq(btp.msg, "10 CH OFF WHILE BT ON") &&
+          md_text_w(&MD_F3, 2, "10 CH OFF WHILE BT ON") <= md_text_w(&MD_F3, 2, "POWER OFF AND ON TO RETRY"));
+    offs = host_usb_offs;
+    frames_isr(70, 15);                                /* 1.05 s, the audio running, the menu open */
+    check("  after it the ISRs never write the heap (the stack's), 1 s of audio", heap_is(0xA5));
+    check("  on again after 1 s as 2 CH: usb_app.c's descriptors byte for byte, \"FMPC3000\"",
+          host_usb_ons == 1 && host_usb_offs == offs && usb10 == 0 && same_as_frozen() && product_is("FMPC3000"));
+    check("  the setting kept (10 CH MIX: the next power-on), this session 2 CH", usbaud == UA_10MIX && usb_bt == 2);
+    usb.config = 1;                                    /* the host takes the 2 CH stream */
+    uac_stream(1);
+    uac.flowing = 1;
+    frames_isr(40, 15);
+    check("  the 2 CH stream runs; the heap still untouched", uac.pkts > 0 && heap_is(0xA5));
+    bt_page_close();
+    ui.menu = 0;
+    frames_isr(100, 15);
+    check("  the menu closed: no reconnect back to 10 CH", host_usb_offs == 1 && host_usb_ons == 1 && usb10 == 0 &&
+          heap_is(0xA5));
+}
+
+static void test_refused(void)                         /* (after test_bt_on: Bluetooth started) */
+{
+    ui.msg_t = 0;
+    open_row();
+    turn(EN_K1, -1);                                   /* 10 CH MIX -> 2 CH */
+    ui_frame();
+    close_menu();
+    frames_isr(80, 15);
+    check("Bluetooth started, 2 CH chosen: nothing to do, no message", host_usb_offs == 1 && host_usb_ons == 1 &&
+          usbaud == UA_2CH && usb10 == 0 && ui.msg_t == 0);
+    open_row();
+    turn(EN_K1, 1);                                    /* 2 CH -> 10 CH MIX */
+    ui_frame();
+    turn(EN_K1, 1);                                    /* -> 10 CH FX */
+    ui_frame();
+    frames_isr(20, 15);
+    check("  10 CH FX chosen: nothing while the menu is open", host_usb_offs == 1 && usb10 == 0 && ui.msg_t == 0);
+    close_menu();
+    check("  the menu closed: POWER OFF FOR 10 CH (it fits), no reconnect", str_eq(ui.msg, "POWER OFF FOR 10 CH") &&
+          ui.msg_t > 0 && md_text_w(&MD_F3, 2, ui.msg) + 24 <= 236 && host_usb_offs == 1);
+    frames_isr(100, 15);
+    check("  2 CH stays (usb10 0, usb_app.c's set), the heap untouched; the setting saved as chosen",
+          host_usb_offs == 1 && host_usb_ons == 1 && usb10 == 0 && same_as_frozen() && heap_is(0xA5) &&
+          usbaud == UA_10FX);
+    ui.msg_t = 0;
+    frames_isr(20, 15);
+    check("  said once (no repeat while it stays chosen)", ui.msg_t == 0);
+    transport_req = 2;
+    render_mix(0, 0, CTL);
+}
+
+static void test_bt_on_menu_wait(void)                 /* a reconnect to 10 CH on its way (USB off) when BT starts */
+{
+    setup();
+    open_row();
+    turn(EN_K1, 1);
+    ui_frame();
+    close_menu();                                      /* 2 CH -> 10 CH: USB off, on in 1 s as 10 CH */
+    memset(&at_start, 0, sizeof at_start);
+    bs_start_hook = start_seen;
+    bt_page_open();
+    press(B_OCTUP);
+    ui_frame();
+    release_all();
+    check("BLUETOOTH ON while a reconnect to 10 CH waits: the stack finds usb10 0", at_start.calls == 1 &&
+          at_start.usb10 == 0 && host_usb_offs == 1);
+    frames_isr(80, 15);
+    check("  the reconnect ends as 2 CH (one off, one on), the heap untouched", host_usb_offs == 1 &&
+          host_usb_ons == 1 && usb10 == 0 && same_as_frozen() && heap_is(0xA5));
+    bt_page_close();
+}
+
+static void test_autostart(void)
+{
+    uint32_t i;
+    setup();
+    usbaud = UA_10MIX;
+    btset.bt_auto = 1;                                 /* AUTOSTART ON, a clean boot */
+    fm1_ms = 0;
+    drum_boot_init();
+    ui.menu = 0;
+    check("AUTOSTART due at power-on, 10 CH saved: USB starts 2 CH (usb_app.c's set)", usb10 == 0 && usb_bt == 1 &&
+          same_as_frozen());
+    memset(&at_start, 0, sizeof at_start);
+    bs_start_hook = start_seen;
+    for (i = 0; i < 400u && !bs.starts; i++)
+        frames_isr(1, 15);
+    check("  Bluetooth started at 5 s, the stack finding 2 CH; no reconnect at all", bs.starts == 1 &&
+          fm1_ms >= 5000u && at_start.usb10 == 0 && usb_bt == 2 && host_usb_offs == 0);
+    frames_isr(150, 15);
+    check("  and none later (2 CH this session, the heap untouched)", host_usb_offs == 0 && host_usb_ons == 0 &&
+          usb10 == 0 && heap_is(0xA5));
+
+    setup();
+    usbaud = UA_10MIX;
+    btset.bt_auto = 1;
+    host_boot_clean = 0;                               /* not a clean boot: AUTOSTART will skip */
+    bt_boot_clean = 0;
+    fm1_ms = 0;
+    drum_boot_init();
+    ui.menu = 0;
+    check("AUTOSTART not due (not a clean boot): 10 CH as saved", usb10 == 1 && usb_bt == 0 &&
+          product_is("FMPC3000 8ch"));
+    for (i = 0; i < 450u; i++)
+        frames(1, 15);
+    check("  5 s on: skipped, no start, 10 CH stays (no reconnect)", bs.starts == 0 && host_usb_offs == 0 &&
+          usb10 == 1);
+
+    setup();
+    usbaud = UA_10MIX;
+    btset.bt_auto = 1;
+    fm1_ms = 0;
+    drum_boot_init();
+    ui.menu = 0;
+    btp.on = 1;                                        /* (so AUTOSTART skips at 5 s: Bluetooth "on" without a
+                                                        * start, as the skip finds it) */
+    for (i = 0; i < 340u; i++)
+        frames(1, 15);
+    btp.on = 0;
+    check("AUTOSTART due but skipped at 5 s: the saved 10 CH after all (one reconnect, USB RECONNECT: 10 CH)",
+          bs.starts == 0 && usb_bt == 0 && host_usb_offs == 1 && str_eq(ui.msg, "USB RECONNECT: 10 CH"));
+    frames(80, 15);
+    check("  on again as 10 CH", host_usb_ons == 1 && usb10 == 1 && product_is("FMPC3000 8ch"));
+    btset.bt_auto = 0;
+}
+#endif
+
 int main(void)
 {
     fx_slots_default();                              /* the user slots the power-on kit plays (tests/fixture_slots.h) */
@@ -311,6 +554,13 @@ int main(void)
     test_clock();
     test_no_switch();
     test_power_on();
+#if FELUCCA_BLE
+    printf("-- the Bluetooth build: 10 CH and Bluetooth alternately\n");
+    test_bt_on();
+    test_refused();
+    test_bt_on_menu_wait();
+    test_autostart();
+#endif
     printf(fails ? "USBMODE TEST FAILED (%d)\n" : "usbmode: all ok\n", fails);
     return fails != 0;
 }

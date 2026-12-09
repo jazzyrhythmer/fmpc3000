@@ -68,8 +68,11 @@ static int bs_role = -1;                             /* the last ble_ui_role (-1
 void ble_ui_role(int device) { bs_role = device; }
 uint32_t ble_ui_role_now(void) { return bs_role > 0; }
 int ble_fml_ready(void) { return conn_up; }          /* (a link up: the test's) */
+static void (*bs_start_hook)(void);                  /* a test's look at the core when the stack is started */
 void ble_user_start(void)
 {
+    if (bs_start_hook)
+        bs_start_hook();
     bs.starts++;
     if (bs.state == BLE_ST_OFF)
         bs.state = BLE_ST_STARTING;

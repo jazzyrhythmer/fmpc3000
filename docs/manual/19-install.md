@@ -17,7 +17,7 @@ Before installing: keep M-VAVE's official updater and stock firmware at hand, no
 | Version | File | Notes |
 | --- | --- | --- |
 | **Plain** (default) | `fmpc3000-X.Y.Z.fwsc` | everything except Bluetooth; never enables the radio |
-| **Bluetooth** (experimental) | `fmpc3000-X.Y.Z-bluetooth.fwsc` | adds Bluetooth MIDI, FM-Link, SMC-Mixer; no USB AUDIO 10 CH |
+| **Bluetooth** (experimental) | `fmpc3000-X.Y.Z-bluetooth.fwsc` | adds Bluetooth MIDI, FM-Link, SMC-Mixer; USB AUDIO 10 CH or Bluetooth, one per power-on |
 
 The installer offers both with the plain one selected. Releases are on [GitHub](https://github.com/jazzyrhythmer/fmpc3000/releases) with `LICENSE`, `LICENSING.md` and `LICENSES.zip`; the changelog says what changed in each.
 

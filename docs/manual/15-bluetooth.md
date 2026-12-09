@@ -17,7 +17,7 @@ Each release has a second version, **FMPC3000 + Bluetooth MIDI** (experimental).
 
 ### What it leaves out
 
-- **USB AUDIO 10 CH MIX and 10 CH FX**: USB audio is always 2 CH and the menu has no USB AUDIO row. Use the plain version for 10 channels.
+- **USB AUDIO 10 CH MIX and 10 CH FX together with Bluetooth**: they share memory, so it is one or the other until the FM-1 is switched off. 10 CH works until Bluetooth is turned on; BLUETOOTH ON (or AUTOSTART) first switches USB to 2 CH (`USB RECONNECT: 2 CH`, and `10 CH OFF WHILE BT ON` on the page), then starts Bluetooth. After that, choosing 10 CH says `POWER OFF FOR 10 CH` and USB stays 2 CH (the setting is saved for the next power-on). For 10 channels again, switch off and on and leave Bluetooth off; with AUTOSTART ON, USB starts as 2 CH.
 - **The web simulator** runs the plain version; it has no Bluetooth page.
 - **The web editor** works over USB only, in both versions; Bluetooth is not an editor link.
 - It is **experimental**: the audio has less headroom while Bluetooth is on.
@@ -31,7 +31,7 @@ Hold [[HOME]] for the menu, [[SELECT]] to **BLUETOOTH**, [[OCT+]]. [[SELECT]] mo
 | Row | What it does |
 | --- | --- |
 | **BLUETOOTH** | ON starts Bluetooth and connects to the saved devices; OFF drops the links and stops connecting. Not saved: off at every power-on (unless AUTOSTART is ON). |
-| **AUTOSTART** | ON: Bluetooth starts by itself 5 s after every power-on. Saved when the menu closes; OFF by default. Not in a safe start (SEQ held), nor while OCT- + OCT+ are held. After a boot that was not clean (a crash in the first 30 s of the last one, or a hang) it is skipped and the top bar says `BT AUTOSTART SKIPPED`; BLUETOOTH ON by hand still works. |
+| **AUTOSTART** | ON: Bluetooth starts by itself 5 s after every power-on (USB audio then starts as 2 CH). Saved when the menu closes; OFF by default. Not in a safe start (SEQ held), nor while OCT- + OCT+ are held. After a boot that was not clean (a crash in the first 30 s of the last one, or a hang) it is skipped and the top bar says `BT AUTOSTART SKIPPED`; BLUETOOTH ON by hand still works. |
 | **ROLE** | **HOST**: the FM-1 connects to its saved devices. **DEVICE**: the FM-1 is a Bluetooth MIDI device that a computer, a tablet or another FM-1 connects to. Saved. |
 | **MODE** | **AUTO** (SMC DAW for a device whose name starts with `SMC`, else MIDI), **SMC DAW**, **MIDI**, or **FM-LINK** (no MIDI either way, FM-Link only). Saved. |
 | **RECONNECT** | How long a link rests after a drop or refused connect: **FAST** 2 s doubling to 16 s; **SLOW** 8 s then 16 s (each refused try holds the audio off for a moment); **AUTO** SLOW while playing, FAST while stopped. Saved. |

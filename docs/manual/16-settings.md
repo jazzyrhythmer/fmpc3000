@@ -37,7 +37,7 @@ Hold [[HOME]] (0.7 s) for the **MENU**. [[SELECT]] moves the cursor, [[KNOB 1]] 
 | **COLOR** | RED, RED INV, BLUE, BLUE INV, GREEN, GREEN INV (BLUE) | the screen's two colours; applies at once. BLUE (the default) white on blue, with a yellow playhead in the step grids; RED a red ground and dark ink; RED INV red on black; BLUE INV blue on white; GREEN dark on green; GREEN INV green on black |
 | **SPEAKER EQ** | FLAT, LOWCUT, BASS+ (FLAT) | LOWCUT is a high-pass at about 110 Hz; BASS+ lifts about 220 Hz and adds bass harmonics for the small speaker |
 | **USB LEVEL** | MASTER, FIXED (MASTER) | whether USB follows the MASTER knob |
-| **USB AUDIO** | 2 CH, 10 CH MIX, 10 CH FX (2 CH) | standard build only; see *USB audio* |
+| **USB AUDIO** | 2 CH, 10 CH MIX, 10 CH FX (2 CH) | see *USB audio*; the Bluetooth version: 10 CH until Bluetooth is turned on |
 | **PERFORM** | HOLD, PAGE (HOLD) | PAGE keeps the PERFORM screen up after FX is released |
 | **ZOOM** | OFF, ON (OFF) | shows the touched value large in a popup |
 | **ACCEL** | OFF, ON (ON) | knob acceleration |

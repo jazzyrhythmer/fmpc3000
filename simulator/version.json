@@ -1,107 +1,39 @@
 {
- "version": "0.1.0",
- "commit": "90ee430",
+ "version": "0.1.1",
+ "commit": "0c9fabb",
  "date": "2026-12-10",
  "since": [],
  "release": {
-  "version": "0.1.0",
-  "date": "2026-12-09",
+  "version": "0.1.1",
+  "date": "2026-12-10",
   "notes": [
    {
-    "title": "Pads",
-    "text": "Pads: on every page where the white keys are not steps, they play the selected track: chops 1 to 16 on a PLAY CHOP track, else its sample chromatically from C4. ALGORITHM picks the track. KEYS on a PLAY CHOP track plays the whole sample chromatically and records nothing."
+    "title": "How locks work",
+    "text": "How locks work: hold a step and turn a knob, and that step plays its own value for that knob while the other steps keep the knob's value. A locked value is shown inverted; the top bar says LOCK STEP n. Locks always play, are saved with the project, copied with its step and cleared with its track; they share the 1024 events per project with MOTION."
    },
    {
-    "title": "Step edit",
-    "text": "Step edit: a held step's knobs are now CHOP (NOTE), VELO, NUDGE, PROB; SELECT with a step held sets RATCH. VELO has 16 levels (8 to 127) and replaces ACC: older steps keep their sound (plain 96, accented 127), and OCT+ with a step key still toggles 127 / 96. Step record's fourth knob is VELO. The web editor edits VELO (protocol 1.4)."
+    "title": "Page 1 of a held step",
+    "text": "Page 1 of a held step (SEQ): CHOP (NOTE), VELO, NUDGE, PROB, with SELECT for RATCH: what the step plays, how loud, how early or late, how often."
    },
    {
-    "title": "Pages",
-    "text": "Pages: turning past a section's last page comes round to its first (and back). On EDIT, CHOP EDIT is the page after the last SOUND page when the track's sample has chops."
+    "title": "Page 2 of a held step",
+    "text": "Page 2 of a held step (new): on SEQ, hold a step and press OCT+: KNOB 1 to 4 lock the step's CUT (the FILTER's cutoff), TUNE, DECAY and DRIV. Page 2 stays while you lock one step after another."
    },
    {
-    "title": "All 16 chops on the white keys",
-    "text": "All 16 chops on the white keys: in CHOP EDIT white keys 1 to 16 pick and play chops 1 to 16 (the 11 top keys reached only chop 11). In the SAMPLES list (EDIT held) the top keys 1 to 4 pick the sample and the white keys 1 to 16 preview its chops; the selected sample's top key again opens CHOP EDIT."
+    "title": "Page 3 of a held step",
+    "text": "Page 3 of a held step (new): OCT+ once more: KNOB 1 is the step's RATC (1 to 4 hits, as SELECT), KNOB 2 to 4 lock its PAN, ATK and REV (the reverb send). OCT+ on page 3 goes back to page 1: 1, 2, 3, 1."
    },
    {
-    "title": "REC ALL removed; REC arms",
-    "text": "REC ALL removed; REC arms the selected track on every page: a tap arms / disarms it (T3 REC ARMED / T3 REC OFF) as on TRACKS, the other tracks untouched. The white keys stay the selected track's pads while tracks are armed (no more one key per track), and the SMC-Mixer's REC 1-8 just toggle their tracks. (Hotfix.)"
+    "title": "Locks on any page",
+    "text": "Locks on any page: with ENV (STEPS) the white keys are the steps on every page, and a held step locks any knob MOTION can record (SOUND, FILTER, FX sends, INSERT, SRR, LEVEL and PAN, the LFOs' RATE and DEPTH...)."
    },
    {
-    "title": "Bluetooth version",
-    "text": "Bluetooth version: USB AUDIO 10 CH MIX and 10 CH FX are back, alternating with Bluetooth (they share memory: the 10 CH stream's buffer is the Bluetooth stack's). 10 CH works until Bluetooth is turned on; BLUETOOTH ON (or AUTOSTART) first switches USB to 2 CH (USB RECONNECT: 2 CH, 10 CH OFF WHILE BT ON on the page), then starts Bluetooth. Until power-off, choosing 10 CH then says POWER OFF FOR 10 CH and 2 CH stays (the setting is saved for the next power-on). With AUTOSTART ON USB starts as 2 CH. The plain version is unchanged. (Hotfix.)"
+    "title": "A whole note",
+    "text": "A whole note: a locked CUT or DRIVE now holds for the note it plays, through the steps after it, until the track's next hit (or the first step after the note has ended), then the knob's value comes back. TUNE and DECAY are taken when the note starts. Other locks still last their step."
    },
    {
-    "title": "PERFORM",
-    "text": "PERFORM: FILTER, CRUSH, THROW and DEPTH go back to off when FX is released (with PAGE, when its screen closes)."
-   },
-   {
-    "title": "PERFORM VINYL",
-    "text": "PERFORM VINYL: less noise, more like a record: a gentler wow (+-0.2 %), a ~6 kHz top, narrower stereo, and quieter, rounded crackle (about 11 ticks a second, most faint)."
-   },
-   {
-    "title": "The installer, the web editor",
-    "text": "The installer, the web editor and the manual share the site's design and its top bar. When the browser blocks MIDI (an in-app browser, or a Block given on this site or the Rhythmer and Jazzy pages, which share its setting), the installer and the editor say so at once, with the steps to allow it, instead of failing at Install."
-   },
-   {
-    "title": "The first boot after Hortator",
-    "text": "The first boot after Hortator (FMPC3000 INIT) also empties SAMPLE1 to SAMPLE4: no track starts on a sound Hortator left in their flash."
-   },
-   {
-    "title": "Installer",
-    "text": "Installer: a larger Install button, and a fourth step to open the web editor, off while installing and highlighted once it says Done."
-   },
-   {
-    "title": "Editor, Samples",
-    "text": "Editor, Samples: each sample shows its room beside its name (MAX 43.5 KiB \u00b7 \u2248 4.0 s at 22 kHz)."
-   },
-   {
-    "title": "Editor, Samples",
-    "text": "Editor, Samples: a card for each of SAMPLE1 to SAMPLE4 (SAMPLE4 was not shown), with its chops, length and rate, and one waveform of the whole sample with its chops numbered (a click plays one) and the cuts made on the FM-1 with CHOP EDIT. Adding and chopping a sound work as before. Quality starts on the best rate that fits the sound and can still be changed; each chop shows its quality."
-   },
-   {
-    "title": "Name",
-    "text": "Name: FMPC3000. The start screen (FMPC3000, and FMPC3000 INIT on the first boot), ABOUT, the web editor, the installer, the landing page, the manual and the release files (fmpc3000-X.Y.Z.fwsc) say FMPC3000. The editor's downloads are fmpc3000-project-\u2026, fmpc3000-backup-\u2026 and fmpc3000-sample-\u2026 (their contents, and the files of earlier builds, are unchanged and still read). The Bluetooth name is unchanged for now (Felucca FM-1), and ABOUT keeps the credit HORTATOR BY DEADACTIVE."
-   },
-   {
-    "title": "USB name",
-    "text": "USB name: FMPC3000 (FMPC3000 8ch with USB AUDIO 10 CH; was Hortator / Hortator 8ch). The update loader is still Felucca Update. The installers and the editor find an FM-1 under FMPC3000, Hortator, Felucca or FM-1, so installing over Hortator works; macOS may keep showing an older cached name for an FM-1 it has seen before."
-   },
-   {
-    "title": "Animated start screen",
-    "text": "Animated start screen: FMPC3000 is spelled out a letter at a time, a yellow playhead sweeps under it, then \"by Jazzy Rhythmer\", its last frame held so it can be read (about two seconds; the sound engine already runs). Any key or button skips it."
-   },
-   {
-    "title": "16-pad logo",
-    "text": "16-pad logo: the start screen and ABOUT show a 4 x 4 grid of MPC-style pads (was the \"H\" of VU bars). The pads play a 16-step beat (kick, snare, hats, a yellow flash on each hit); on the start screen they play one bar with the title and come to rest where they began."
-   },
-   {
-    "title": "Sample workflow",
-    "text": "Sample workflow: four user samples, SAMPLE1 to SAMPLE4 (44, 48, 16 and 68 KiB), uploaded from the web editor. The default kit is T1..T4 on SAMPLE1..SAMPLE4 and T5..T8 on SAMPLE4. - SOUND page 1 is the SAMPLE page (SMPL CHOP PLAY CUT) with the sample's waveform and chop ticks. The PRESETS knob picks the track's sample; holding EDIT shows the SAMPLES list (name, chops, seconds, tracks); the selected sample's key again opens CHOP EDIT. - CHOP EDIT: START and END move a chop's cuts, EQUAL (OFF, 1..16) cuts equal chops, LOOP re-auditions; SAVE writes (stopped only), hold EDIT reverts to the last saved cuts, EQUAL OFF + SAVE returns to the uploaded chops. A new upload clears the device cuts; web backups keep them (restoring such a backup on older firmware fails with BAD LENGTH). With device cuts the START knob works fully for one chop at a time. - Chops in the sequencer: hold a step and turn SELECT to set its chop; new steps take the last played chop; the footer shows CHOP:nn; TOOLS CHOPS (F#5) lays the chops across LEN (no undo)."
-   },
-   {
-    "title": "MPC3000 swing",
-    "text": "MPC3000 swing: SWG (global and per track) is 50 to 75 %, MPC3000-style: the off-beat lands at that share of the pair on a 96 PPQN grid (with a fractional carry, so bars stay exact); only the off-beats move. Per track, SWRES on PATTERN 3/5 picks 1/16 (default) or 1/8; the global swing is 1/16. Track and global swing add, capped at 75 %."
-   },
-   {
-    "title": "SHIFT",
-    "text": "SHIFT: a per-track nudge of the whole pattern (-50 to +50) on PATTERN (KNOB 4) and INSERT 2/2 (KNOB 3, with SRC moved to KNOB 4). Recording subtracts it."
-   },
-   {
-    "title": "PERFORM",
-    "text": "PERFORM: new VINYL, GATE, DUB, FLANGER (from Skiff, GPL) and PHASER (fixed settings) on the black keys; LPF and HPF on G4 and A4, THROW REVERB on B4, THROW DELAY on C5. OCT UP and OCT DN are removed, with KNOB 4's shimmer."
-   },
-   {
-    "title": "Look",
-    "text": "Look: blue ground, white text, a yellow playhead, the original font. BLUE is the default colour."
-   },
-   {
-    "title": "Flow fixes",
-    "text": "Flow fixes: a button pressed to skip the start screen does nothing else when let go or held (HOME no longer opens the menu, REC no longer arms, GLO / EDIT / FX / SEQ / SAVE open nothing), and a knob turned during it moves nothing. While the SAMPLES list shows, GLO, SAVE, SEQ and FX do nothing (a key there is always the list's, never the cue map's), and REC does not start step record behind it. Leaving ABOUT after its logo moved no longer leaves the top bar blank."
-   },
-   {
-    "title": "After installing, recalibrate the panel",
-    "text": "After installing, recalibrate the panel and redo MIDI LEARN."
+    "title": "Clearing",
+    "text": "Clearing: with a step held, tap OCT- to clear its locks on the page's knobs (STEP n LOCKS CLEARED); hold OCT- 0.6 s to clear all its locks (STEP n ALL CLEARED)."
    }
   ]
  }

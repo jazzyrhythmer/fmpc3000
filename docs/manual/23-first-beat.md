@@ -169,3 +169,21 @@ Save your beat: [[SAVE]], [[KNOB 1]] to a free SLOT, [[KNOB 4]] right twice (SAV
 ## 13. Next project: house
 
 The video ends on project A, which uses the same four samples as a four-on-the-floor house beat. Hold [[SAVE]] and press white key **1**: slot A comes in where the 4 bars end, at your tempo (a slot switch keeps it). On TRACKS turn [[SELECT]] up to **114** BPM.
+
+## 14. Parameter locks on this beat (0.1.1)
+
+On your beat (project C, note for note; or hold [[SAVE]] and press white key **3** for the saved C), give single steps their own sound. Press [[SEQ]] for STEP 1/5, pick the track with [[ALGORITHM]], hold a step and press [[OCT+]] for its page 2; press [[OCT+]] again for page 3 and once more for page 1 (see *Sequencer*, STEP). A locked value is shown inverted, and the other steps keep the knob's own value. Lock while the beat plays and listen as each step comes round.
+
+| Track, step | Page | Knob | Value | What you hear |
+| --- | --- | --- | --- | --- |
+| T2, step 13 | 2 | [[KNOB 2]] TUNE | **+7** | the snare on 4 tuned up |
+| T2, step 5 | 2 | [[KNOB 3]] DECAY | about **34** | the snare on 2 cut short |
+| T4, step 15 | 3 | [[KNOB 1]] RATC | **3** | the hat rolls three times |
+| T4, step 15 | 3 | [[KNOB 2]] PAN | about **+90 %** | .. moves right |
+| T4, step 15 | 3 | [[KNOB 4]] REV | about **69 %** | .. and rolls into the reverb |
+| T2, step 13 | 3 | [[KNOB 4]] REV | about **60 %** | one snare throws its reverb |
+| T6, step 4 | 2 | [[KNOB 2]] TUNE, [[KNOB 1]] CUT | **+3**, **1.4** kHz | a new horn stab, up 3, a little darker |
+| T6, step 11 | 2 | [[KNOB 2]] TUNE, [[KNOB 1]] CUT | **-2**, **2.6** kHz | another, down 2, brighter |
+| T6, step 1 | 2 | [[KNOB 4]] DRIV | about **61 %** | the first stab driven, to the end of its note |
+
+The horn steps 4 and 11 are off: holding an off step and turning a lock turns it on, so the one stab becomes a riff. A locked CUT or DRIVE lasts the whole note, so the driven stab rings out driven. To take a step's locks away, hold it and tap [[OCT-]] (the page's locks) or hold [[OCT-]] 0.6 s (all of them).

@@ -1,5 +1,5 @@
 {
-  "what": "A four-sample lo-fi sampler for the FM-1 with MPC3000-style swing. Load four samples, chop them on the device or in the web editor, put a chop on every step with velocity, nudge and probability, and play it live with the PERFORM effects. Open source, built on Hortator.",
+  "what": "A four-sample lo-fi sampler for the FM-1 with MPC3000-style swing. Load four samples, chop them on the device or in the web editor, put a chop on every step and give any step its own sound with parameter locks: tune, cut, decay, drive, pan, reverb. Open source, built on Hortator.",
   "author": "Jazzy Rhythmer",
   "kinds": [
     "groove"

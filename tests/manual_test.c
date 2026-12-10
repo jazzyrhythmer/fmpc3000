@@ -484,6 +484,19 @@ static void ch04(void)
           step_vel(&trk[0].step[4]) < 96u && col_is(3, "NUDGE", "+25") && col_is(4, "PROB", "75%") &&
           scr_text("RAT 3"));
     snap("04-step-held");
+    tap(B_OCTUP);                                     /* page 2: the step's locks */
+    step_turn(2, 7);
+    check("MAN 07:28 OCT+ with a step held: page 2, CUT TUNE DECAY DRIV, LOCK STEP 5; TUNE +7 locked",
+          cols4("CUT", "TUNE", "DECAY", "DRIV") && scr_text("LOCK STEP 5") && col_is(2, "TUNE", "+7"));
+    snap("04-step-locks");
+    tap(B_OCTUP);                                     /* page 3: RATC and the PAN ATK REV locks */
+    step_turn(4, 20);
+    check("MAN 07:37 OCT+ again: page 3, RATC PAN ATK REV (RATC 3, the SELECT one)",
+          cols4("RATC", "PAN", "ATK", "REV") && col_is(1, "RATC", "3"));
+    snap("04-step-page3");
+    tap(B_OCTUP);                                     /* page 1 again; the locks go (the shots' only) */
+    check("MAN 07:39 OCT+ on page 3: page 1", cols4("CHOP", "VELO", "NUDGE", "PROB"));
+    lock_clear_track(0);
     step_turn(3, 40);
     ok = col_is(3, "NUDGE", "+50");
     step_turn(3, -120);

@@ -34,7 +34,18 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 | **KNOB 3** | DECAY | the sound's decay |
 | **KNOB 4** | DRIV | the sound's DRIVE (SOUND 2/5) |
 
+![Page 2: step 5's TUNE locked at +7, shown inverted; LOCK STEP 5 on top](img/04-step-locks.png)
+
 **Page 3, ratchet and more locks.** Press [[OCT+]] once more: [[KNOB 1]] is the step's RATC, 1 to 4 hits (as [[SELECT]] with a step held; the step's own, not a lock), and [[KNOB 2]] to [[KNOB 4]] lock its PAN, ATK (the sample's attack) and REV (the track's reverb send). With a step held on page 3, tap [[OCT-]] to clear its PAN, ATK and REV locks.
+
+| Knob | Page 3 | |
+| --- | --- | --- |
+| **KNOB 1** | RATC | the step's ratchet, 1 to 4 hits inside the step (step data, as [[SELECT]]) |
+| **KNOB 2** | PAN | a lock: the track's PAN for this step |
+| **KNOB 3** | ATK | a lock: the sample's attack (SOUND 5/5) |
+| **KNOB 4** | REV | a lock: the track's reverb send (FX 3/8) |
+
+![Page 3: step 5's RATC 3 and its REV send locked](img/04-step-page3.png)
 
 A locked value is shown inverted; an unlocked one shows the knob's own value. [[OCT+]] (with a step held) goes page 1, 2, 3 and back to page 1. Page 2 stays while you hold other steps, so you can lock one step after another, and goes back to page 1 when you leave the page. With a step held on page 2, tap [[OCT-]] to clear its CUT, TUNE, DECAY and DRIV locks (`STEP 5 LOCKS CLEARED`), or hold [[OCT-]] 0.6 s to clear all its locks (`STEP 5 ALL CLEARED`). These are the same locks as in ENV STEPS (see *Playing*): they share the 1024 events, are copied with the step and cleared with the track.
 

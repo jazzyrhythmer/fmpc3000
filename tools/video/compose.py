@@ -146,6 +146,8 @@ def mag_step(n, s, f, w, on):
 
 
 # ---- the render: screens and LEDs
+VERSION = "0.1.0"                                       # the version the cards show (a video sets its own)
+
 class Render:
     def __init__(self, d):
         self.d = Path(d)
@@ -280,7 +282,7 @@ class Scene:
         m = 70 if self.fmt == "yt" else 60
         d.text((m, m - 18), "FMPC3000", font=font("black", 30), fill=PAPER)
         d.text((m + font("black", 30).getlength("FMPC3000") + 16, m - 8), "FOR M-VAVE FM-1", font=font("mono", 18), fill=MUTED)
-        badge = pixel_text("VERSION 0.1.0", 3, YELLOW)
+        badge = pixel_text("VERSION " + VERSION, 3, YELLOW)
         im.alpha_composite(badge, (self.W - m - badge.width, m - 8))
         return im
 
@@ -469,7 +471,7 @@ class Scene:
         yt = self.fmt == "yt"
         w = self.W - (140 if yt else 128)
         x = 70 if yt else 64
-        self._folio(x, 46, w, "FMPC3000 · " + s.get("folio", "Tutorial"), "M-VAVE FM-1 · Version 0.1.0")
+        self._folio(x, 46, w, "FMPC3000 · " + s.get("folio", "Tutorial"), "M-VAVE FM-1 · Version " + VERSION)
         head, _, tail = s["title"].partition(" with ")
         sub = s.get("sub") or (tail and "with " + tail)
         big = font("cond", 112 if yt else 126)
@@ -516,6 +518,140 @@ class Scene:
             self.dev = (devices(0.98), (1920 - 851 - 60, 1080 - 520 - 40))
         else:
             self.dev = (devices(1.1), ((1080 - 955) // 2, 1920 - 583 - 90))
+
+    def _fit(self, s, name, w, hi=420):
+        """the largest size of font name that sets s in w px"""
+        sz = hi
+        while sz > 20 and font(name, sz).getlength(s) > w:
+            sz -= 2
+        return font(name, sz)
+
+    # ---- the update's grid (lay_poster, lay_card): one margin for every line of type, a folio at the top, the type
+    # in condensed caps; the yellow band full bleed; the FM-1 and its screen on the same edges as the type
+    def _grid(self):
+        yt = self.fmt == "yt"
+        x = 80 if yt else 72
+        return yt, x, self.W - 2 * x
+
+    def _up_folio(self, s):
+        yt, x, w = self._grid()
+        self.panels = [((0, 0, self.W, self.H), BG)]
+        self._folio(x, 48, w, "FMPC3000 · " + s.get("folio", "Update " + VERSION), s.get("folio_r", "Parameter locks"))
+
+    def _caps(self, text, w, hi, col=PAPER):
+        """condensed caps, as big as w takes (at most hi px)"""
+        f = self._fit(text, "cond", w, hi)
+        return text_img(text, f, col, leading=0.86), f
+
+    def _point(self, n, k, d, w, yt):
+        """a numbered point: a yellow rule, the number and its name on one line, a line of detail"""
+        fn, fk, fd = font("mono", 22 if yt else 24), font("cond", 40 if yt else 46), font("hmed", 22 if yt else 26)
+        h = 4 + 14 + fk.size + 8 + fd.size + 8
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d_ = ImageDraw.Draw(im)
+        d_.rectangle((0, 0, w, 3), fill=YELLOW)
+        top = 18
+        d_.text((0, top + fk.size - fn.size - 4), n, font=fn, fill=YELLOW)
+        d_.text((44 if yt else 48, top), k.upper(), font=fk, fill=PAPER)
+        d_.text((44 if yt else 48, top + fk.size + 8), d, font=fd, fill=TEXT)
+        return im
+
+    def lay_poster(self, s, devices):
+        """the update's poster: the version in the FM-1's own pixel font, the title in condensed caps (its last word
+        black on a full-bleed yellow band), the line, four numbered points, the FM-1 playing"""
+        yt, x, w = self._grid()
+        self._up_folio(s)
+        ver = s.get("ver", VERSION)
+        unit = max(1, pixel_text(ver, 1, YELLOW).width)
+        words = s["title"].upper().split()
+        head, last = " ".join(words[:-1]), words[-1]
+        cw = 900 if yt else w                               # the type's column
+        f = self._fit(head, "cond", cw, 260)
+        t = text_img(head, f, PAPER, leading=0.86)
+        lt = text_img(last, f, BG, leading=0.86)
+        if yt:                                              # the block centred on the page, under the folio
+            ph = (self._point("01", "X", "x", 400, yt).height + 26) * ((len(s.get("points") or []) + 1) // 2) - 26
+            cap_h = self._caps(s["caption"].upper(), cw, 56)[0].height + 44 if s.get("caption") else 0
+            total = t.height + 18 + lt.height + 44 + 40 + cap_h + ph
+            y = max(110, 90 + (self.H - 90 - total) // 2)
+            v = pixel_text(ver, max(4, 640 // unit), YELLOW)
+            self.layers.append(Layer(v, (self.W - x - v.width, y + 8), 0.0, rise=0))
+        else:
+            v = pixel_text(ver, max(4, 560 // unit), YELLOW)
+            self.layers.append(Layer(v, (x, 118), 0.0, rise=0))
+            y = 118 + v.height + 56
+        self.layers.append(Layer(t, (x, y), 0.1, rise=30))
+        y += t.height + 18
+        pad = 22
+        band = Image.new("RGBA", ((x + cw + 40) if yt else self.W, lt.height + 2 * pad), YELLOW + (255,))
+        band.alpha_composite(lt, (x, pad))
+        self.layers.append(Layer(band, (0, y), 0.2, rise=0))
+        y += band.height + 40
+        if s.get("caption"):
+            c, _ = self._caps(s["caption"].upper(), cw, 56 if yt else 62)
+            self.layers.append(Layer(c, (x, y), 0.3))
+            y += c.height + 44
+        pts = s.get("points") or []
+        gap = 40
+        pw = (cw - gap) // 2
+        for i, (n, k, d) in enumerate(pts):
+            im = self._point(n, k, d, pw, yt)
+            r, c_ = divmod(i, 2)
+            self.layers.append(Layer(im, (x + c_ * (pw + gap), y + r * (im.height + 26)), 0.4 + 0.06 * i))
+        if pts:
+            y += ((len(pts) + 1) // 2) * (im.height + 26) - 26
+        if yt:                                              # the right column: its bottom on the points' bottom
+            sc_ = 0.92
+            self.dev = (devices(sc_), (self.W - x - round(868 * sc_), y - round(530 * sc_)))
+        else:                                               # under the points, as big as the page leaves
+            sc_ = min(1.08, (self.H - 64 - y - 56) / 530)
+            self.dev = (devices(sc_), ((self.W - round(868 * sc_)) // 2, self.H - 64 - round(530 * sc_)))
+
+    def lay_card(self, s, devices):
+        """one feature of the update: the kicker, the title in caps, a line, the chips on the margin; the live screen
+        (yt: the right column; the Short: under the type, centred) and the FM-1 under it on the Short"""
+        yt, x, w = self._grid()
+        self._up_folio(s)
+        cw = 760 if yt else w
+        k = text_img(s.get("kicker", "").upper(), font("mono", 24 if yt else 28), YELLOW)
+        t, _ = self._caps(s["title"].upper(), cw, 120 if yt else 132)
+        c = text_img(s.get("caption", ""), font("hmed", 34 if yt else 38), TEXT, max_w=cw, leading=1.28)
+        ch = self._chips_h(s.get("chips"), cw)
+        h = k.height + 22 + t.height + 30 + c.height + (20 + ch if ch else 0)
+        screen = s.get("screen", True)
+        if yt and screen:
+            size = 800
+            b = self._bezel(size)
+            top = (self.H - b) // 2 + 30
+            self.big = (size, (self.W - x - b, top))
+            y = top + (b - h) // 2
+        elif yt:                                            # the FM-1 in the right column, the type beside it
+            sc_ = 1.0
+            dw, dh = round(868 * sc_), round(530 * sc_)
+            top = (self.H - dh) // 2 + 30
+            self.dev = (devices(sc_), (self.W - x - dw, top))
+            y = top + (dh - h) // 2
+        elif screen:
+            y = 140
+        else:                                               # the type and the FM-1 as one block, centred
+            y = (self.H - (h + 80 + round(530 * 1.1))) // 2
+        self.layers.append(Layer(k, (x, y), 0.1))
+        y += k.height + 22
+        self.layers.append(Layer(t, (x, y), 0.18, rise=26))
+        y += t.height + 30
+        self.layers.append(Layer(c, (x, y), 0.28))
+        y += c.height
+        if ch:
+            y = self._text_column({"chips": s["chips"]}, x, y + 10, cw)
+        if not yt:
+            sc_ = 0.86 if screen else 1.1
+            dh = round(530 * sc_)
+            self.dev = (devices(sc_), ((self.W - round(868 * sc_)) // 2, self.H - 56 - dh if screen else y + 80))
+            if screen:
+                y0, y1 = y + 50, self.H - 56 - dh - 40
+                size = min(840, int((y1 - y0) / (1 + 2 / 22)))
+                b = self._bezel(size)
+                self.big = (size, ((self.W - b) // 2, y0 + (y1 - y0 - b) // 2))
 
     def _label(self, s, w):
         """a section label: yellow mono caps on a hairline"""
@@ -664,7 +800,7 @@ class Scene:
         yt = self.fmt == "yt"
         w = self.W - (140 if yt else 128)
         x = 70 if yt else 64
-        self._folio(x, 46, w, "FMPC3000 · " + s.get("folio", "Tutorial"), "M-VAVE FM-1 · Version 0.1.0")
+        self._folio(x, 46, w, "FMPC3000 · " + s.get("folio", "Tutorial"), "M-VAVE FM-1 · Version " + VERSION)
         cw = 860 if yt else w                               # the text column
         t = text_img("FMPC3000", font("black", 166 if yt else 170), PAPER, track=-0.085, leading=1.0)
         if yt:
@@ -675,7 +811,7 @@ class Scene:
             y = 130
         self.layers.append(Layer(t, (x - 8, y), 0.1, rise=30))
         y += t.height + 6
-        tag = text_img("FOUR SAMPLES. THAT SWING.", font("cond", 66 if yt else 72), YELLOW, leading=0.9)
+        tag = text_img(s.get("tag", "FOUR SAMPLES. THAT SWING."), font("cond", 66 if yt else 72), YELLOW, leading=0.9)
         self.layers.append(Layer(tag, (x, y), 0.25))
         y += tag.height + 26
         self.layers.append(Layer(Image.new("RGBA", (min(cw, t.width), 12), YELLOW + (255,)), (x, y), 0.3, rise=0))
@@ -690,18 +826,20 @@ class Scene:
         self.layers.append(Layer(m, (x, y), 0.5))
         y += m.height + (54 if yt else 44)
         cols = [("Built on", ["Hortator by DEADACTIVE", "Felucca by Leo Kuroshita", "/ Hügelton Instruments"]),
-                ("License", ["GPL-3.0 · Version 0.1.0", "Not affiliated with M-VAVE", "or Akai Professional"])]
+                ("License", ["GPL-3.0 · Version " + VERSION, "Not affiliated with M-VAVE", "or Akai Professional"])]
         ccw = min(cw, t.width) // 2
         for i, (h, lines) in enumerate(cols):
             self.layers.append(Layer(self._label(h, ccw - 30), (x + i * ccw, y), 0.6 + 0.08 * i))
             im = text_img("\n".join(lines), font("hmed", 22 if yt else 25), MUTED, leading=1.4)
             self.layers.append(Layer(im, (x + i * ccw, y + 48), 0.65 + 0.08 * i))
+        if s.get("facts"):                                  # (a video's own: its feature's points)
+            self.FEATURES = s["facts"]
         if yt:                                              # the firmware, above the FM-1
-            self.layers.append(Layer(self._label("The firmware", 800), (1050, 128), 0.5))
+            self.layers.append(Layer(self._label(s.get("facts_label", "The firmware"), 800), (1050, 128), 0.5))
             self._facts(1050, 178, 410, 0.55)
         else:                                               # under the credits
             fy = y + 48 + im.height + 40
-            self.layers.append(Layer(self._label("The firmware", w), (x, fy), 0.8))
+            self.layers.append(Layer(self._label(s.get("facts_label", "The firmware"), w), (x, fy), 0.8))
             self._facts(x, fy + 50, w // 2, 0.85)
 
     def lay_editor(self, s, devices):

@@ -17,7 +17,9 @@ Parameter locks: every step can play its own sound. This release reworks them ar
 - Page 1 of a held step (SEQ): CHOP (NOTE), VELO, NUDGE, PROB, with SELECT for RATCH: what the step plays, how loud,
   how early or late, how often.
 - Page 2 of a held step (new): on SEQ, hold a step and press OCT+: KNOB 1 to 4 lock the step's CUT (the FILTER's
-  cutoff), TUNE, DECAY and DRIV. OCT+ again goes back to page 1; page 2 stays while you lock one step after another.
+  cutoff), TUNE, DECAY and DRIV. Page 2 stays while you lock one step after another.
+- Page 3 of a held step (new): OCT+ once more: KNOB 1 is the step's RATC (1 to 4 hits, as SELECT), KNOB 2 to 4
+  lock its PAN, ATK and REV (the reverb send). OCT+ on page 3 goes back to page 1: 1, 2, 3, 1.
 - Locks on any page: with ENV (STEPS) the white keys are the steps on every page, and a held step locks any knob
   MOTION can record (SOUND, FILTER, FX sends, INSERT, SRR, LEVEL and PAN, the LFOs' RATE and DEPTH...).
 - A whole note: a locked CUT or DRIVE now holds for the note it plays, through the steps after it, until the track's

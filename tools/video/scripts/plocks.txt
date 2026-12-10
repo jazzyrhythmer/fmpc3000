@@ -1,0 +1,41 @@
+# tools/video/plocks.py writes this file: the FM-1's hand in the 0.1.1 video
+0.50 load C
+2.00 btndown GLO
+2.60 step 3
+2.90 step 7
+3.20 step 8
+3.50 btnup GLO
+4.10 btn SEQ
+4.60 turn ALGO -4
+5.93 btn PLAY
+11.36 stepdown 16
+11.86 turn K1 1
+12.76 turn K2 5
+14.06 turn K4 -4
+15.66 stepup 16
+16.15 stepdown 13
+16.55 btn OCTUP
+17.35 turn K2 7
+19.05 stepup 13
+19.65 stepdown 5
+20.05 sweep K3 -1 36
+22.45 stepup 5
+23.81 turn ALGO 2
+24.36 stepdown 15
+24.66 btn OCTUP
+25.16 turn K1 2
+25.76 sweep K2 1 22
+27.09 stepup 15
+27.39 turn ALGO -2
+27.94 stepdown 13
+28.24 sweep K4 1 30
+30.44 btn OCTUP
+31.04 stepup 13
+31.47 turn ALGO 4
+32.22 stepdown 1
+32.52 btn OCTUP
+32.82 sweep K1 1 20
+33.63 sweep K4 1 30
+36.93 stepup 1
+39.12 btn HOME
+50.78 end

@@ -117,7 +117,7 @@ In STEPS, on any page whose knobs MOTION can record (HOME's macros, TRACKS' LEVE
 - The top bar says `LOCK STEP 5` while a step is held; the knob cells show that step's values (a locked one inverted).
 - Knobs MOTION cannot record (FILTER TYPE, INSERT TYPE, RESON MODEL, an LFO's WAVE, DEST, SRC) do nothing while a step is held.
 - Hold the step and tap [[OCT-]] to clear its locks on this page's knobs (`STEP 5 LOCKS CLEARED`); hold [[OCT-]] 0.6 s to clear all its locks (`STEP 5 ALL CLEARED`).
-- On the SEQ pages, without ENV: hold a step and press [[OCT+]] for its lock page, CUT TUNE DECAY DRIV (see *Sequencer*, STEP).
+- On the SEQ pages, without ENV: hold a step and press [[OCT+]] for its lock page, CUT TUNE DECAY DRIV, and once more for RATC PAN ATK REV (see *Sequencer*, STEP).
 - A step turned off keeps its locks for when it is on again. In STEPS the footer underlines each locked step.
 - Locks and MOTION share **1024 events per project** (`LOCKS FULL`). Locks always play; MOTION's PLAY and CLEAR apply to recorded motion only.
 - STOP, a MIDI LEARN CC and a project LOAD use the knob's own value, never a lock's. Each SONG row plays its own project's locks.

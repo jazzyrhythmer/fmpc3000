@@ -540,7 +540,33 @@ static void test_grid_step_locks(void)
         off &= trk[0].p[ID[c]] == BASE[c];
     check("playback: the CUT TUNE DECAY DRIV locks play on step 5 only (steps 6, 9, 1: the knobs' own values; STOP too)",
           on4 && off);
-    keys(1u << WHITE[4]);                            /* OCT+ again: page 1, KNOB 4 its PROB */
+    keys(1u << WHITE[4]);                            /* OCT+ again: page 3, KNOB 1 its RATCH */
+    ui_frame();
+    press(B_OCTUP);
+    ui_frame();
+    release_all();
+    ui_frame();
+    lk_held_turn(0, 2);
+    lk_held_turn(1, 3);
+    lk_held_turn(2, 4);
+    lk_held_turn(3, 5);
+    keys(0);
+    ui_frame();
+    check("OCT+ again: page 3 (KNOB 1 RATC: step 5 3 hits; KNOB 2-4 lock its PAN ATK REV, the knobs untouched)",
+          ui.step_pg == 2u && trk[0].step[4].rat == 2u && lock_count(0) == 7u && lock_get(0, 4, P_PAN, &v) &&
+          v > trk[0].p[P_PAN] && lock_get(0, 4, P_SATK, &v) && v > trk[0].p[P_SATK] && lock_get(0, 4, P_REV, &v) &&
+          v > trk[0].p[P_REV]);
+    keys(1u << WHITE[4]);                            /* OCT- on page 3: its PAN ATK REV locks only */
+    ui_frame();
+    press(B_OCTDN);
+    ui_frame();
+    release_all();
+    ui_frame();
+    keys(0);
+    ui_frame();
+    check("page 3: OCT- clears the step's PAN ATK REV locks only (the RATC kept)",
+          lock_count(0) == 4u && !lock_get(0, 4, P_PAN, &v) && trk[0].step[4].rat == 2u);
+    keys(1u << WHITE[4]);                            /* OCT+ on page 3: page 1, KNOB 4 its PROB */
     ui_frame();
     press(B_OCTUP);
     ui_frame();
@@ -549,7 +575,7 @@ static void test_grid_step_locks(void)
     lk_held_turn(3, -5);
     keys(0);
     ui_frame();
-    check("OCT+ again: page 1 (KNOB 4 PROB again, no lock touched)",
+    check("OCT+ on page 3: page 1 (KNOB 4 PROB again, no lock touched)",
           ui.step_pg == 0u && trk[0].step[4].cond == cond_store(15) && lock_count(0) == 4u);
     keys(1u << WHITE[4]);
     ui_frame();

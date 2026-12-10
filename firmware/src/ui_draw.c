@@ -207,7 +207,7 @@ static int head_mode(char *b)
         return 1;
     }
     if (ls >= NSTEP && ui.step_pg && !ui.home && !ui.menu && step_edit_page())
-        ls = held_step();                             /* a steps page's held step on its page 2: its locks too */
+        ls = step_lk_step();                          /* a steps page's held step on its page 2: its locks too */
     if (ls < NSTEP) {                                 /* a step held in STEPS: its locks on the knobs */
         str_cpy(b, "LOCK STEP ", 16);
         fmt_int(b + 10, (int32_t)ls + 1);
@@ -276,6 +276,8 @@ static void draw_head(void)
                                   (proj_loaded() >= 0 && slot_dirty((uint32_t)proj_loaded())) * 4099u) * 2654435761u
                                : 0u);
     sig += cpu * 50021u + blink * 27u;
+    if (ui.step_pg)                                   /* page 2's held step (head_mode): LOCK STEP n follows it */
+        sig += (step_lk_step() + 1u) * 7368787u;
 #if FELUCCA_BLE
     sig += bt_head_icon() * 2654435761u;               /* (the Bluetooth icon: none, struck, lit) */
 #endif
@@ -2892,17 +2894,27 @@ static int held_step_columns(void)
     const step_t *st;
     if (ui.home || ui.menu || !step_edit_page() || held_step() >= NSTEP)
         return 0;
-    if (ui.step_pg) {                                 /* page 2: its locks CUT TUNE DECAY DRIV (a lock: inverted) */
-        uint32_t c;
+    if (ui.step_pg) {                                 /* pages 2, 3: its locks (a lock: inverted); page 3's KNOB 1
+                                                       * its RATC, 1..4 hits */
+        uint32_t c, pg = ui.step_pg - 1u;
         for (c = 0; c < 4u; c++) {
-            const param_desc_t *d = track_desc(TSEL, STEP_LK[c]);
+            uint32_t id = STEP_LK[pg][c];
+            const param_desc_t *d;
             const char *unit;
             int16_t v;
-            int lk = lock_get(song.sel, held_step(), STEP_LK[c], &v);
+            int lk;
+            if (id >= P_COUNT) {
+                st = &TSEL->step[held_step()];
+                fmt_int(val, (int32_t)st->rat + 1);
+                draw_column(c, STEP_LK_NAME[pg][c], val, "", HOT(c), (int32_t)st->rat * 1000 / 3);
+                continue;
+            }
+            d = track_desc(TSEL, id);
+            lk = lock_get(song.sel, held_step(), id, &v);
             if (!lk)
-                v = motion_rest(song.sel, STEP_LK[c]);
+                v = motion_rest(song.sel, id);
             param_format(d, v, val, &unit);
-            draw_column(c, STEP_LK_NAME[c], val, unit, lk ? CV_HOT : HOT(c), RATIO(d, v));
+            draw_column(c, STEP_LK_NAME[pg][c], val, unit, lk ? CV_HOT : HOT(c), RATIO(d, v));
         }
         return 1;
     }

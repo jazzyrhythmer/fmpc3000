@@ -359,8 +359,10 @@ static int step_edit(uint32_t knob, int32_t steps)
     if (ui.step_si[k] >= (uint32_t)TSEL->p[P_SLEN] || view_src(TSEL) || ui_locked())   /* outside LEN, a Grids
                                                      * track, a restore */
         return 1;
-    if (ui.step_pg) {                                 /* page 2: the step's lock (lock_knob's way) */
-        uint32_t id = STEP_LK[knob], st = ui.step_si[k];
+    if (ui.step_pg == 2u && knob == 0u)               /* page 3, KNOB 1: its RATCH (1..4 hits), every held step */
+        return step_held_turn(steps > 0 ? 1 : -1, 1);
+    if (ui.step_pg) {                                 /* pages 2, 3: the step's lock (lock_knob's way) */
+        uint32_t id = STEP_LK[ui.step_pg - 1u][knob], st = ui.step_si[k];
         int16_t cur;
         step_hold_on(k);
         if (!lock_get(song.sel, st, id, &cur))
@@ -1516,7 +1518,7 @@ static void ocd_poll(uint32_t now)
     if (!(ui.ocd_t0 & 2u)) {
         uint32_t ids[MO_W] = {0}, c, id;
         for (c = 0; c < 4u; c++)                      /* (a steps page's page 2: its CUT TUNE DECAY DRIV) */
-            if ((id = ui.step_pg && !lock_page() ? STEP_LK[c] : lock_id(c)) < P_COUNT)
+            if ((id = ui.step_pg && !lock_page() ? STEP_LK[ui.step_pg - 1u][c] : lock_id(c)) < P_COUNT)
                 ids[id >> 5] |= 1u << (id & 31u);
         lock_clear_step(song.sel, ui.ocd_si, ids);
         lock_clear_say(" LOCKS CLEARED");
@@ -1798,7 +1800,7 @@ static void ui_input(void)
                     if (ui.step_t0[i])
                         ui.step_t0[i] |= 2u;
                 if (b == B_OCTUP) {
-                    ui.step_pg ^= 1u;
+                    ui.step_pg = (uint8_t)((ui.step_pg + 1u) % 3u);   /* 1 2 3 1 .. */
                     ui.force = 1;
                 } else {
                     ui.ocd_t0 = (now | 1u) & ~2u;

@@ -17,7 +17,8 @@ let out = URL(fileURLWithPath: a[5])
 try? FileManager.default.removeItem(at: out)
 guard let writer = try? AVAssetWriter(outputURL: out, fileType: .mp4) else { fail("encode: cannot write \(a[5])") }
 
-let bitrate = W * H >= 1920 * 1080 ? 14_000_000 : 8_000_000
+let bitrate = Int(ProcessInfo.processInfo.environment["ENCODE_BITRATE"] ?? "") ??   // (a lighter copy: the site's)
+    (W * H >= 1920 * 1080 ? 14_000_000 : 8_000_000)
 let vin = AVAssetWriterInput(mediaType: .video, outputSettings: [
     AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: W, AVVideoHeightKey: H,
     AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: bitrate, AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,

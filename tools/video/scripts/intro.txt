@@ -4,18 +4,19 @@
 0.10 btn PLAY
 # 0-12 title, hook: HOME (TRACKS) playing; the TRACK knob down to T1
 7.0 sweep K1 -1 5
-# 12-21 four samples: hold EDIT for the SAMPLES list, its chops auditioned on the black keys
+# 12-21 four samples: hold EDIT for the SAMPLES list, its chops auditioned on the white keys
 12.3 btndown EDIT
-14.0 key 1
-15.2 key 3
-16.4 key 5
-17.6 key 8
-# 21-30 cut on the device: SAMPLE1's key again opens CHOP EDIT; chops picked, END moved, then reverted (EDIT held)
-20.6 step 1
+14.0 step 1
+15.2 step 2
+16.4 step 3
+17.6 step 4
+# 21-30 cut on the device: SAMPLE1's top key again opens CHOP EDIT; chops picked on the white keys, END moved, then
+# reverted (EDIT held)
+20.6 key 1
 21.2 btnup EDIT
-22.5 key 3
-23.7 key 5
-24.9 key 8
+22.5 step 2
+23.7 step 3
+24.9 step 4
 26.0 sweep K2 1 18
 27.4 sweep K2 -1 18
 29.0 btndown EDIT       # held 0.6 s: REVERTED (the cuts as written)

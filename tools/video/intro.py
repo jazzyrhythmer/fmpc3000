@@ -26,11 +26,11 @@ TITLE = {"layout": "cover", "folio": "Film", "title": "A lo-fi sampler on the M-
          "get": "jazzyrhythmer.github.io/fmpc3000", "get_note": "Install it in Chrome or Edge over USB. Version 0.1.0."}
 SAMPLES = {"layout": "feature", "kicker": "01 / Four samples", "title": "Load four.",
            "caption": "SAMPLE1 to SAMPLE4 hold your own sounds: here a break in 16 chops, horns, effects and a loop.",
-           "steps": ["Hold EDIT for the SAMPLES list", "The black keys play its chops"],
+           "steps": ["Hold EDIT for the SAMPLES list", "The white keys play its chops"],
            "chips": ["BREAK", "HORNS", "SFX", "SAMPLECH"]}
 CHOP = {"layout": "feature", "kicker": "02 / Cut on the device", "title": "Cut on the device.",
         "caption": "START and END move the cuts, EQUAL cuts the whole sample into 1 to 16 chops. SAVE writes them; hold EDIT to go back.",
-        "steps": ["Hold EDIT, press the sample's key again", "Black keys pick a chop, the knobs move it"],
+        "steps": ["Hold EDIT, press the sample's key again", "White keys pick a chop, the knobs move it"],
         "chips": ["START", "END", "EQUAL", "LOOP"]}
 SWING = {"layout": "feature", "kicker": "03 / MPC3000 swing", "title": "Only the off-beat moves.",
          "caption": "SWG works as on the MPC3000: 50 % is straight, about 66 % leans toward a triplet, 75 % is a dotted feel.",

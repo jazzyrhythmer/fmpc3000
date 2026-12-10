@@ -3,7 +3,7 @@
 
 This appendix builds a whole beat on the FM-1, from an empty kit to a finished 94 BPM boom bap pattern, played with the PERFORM effects, then on to a house project. The video shows every key press on the real firmware; the steps below are the same, in the same order.
 
-!video[Making your first boom bap beat on FM-1 with FMPC3000: the whole build, 3:34](../assets/video/fmpc3000-first-beat.mp4)
+!video[Making your first boom bap beat on FM-1 with FMPC3000: the whole build, 3:54](../assets/video/fmpc3000-first-beat.mp4)
 
 ## What you need
 
@@ -20,20 +20,33 @@ With your own samples the chop numbers will differ: play the white keys on a PLA
 
 > A turn written as "KNOB 2 left 4" means four detents. Turn slowly: a fast turn accelerates and moves further.
 
-## 1. A clean start
+## Before you start: an empty slot
 
-1. Press [[SAVE]], then turn [[SELECT]] right once: **TOOLS 2/3**.
-2. Turn [[KNOB 4]] right twice (INIT*): `ALL INIT`. The kit is back to power-on: T1 to T4 play SAMPLE1 to SAMPLE4, T5 to T8 SAMPLE4. Saved projects are not touched.
-3. Turn [[KNOB 3]] right twice (CLR*): `ALL PATTERNS CLEARED`.
-4. Press [[HOME]] for TRACKS and turn [[SELECT]] left to **94** BPM.
+The video starts from an empty kit. To get one, press [[SAVE]], turn [[SELECT]] right once for **TOOLS 2/3**, turn [[KNOB 4]] right twice (INIT*: `ALL INIT`; T1 to T4 play SAMPLE1 to SAMPLE4, T5 to T8 SAMPLE4; saved projects are not touched), then [[KNOB 3]] right twice (CLR*: `ALL PATTERNS CLEARED`).
 
 ![TRACKS after INIT* and CLR*: eight empty tracks](img/23-clean.png)
 
-## 2. The chops come first (T8)
+## 1. Tempo and a sample
+
+1. Press [[HOME]] for TRACKS and turn [[SELECT]] left to **94** BPM.
+2. Turn [[KNOB 1]] (TRACK) right to **T8**.
+3. Hold [[EDIT]]: the SAMPLES list. Keep holding it.
+4. The top keys **1** to **4** (F#3 G#3 A#3 C#4) put SAMPLE1 to SAMPLE4 on the track; the white keys **1** to **16** play its chops. Press top key **1**: T8 is on BREAK. Play white keys **1**, **3** and **4**: its kick, snare and hat.
+5. Press top key **4**: T8 is back on SAMPLECH. Play white keys **6**, **5**, **4** and **1**: the chops this beat is made of. The chop played last is the track's current chop.
+
+## 2. Cut on the device (CHOP EDIT)
+
+1. Still holding [[EDIT]], press top key **4** again: CHOP EDIT for SAMPLECH. Let go of EDIT; the page stays.
+2. A white key picks a chop and plays it. Press white keys **2**, **3**, **2**.
+3. [[KNOB 1]] START moves the chop's start, [[KNOB 2]] END its end. Turn KNOB 1 right 12 and KNOB 2 left 12, playing white key **2** after each: a shorter hit.
+4. [[KNOB 3]] EQUAL cuts the whole sample into 1 to 16 even chops. Turn it left 8: **8**, and play white keys **1** to **4**.
+5. [[SAVE]] would write the cuts. This beat keeps the cuts as they were: hold [[EDIT]] for a moment (`REVERTED`), play white key **1** (chop 1 is now the current chop), then tap EDIT to leave CHOP EDIT.
+
+## 3. The chops come first (T8)
 
 Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase: bars 1 to 3 play the same chops, bar 4 is a variation on other chops that turns the loop around. So bar 1 is entered by hand, copied into all four bars, and then only bar 4 is changed.
 
-1. Press [[SEQ]] for STEP 1/5 and turn [[ALGORITHM]] to **T8**.
+1. Press [[SEQ]] for STEP 1/5. T8 is selected (turn [[ALGORITHM]] to **T8** if not).
 2. Press [[SEQ]] again for PATTERN 2/5 and turn [[KNOB 1]] right to **LEN 64**. Press [[SEQ]] three more times to come round to STEP 1/5.
 3. Enter bar 1. A new step takes the chop played last; holding a step and turning [[KNOB 1]] changes its chop (and plays it):
 
@@ -56,7 +69,7 @@ Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase: 
 
 ![Bank 4 of T8: chop 3 five times, then chop 1](img/23-t8-bar4.png)
 
-## 3. Kick with ghost notes (T1)
+## 4. Kick with ghost notes (T1)
 
 1. Turn [[ALGORITHM]] to **T1** (it plays the BREAK, chop 1 is the kick). Tap steps **1, 4, 8, 11, 14, 16**.
 2. Make three of them ghost notes, soft hits that only play sometimes. Hold the step, then turn:
@@ -69,7 +82,7 @@ Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase: 
 
 ![Step 4 held: VELO 64, PROB 60 %](img/23-kick-ghost.png)
 
-## 4. Snare on 2 and 4 (T2)
+## 5. Snare on 2 and 4 (T2)
 
 1. Turn [[ALGORITHM]] to **T2**. Press [[EDIT]] (SOUND 1/5) and turn [[KNOB 1]] left once: **SAMPLE1**. Press [[SEQ]] to come back to STEP.
 2. Hold step **5** and turn [[KNOB 1]] right 2: chop **3**. Tap step **13**.
@@ -77,7 +90,7 @@ Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase: 
 
 ![Step 16 held: chop 7, VELO 56, NUDGE +1, PROB 30 %](img/23-snare.png)
 
-## 5. Hats, laid back (T4)
+## 6. Hats, laid back (T4)
 
 1. Turn [[ALGORITHM]] to **T4**. [[EDIT]], [[KNOB 1]] left 3: **SAMPLE1**. [[SEQ]] back to STEP.
 2. Put chop **4** on steps 1, 3, 5, 9 and 13, and chop **10** on steps 7, 11 and 15: hold step 1 and turn [[KNOB 1]] to 4, tap 3 and 5, hold 7 and turn to 10, and so on, turning only where the chop changes.
@@ -85,7 +98,7 @@ Boom bap starts from the sample. T8 plays SAMPLE4's chops as a four-bar phrase: 
 
 ![PATTERN 2/5 on T4: SHIFT 2](img/23-hats-shift.png)
 
-## 6. The MPC swing
+## 7. The MPC swing
 
 Still on PATTERN 2/5, [[KNOB 3]] is the track's **SWG**. One detent is 1 %. In each pair of steps the second moves late, as on the MPC3000 (see *Sequencer*).
 
@@ -99,7 +112,7 @@ Turn [[ALGORITHM]] for each track. Then press [[SEQ]] four times to come round t
 
 ![PATTERN 2/5 on T2: SWG 62 %, SHIFT -1](img/23-swing.png)
 
-## 7. A horn stab and its echo (T6)
+## 8. A horn stab and its echo (T6)
 
 1. Turn [[ALGORITHM]] to **T6**. [[EDIT]]: [[KNOB 1]] left 2 (**SAMPLE2**) and [[KNOB 3]] left 1 (PLAY **KEY**: the white keys and the steps play the sample's pitch, not chops).
 2. [[SEQ]] twice for PATTERN 2/5: [[KNOB 1]] right 16, **LEN 32**. Back to STEP.
@@ -109,7 +122,7 @@ Turn [[ALGORITHM]] for each track. Then press [[SEQ]] four times to come round t
 
 That is the whole beat.
 
-## 8. The FX, in time
+## 9. The FX, in time
 
 Hold [[FX]] for PERFORM (see *Playing and recording*, PERFORM). Each key plays its effect while it is held; play them on the beat and let go on the next downbeat:
 
@@ -122,6 +135,6 @@ Hold [[FX]] for PERFORM (see *Playing and recording*, PERFORM). Each key plays i
 
 Save your beat: [[SAVE]], [[KNOB 1]] to a free SLOT, [[KNOB 4]] right twice (SAVE). See *Projects*.
 
-## 9. Next project: house
+## 10. Next project: house
 
-The video ends on project A, which uses the same four samples as a four-on-the-floor house beat. Hold [[SAVE]] and press white key **1**: slot A comes in where the 4 bars end, at your tempo (a slot switch keeps it). On TRACKS turn [[SELECT]] up to **120** BPM.
+The video ends on project A, which uses the same four samples as a four-on-the-floor house beat. Hold [[SAVE]] and press white key **1**: slot A comes in where the 4 bars end, at your tempo (a slot switch keeps it). On TRACKS turn [[SELECT]] up to **114** BPM.

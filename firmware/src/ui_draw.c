@@ -206,6 +206,8 @@ static int head_mode(char *b)
         str_cpy(b, "FILL", 16);
         return 1;
     }
+    if (ls >= NSTEP && ui.step_pg && !ui.home && !ui.menu && step_edit_page())
+        ls = held_step();                             /* a steps page's held step on its page 2: its locks too */
     if (ls < NSTEP) {                                 /* a step held in STEPS: its locks on the knobs */
         str_cpy(b, "LOCK STEP ", 16);
         fmt_int(b + 10, (int32_t)ls + 1);
@@ -2890,6 +2892,20 @@ static int held_step_columns(void)
     const step_t *st;
     if (ui.home || ui.menu || !step_edit_page() || held_step() >= NSTEP)
         return 0;
+    if (ui.step_pg) {                                 /* page 2: its locks CUT TUNE DECAY DRIV (a lock: inverted) */
+        uint32_t c;
+        for (c = 0; c < 4u; c++) {
+            const param_desc_t *d = track_desc(TSEL, STEP_LK[c]);
+            const char *unit;
+            int16_t v;
+            int lk = lock_get(song.sel, held_step(), STEP_LK[c], &v);
+            if (!lk)
+                v = motion_rest(song.sel, STEP_LK[c]);
+            param_format(d, v, val, &unit);
+            draw_column(c, STEP_LK_NAME[c], val, unit, lk ? CV_HOT : HOT(c), RATIO(d, v));
+        }
+        return 1;
+    }
     st = &TSEL->step[held_step()];
     if (chop_track(TSEL)) {
         fmt_int(val, (int32_t)(((uint32_t)(int32_t)st->nt & 15u) + 1u));

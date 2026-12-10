@@ -359,6 +359,17 @@ static int step_edit(uint32_t knob, int32_t steps)
     if (ui.step_si[k] >= (uint32_t)TSEL->p[P_SLEN] || view_src(TSEL) || ui_locked())   /* outside LEN, a Grids
                                                      * track, a restore */
         return 1;
+    if (ui.step_pg) {                                 /* page 2: the step's lock (lock_knob's way) */
+        uint32_t id = STEP_LK[knob], st = ui.step_si[k];
+        int16_t cur;
+        step_hold_on(k);
+        if (!lock_get(song.sel, st, id, &cur))
+            cur = motion_rest(song.sel, id);
+        lock_set(song.sel, st, id, knob_turn(EN_K1 + knob, track_desc(TSEL, id), cur, steps));
+        ui.hot_col = (uint8_t)knob;
+        ui.hot_t = 40;
+        return 1;
+    }
     if (knob == 0u)
         return step_held_turn(steps > 0 ? 1 : -1, 0);  /* CHOP / NOTE: every held step (as SELECT did) */
     s = &TSEL->step[ui.step_si[k]];
@@ -1504,8 +1515,8 @@ static void ocd_poll(uint32_t now)
     }
     if (!(ui.ocd_t0 & 2u)) {
         uint32_t ids[MO_W] = {0}, c, id;
-        for (c = 0; c < 4u; c++)
-            if ((id = lock_id(c)) < P_COUNT)
+        for (c = 0; c < 4u; c++)                      /* (a steps page's page 2: its CUT TUNE DECAY DRIV) */
+            if ((id = ui.step_pg && !lock_page() ? STEP_LK[c] : lock_id(c)) < P_COUNT)
                 ids[id >> 5] |= 1u << (id & 31u);
         lock_clear_step(song.sel, ui.ocd_si, ids);
         lock_clear_say(" LOCKS CLEARED");
@@ -1779,6 +1790,20 @@ static void ui_input(void)
             } else if (ui.env_t0) {                     /* ENV held: the bank (STEPS' banks; no toggle on its release) */
                 bank_set((int32_t)ui.bank + (b == B_OCTUP ? 1 : -1));
                 ui.env_t0 |= 2u;
+            } else if (step_lk_step() < NSTEP && (b == B_OCTUP || ui.step_pg)) {   /* a step held on a steps page:
+                                                         * OCT+ its page 1 <-> 2 (the locks), OCT- on page 2 clears
+                                                         * them (ocd_poll); no bank, no accent */
+                uint32_t i;
+                for (i = 0; i < 16u; i++)               /* (the keys down: no tap) */
+                    if (ui.step_t0[i])
+                        ui.step_t0[i] |= 2u;
+                if (b == B_OCTUP) {
+                    ui.step_pg ^= 1u;
+                    ui.force = 1;
+                } else {
+                    ui.ocd_t0 = (now | 1u) & ~2u;
+                    ui.ocd_si = (uint8_t)step_lk_step();
+                }
             } else if (b == B_OCTDN && lock_step() < NSTEP) {   /* a step held: OCT- clears its locks (ocd_poll), no
                                                                  * page job */
                 uint32_t i;

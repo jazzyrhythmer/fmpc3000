@@ -453,6 +453,116 @@ static void test_grid_step_edit(void)
     snap_page("seq/22_pattern_prob_ratch");
 }
 
+/* user 2026-12-10: a step held on a steps page, OCT+ turns to its page 2: KNOB 1-4 lock the step's CUT (FILTER), TUNE,
+ * DECAY and DRIV (the SAMPL's DRIVE, P_E3); the locked values play on that step only. OCT+ again: page 1 (CHOP VELO
+ * NUDGE PROB); OCT- on page 2 clears the held step's four locks; another page: page 1 again */
+static void lk_held_turn(uint32_t knob, int32_t steps)  /* the keys as they are, KNOB n turned slowly */
+{
+    int32_t i;
+    for (i = 0; i < (steps < 0 ? -steps : steps); i++) {
+        turn(EN_K1 + knob, steps < 0 ? -1 : 1);
+        host_ticks += 100u * 1000u * FM1_TICKS_PER_US;
+        ui_frame();
+    }
+}
+static void lk_to_step(uint32_t s, uint32_t into)
+{
+    uint32_t guard = 0;
+    while ((trk[0].seq_idx % 16u != s || trk[0].seq_pos < into) && guard++ < 200000u)
+        render_mix(0, 0, CTL);
+}
+static void test_grid_step_locks(void)
+{
+    static const uint8_t ID[4] = {P_FCUT, P_E0, P_E1, P_E3};
+    static const int16_t BASE[4] = {100, 0, 64, 0}, WANT[4] = {90, 5, 54, 12};
+    int16_t v;
+    uint32_t c, k;
+    int ok = 1, on4 = 1, off = 1;
+    ui_host_init();
+    song.g[G_BPM] = 120;
+    open_step_page();
+    for (k = 0; k < 16u; k += 4u)
+        trk[0].step[k].on = 1;
+    trk[0].p[P_FTYPE] = FT_LP;
+    for (c = 0; c < 4u; c++)
+        trk[0].p[ID[c]] = BASE[c];
+    keys(1u << WHITE[4]);                            /* step 5 held, OCT+: page 2 */
+    ui_frame();
+    press(B_OCTUP);
+    ui_frame();
+    release_all();
+    ui_frame();
+    check("step held + OCT+: page 2 (LOCK STEP 5), no bank turned, no accent",
+          ui.step_pg == 1u && ui.bank == 0 && !trk[0].step[4].acc && held_step() == 4u);
+    lk_held_turn(0, -10);
+    lk_held_turn(1, 5);
+    lk_held_turn(2, -10);
+    lk_held_turn(3, 12);
+    snap_page("seq/23_step_locks");
+    keys(0);
+    ui_frame();
+    for (c = 0; c < 4u; c++)
+        ok &= lock_get(0, 4, ID[c], &v) && v == WANT[c] && trk[0].p[ID[c]] == BASE[c];
+    check("page 2: KNOB 1-4 lock step 5's CUT TUNE DECAY DRIV (the knobs untouched), the step still on",
+          ok && lock_count(0) == 4u && trk[0].step[4].on);
+    keys(1u << WHITE[8]);                            /* step 9: a lock, then OCT- clears it (the page stays 2) */
+    ui_frame();
+    lk_held_turn(0, -3);
+    ok = lock_count(0) == 5u && ui.step_pg == 1u;
+    press(B_OCTDN);
+    ui_frame();
+    release_all();
+    ui_frame();
+    keys(0);
+    ui_frame();
+    check("page 2 stays on the page; OCT- with a step held clears its CUT TUNE DECAY DRIV locks only",
+          ok && lock_count(0) == 4u && !lock_get(0, 8, P_FCUT, &v) && ui.bank == 0 && trk[0].step[8].on);
+    transport_req = 1;                               /* playback: step 5's values on step 5 only */
+    render_mix(0, 0, CTL);
+    lk_to_step(4, 100);
+    for (c = 0; c < 4u; c++)
+        on4 &= trk[0].p[ID[c]] == WANT[c];
+    lk_to_step(5, 100);
+    for (c = 0; c < 4u; c++)
+        off &= trk[0].p[ID[c]] == BASE[c];
+    lk_to_step(8, 100);
+    for (c = 0; c < 4u; c++)
+        off &= trk[0].p[ID[c]] == BASE[c];
+    lk_to_step(0, 100);
+    for (c = 0; c < 4u; c++)
+        off &= trk[0].p[ID[c]] == BASE[c];
+    lk_to_step(4, 2000);
+    for (c = 0; c < 4u; c++)
+        on4 &= trk[0].p[ID[c]] == WANT[c];
+    transport_req = 2;
+    render_mix(0, 0, CTL);
+    for (c = 0; c < 4u; c++)
+        off &= trk[0].p[ID[c]] == BASE[c];
+    check("playback: the CUT TUNE DECAY DRIV locks play on step 5 only (steps 6, 9, 1: the knobs' own values; STOP too)",
+          on4 && off);
+    keys(1u << WHITE[4]);                            /* OCT+ again: page 1, KNOB 4 its PROB */
+    ui_frame();
+    press(B_OCTUP);
+    ui_frame();
+    release_all();
+    ui_frame();
+    lk_held_turn(3, -5);
+    keys(0);
+    ui_frame();
+    check("OCT+ again: page 1 (KNOB 4 PROB again, no lock touched)",
+          ui.step_pg == 0u && trk[0].step[4].cond == cond_store(15) && lock_count(0) == 4u);
+    keys(1u << WHITE[4]);
+    ui_frame();
+    press(B_OCTUP);
+    ui_frame();
+    release_all();
+    keys(0);
+    ui_frame();
+    open_step_page();                                /* PATTERN */
+    check("another page: page 1 again", ui.step_pg == 0u);
+    lock_clear_track(0);
+}
+
 /* owner 2026-10-23: a step key toggles its step only on a SHORT press, decided on the release (down less than
  * STEP_HOLD_MS, no held-step edit meanwhile); a long press or a KNOB 1 / 2 edit while held never toggles (holding is
  * for editing; the STEP n PROB RATCH line once held past STEP_HOLD_MS). Every page whose white keys are the steps. */
@@ -10725,6 +10835,7 @@ int main(void)
     test_key_selects_track();
     test_grid_hold_accent();
     test_grid_step_edit();
+    test_grid_step_locks();
     test_step_hold();
     test_step_hold_on_acc();
     test_step_micro();

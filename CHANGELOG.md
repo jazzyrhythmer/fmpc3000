@@ -6,6 +6,26 @@ released yet are listed under Unreleased.
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-10
+
+Parameter locks: every step can play its own sound. This release reworks them around the step you hold.
+
+- How locks work: hold a step and turn a knob, and that step plays its own value for that knob while the other steps
+  keep the knob's value. A locked value is shown inverted; the top bar says `LOCK STEP n`. Locks always play, are
+  saved with the project, copied with its step and cleared with its track; they share the 1024 events per project
+  with MOTION.
+- Page 1 of a held step (SEQ): CHOP (NOTE), VELO, NUDGE, PROB, with SELECT for RATCH: what the step plays, how loud,
+  how early or late, how often.
+- Page 2 of a held step (new): on SEQ, hold a step and press OCT+: KNOB 1 to 4 lock the step's CUT (the FILTER's
+  cutoff), TUNE, DECAY and DRIV. OCT+ again goes back to page 1; page 2 stays while you lock one step after another.
+- Locks on any page: with ENV (STEPS) the white keys are the steps on every page, and a held step locks any knob
+  MOTION can record (SOUND, FILTER, FX sends, INSERT, SRR, LEVEL and PAN, the LFOs' RATE and DEPTH...).
+- A whole note: a locked CUT or DRIVE now holds for the note it plays, through the steps after it, until the track's
+  next hit (or the first step after the note has ended), then the knob's value comes back. TUNE and DECAY are taken
+  when the note starts. Other locks still last their step.
+- Clearing: with a step held, tap OCT- to clear its locks on the page's knobs (`STEP n LOCKS CLEARED`); hold OCT-
+  0.6 s to clear all its locks (`STEP n ALL CLEARED`).
+
 ## 0.1.0 - 2026-12-09
 
 First FMPC3000 release. The update loader is unchanged, so the installer can always put Hortator or an earlier

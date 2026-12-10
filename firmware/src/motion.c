@@ -14,8 +14,8 @@
  * audio IRQ off; the ISR reads.
  * Parameter locks (spec 2026-10-24): a lock event sets its knob for its own step only, on top of what the knob holds
  * there (the base, or motion's held value; an LFO modulates round it), when the step is on (an off step's locks stay,
- * dormant); entering the next step the knob snaps back to that value (under). Locks play whatever MOTION's PLAY says
- * and MOTION CLEAR leaves them. */
+ * dormant); entering the next step the knob snaps back to that value (under); DRIVE's and CUT's at the next hit
+ * instead (lock_note_knob: the whole note). Locks play whatever MOTION's PLAY says and MOTION CLEAR leaves them. */
 /* (the store's types, MOTION_MAX and MO_W: lockbank.c) */
 static const step_t *seq_steps(const track_t *t);   /* song.c: the steps a track plays */
 
@@ -87,20 +87,36 @@ static void motion_restore(uint32_t k)            /* the moved knobs back to the
             }
     mo.act[k][0] = mo.act[k][1] = mo.act[k][2] = 0;
 }
-/* every knob a lock of track k holds back to its value under the lock (the ISR, or the IRQ off); 1 one was held */
-static int lock_release(uint32_t k)
+/* the knobs whose lock holds for the whole note (user 2026-12-10): DRIVE (the SAMPL's, read by its voice every block)
+ * and the FILTER's CUT (the track's, every block). Their lock lets go at the track's next hit (a step on, not a TIE), or
+ * at a step with the track's voices ended, not at the next step; TUNE and DECAY are taken at the hit already */
+static int lock_note_knob(uint32_t id) { return id == P_E3 || id == P_FCUT; }
+static int lock_voiced(const track_t *t)          /* a voice of t (model or layer) sounds */
 {
-    uint32_t w, id, held = 0;
-    for (w = 0; w < MO_W; w++) {
-        held |= mo.lact[k][w];
-        for (id = w * 32u; mo.lact[k][w]; id++)
-            if ((mo.lact[k][w] >> (id & 31u)) & 1u) {
+    uint32_t i;
+    for (i = 0; i < NDV; i++)
+        if (t->v[i].active || t->lv[i].active)
+            return 1;
+    return 0;
+}
+/* every knob a lock of track k holds back to its value under the lock (the ISR, or the IRQ off), but the note's
+ * (lock_note_knob) when keep; 1 one went back */
+static int lock_release_ex(uint32_t k, int keep)
+{
+    uint32_t w, id, held = 0, m;
+    for (w = 0; w < MO_W; w++)
+        for (id = w * 32u, m = mo.lact[k][w]; m; id++)
+            if ((m >> (id & 31u)) & 1u) {
+                m &= ~(1u << (id & 31u));
+                if (keep && lock_note_knob(id))
+                    continue;
                 *motion_slot(&trk[k], id) = mo.under[k][id];
                 mo.lact[k][w] &= ~(1u << (id & 31u));
+                held = 1;
             }
-    }
-    return held != 0;
+    return (int)held;
 }
+static int lock_release(uint32_t k) { return lock_release_ex(k, 0); }
 
 /* ---- the ISR (seq.c) */
 static void motion_begin(void)                    /* seq_start: the base of every track */
@@ -134,8 +150,10 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t s, uint32
 {
     uint32_t k = (uint32_t)(t - trk), i, at = k << 6 | s, moved, play;
     const lk_bank_t *m = mo.src ? mo.src : &mo.b;
-    int on;
-    moved = what & MS_REL ? (uint32_t)lock_release(k) : 0u;
+    const step_t *st = &seq_steps(t)[s];
+    int on, hit = st->on && !st->tie && (what & MS_LOCK);   /* (the hit is now: a late one's at its MS_LOCK) */
+    moved = what & (MS_REL | MS_LOCK) ? (uint32_t)lock_release_ex(k, !hit && (!(what & MS_REL) || lock_voiced(t)))
+                                      : 0u;                 /* (the note's locks: until a hit, or its voices ended) */
     play = (m->on >> k) & 1u;
     if (play && (what & MS_MOT)) {
         if (!((mo.base_ok >> k) & 1u))
@@ -148,7 +166,7 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t s, uint32
     i = lk_seek(m, k, s);
     if (i >= m->count || (uint32_t)(m->key[i] >> 7) != at)
         goto done;                                  /* (most steps: no event) */
-    on = seq_steps(t)[s].on;
+    on = st->on;
     for (; i < m->count && (uint32_t)(m->key[i] >> 7) == at; i++) {   /* the step's events: motion before lock */
         uint32_t id = m->key[i] & 127u;
         int lock = lk_is_lock(m, i);
@@ -160,7 +178,8 @@ static __attribute__((noinline)) void motion_step(track_t *t, uint32_t s, uint32
         d = track_desc(t, id);
         slot = !lock && lock_held(k, id) ? &mo.under[k][id] : motion_slot(t, id);   /* (MS_ALL: no lock held yet) */
         if (lock) {
-            mo.under[k][id] = *slot;
+            if (!lock_held(k, id))                  /* (a note's lock still held: its value under kept) */
+                mo.under[k][id] = *slot;
             mo.lact[k][id >> 5] |= 1u << (id & 31u);
         } else {
             motion_mark(k, id);

@@ -918,6 +918,73 @@ static void t_locks(void)
     memset(&mo.b, 0, sizeof mo.b);
 }
 
+/* user 2026-12-10: a lock of DRIVE (E3, read by the voice every block) or CUT (the track's FILTER, every block) holds for
+ * the whole note: past the next steps while the note sounds, until the track's next hit (then the knob's value);
+ * another knob's lock (TONE) still lets go at the next step. A short note: the lock goes at the first step after it.
+ * A late hit (NUDGE): the lock holds until that hit. TUNE and DECAY are taken at the hit (smpl_trigger) */
+static void note_locks_run(int32_t end, int32_t micro8, uint32_t *bad, uint32_t *held_late, uint32_t *rel_late)
+{
+    uint32_t b, voiced_mid = 0;
+    smpl_on_usr(0, end, 0, 0, 0, end == 127 ? 1 : 0);   /* (long: LOOP FWD, DECAY 127 carries it on) */
+    memset(&mo, 0, sizeof mo);
+    memset(trk[0].step, 0, sizeof trk[0].step);
+    trk[0].p[P_SLEN] = 16;
+    trk[0].p[P_FTYPE] = FT_LP;
+    trk[0].p[P_FCUT] = 100;
+    trk[0].step[0].on = 1;
+    trk[0].step[8].on = 1;
+    trk[0].step[8].micro = (int8_t)micro8;
+    lock_set(0, 0, P_E3, 90);
+    lock_set(0, 0, P_FCUT, 30);
+    lock_set(0, 0, P_E2, 60);
+    song.g[G_BPM] = 120;
+    seq_start();
+    for (b = 0; b < 2u * 16u * 5512u / CTL; b++) {
+        uint32_t i = trk[0].seq_idx, v = 0, k;
+        int locked;
+        render_mix(wa, 0, CTL);
+        i = trk[0].seq_idx;
+        for (k = 0; k < NDV; k++)
+            v |= trk[0].v[k].active;
+        locked = trk[0].p[P_E3] == 90 && trk[0].p[P_FCUT] == 30;
+        if (i == 0u)
+            *bad += !locked || trk[0].p[P_E2] != 60;
+        else if (i < 8u) {
+            *bad += trk[0].p[P_E2] != 127;                      /* (TONE: its step only) */
+            if (end == 127)
+                *bad += !locked || !v;                          /* (the long note sounds on, locked) */
+            else
+                *bad += trk[0].p[P_E3] != 0 || trk[0].p[P_FCUT] != 100;   /* (the short note ended: let go) */
+            voiced_mid |= v;
+        } else if (i == 8u && micro8 > 0) {
+            *held_late += locked;                               /* (before the late hit: still the note's) */
+            *rel_late += trk[0].p[P_E3] == 0 && trk[0].p[P_FCUT] == 100;
+        } else {
+            *bad += trk[0].p[P_E3] != 0 || trk[0].p[P_FCUT] != 100;   /* (step 9's hit and on: the knob's value) */
+        }
+    }
+    seq_stop();
+    *bad += trk[0].p[P_E3] != 0 || trk[0].p[P_FCUT] != 100 || trk[0].p[P_E2] != 127;   /* (STOP: the knobs back) */
+    memset(&mo, 0, sizeof mo);
+}
+static void t_note_locks(void)
+{
+    uint32_t bad = 0, hl = 0, rl = 0;
+    make_sig(80000, 0);
+    enc_slot(0, sig, 80000);
+    note_locks_run(127, 0, &bad, &hl, &rl);
+    check("a long note: its DRIVE and CUT locks hold past the empty steps 2-8, the next hit (step 9) the knobs' values; "
+          "its TONE lock only on step 1",
+          bad == 0u);
+    bad = 0;
+    note_locks_run(4, 0, &bad, &hl, &rl);
+    check("a short note: DRIVE and CUT let go at the first step after it ended", bad == 0u);
+    bad = 0;
+    note_locks_run(127, 40, &bad, &hl, &rl);
+    check("a late hit (NUDGE +40) on step 9: the long note's DRIVE and CUT held until that hit, then let go",
+          bad == 0u && hl > 0u && rl > 0u);
+}
+
 int main(void)
 {
     fresh();
@@ -937,6 +1004,8 @@ int main(void)
     t_loopi_one_cut();
     t_project();
     t_locks();
+    fresh();
+    t_note_locks();
     printf("sampenv_test: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;
 }

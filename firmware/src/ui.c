@@ -129,6 +129,8 @@ static struct {
                                   * release toggles nothing */
     uint32_t ocd_t0;             /* locks: OCT- pressed with a step held: its time | 1; bit 1: the 0.6 s clear done */
     uint8_t ocd_si;              /* .. the step held then */
+    uint8_t step_pg;             /* a step held on a steps page: 0 its CHOP VELO NUDGE PROB, 1 its locks CUT TUNE DECAY
+                                  * DRIV (OCT+ with the step held; user 2026-12-10); 0 again on another page */
     uint8_t srec, sr_cur, sr_key;   /* step record (spec §6): on; its cursor; the key whose note is on it + 1 */
     struct {                     /* MIDI LEARN (ui_learn.c; GLO + G4): never stored */
         uint8_t on;              /* LEARN is on */
@@ -234,6 +236,7 @@ static void grid_drop_holds(void)
 static void page_entered(void)
 {
     ui.srec = 0;                                       /* step record ends (leaving the page, another track) */
+    ui.step_pg = 0;                                    /* a held step's page: its CHOP VELO NUDGE PROB again */
     grid_drop_holds();
     song.seq_mode = seq_mode_now();                    /* seq.c: whose the keys are */
     ui.hot_t = 0;
@@ -711,6 +714,18 @@ static uint32_t held_step(void);
  * the held step takes locks (ENV's STEPS on TRACKS: lock_step) */
 static int step_edit_page(void) { return (grid_mode() || seq_keys()) && lock_step() >= NSTEP; }   /* HOME TRACKS SOUND
                                                                                                 * LAYER FX LFO COMP */
+/* a step held on a steps page, its page 2 (OCT+ with the step held; user 2026-12-10): KNOB 1-4 lock the step's FILTER
+ * CUT, TUNE, DECAY and DRIVE (the SAMPL's), as ENV STEPS' locks (motion.c lock_set: that step only) */
+static const uint8_t STEP_LK[4] = {P_FCUT, P_E0, P_E1, P_E3};
+static const char *const STEP_LK_NAME[4] = {"CUT", "TUNE", "DECAY", "DRIV"};
+/* the step of the last-pressed key still down on a steps page (step_edit_page), NSTEP none: OCT+ turns its page */
+static uint32_t step_lk_step(void)
+{
+    uint32_t k = ui.held;
+    if (!step_edit_page() || k >= 16u || !ui.step_t0[k] || !((fm1_in.notes >> STEP_KEY[k]) & 1u) || ui.step_si[k] >= NSTEP)
+        return NSTEP;
+    return ui.step_si[k];
+}
 /* the step of the last-pressed key still down (from the press: a turn right after it locks), NSTEP none (not a lock
  * page, no key, outside LEN, a Grids track, a song's lock: step_grab) */
 static uint32_t lock_step(void)

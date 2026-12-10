@@ -507,6 +507,8 @@ class Scene:
             self.layers.append(Layer(self._label("In this video", cols * cw - 30), (tx, ty), 0.4))
             ty += 50
             rows = (len(toc) + cols - 1) // cols
+            if yt:                                          # (the rows above the device: it starts at y 520)
+                rh = min(rh, (520 - 12 - ty) // rows)
             for i, (n, name) in enumerate(toc):
                 c_, r_ = divmod(i, rows)
                 self.layers.append(Layer(self._toc_row(n, name, cw - 30, yt), (tx + c_ * cw, ty + r_ * rh), 0.5 + 0.04 * i))
@@ -757,14 +759,15 @@ class Scene:
                 sh = sh.filter(ImageFilter.GaussianBlur(24))
                 im.alpha_composite(sh, (xy[0] + 18, xy[1] + 30))
             im.alpha_composite(fr, xy)
-        for l in self.layers:
-            l.draw(im, t)
+        ta = t + (99 if self.spec.get("cont") else 0)      # cont: a scene going on from the last (the Short's cut
+        for l in self.layers:                               # inside a chapter): no coming in, no fade
+            l.draw(im, ta)
         if self.steps:
             st = self.spec.get("step_t")
             on = max([i for i, x in enumerate(st) if x <= t] or [-1]) if st else None
             for i, (a, b, xy) in enumerate(self.steps):
-                Layer(a if on is None or i == on else b, xy, 0.35 + 0.1 * i, rise=10).draw(im, t)
-        if t < 0.2:                                         # a short fade in from black at each cut
+                Layer(a if on is None or i == on else b, xy, 0.35 + 0.1 * i, rise=10).draw(im, ta)
+        if t < 0.2 and not self.spec.get("cont"):                                         # a short fade in from black at each cut
             im = Image.blend(Image.new("RGBA", im.size, BG + (255,)), im, t / 0.2)
         return im
 

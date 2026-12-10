@@ -1,211 +1,263 @@
 # tools/video/tutorial.py writes this file: the FM-1's hand in the tutorial
-0.50 load B
+0.50 load C
 2.00 btn SAVE
 2.60 turn SELECT 1
-3.40 turn K4 2
-4.80 turn K3 2
-6.40 btn HOME
-9.10 turn SELECT -26
-12.70 turn K1 7
-14.20 btndown EDIT
-15.20 keydown 1
-15.35 keyup 1
-16.15 step 1
-16.85 step 3
-17.55 step 4
-18.25 keydown 8
-18.40 keyup 8
-19.20 step 6
-20.00 step 5
-20.80 step 4
-21.60 step 1
-24.40 keydown 8
-24.55 keyup 8
-25.55 btnup EDIT
-26.35 step 2
-27.15 step 3
-27.95 step 2
-28.75 turn K1 12
-30.25 step 2
-31.15 turn K2 -12
-32.65 step 2
-33.65 turn K3 -8
-34.85 step 1
-35.45 step 2
-36.05 step 3
-36.65 step 4
-37.25 btndown EDIT
-38.25 btnup EDIT
-38.85 step 1
-39.65 btn EDIT
-42.45 btn SEQ
-42.95 btn SEQ
-43.35 sweep K1 3 24
-44.45 btn SEQ
-44.75 btn SEQ
-45.05 btn SEQ
-45.35 btn SEQ
-45.85 step 1
-46.30 stepdown 4
-46.55 turn K1 5
-47.20 stepup 4
-47.65 stepdown 7
-47.90 turn K1 -1
-48.15 stepup 7
-48.60 stepdown 11
-48.85 turn K1 -1
-49.10 stepup 11
-49.55 step 13
-50.40 btndown SEQ
-51.00 keydown 5
-51.15 keyup 5
-51.75 keydown 13
-51.90 keyup 13
-52.80 btnup SEQ
-53.40 btn OCTUP
-54.00 btn OCTUP
-54.60 btn OCTUP
-55.70 stepdown 1
-55.95 turn K1 2
-56.30 stepup 1
-56.95 stepdown 4
-57.20 turn K1 -3
-57.65 stepup 4
-58.30 stepdown 7
-58.55 turn K1 -2
-58.90 stepup 7
-59.55 stepdown 11
-59.80 turn K1 -1
-60.05 stepup 11
-60.70 stepdown 13
-60.95 turn K1 -1
-61.20 stepup 13
-61.85 stepdown 16
-62.10 turn K1 -2
-62.45 stepup 16
-63.70 btn OCTDN
-64.05 btn OCTDN
-64.40 btn OCTDN
-65.07 btn PLAY
-72.17 turn ALGO -7
-73.22 step 1
-73.67 step 4
-74.12 step 8
-74.57 step 11
-75.02 step 14
-75.47 step 16
-75.92 stepdown 4
-76.17 turn K2 -4
-76.72 turn K4 -8
-77.67 stepup 4
-78.12 stepdown 11
-78.37 turn K2 -6
-79.12 turn K4 -6
-79.87 stepup 11
-80.32 stepdown 16
-80.57 turn K2 -5
-81.22 turn K3 1
-81.47 turn K4 10
-82.62 stepup 16
-92.60 turn ALGO 1
-93.05 btn EDIT
-93.55 turn K1 -1
-94.45 btn SEQ
-94.95 stepdown 5
-95.20 turn K1 2
-95.55 stepup 5
-96.00 step 13
-96.45 stepdown 16
-96.70 turn K1 4
-97.25 turn K2 -5
-97.90 turn K3 1
-98.15 turn K4 -14
-99.70 stepup 16
-110.47 turn ALGO 2
-111.02 btn EDIT
-111.52 turn K1 -3
-112.62 btn SEQ
-113.12 stepdown 1
-113.37 turn K1 3
-113.82 stepup 1
-114.27 step 3
-114.72 step 5
-115.17 stepdown 7
-115.42 turn K1 6
-116.17 stepup 7
-116.62 stepdown 9
-116.87 turn K1 -6
-117.62 stepup 9
-118.07 stepdown 11
-118.32 turn K1 6
-119.07 stepup 11
-119.52 stepdown 13
-119.77 turn K1 -6
-120.52 stepup 13
-120.97 stepdown 15
-121.22 turn K1 6
-121.97 stepup 15
-122.42 btn SEQ
-123.02 turn K4 2
-133.45 turn K3 8
-135.05 turn ALGO -3
-135.70 turn K3 8
-137.30 turn ALGO 1
-137.75 turn K3 12
-139.35 turn K4 -1
-141.05 btn SEQ
-141.35 btn SEQ
-141.65 btn SEQ
-141.95 btn SEQ
-151.32 turn ALGO 4
-152.07 btn EDIT
-152.57 turn K1 -2
-153.17 turn K3 -1
-154.07 btn SEQ
-154.47 btn SEQ
-154.87 turn K1 16
-157.07 btn SEQ
-157.37 btn SEQ
-157.67 btn SEQ
-157.97 btn SEQ
-158.27 step 1
-158.72 btn OCTUP
-159.67 stepdown 11
-159.92 turn K2 -2
-160.27 stepup 11
-160.72 stepdown 13
-160.97 turn K2 -6
-161.72 stepup 13
-162.17 stepdown 15
-162.42 turn K2 -9
-163.47 stepup 15
-164.52 btn OCTDN
-165.87 btn HOME
-166.47 dump
-166.47 turn ALGO 2
-177.71 dump
-185.67 btndown FX
-186.34 keydown 15
-187.55 keyup 15
-188.90 keydown 20
-190.11 keyup 20
-192.09 keydown 18
-192.66 keyup 18
-194.00 keydown 3
-195.21 keyup 3
-195.78 btnup FX
-203.34 btndown SAVE
-203.84 keydown 0
-203.99 keyup 0
-204.39 btnup SAVE
-210.60 turn SELECT 2
-211.00 turn SELECT 2
-211.40 turn SELECT 2
-211.80 turn SELECT 2
-212.20 turn SELECT 2
-212.60 turn SELECT 2
-213.00 turn SELECT 2
-213.40 turn SELECT 2
-213.80 turn SELECT 2
-214.20 turn SELECT 2
-232.81 end
+3.40 turn K3 2
+5.00 btn HOME
+5.70 turn SELECT 26
+8.90 turn K1 -7
+13.60 turn SELECT -26
+17.20 turn K1 7
+18.70 btndown EDIT
+19.60 keydown 1
+19.75 keyup 1
+20.75 keydown 1
+20.90 keyup 1
+21.40 btnup EDIT
+22.00 step 1
+22.80 step 3
+23.60 step 4
+24.40 btn EDIT
+25.00 btndown EDIT
+25.60 keydown 8
+25.75 keyup 8
+26.65 keydown 8
+26.80 keyup 8
+27.30 btnup EDIT
+27.90 step 1
+28.70 step 6
+29.50 step 5
+30.30 step 4
+32.30 step 2
+33.20 turn K1 12
+34.70 step 2
+35.60 turn K2 -12
+37.10 step 2
+38.10 turn K3 -8
+39.30 step 1
+39.90 step 2
+40.50 step 3
+41.10 step 4
+41.70 btndown EDIT
+42.70 btnup EDIT
+43.30 step 1
+44.10 btn EDIT
+46.90 btn SEQ
+47.30 btn SEQ
+47.70 sweep K1 3 24
+48.80 btn HOME
+49.40 btn REC
+50.20 btn PLAY
+50.23 stepdown 1
+50.33 stepup 1
+50.71 stepdown 6
+50.81 stepup 6
+51.19 stepdown 5
+51.29 stepup 5
+51.83 stepdown 4
+51.93 stepup 4
+52.15 stepdown 4
+52.25 stepup 4
+52.79 stepdown 1
+52.89 stepup 1
+53.27 stepdown 6
+53.37 stepup 6
+53.74 stepdown 5
+53.84 stepup 5
+54.38 stepdown 4
+54.48 stepup 4
+54.70 stepdown 4
+54.80 stepup 4
+55.34 stepdown 1
+55.44 stepup 1
+55.82 stepdown 6
+55.92 stepup 6
+56.30 stepdown 5
+56.40 stepup 5
+56.94 stepdown 4
+57.04 stepup 4
+57.25 stepdown 4
+57.35 stepup 4
+57.89 stepdown 3
+57.99 stepup 3
+58.37 stepdown 3
+58.47 stepup 3
+58.85 stepdown 3
+58.95 stepup 3
+59.49 stepdown 3
+59.59 stepup 3
+59.81 stepdown 3
+59.91 stepup 3
+60.29 stepdown 1
+60.39 stepup 1
+60.76 btn REC
+70.07 turn ALGO -7
+71.12 btn REC
+73.21 stepdown 1
+73.31 stepup 1
+73.69 stepdown 1
+73.79 stepup 1
+74.33 stepdown 1
+74.43 stepup 1
+74.81 stepdown 1
+74.91 stepup 1
+75.29 stepdown 1
+75.39 stepup 1
+75.61 stepdown 1
+75.71 stepup 1
+76.08 btn REC
+76.48 btn SEQ
+76.88 turn SELECT -1
+77.38 stepdown 4
+77.63 turn K2 -4
+78.18 turn K4 -8
+79.13 stepup 4
+79.58 stepdown 11
+79.83 turn K2 -6
+80.58 turn K4 -6
+81.33 stepup 11
+81.78 stepdown 16
+82.03 turn K2 -5
+82.68 turn K3 1
+82.93 turn K4 10
+84.08 stepup 16
+93.05 turn ALGO 1
+94.10 btn HOME
+94.50 btn REC
+96.83 stepdown 3
+96.93 stepup 3
+98.11 stepdown 3
+98.21 stepup 3
+98.58 stepdown 3
+98.68 stepup 3
+99.06 btn REC
+99.46 btn SEQ
+99.86 stepdown 16
+100.26 turn K1 4
+101.16 turn K2 -5
+101.81 turn K3 1
+102.06 turn K4 -14
+103.61 stepup 16
+113.48 turn ALGO 2
+114.63 btn HOME
+115.03 btn REC
+116.62 stepdown 4
+116.72 stepup 4
+116.94 stepdown 4
+117.04 stepup 4
+117.25 stepdown 4
+117.35 stepup 4
+117.57 stepdown 10
+117.67 stepup 10
+117.89 stepdown 4
+117.99 stepup 4
+118.21 stepdown 10
+118.31 stepup 10
+118.53 stepdown 4
+118.63 stepup 4
+118.85 stepdown 10
+118.95 stepup 10
+119.49 btn REC
+119.89 btn SEQ
+120.29 turn SELECT 1
+120.79 turn K4 2
+131.35 turn K3 8
+132.95 turn ALGO -3
+133.60 turn K3 8
+135.00 turn ALGO 2
+135.55 turn K3 8
+137.15 turn ALGO -1
+137.60 turn K3 12
+139.20 turn K4 -1
+140.10 turn ALGO 2
+140.65 turn SELECT 1
+141.15 turn K1 1
+142.05 btn PLAY
+142.83 btn PLAY
+149.94 turn ALGO 2
+150.49 btn EDIT
+151.89 turn SELECT 4
+154.09 btn SEQ
+154.49 turn SELECT -1
+154.99 seek K1 22 32
+156.39 btn HOME
+156.79 btn REC
+158.19 stepdown 1
+158.29 stepup 1
+162.33 stepdown 1
+162.43 stepup 1
+162.65 stepdown 1
+162.75 stepup 1
+162.97 stepdown 1
+163.07 stepup 1
+163.61 btn REC
+164.01 btn SEQ
+164.41 turn SELECT -1
+164.91 btn OCTUP
+165.66 stepdown 11
+165.91 turn K2 -2
+166.26 stepup 11
+166.71 stepdown 13
+166.96 turn K2 -6
+167.71 stepup 13
+168.16 stepdown 15
+168.41 turn K2 -9
+169.46 stepup 15
+169.91 btn OCTDN
+178.02 turn ALGO -3
+178.67 turn SELECT 1
+179.17 seek K1 22 32
+180.78 btn HOME
+181.18 btn REC
+183.72 stepdown 1
+183.82 stepup 1
+189.14 btn REC
+198.45 turn ALGO -2
+199.00 btn FX
+201.00 turn ALGO 3
+203.25 turn ALGO 2
+205.40 turn SELECT 2
+207.60 turn SELECT 1
+209.50 turn ALGO -3
+210.15 turn SELECT -1
+221.43 btn HOME
+222.23 turn ALGO -2
+223.28 turn ALGO 1
+224.23 turn ALGO 1
+225.18 turn ALGO 1
+226.13 turn ALGO 2
+227.18 turn ALGO 2
+228.23 btn HOME
+228.73 turn SELECT 1
+232.23 turn SELECT 1
+233.93 btn EDIT
+236.13 btn HOME
+236.63 btn HOME
+237.23 dump
+237.23 pdump
+245.26 dump
+255.77 btndown FX
+256.45 keydown 15
+257.66 keyup 15
+259.00 keydown 20
+260.21 keyup 20
+262.20 keydown 18
+262.77 keyup 18
+264.11 keydown 3
+265.32 keyup 3
+265.89 btnup FX
+273.45 btndown SAVE
+273.95 keydown 0
+274.10 keyup 0
+274.50 btnup SAVE
+278.15 turn SELECT 2
+278.55 turn SELECT 2
+278.95 turn SELECT 2
+279.35 turn SELECT 2
+279.75 turn SELECT 2
+280.15 turn SELECT 2
+280.55 turn SELECT 2
+280.95 turn SELECT 2
+281.35 turn SELECT 2
+281.75 turn SELECT 2
+300.37 end

@@ -13,12 +13,17 @@
  *   step N | stepdown N | stepup N          the white keys 1 .. 16
  *   enc ROLE N                              SELECT ALGO PRESET K1 K2 K3 K4, N detents (+ clockwise)
  *   sweep ROLE N FRAMES                     N detents every frame for FRAMES frames
+ *   seek ROLE ID V                          the knob turned until parameter ID reads V, as a hand watching the
+ *                                           screen: one click a frame (accelerated) while more than 5 away, then
+ *                                           single clicks (ID: a track parameter of the selected track, 1000 + a
+ *                                           global's index)
  *   turn ROLE N                             |N| single detents, one every 0.1 s (slower than the knob's acceleration,
  *                                           ui_input.c ACC_GAP: one detent, one unit), its sign the direction
  *   load S                                  LOAD of slot A .. D (project.c project_load, as the SAVE page's LOAD)
  *   master V                                MASTER 0 .. 1023
  *   bpm N                                   the tempo (song.g[G_BPM], as the BPM knob sets it)
  *   dump                                    the live tracks as text on stdout (video_show.h), "@ <seconds>" first
+ *   pdump                                   every track parameter and global (video_show.h dump_params), "@" first
  *   end                                     the last frame
  * A tap holds for 4 frames (0.13 s), as a finger. */
 #include "sim_core.c"
@@ -104,6 +109,8 @@ int main(int argc, char **argv)
     uint32_t btn_up[NB] = {0}, key_up[27] = {0}, sweep_left[NE] = {0};
     int32_t sweep_val[NE] = {0}, turn_left[NE] = {0};
     uint32_t turn_at[NE] = {0};
+    int32_t seek_id[NE], seek_v[NE];
+    uint32_t seek_on[NE] = {0}, seek_fine[NE] = {0}, seek_at[NE] = {0}, seek_n[NE] = {0};
     uint64_t peak = 0;
     if (argc != 4) {
         fprintf(stderr, "usage: video_render DATA_DIR|- SCRIPT OUTDIR\n");
@@ -169,6 +176,13 @@ int main(int argc, char **argv)
                 k = (uint32_t)find(EN, NE, a->a);
                 sweep_val[k] = a->n;
                 sweep_left[k] = (uint32_t)a->m;
+            } else if (!strcmp(v, "seek")) {
+                k = (uint32_t)find(EN, NE, a->a);
+                seek_id[k] = a->n;
+                seek_v[k] = a->m;
+                seek_on[k] = 1;
+                seek_fine[k] = 0;
+                seek_n[k] = 0;
             } else if (!strcmp(v, "turn")) {
                 k = (uint32_t)find(EN, NE, a->a);
                 turn_left[k] = a->n;
@@ -182,6 +196,9 @@ int main(int argc, char **argv)
             else if (!strcmp(v, "dump")) {
                 printf("@ %.2f  BPM %d, variation %u\n", (double)frame / FPS, song.g[G_BPM], (unsigned)var_cur + 1u);
                 dump_tracks();
+            } else if (!strcmp(v, "pdump")) {
+                printf("@ %.2f  params\n", (double)frame / FPS);
+                dump_params();
             } else if (!strcmp(v, "master"))
                 sim_master((uint32_t)atoi(a->a));
             else {
@@ -193,6 +210,26 @@ int main(int argc, char **argv)
             if (sweep_left[k]) {
                 sim_enc(k, sweep_val[k]);
                 sweep_left[k]--;
+            }
+        for (k = 0; k < NE; k++)
+            if (seek_on[k]) {
+                int32_t cur = seek_id[k] >= 1000 ? song.g[seek_id[k] - 1000] : TSEL->p[seek_id[k]], d = seek_v[k] - cur;
+                if (!d || ++seek_n[k] > 900u) {
+                    if (d)
+                        fprintf(stderr, "video_render: seek %s %d %d gave up at %d\n", EN[k], seek_id[k], seek_v[k], cur);
+                    seek_on[k] = 0;
+                } else if (!seek_fine[k] && (d > 5 || d < -5)) {
+                    sim_enc(k, d > 0 ? 1 : -1);
+                } else {
+                    if (!seek_fine[k]) {
+                        seek_fine[k] = 1;
+                        seek_at[k] = frame + 3u;             /* a pause: the next click is a new turn, one step */
+                    }
+                    if (frame >= seek_at[k]) {
+                        sim_enc(k, d > 0 ? 1 : -1);
+                        seek_at[k] = frame + 3u;
+                    }
+                }
             }
         for (k = 0; k < NE; k++)
             if (turn_left[k] && frame >= turn_at[k]) {

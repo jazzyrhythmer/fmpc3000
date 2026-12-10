@@ -31,7 +31,7 @@ You do not need to remember button names yet: every section of the screen is rea
 - **Pads:** on HOME, EDIT, FX, LFO and the other non-step pages the 16 white keys play the selected track's chops 1 to 16. The chop you play last is the one a new step takes.
 - **Samples and chops:** hold [[EDIT]] for the SAMPLES list; top keys 1 to 4 pick a sample, the white keys preview its 16 chops, and the selected sample's top key again opens CHOP EDIT.
 - **Step tools:** hold [[SEQ]] for copy, paste, fill and duplicate on the steps.
-- **Finger-drum:** tap [[REC]] on any page except TRACKS to arm all tracks, then play the white keys while playing. [[REC]] never starts the transport; [[PLAY]] does.
+- **Finger-drum:** tap [[REC]] to arm the selected track (`T1 REC ARMED`; again to disarm), then play the white keys while playing: each hit lands on the nearest 16th (GLOBAL 3/7 QUANT). [[REC]] never starts the transport; [[PLAY]] does.
 - **Play a melody:** tap [[SCL]] (printed SEL on the panel) for KEYS: the keys become a keyboard for the selected track, [[OCT-]] / [[OCT+]] its octave.
 - **Lock a step:** tap [[ENV]] (the padlock appears), hold a step and turn a knob: that step plays its own value for that knob.
 - **Sound menu:** hold [[HOME]] for the device menu (colour theme, backlight, USB audio, speaker EQ, about).

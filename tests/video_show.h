@@ -30,3 +30,13 @@ static void dump_tracks(void)
         }
     }
 }
+
+static void dump_params(void)                            /* every track parameter and global, "P<track> <index> <value>" */
+{
+    uint32_t k, i;
+    for (k = 0; k < NTRK; k++)
+        for (i = 0; i < P_COUNT; i++)
+            printf("P%u %u %d\n", k + 1, i, trk[k].p[i]);
+    for (i = 0; i < G_COUNT; i++)
+        printf("G %u %d\n", i, song.g[i]);
+}

@@ -100,36 +100,50 @@ def build():
     h.let_go(5)
 
     h.card("page3", layout="card", kicker="Page 3 · OCT+ again", title="Roll, pan, splash.",
-           caption="A hat rolls and moves right; one snare throws its reverb.",
+           caption="A hat rolls into the reverb and moves right; one snare throws its reverb.",
            chips=["RATC", "PAN", "ATK", "REV"])
     h.track(3)                                           # T4, the hats
     h.hold_step(15, 0.3)
     h.btn("OCTUP", 0.5)                                  # page 3 (page 2 stays from the last card)
     h.turn("K1", 2, 0.4)                                 # RATC 3
-    h.sweep("K2", 1, 22, 0.6)                            # PAN right
+    h.sweep("K2", 1, 22, 0.4)                            # PAN right
+    h.sweep("K4", 1, 34, 0.8)                            # REV: the roll into the reverb
     h.let_go(15, 0.3)
     h.track(1)                                           # T2: the snare on 4
     h.hold_step(13, 0.3)
-    h.sweep("K4", 1, 30, 1.2)                            # REV send up on that snare
+    h.sweep("K4", 1, 30, 1.0)                            # REV send up on that snare
     h.btn("OCTUP", 0.6)                                  # page 1 again
     h.let_go(13)
 
+    h.card("riff", layout="card", kicker="Page 2 · the horn", title="One stab, a riff.",
+           caption="New horn steps, each with its own TUNE and CUT: up 3 and darker, down 2 and brighter.",
+           chips=["TUNE", "CUT", "PER STEP"])
+    h.track(5)                                           # T6, the horns: one stab every 2 bars
+    h.hold_step(4, 0.3)                                  # an off step: its first lock turns it on
+    h.btn("OCTUP", 0.4)                                  # page 2
+    h.turn("K2", 3, 0.3)                                 # TUNE +3
+    h.turn("K1", -4, 0.6)                                # CUT a little darker
+    h.let_go(4, 0.3)
+    h.hold_step(11, 0.3)
+    h.turn("K2", -2, 0.3)                                # TUNE -2
+    h.turn("K1", 8, 0.8)                                 # CUT brighter
+    h.let_go(11, 0.4)
+    h.wait(BAR)                                          # (the riff once more, as it is)
+
     h.card("note", layout="card", kicker="Page 2 · a whole note", title="Held to the end.",
-           caption="A locked CUT or DRIVE lasts the whole note: the horn stab rings out driven.",
+           caption="A locked DRIVE lasts the whole note: the first stab rings out driven.",
            chips=["CUT", "DRIVE", "WHOLE NOTE"])
-    h.track(5)                                           # T6, the horns
-    h.hold_step(1, 0.3)
-    h.btn("OCTUP", 0.3)                                  # page 2
-    h.sweep("K1", 1, 20, 0.15)                           # CUT open
+    h.hold_step(1, 0.3)                                  # (page 2 stays)
     h.sweep("K4", 1, 30, 0.1)                            # DRIV up
     h.mark("t6_locked")
     h.wait(2.2)                                          # (held through the stab: its locks on the screen)
     h.let_go(1, 0.4)
 
-    h.card("drop", layout="card", screen=False, kicker=f"Boom bap · 94 BPM · FMPC3000 {VERSION}", title="Every step, its own sound.",
-           caption="The drums and the horn stab, every lock in.", chips=["PAGE 1", "PAGE 2", "PAGE 3"])
+    h.card("drop", layout="card", kicker=f"Boom bap · 94 BPM · FMPC3000 {VERSION}", title="Every step, its own sound.",
+           caption="A ghost snare, tuned snares, a rolling hat in the reverb, a horn riff from one stab.",
+           chips=["CHOP", "VELO", "PROB", "TUNE", "DECAY", "RATC", "PAN", "REV", "CUT", "DRIV"])
     h.btn("HOME", 0.5)                                   # TRACKS: the whole beat with its locks
-    h.wait(3 * BAR - 0.5)
+    h.wait(4 * BAR - 0.5)
     h.card("end", layout="end", folio="Update", tag=TAG, facts=FACTS, facts_label="Parameter locks",
            note=f"Version {VERSION}: install it in Chrome or Edge over USB. Every lock is in the manual.")
     h.wait(4.0)

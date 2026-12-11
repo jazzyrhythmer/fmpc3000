@@ -25,14 +25,14 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 
 ![Step 5 held: PROB 75 %, RATCH 3, NUDGE +25](img/04-step-held.png)
 
-**Page 2, the step's locks.** With a step held, press [[OCT+]]: the knobs turn to the step's parameter locks and the top bar says `LOCK STEP 5`. Turn a knob and that step plays its own value; the other steps keep the knob's own value. TUNE and DECAY are taken when the note starts. A locked CUT or DRIV holds for the whole note: through the empty steps after it, until the track's next hit (or the first step after the note has ended), then the knob's own value comes back. VELO and CHOP (page 1) are the step's own and belong to its note alone.
+**Page 2, the step's locks.** With a step held, press [[OCT+]]: the knobs turn to the step's parameter locks and the top bar says `LOCK STEP 5`. Turn a knob and that step plays its own value; the other steps keep the knob's own value. TUNE and DECAY are taken when the note starts. A locked CUT or DRIV (the track's DST) holds for the whole note: through the empty steps after it, until the track's next hit (or the first step after the note has ended), then the knob's own value comes back. VELO and CHOP (page 1) are the step's own and belong to its note alone.
 
 | Knob | Locks | |
 | --- | --- | --- |
 | **KNOB 1** | CUT | the FILTER's cutoff (FX FILTER; heard when its TYPE is not OFF) |
 | **KNOB 2** | TUNE | the chop's pitch, -24 to +24 semitones |
 | **KNOB 3** | DECAY | the sound's decay |
-| **KNOB 4** | DRIV | the sound's DRIVE (SOUND 2/5) |
+| **KNOB 4** | DRIV | the track's distortion, DST (FX 3/8) |
 
 ![Page 2: step 5's TUNE locked at +7, shown inverted; LOCK STEP 5 on top](img/04-step-locks.png)
 

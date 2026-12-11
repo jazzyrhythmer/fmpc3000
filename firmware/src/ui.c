@@ -716,9 +716,9 @@ static uint32_t held_step(void);
 static int step_edit_page(void) { return (grid_mode() || seq_keys()) && lock_step() >= NSTEP; }   /* HOME TRACKS SOUND
                                                                                                 * LAYER FX LFO COMP */
 /* a step held on a steps page, its pages 2 and 3 (OCT+ with the step held; user 2026-12-10): page 2's KNOB 1-4 lock
- * the step's FILTER CUT, TUNE, DECAY and DRIVE (the SAMPL's); page 3's KNOB 1 is its RATCH (step data, P_COUNT here),
+ * the step's FILTER CUT, TUNE, DECAY and DRIV, the track's DIST (FX 3/8 DST; user 2026-12-11); page 3's KNOB 1 is its RATCH (step data, P_COUNT here),
  * KNOB 2-4 lock its PAN, ATK and REV (its reverb send); as ENV STEPS' locks (motion.c lock_set: that step only) */
-static const uint8_t STEP_LK[2][4] = {{P_FCUT, P_E0, P_E1, P_E3}, {P_COUNT, P_PAN, P_SATK, P_REV}};
+static const uint8_t STEP_LK[2][4] = {{P_FCUT, P_E0, P_E1, P_DIST}, {P_COUNT, P_PAN, P_SATK, P_REV}};
 static const char *const STEP_LK_NAME[2][4] = {{"CUT", "TUNE", "DECAY", "DRIV"}, {"RATC", "PAN", "ATK", "REV"}};
 /* the step of the last-pressed key still down on a steps page (step_edit_page), NSTEP none: OCT+ turns its page */
 static uint32_t step_lk_step(void)

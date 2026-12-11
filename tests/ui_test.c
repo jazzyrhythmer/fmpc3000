@@ -454,7 +454,7 @@ static void test_grid_step_edit(void)
 }
 
 /* user 2026-12-10: a step held on a steps page, OCT+ turns to its page 2: KNOB 1-4 lock the step's CUT (FILTER), TUNE,
- * DECAY and DRIV (the SAMPL's DRIVE, P_E3); the locked values play on that step only. OCT+ again: page 1 (CHOP VELO
+ * DECAY and DRIV (the track's DIST, P_DIST); the locked values play on that step only. OCT+ again: page 1 (CHOP VELO
  * NUDGE PROB); OCT- on page 2 clears the held step's four locks; another page: page 1 again */
 static void lk_held_turn(uint32_t knob, int32_t steps)  /* the keys as they are, KNOB n turned slowly */
 {
@@ -473,7 +473,7 @@ static void lk_to_step(uint32_t s, uint32_t into)
 }
 static void test_grid_step_locks(void)
 {
-    static const uint8_t ID[4] = {P_FCUT, P_E0, P_E1, P_E3};
+    static const uint8_t ID[4] = {P_FCUT, P_E0, P_E1, P_DIST};
     static const int16_t BASE[4] = {100, 0, 64, 0}, WANT[4] = {90, 5, 54, 12};
     int16_t v;
     uint32_t c, k;

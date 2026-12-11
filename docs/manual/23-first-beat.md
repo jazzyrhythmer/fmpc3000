@@ -186,4 +186,4 @@ On your beat (project C, note for note; or hold [[SAVE]] and press white key **3
 | T6, step 11 | 2 | [[KNOB 2]] TUNE, [[KNOB 1]] CUT | **-2**, **2.6** kHz | another, down 2, brighter |
 | T6, step 1 | 2 | [[KNOB 4]] DRIV | about **61 %** | the first stab driven, to the end of its note |
 
-The horn steps 4 and 11 are off: holding an off step and turning a lock turns it on, so the one stab becomes a riff. A locked CUT or DRIVE lasts the whole note, so the driven stab rings out driven. To take a step's locks away, hold it and tap [[OCT-]] (the page's locks) or hold [[OCT-]] 0.6 s (all of them).
+The horn steps 4 and 11 are off: holding an off step and turning a lock turns it on, so the one stab becomes a riff. DRIV is the track's distortion (DST); a locked CUT or DRIV lasts the whole note, so the driven stab rings out driven. To take a step's locks away, hold it and tap [[OCT-]] (the page's locks) or hold [[OCT-]] 0.6 s (all of them).

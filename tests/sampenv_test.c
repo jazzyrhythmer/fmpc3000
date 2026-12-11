@@ -918,11 +918,12 @@ static void t_locks(void)
     memset(&mo.b, 0, sizeof mo.b);
 }
 
-/* user 2026-12-10: a lock of DRIVE (E3, read by the voice every block) or CUT (the track's FILTER, every block) holds for
+/* user 2026-12-10, 12-11: a lock of DIST (page 2's DRIV, the track's, every block), DRIVE (E3, the voice's) or CUT
+ * (the FILTER) holds for
  * the whole note: past the next steps while the note sounds, until the track's next hit (then the knob's value);
  * another knob's lock (TONE) still lets go at the next step. A short note: the lock goes at the first step after it.
  * A late hit (NUDGE): the lock holds until that hit. TUNE and DECAY are taken at the hit (smpl_trigger) */
-static void note_locks_run(int32_t end, int32_t micro8, uint32_t *bad, uint32_t *held_late, uint32_t *rel_late)
+static void note_locks_run(uint32_t did, int16_t base, int32_t end, int32_t micro8, uint32_t *bad, uint32_t *held_late, uint32_t *rel_late)
 {
     uint32_t b, voiced_mid = 0;
     smpl_on_usr(0, end, 0, 0, 0, end == 127 ? 1 : 0);   /* (long: LOOP FWD, DECAY 127 carries it on) */
@@ -934,7 +935,8 @@ static void note_locks_run(int32_t end, int32_t micro8, uint32_t *bad, uint32_t 
     trk[0].step[0].on = 1;
     trk[0].step[8].on = 1;
     trk[0].step[8].micro = (int8_t)micro8;
-    lock_set(0, 0, P_E3, 90);
+    trk[0].p[did] = base;            /* (the knob's own value: the lock goes back to it) */
+    lock_set(0, 0, did, 90);
     lock_set(0, 0, P_FCUT, 30);
     lock_set(0, 0, P_E2, 60);
     song.g[G_BPM] = 120;
@@ -946,7 +948,7 @@ static void note_locks_run(int32_t end, int32_t micro8, uint32_t *bad, uint32_t 
         i = trk[0].seq_idx;
         for (k = 0; k < NDV; k++)
             v |= trk[0].v[k].active;
-        locked = trk[0].p[P_E3] == 90 && trk[0].p[P_FCUT] == 30;
+        locked = trk[0].p[did] == 90 && trk[0].p[P_FCUT] == 30;
         if (i == 0u)
             *bad += !locked || trk[0].p[P_E2] != 60;
         else if (i < 8u) {
@@ -954,35 +956,96 @@ static void note_locks_run(int32_t end, int32_t micro8, uint32_t *bad, uint32_t 
             if (end == 127)
                 *bad += !locked || !v;                          /* (the long note sounds on, locked) */
             else
-                *bad += trk[0].p[P_E3] != 0 || trk[0].p[P_FCUT] != 100;   /* (the short note ended: let go) */
+                *bad += trk[0].p[did] != base || trk[0].p[P_FCUT] != 100;   /* (the short note ended: let go) */
             voiced_mid |= v;
         } else if (i == 8u && micro8 > 0) {
             *held_late += locked;                               /* (before the late hit: still the note's) */
-            *rel_late += trk[0].p[P_E3] == 0 && trk[0].p[P_FCUT] == 100;
+            *rel_late += trk[0].p[did] == base && trk[0].p[P_FCUT] == 100;
         } else {
-            *bad += trk[0].p[P_E3] != 0 || trk[0].p[P_FCUT] != 100;   /* (step 9's hit and on: the knob's value) */
+            *bad += trk[0].p[did] != base || trk[0].p[P_FCUT] != 100;   /* (step 9's hit and on: the knob's value) */
         }
     }
     seq_stop();
-    *bad += trk[0].p[P_E3] != 0 || trk[0].p[P_FCUT] != 100 || trk[0].p[P_E2] != 127;   /* (STOP: the knobs back) */
+    *bad += trk[0].p[did] != base || trk[0].p[P_FCUT] != 100 || trk[0].p[P_E2] != 127;   /* (STOP: the knobs back) */
     memset(&mo, 0, sizeof mo);
 }
 static void t_note_locks(void)
 {
-    uint32_t bad = 0, hl = 0, rl = 0;
+    static const uint8_t DID[2] = {P_DIST, P_E3};     /* page 2's DRIV (the track's DIST); the SAMPL's DRIVE (ENV) */
+    static const char *const NM[2] = {"DIST", "DRIVE"};
+    uint32_t bad, hl, rl, d;
+    char m[200];
     make_sig(80000, 0);
     enc_slot(0, sig, 80000);
-    note_locks_run(127, 0, &bad, &hl, &rl);
-    check("a long note: its DRIVE and CUT locks hold past the empty steps 2-8, the next hit (step 9) the knobs' values; "
-          "its TONE lock only on step 1",
-          bad == 0u);
-    bad = 0;
-    note_locks_run(4, 0, &bad, &hl, &rl);
-    check("a short note: DRIVE and CUT let go at the first step after it ended", bad == 0u);
-    bad = 0;
-    note_locks_run(127, 40, &bad, &hl, &rl);
-    check("a late hit (NUDGE +40) on step 9: the long note's DRIVE and CUT held until that hit, then let go",
-          bad == 0u && hl > 0u && rl > 0u);
+    for (d = 0; d < 2u; d++) {
+        bad = hl = rl = 0;
+        note_locks_run(DID[d], (int16_t)(d ? 0 : 40), 127, 0, &bad, &hl, &rl);
+        snprintf(m, sizeof m, "a long note: its %s and CUT locks hold past the empty steps 2-8, the next hit (step 9) the "
+                 "knobs' values; its TONE lock only on step 1", NM[d]);
+        check(m, bad == 0u);
+        bad = 0;
+        note_locks_run(DID[d], (int16_t)(d ? 0 : 40), 4, 0, &bad, &hl, &rl);
+        snprintf(m, sizeof m, "a short note: %s and CUT let go at the first step after it ended", NM[d]);
+        check(m, bad == 0u);
+        bad = hl = rl = 0;
+        note_locks_run(DID[d], (int16_t)(d ? 0 : 40), 127, 40, &bad, &hl, &rl);
+        snprintf(m, sizeof m, "a late hit (NUDGE +40) on step 9: the long note's %s and CUT held until that hit, then let "
+                 "go", NM[d]);
+        check(m, bad == 0u && hl > 0u && rl > 0u);
+    }
+}
+
+/* user 2026-12-11: the sound of a DST lock (page 2's DRIV): one long note on step 1 with DST locked 90 over the
+ * knob's 40, a hit on step 9; against the same pattern with no lock. Steps 1-8: distorted harder (the audio differs);
+ * step 9's note and on: the knob's own DST 40 again (the audio the same as without the lock) */
+static void dist_run(int32_t *out, int lock)
+{
+    uint32_t b;
+    memset(&mo, 0, sizeof mo);
+    memset(trk[0].step, 0, sizeof trk[0].step);
+    trk[0].dist_hp = trk[0].dist_lp1 = trk[0].dist_lp2 = 0;
+    trk[0].p[P_SLEN] = 16;
+    trk[0].p[P_FTYPE] = FT_LP;
+    trk[0].p[P_FCUT] = 100;
+    trk[0].p[P_DIST] = 40;
+    trk[0].step[0].on = 1;
+    trk[0].step[8].on = 1;
+    if (lock)
+        lock_set(0, 0, P_DIST, 90);
+    song.g[G_BPM] = 120;
+    seq_start();
+    for (b = 0; b < SECS(2) / CTL; b++)
+        render_mix(out + b * CTL, 0, CTL);
+    seq_stop();
+    memset(&mo, 0, sizeof mo);
+}
+static void t_dist_sound(void)
+{
+    uint32_t st, i, n = SECS(2) / 16u;
+    double d[16], e[16];
+    int held = 1, back = 1;
+    smpl_on_usr(0, 127, 0, 0, 0, 1);
+    dist_run(wa, 1);
+    dist_run(wb, 0);
+    for (st = 0; st < 16u; st++) {
+        d[st] = e[st] = 0;
+        for (i = st * n; i < (st + 1u) * n; i++) {
+            d[st] += fabs((double)wa[i] - wb[i]);
+            e[st] += fabs((double)wb[i]);
+        }
+        if (st < 8u)
+            held &= e[st] > 0 && d[st] > 0.05 * e[st];
+        else if (st > 8u)
+            back &= d[st] <= 0.01 * e[st] + 1.0;
+    }
+    printf("     DST lock 90 over 40, |locked - unlocked| / |unlocked| by step: ");
+    for (st = 0; st < 16u; st++)
+        printf("%s%.3f", st ? " " : "", e[st] > 0 ? d[st] / e[st] : 0.0);
+    printf("\n");
+    check("a DST lock sounds through the whole long note (steps 1-8 differ from the knob's DST)", held);
+    check(".. and from the next hit (step 9) on the sound is the knob's own DST again", back);
+    check(".. and the knob's DST is 40 again after STOP", trk[0].p[P_DIST] == 40);
+    trk[0].p[P_DIST] = 0;
 }
 
 int main(void)
@@ -1006,6 +1069,7 @@ int main(void)
     t_locks();
     fresh();
     t_note_locks();
+    t_dist_sound();
     printf("sampenv_test: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails ? 1 : 0;
 }

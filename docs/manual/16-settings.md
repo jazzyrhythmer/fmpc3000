@@ -43,7 +43,7 @@ Hold [[HOME]] (0.7 s) for the **MENU**. [[SELECT]] moves the cursor, [[KNOB 1]] 
 | **ACCEL** | OFF, ON (ON) | knob acceleration |
 | **BACKLIGHT** | OFF, DIM LO, DIM HI, INV, INV LO, INV HI (OFF) | key and button LED levels |
 | **HARDWARE CALIBRATION** | OCT+ runs it | teach each button and knob; also reachable by holding [[OCT-]] and [[OCT+]] at power-on; times out after 30 s idle |
-| **ABOUT** | OCT+ opens | the logo, version (`DRUM-0.1.1`), build date; [[SELECT]] scrolls the credits |
+| **ABOUT** | OCT+ opens | the logo, version (`DRUM-0.1.2`), build date; [[SELECT]] scrolls the credits |
 | **BACK** | OCT+ closes the menu | the last row |
 | **BLUETOOTH** | Bluetooth version only | between HARDWARE CALIBRATION and ABOUT; the USB AUDIO row is absent there; see *Bluetooth* |
 

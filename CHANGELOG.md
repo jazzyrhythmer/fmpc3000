@@ -6,6 +6,14 @@ released yet are listed under Unreleased.
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-11
+
+- Page 2 of a held step: KNOB 4 DRIV now locks the track's distortion, DST (FX 3/8), not the sound's DRIVE. A locked
+  DST holds for the whole note, as CUT does: through the steps after it, until the track's next hit (or the first
+  step after the note has ended), then the knob's value comes back. OCT- on page 2 clears CUT, TUNE, DECAY and DST.
+- Projects are unchanged: a DRIVE lock made on page 2 in 0.1.1 still plays (and still holds for its note); see and
+  change it with ENV on SOUND 2/5.
+
 ## 0.1.1 - 2026-12-10
 
 Parameter locks: every step can play its own sound. This release reworks them around the step you hold.

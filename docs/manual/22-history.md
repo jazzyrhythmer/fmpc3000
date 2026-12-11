@@ -5,8 +5,7 @@ The full changelog is `CHANGELOG.md` in the repository. This is a feature map by
 
 ## FMPC3000 0.1.2
 
-- **DRIV on page 2** of a held step now locks the track's distortion, DST (FX 3/8), instead of the sound's DRIVE. Like CUT, it holds for the whole note, then the knob's own value comes back.
-- Projects are the same as 0.1.1's. A DRIVE lock made on page 2 in 0.1.1 still plays; it is now on SOUND 2/5 with ENV (STEPS).
+- Page 2 of a held step: [[KNOB 4]] is DIST, the track's distortion.
 
 ## FMPC3000 0.1.1
 

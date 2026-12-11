@@ -486,8 +486,8 @@ static void ch04(void)
     snap("04-step-held");
     tap(B_OCTUP);                                     /* page 2: the step's locks */
     step_turn(2, 7);
-    check("MAN 07:28 OCT+ with a step held: page 2, CUT TUNE DECAY DRIV, LOCK STEP 5; TUNE +7 locked",
-          cols4("CUT", "TUNE", "DECAY", "DRIV") && scr_text("LOCK STEP 5") && col_is(2, "TUNE", "+7"));
+    check("MAN 07:28 OCT+ with a step held: page 2, CUT TUNE DECAY DIST, LOCK STEP 5; TUNE +7 locked",
+          cols4("CUT", "TUNE", "DECAY", "DIST") && scr_text("LOCK STEP 5") && col_is(2, "TUNE", "+7"));
     snap("04-step-locks");
     tap(B_OCTUP);                                     /* page 3: RATC and the PAN ATK REV locks */
     step_turn(4, 20);

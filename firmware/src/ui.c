@@ -130,7 +130,7 @@ static struct {
     uint32_t ocd_t0;             /* locks: OCT- pressed with a step held: its time | 1; bit 1: the 0.6 s clear done */
     uint8_t ocd_si;              /* .. the step held then */
     uint8_t step_pg;             /* a step held on a steps page: 0 its CHOP VELO NUDGE PROB, 1 its locks CUT TUNE DECAY
-                                  * DRIV, 2 its RATC PAN ATK REV (OCT+ with the step held: 0 1 2 0 ..; user 2026-12-10); 0 again
+                                  * DIST, 2 its RATC PAN ATK REV (OCT+ with the step held: 0 1 2 0 ..; user 2026-12-10); 0 again
                                   * on another page */
     uint8_t srec, sr_cur, sr_key;   /* step record (spec §6): on; its cursor; the key whose note is on it + 1 */
     struct {                     /* MIDI LEARN (ui_learn.c; GLO + G4): never stored */
@@ -716,10 +716,10 @@ static uint32_t held_step(void);
 static int step_edit_page(void) { return (grid_mode() || seq_keys()) && lock_step() >= NSTEP; }   /* HOME TRACKS SOUND
                                                                                                 * LAYER FX LFO COMP */
 /* a step held on a steps page, its pages 2 and 3 (OCT+ with the step held; user 2026-12-10): page 2's KNOB 1-4 lock
- * the step's FILTER CUT, TUNE, DECAY and DRIV, the track's DIST (FX 3/8 DST; user 2026-12-11); page 3's KNOB 1 is its RATCH (step data, P_COUNT here),
+ * the step's FILTER CUT, TUNE, DECAY and DIST (the track's, FX 3/8 DST; user 2026-12-11); page 3's KNOB 1 is its RATCH (step data, P_COUNT here),
  * KNOB 2-4 lock its PAN, ATK and REV (its reverb send); as ENV STEPS' locks (motion.c lock_set: that step only) */
 static const uint8_t STEP_LK[2][4] = {{P_FCUT, P_E0, P_E1, P_DIST}, {P_COUNT, P_PAN, P_SATK, P_REV}};
-static const char *const STEP_LK_NAME[2][4] = {{"CUT", "TUNE", "DECAY", "DRIV"}, {"RATC", "PAN", "ATK", "REV"}};
+static const char *const STEP_LK_NAME[2][4] = {{"CUT", "TUNE", "DECAY", "DIST"}, {"RATC", "PAN", "ATK", "REV"}};
 /* the step of the last-pressed key still down on a steps page (step_edit_page), NSTEP none: OCT+ turns its page */
 static uint32_t step_lk_step(void)
 {

@@ -454,7 +454,7 @@ static void test_grid_step_edit(void)
 }
 
 /* user 2026-12-10: a step held on a steps page, OCT+ turns to its page 2: KNOB 1-4 lock the step's CUT (FILTER), TUNE,
- * DECAY and DRIV (the track's DIST, P_DIST); the locked values play on that step only. OCT+ again: page 1 (CHOP VELO
+ * DECAY and DIST (the track's, P_DIST); the locked values play on that step only. OCT+ again: page 1 (CHOP VELO
  * NUDGE PROB); OCT- on page 2 clears the held step's four locks; another page: page 1 again */
 static void lk_held_turn(uint32_t knob, int32_t steps)  /* the keys as they are, KNOB n turned slowly */
 {
@@ -503,7 +503,7 @@ static void test_grid_step_locks(void)
     ui_frame();
     for (c = 0; c < 4u; c++)
         ok &= lock_get(0, 4, ID[c], &v) && v == WANT[c] && trk[0].p[ID[c]] == BASE[c];
-    check("page 2: KNOB 1-4 lock step 5's CUT TUNE DECAY DRIV (the knobs untouched), the step still on",
+    check("page 2: KNOB 1-4 lock step 5's CUT TUNE DECAY DIST (the knobs untouched), the step still on",
           ok && lock_count(0) == 4u && trk[0].step[4].on);
     keys(1u << WHITE[8]);                            /* step 9: a lock, then OCT- clears it (the page stays 2) */
     ui_frame();
@@ -515,7 +515,7 @@ static void test_grid_step_locks(void)
     ui_frame();
     keys(0);
     ui_frame();
-    check("page 2 stays on the page; OCT- with a step held clears its CUT TUNE DECAY DRIV locks only",
+    check("page 2 stays on the page; OCT- with a step held clears its CUT TUNE DECAY DIST locks only",
           ok && lock_count(0) == 4u && !lock_get(0, 8, P_FCUT, &v) && ui.bank == 0 && trk[0].step[8].on);
     transport_req = 1;                               /* playback: step 5's values on step 5 only */
     render_mix(0, 0, CTL);
@@ -538,7 +538,7 @@ static void test_grid_step_locks(void)
     render_mix(0, 0, CTL);
     for (c = 0; c < 4u; c++)
         off &= trk[0].p[ID[c]] == BASE[c];
-    check("playback: the CUT TUNE DECAY DRIV locks play on step 5 only (steps 6, 9, 1: the knobs' own values; STOP too)",
+    check("playback: the CUT TUNE DECAY DIST locks play on step 5 only (steps 6, 9, 1: the knobs' own values; STOP too)",
           on4 && off);
     keys(1u << WHITE[4]);                            /* OCT+ again: page 3, KNOB 1 its RATCH */
     ui_frame();

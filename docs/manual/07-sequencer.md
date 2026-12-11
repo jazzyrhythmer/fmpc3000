@@ -25,14 +25,14 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 
 ![Step 5 held: PROB 75 %, RATCH 3, NUDGE +25](img/04-step-held.png)
 
-**Page 2, the step's locks.** With a step held, press [[OCT+]]: the knobs turn to the step's parameter locks and the top bar says `LOCK STEP 5`. Turn a knob and that step plays its own value; the other steps keep the knob's own value. TUNE and DECAY are taken when the note starts. A locked CUT or DRIV (the track's DST) holds for the whole note: through the empty steps after it, until the track's next hit (or the first step after the note has ended), then the knob's own value comes back. VELO and CHOP (page 1) are the step's own and belong to its note alone.
+**Page 2, the step's locks.** With a step held, press [[OCT+]]: the knobs turn to the step's parameter locks and the top bar says `LOCK STEP 5`. Turn a knob and that step plays its own value; the other steps keep the knob's own value. TUNE and DECAY are taken when the note starts. A locked CUT or DIST holds for the whole note: through the empty steps after it, until the track's next hit (or the first step after the note has ended), then the knob's own value comes back. VELO and CHOP (page 1) are the step's own and belong to its note alone.
 
 | Knob | Locks | |
 | --- | --- | --- |
 | **KNOB 1** | CUT | the FILTER's cutoff (FX FILTER; heard when its TYPE is not OFF) |
 | **KNOB 2** | TUNE | the chop's pitch, -24 to +24 semitones |
 | **KNOB 3** | DECAY | the sound's decay |
-| **KNOB 4** | DRIV | the track's distortion, DST (FX 3/8) |
+| **KNOB 4** | DIST | the track's distortion (FX 3/8 DST) |
 
 ![Page 2: step 5's TUNE locked at +7, shown inverted; LOCK STEP 5 on top](img/04-step-locks.png)
 
@@ -47,7 +47,7 @@ Press [[SEQ]] for the sequencer. It has five pages, reached by pressing [[SEQ]] 
 
 ![Page 3: step 5's RATC 3 and its REV send locked](img/04-step-page3.png)
 
-A locked value is shown inverted; an unlocked one shows the knob's own value. [[OCT+]] (with a step held) goes page 1, 2, 3 and back to page 1. Page 2 stays while you hold other steps, so you can lock one step after another, and goes back to page 1 when you leave the page. With a step held on page 2, tap [[OCT-]] to clear its CUT, TUNE, DECAY and DRIV locks (`STEP 5 LOCKS CLEARED`), or hold [[OCT-]] 0.6 s to clear all its locks (`STEP 5 ALL CLEARED`). These are the same locks as in ENV STEPS (see *Playing*): they share the 1024 events, are copied with the step and cleared with the track.
+A locked value is shown inverted; an unlocked one shows the knob's own value. [[OCT+]] (with a step held) goes page 1, 2, 3 and back to page 1. Page 2 stays while you hold other steps, so you can lock one step after another, and goes back to page 1 when you leave the page. With a step held on page 2, tap [[OCT-]] to clear its CUT, TUNE, DECAY and DIST locks (`STEP 5 LOCKS CLEARED`), or hold [[OCT-]] 0.6 s to clear all its locks (`STEP 5 ALL CLEARED`). These are the same locks as in ENV STEPS (see *Playing*): they share the 1024 events, are copied with the step and cleared with the track.
 
 - **Chop per step:** on a track that plays CHOP (see *Sounds*), hold a step and turn [[KNOB 1]]: the step's chop changes (and plays), `CHOP:05` in the footer. A new step takes the chop last played (a pad, a MIDI note or a [[KNOB 1]] turn), so you can paint chops: play one, tap steps. Each on step shows its chop number in the grid. On a PLAY KEY track the same knob (NOTE) changes the step's note in semitones.
 - **Accent with a tap:** hold [[OCT+]] and tap a step: the step is accented (VELO 127; an off step turns on accented), or plain again (VELO 96). A step louder than 96 counts as accented. The footer adds ` V<level>` when a step's VELO is not the default. While [[OCT+]] is held the keys show the bank's accents.

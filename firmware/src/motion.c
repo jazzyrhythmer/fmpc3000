@@ -87,7 +87,7 @@ static void motion_restore(uint32_t k)            /* the moved knobs back to the
             }
     mo.act[k][0] = mo.act[k][1] = mo.act[k][2] = 0;
 }
-/* the knobs whose lock holds for the whole note (user 2026-12-10): the track's DIST (page 2's DRIV, user 2026-12-11)
+/* the knobs whose lock holds for the whole note (user 2026-12-10): the track's DIST (page 2's, user 2026-12-11)
  * and the FILTER's CUT (the track's, read every block), and the SAMPL's DRIVE (its voice's, every block). Their lock lets go at the track's next hit (a step on, not a TIE), or
  * at a step with the track's voices ended, not at the next step; TUNE and DECAY are taken at the hit already */
 static int lock_note_knob(uint32_t id) { return id == P_DIST || id == P_FCUT || id == P_E3; }

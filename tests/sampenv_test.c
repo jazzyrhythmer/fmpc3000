@@ -995,7 +995,7 @@ static void t_note_locks(void)
     }
 }
 
-/* user 2026-12-11: the sound of a DST lock (page 2's DRIV): one long note on step 1 with DST locked 90 over the
+/* user 2026-12-11: the sound of a DST lock (page 2's DIST): one long note on step 1 with DST locked 90 over the
  * knob's 40, a hit on step 9; against the same pattern with no lock. Steps 1-8: distorted harder (the audio differs);
  * step 9's note and on: the knob's own DST 40 again (the audio the same as without the lock) */
 static void dist_run(int32_t *out, int lock)

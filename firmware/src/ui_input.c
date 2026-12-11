@@ -1517,7 +1517,7 @@ static void ocd_poll(uint32_t now)
     }
     if (!(ui.ocd_t0 & 2u)) {
         uint32_t ids[MO_W] = {0}, c, id;
-        for (c = 0; c < 4u; c++)                      /* (a steps page's page 2: its CUT TUNE DECAY DRIV) */
+        for (c = 0; c < 4u; c++)                      /* (a steps page's page 2: its CUT TUNE DECAY DIST) */
             if ((id = ui.step_pg && !lock_page() ? STEP_LK[ui.step_pg - 1u][c] : lock_id(c)) < P_COUNT)
                 ids[id >> 5] |= 1u << (id & 31u);
         lock_clear_step(song.sel, ui.ocd_si, ids);

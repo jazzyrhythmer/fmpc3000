@@ -3,7 +3,7 @@
 
 ## What FMPC3000 is
 
-FMPC3000 is sample-chop firmware for the **M-VAVE FM-1**. It turns the FM-1 into a small MPC-style sampler: **four samples** of your own, each cut into up to **16 chops**, played by **eight tracks** with a 64-step sequencer, MPC3000-style swing on a 96 PPQN grid, per-step chop, velocity, nudge and chance, parameter locks on three pages of a held step (and on any page with ENV), variations and a song mode, a Grids pattern generator, a ducking compressor, two LFOs per track, per-track effects, live performance effects, USB audio and MIDI. Everything is played on the FM-1's own keys, knobs and screen. A **web editor** loads your samples and backs up your projects over USB. This manual is for FMPC3000 version **0.1.2**.
+FMPC3000 is sample-chop firmware for the **M-VAVE FM-1**. It turns the FM-1 into a small MPC-style sampler: **four samples** of your own, each cut into up to **16 chops**, played by **eight tracks** with a 64-step sequencer, MPC3000-style swing on a 96 PPQN grid, per-step chop, velocity, nudge and chance, parameter locks on three pages of a held step (and on any page with ENV), variations and a song mode, a Grids pattern generator, a ducking compressor, two LFOs per track, per-track effects, live performance effects, USB audio and MIDI. Everything is played on the FM-1's own keys, knobs and screen. A **web editor** loads your samples and backs up your projects over USB. This manual is for FMPC3000 version **0.1.1**.
 
 FMPC3000 is built on **Hortator** by DEADACTIVE, itself built on [Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita / Hügelton Instruments. It keeps Hortator's panel, pages and font, and replaces the drum engines with a sampler.
 

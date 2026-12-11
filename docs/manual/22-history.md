@@ -3,17 +3,13 @@
 
 The full changelog is `CHANGELOG.md` in the repository. This is a feature map by version, newest first. The current version is shown on MENU, ABOUT.
 
-## FMPC3000 0.1.2
-
-- Page 2 of a held step: [[KNOB 4]] is DIST, the track's distortion.
-
 ## FMPC3000 0.1.1
 
 Parameter locks, on the step itself.
 
-- **Page 2 of a held step** (new): hold a step on a SEQ page and press [[OCT+]]: [[KNOB 1]] to [[KNOB 4]] lock its CUT, TUNE, DECAY and DRIV.
+- **Page 2 of a held step** (new): hold a step on a SEQ page and press [[OCT+]]: [[KNOB 1]] to [[KNOB 4]] lock its CUT, TUNE, DECAY and DIST.
 - **Page 3** (new): [[OCT+]] again: [[KNOB 1]] is its RATC (1 to 4 hits), [[KNOB 2]] to [[KNOB 4]] lock its PAN, ATK and REV. [[OCT+]] on page 3 is page 1 again.
-- **A whole note**: a locked CUT or DRIVE now lasts the note it plays, through the steps after it, then the knob's own value comes back.
+- **A whole note**: a locked CUT or DIST lasts the note it plays, through the steps after it, then the knob's own value comes back.
 - **Clearing**: a step held, tap [[OCT-]] to clear the page's locks; hold it 0.6 s to clear all its locks.
 - Projects are the same as 0.1.0's: each version reads the other's.
 
